@@ -116,8 +116,22 @@ $logo-max-height: calc(((1920 * 800) / 1570) * 1px);
     }
 }
 
+/**
+ * Firefox: promozione a layer degli svg animati con `scale`, strategia diversa in base alla densità di pixel.
+ *
+ * - Bassa densità (monitor standard): `translateZ` evita lo sfarfallio tra i livelli. Con `will-change` gli svg
+ *   sfarfallano.
+ * - Alta densità (Retina): `translateZ` non blocca il re-raster del vettoriale a ogni frame, con layer così grandi e
+ *   DPR 2 causa lag pesante. `will-change` mantiene fissa la scala di rasterizzazione.
+ * - La media query viene rivalutata quando la finestra passa da un monitor all'altro.
+ */
 @layer override {
     :where(.is-firefox .l-index) svg {
-        transform: translateZ(0.5px);
+        will-change: scale;
+
+        @media (resolution < 1.5dppx) {
+            will-change: auto;
+            transform: translateZ(0.5px);
+        }
     }
 }
