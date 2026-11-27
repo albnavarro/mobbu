@@ -131,7 +131,7 @@ $logo-max-height: calc(((1920 * 800) / 1570) * 1px);
 
         @media (resolution < 1.5dppx) {
             will-change: auto;
-            transform: translateZ(0.5px);
+            transform: translateZ(0.1px);
         }
     }
 }

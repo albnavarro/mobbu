@@ -5,7 +5,7 @@ import { loadTextContent } from '@utils/utils';
 
 export const home = async () => {
     const { data: svg } = await loadTextContent({
-        source: './asset/svg/ms_nord_type.svg?v=1.4',
+        source: './asset/svg/ms_nord_type_no_line.svg?v=1.4',
     });
 
     const { data: bg } = await loadTextContent({
