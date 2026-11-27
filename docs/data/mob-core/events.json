@@ -213,7 +213,7 @@
                         "props": {
                             "items": [
                                 "<span class='quote'>force</span>: Force the recalculation of FPS even if they have already been calculated.",
-                                "<span class='quote'>deration</span>: Number of cycles used to determine the FPS value; by default, it is 30."
+                                "<span class='quote'>duration</span>: Minimum number of frames used to determine the FPS value (the measurement also lasts at least 400ms, after a short warm-up); by default, it is 20."
                             ]
                         }
                     },
