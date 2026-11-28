@@ -10,6 +10,7 @@ import {
     computeModels,
     flattenShape,
     getNodeTarget,
+    sortTransparentNodes,
 } from './utils';
 
 const NOOP = () => {};
@@ -70,6 +71,11 @@ export const Move3DGPUFunction = ({
     let nodes = [];
 
     /**
+    @type {import('./utils').TransparentNodeRange[]}
+    */
+    let transparentNodes = [];
+
+    /**
     @type {any[]}
     */
     let nodeLerps = [];
@@ -118,6 +124,13 @@ export const Move3DGPUFunction = ({
             scale: svgScale,
             ambient: proxi.ambient,
             lightDirection: proxi.lightDirection,
+            environmentIntensity: proxi.environmentIntensity,
+            perspective: proxi.perspective,
+            transparentDraws: sortTransparentNodes({
+                transparentNodes,
+                models,
+                scale: svgScale,
+            }),
         });
     };
 
@@ -175,11 +188,24 @@ export const Move3DGPUFunction = ({
         destroyNodes();
 
         parsedSvg = parseSvgLayers({ svg: proxi.svg });
-        nodes = flattenShape({ shape: proxi.shape, extrude: proxi.extrude });
+        nodes = flattenShape({
+            shape: proxi.shape,
+            extrude: proxi.extrude,
+            material: proxi.material,
+        });
         models = new Float32Array(Math.max(1, nodes.length) * 16);
 
-        const { vertices, vertexCount } = buildSceneMesh({ nodes, parsedSvg });
-        renderer?.setMesh(vertices, vertexCount, nodes.length);
+        const mesh = buildSceneMesh({ nodes, parsedSvg });
+        const { vertices, vertexCount, materials, opaqueVertexCount } = mesh;
+        transparentNodes = mesh.transparentNodes;
+
+        renderer?.setMesh({
+            vertices,
+            vertexCount,
+            nodeCount: nodes.length,
+            materials,
+            opaqueVertexCount,
+        });
 
         nodeLerps = nodes.map((node) => {
             const lerp = MobTween.createLerp({
@@ -431,6 +457,8 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.svg, rebuildScene);
         watch(() => proxi.shape, rebuildScene);
         watch(() => proxi.extrude, rebuildScene);
+        watch(() => proxi.material, rebuildScene);
+        watch(() => proxi.environmentIntensity, requestRender);
         watch(() => proxi.perspective, requestRender);
         watch(() => proxi.ambient, requestRender);
         watch(() => proxi.lightDirection, requestRender);
@@ -480,6 +508,7 @@ export const Move3DGPUFunction = ({
             renderer = null;
             parsedSvg = null;
             nodes = [];
+            transparentNodes = [];
             models = new Float32Array(0);
             // @ts-ignore
             spring = null;

@@ -8,7 +8,7 @@
  * - Front cap lies on z = 0 facing the viewer (+z, css convention), back cap on z = -extrude.
  */
 
-export const FLOATS_PER_VERTEX = 10;
+const FLOATS_PER_VERTEX = 10;
 export const VERTEX_STRIDE = FLOATS_PER_VERTEX * 4;
 
 /**
@@ -44,10 +44,107 @@ export const createEmptyBounds = () => ({
 });
 
 /**
+ * Max angle between adjacent wall edges that gets a smooth (shared) normal.
+ */
+const SMOOTH_ANGLE_COS = Math.cos((40 * Math.PI) / 180);
+
+/**
+ * Centered ring without zero length edges, with per edge start / end normals.
+ *
+ * @param {number[]} points
+ * @param {{ x: number; y: number }} center
+ * @returns {{
+ *     x: number[];
+ *     y: number[];
+ *     startNormals: [number, number][];
+ *     endNormals: [number, number][];
+ * }}
+ */
+const getWallRing = (points, center) => {
+    /**
+    @type {number[]}
+    */
+    const x = [];
+
+    /**
+    @type {number[]}
+    */
+    const y = [];
+
+    for (let index = 0; index < points.length; index += 2) {
+        const px = points[index] - center.x;
+        const py = points[index + 1] - center.y;
+        const last = x.length - 1;
+        if (last >= 0 && x[last] === px && y[last] === py) continue;
+        x.push(px);
+        y.push(py);
+    }
+
+    if (x.length > 1 && x[0] === x.at(-1) && y[0] === y.at(-1)) {
+        x.pop();
+        y.pop();
+    }
+
+    const count = x.length;
+
+    /**
+     * Flat normal of every edge (index -> index + 1).
+     *
+     * @type {[number, number][]}
+     */
+    const edgeNormals = [];
+    for (let index = 0; index < count; index++) {
+        const next = (index + 1) % count;
+        const dx = x[next] - x[index];
+        const dy = y[next] - y[index];
+        const length = Math.hypot(dx, dy) || 1;
+        edgeNormals.push([dy / length, -dx / length]);
+    }
+
+    /**
+     * Smoothed normal at every vertex, null when the corner is sharp.
+     *
+     * @type {([number, number] | null)[]}
+     */
+    const vertexNormals = [];
+    for (let index = 0; index < count; index++) {
+        const previous = edgeNormals[(index - 1 + count) % count];
+        const current = edgeNormals[index];
+        const dot = previous[0] * current[0] + previous[1] * current[1];
+
+        if (dot < SMOOTH_ANGLE_COS) {
+            vertexNormals.push(null);
+            continue;
+        }
+
+        const nx = previous[0] + current[0];
+        const ny = previous[1] + current[1];
+        const length = Math.hypot(nx, ny) || 1;
+        vertexNormals.push([nx / length, ny / length]);
+    }
+
+    return {
+        x,
+        y,
+        startNormals: edgeNormals.map(
+            (normal, index) => vertexNormals[index] ?? normal
+        ),
+        endNormals: edgeNormals.map(
+            (normal, index) => vertexNormals[(index + 1) % count] ?? normal
+        ),
+    };
+};
+
+/**
  * @param {object} params
  * @param {MeshItem[]} params.items
  * @param {{ x: number; y: number }} params.center - Svg user space point mapped to the origin.
- * @returns {{ vertices: Float32Array; vertexCount: number; bounds: Map<number, Bounds> }}
+ * @returns {{
+ *     vertices: Float32Array;
+ *     vertexCount: number;
+ *     bounds: Map<number, Bounds>;
+ *     ranges: Map<number, { first: number; count: number }>;
+ * }} Ranges: contiguous vertices of every node (items are emitted in order).
  */
 export const buildMesh = ({ items, center }) => {
     /**
@@ -61,6 +158,11 @@ export const buildMesh = ({ items, center }) => {
     const bounds = new Map();
 
     let paintOrder = 0;
+
+    /**
+    @type {Map<number, { first: number; count: number }>}
+    */
+    const ranges = new Map();
 
     /**
      * @param {number} x
@@ -92,6 +194,7 @@ export const buildMesh = ({ items, center }) => {
         bounds.set(nodeIndex, nodeBounds);
 
         const depth = Math.max(0, extrude);
+        const first = data.length / FLOATS_PER_VERTEX;
 
         for (const { color, geometry } of shapes) {
             paintOrder++;
@@ -145,40 +248,44 @@ export const buildMesh = ({ items, center }) => {
 
             /**
              * Side walls: rings are oriented (outer positive area, holes negative), so (dy, -dx) is always the outward
-             * normal of the solid.
+             * normal of the solid. Normals are smoothed between adjacent edges below `SMOOTH_ANGLE` (curves look round
+             * under specular light), sharper corners keep their crisp edge.
              */
             for (const { points } of rings) {
-                const length = points.length;
+                const ring = getWallRing(points, center);
+                const count = ring.x.length;
+                if (count < 3) continue;
 
-                for (let index = 0; index < length; index += 2) {
-                    const next = (index + 2) % length;
-                    const ax = points[index] - center.x;
-                    const ay = points[index + 1] - center.y;
-                    const bx = points[next] - center.x;
-                    const by = points[next + 1] - center.y;
-                    const dx = bx - ax;
-                    const dy = by - ay;
-                    const edgeLength = Math.hypot(dx, dy);
-                    if (edgeLength === 0) continue;
+                for (let index = 0; index < count; index++) {
+                    const next = (index + 1) % count;
+                    const ax = ring.x[index];
+                    const ay = ring.y[index];
+                    const bx = ring.x[next];
+                    const by = ring.y[next];
+                    const [anx, any] = ring.startNormals[index];
+                    const [bnx, bny] = ring.endNormals[index];
 
-                    const nx = dy / edgeLength;
-                    const ny = -dx / edgeLength;
+                    pushVertex(ax, ay, 0, anx, any, 0, color, nodeIndex);
+                    pushVertex(bx, by, 0, bnx, bny, 0, color, nodeIndex);
+                    pushVertex(bx, by, -depth, bnx, bny, 0, color, nodeIndex);
 
-                    pushVertex(ax, ay, 0, nx, ny, 0, color, nodeIndex);
-                    pushVertex(bx, by, 0, nx, ny, 0, color, nodeIndex);
-                    pushVertex(bx, by, -depth, nx, ny, 0, color, nodeIndex);
-
-                    pushVertex(ax, ay, 0, nx, ny, 0, color, nodeIndex);
-                    pushVertex(bx, by, -depth, nx, ny, 0, color, nodeIndex);
-                    pushVertex(ax, ay, -depth, nx, ny, 0, color, nodeIndex);
+                    pushVertex(ax, ay, 0, anx, any, 0, color, nodeIndex);
+                    pushVertex(bx, by, -depth, bnx, bny, 0, color, nodeIndex);
+                    pushVertex(ax, ay, -depth, anx, any, 0, color, nodeIndex);
                 }
             }
         }
+
+        ranges.set(nodeIndex, {
+            first,
+            count: data.length / FLOATS_PER_VERTEX - first,
+        });
     }
 
     return {
         vertices: new Float32Array(data),
         vertexCount: data.length / FLOATS_PER_VERTEX,
         bounds,
+        ranges,
     };
 };

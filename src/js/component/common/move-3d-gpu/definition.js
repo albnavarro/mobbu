@@ -29,6 +29,18 @@ export const Move3DGPU = MobJs.createComponent(
                 },
                 __strict: true,
             },
+            material: {
+                __value: 'matte',
+                __type: 'any',
+            },
+            environmentIntensity: {
+                __value: 1,
+                __type: Number,
+                __validate: (value) => {
+                    return value >= 0;
+                },
+                __strict: true,
+            },
             ambient: {
                 __value: 0.45,
                 __type: Number,

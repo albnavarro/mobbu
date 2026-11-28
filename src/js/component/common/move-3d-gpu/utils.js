@@ -3,6 +3,7 @@ import {
     getRotateFromPosition,
 } from '@commonComponent/move-3d/move-3d-item/utils';
 import { buildMesh, createEmptyBounds } from './gpu/extrude';
+import { buildMaterialBuffer, resolveMaterial } from './gpu/materials';
 import {
     identity,
     multiply,
@@ -15,12 +16,26 @@ import {
  * @typedef {object} Move3DGpuNode
  * @property {number} index
  * @property {number} parent - -1 for root nodes.
- * @property {Required<Omit<import('./type').Move3DGPUNodeProps, 'layer' | 'extrude' | 'id'>> & {
+ * @property {Required<
+ *     Omit<
+ *         import('./type').Move3DGPUNodeProps,
+ *         'layer' | 'extrude' | 'id' | 'material'
+ *     >
+ * > & {
  *     layer: string;
  *     extrude: number;
+ *     material: import('./gpu/materials').ResolvedMaterial;
  * }} props
  * @property {{ depth: number; rotateX: number; rotateY: number }} values - Current animated values.
  * @property {{ x: number; y: number }} pivot - Centered svg units.
+ */
+
+/**
+ * @typedef {object} TransparentNodeRange
+ * @property {number} nodeIndex
+ * @property {number} first - First vertex.
+ * @property {number} count - Vertex count.
+ * @property {{ x: number; y: number; z: number }} center - Local center (x / y centered svg units, z px), used to sort.
  */
 
 /**
@@ -29,9 +44,10 @@ import {
  * @param {object} params
  * @param {import('./type').Move3DGPUChildren[]} params.shape
  * @param {number} params.extrude - Default thickness.
+ * @param {import('./type').Move3DGPUMaterial} params.material - Default material.
  * @returns {Move3DGpuNode[]}
  */
-export const flattenShape = ({ shape, extrude }) => {
+export const flattenShape = ({ shape, extrude, material }) => {
     /**
     @type {Move3DGpuNode[]}
     */
@@ -51,6 +67,7 @@ export const flattenShape = ({ shape, extrude }) => {
                 props: {
                     layer: props.layer ?? '',
                     extrude: props.extrude ?? extrude,
+                    material: resolveMaterial(props.material ?? material),
                     depth: props.depth ?? 0,
                     initialDepth: props.initialDepth ?? 0,
                     rotate: props.rotate ?? 'x',
@@ -107,7 +124,14 @@ const getAnchor = (bounds, anchorPoint) => {
  * @param {object} params
  * @param {Move3DGpuNode[]} params.nodes
  * @param {import('./gpu/svg-to-shapes').ParsedSvg} params.parsedSvg
- * @returns {{ vertices: Float32Array; vertexCount: number }}
+ * @returns {{
+ *     vertices: Float32Array;
+ *     vertexCount: number;
+ *     opaqueVertexCount: number;
+ *     transparentNodes: TransparentNodeRange[];
+ *     materials: Float32Array;
+ * }}
+ *   Opaque nodes first, transparent nodes (opacity < 1) after, each one in a contiguous range.
  */
 export const buildSceneMesh = ({ nodes, parsedSvg }) => {
     const { viewBox, layers } = parsedSvg;
@@ -133,7 +157,19 @@ export const buildSceneMesh = ({ nodes, parsedSvg }) => {
         });
     }
 
-    const { vertices, vertexCount, bounds } = buildMesh({
+    /**
+     * Opaque first: the transparent pass draws after them, node by node.
+     */
+    const isTransparent = (/** @type {number} */ nodeIndex) =>
+        nodes[nodeIndex].props.material.opacity < 1;
+
+    items.sort(
+        (a, b) =>
+            Number(isTransparent(a.nodeIndex)) -
+            Number(isTransparent(b.nodeIndex))
+    );
+
+    const { vertices, vertexCount, bounds, ranges } = buildMesh({
         items,
         center: {
             x: viewBox.x + viewBox.width / 2,
@@ -162,7 +198,45 @@ export const buildSceneMesh = ({ nodes, parsedSvg }) => {
         parentBounds.maxY = Math.max(parentBounds.maxY, current.maxY);
     }
 
-    return { vertices, vertexCount };
+    const materials = buildMaterialBuffer(
+        nodes.map(({ props }) => props.material)
+    );
+
+    /**
+    @type {TransparentNodeRange[]}
+    */
+    const transparentNodes = [];
+    let opaqueVertexCount = 0;
+
+    for (const { nodeIndex } of items) {
+        const range = ranges.get(nodeIndex);
+        if (!range || range.count === 0) continue;
+
+        if (!isTransparent(nodeIndex)) {
+            opaqueVertexCount = range.first + range.count;
+            continue;
+        }
+
+        const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
+        transparentNodes.push({
+            nodeIndex,
+            first: range.first,
+            count: range.count,
+            center: {
+                x: (nodeBounds.minX + nodeBounds.maxX) / 2,
+                y: (nodeBounds.minY + nodeBounds.maxY) / 2,
+                z: -nodes[nodeIndex].props.extrude / 2,
+            },
+        });
+    }
+
+    return {
+        vertices,
+        vertexCount,
+        opaqueVertexCount,
+        transparentNodes,
+        materials,
+    };
 };
 
 /**
@@ -243,4 +317,33 @@ export const computeModels = ({ nodes, ax, ay, scale, out }) => {
         worldMatrices[node.index] = world;
         out.set(world, node.index * 16);
     }
+};
+
+/**
+ * Transparent draws sorted back to front by the node center in world space (css space: lower z = farther).
+ *
+ * @param {object} params
+ * @param {TransparentNodeRange[]} params.transparentNodes
+ * @param {Float32Array} params.models - Current world matrices (16 floats per node).
+ * @param {number} params.scale - Svg units -> px.
+ * @returns {{ first: number; count: number }[]}
+ */
+export const sortTransparentNodes = ({ transparentNodes, models, scale }) => {
+    if (transparentNodes.length === 0) return [];
+
+    return transparentNodes
+        .map(({ nodeIndex, first, count, center }) => {
+            const offset = nodeIndex * 16;
+            const x = center.x * scale;
+            const y = center.y * scale;
+            const worldZ =
+                models[offset + 2] * x +
+                models[offset + 6] * y +
+                models[offset + 10] * center.z +
+                models[offset + 14];
+
+            return { first, count, worldZ };
+        })
+        .toSorted((a, b) => a.worldZ - b.worldZ)
+        .map(({ first, count }) => ({ first, count }));
 };

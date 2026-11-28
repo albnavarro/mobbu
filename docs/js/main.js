@@ -36765,10 +36765,61 @@
     maxX: -Infinity,
     maxY: -Infinity
   });
+  var SMOOTH_ANGLE_COS = Math.cos(40 * Math.PI / 180);
+  var getWallRing = (points, center) => {
+    const x = [];
+    const y = [];
+    for (let index = 0; index < points.length; index += 2) {
+      const px = points[index] - center.x;
+      const py = points[index + 1] - center.y;
+      const last = x.length - 1;
+      if (last >= 0 && x[last] === px && y[last] === py) continue;
+      x.push(px);
+      y.push(py);
+    }
+    if (x.length > 1 && x[0] === x.at(-1) && y[0] === y.at(-1)) {
+      x.pop();
+      y.pop();
+    }
+    const count = x.length;
+    const edgeNormals = [];
+    for (let index = 0; index < count; index++) {
+      const next = (index + 1) % count;
+      const dx = x[next] - x[index];
+      const dy = y[next] - y[index];
+      const length = Math.hypot(dx, dy) || 1;
+      edgeNormals.push([dy / length, -dx / length]);
+    }
+    const vertexNormals = [];
+    for (let index = 0; index < count; index++) {
+      const previous = edgeNormals[(index - 1 + count) % count];
+      const current = edgeNormals[index];
+      const dot = previous[0] * current[0] + previous[1] * current[1];
+      if (dot < SMOOTH_ANGLE_COS) {
+        vertexNormals.push(null);
+        continue;
+      }
+      const nx = previous[0] + current[0];
+      const ny = previous[1] + current[1];
+      const length = Math.hypot(nx, ny) || 1;
+      vertexNormals.push([nx / length, ny / length]);
+    }
+    return {
+      x,
+      y,
+      startNormals: edgeNormals.map(
+        (normal, index) => vertexNormals[index] ?? normal
+      ),
+      endNormals: edgeNormals.map(
+        (normal, index) => vertexNormals[(index + 1) % count] ?? normal
+      )
+    };
+  };
   var buildMesh = ({ items, center }) => {
     const data = [];
     const bounds = /* @__PURE__ */ new Map();
     let paintOrder = 0;
+    const ranges = /* @__PURE__ */ new Map();
     const pushVertex = (x, y, z, nx, ny, nz, color, nodeIndex) => {
       data.push(
         x,
@@ -36787,6 +36838,7 @@
       const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
       bounds.set(nodeIndex, nodeBounds);
       const depth = Math.max(0, extrude);
+      const first = data.length / FLOATS_PER_VERTEX;
       for (const { color, geometry } of shapes) {
         paintOrder++;
         const { positions, indices, rings } = geometry;
@@ -36824,33 +36876,36 @@
           );
         }
         for (const { points } of rings) {
-          const length = points.length;
-          for (let index = 0; index < length; index += 2) {
-            const next = (index + 2) % length;
-            const ax = points[index] - center.x;
-            const ay = points[index + 1] - center.y;
-            const bx = points[next] - center.x;
-            const by = points[next + 1] - center.y;
-            const dx = bx - ax;
-            const dy = by - ay;
-            const edgeLength = Math.hypot(dx, dy);
-            if (edgeLength === 0) continue;
-            const nx = dy / edgeLength;
-            const ny = -dx / edgeLength;
-            pushVertex(ax, ay, 0, nx, ny, 0, color, nodeIndex);
-            pushVertex(bx, by, 0, nx, ny, 0, color, nodeIndex);
-            pushVertex(bx, by, -depth, nx, ny, 0, color, nodeIndex);
-            pushVertex(ax, ay, 0, nx, ny, 0, color, nodeIndex);
-            pushVertex(bx, by, -depth, nx, ny, 0, color, nodeIndex);
-            pushVertex(ax, ay, -depth, nx, ny, 0, color, nodeIndex);
+          const ring = getWallRing(points, center);
+          const count = ring.x.length;
+          if (count < 3) continue;
+          for (let index = 0; index < count; index++) {
+            const next = (index + 1) % count;
+            const ax = ring.x[index];
+            const ay = ring.y[index];
+            const bx = ring.x[next];
+            const by = ring.y[next];
+            const [anx, any] = ring.startNormals[index];
+            const [bnx, bny] = ring.endNormals[index];
+            pushVertex(ax, ay, 0, anx, any, 0, color, nodeIndex);
+            pushVertex(bx, by, 0, bnx, bny, 0, color, nodeIndex);
+            pushVertex(bx, by, -depth, bnx, bny, 0, color, nodeIndex);
+            pushVertex(ax, ay, 0, anx, any, 0, color, nodeIndex);
+            pushVertex(bx, by, -depth, bnx, bny, 0, color, nodeIndex);
+            pushVertex(ax, ay, -depth, anx, any, 0, color, nodeIndex);
           }
         }
       }
+      ranges.set(nodeIndex, {
+        first,
+        count: data.length / FLOATS_PER_VERTEX - first
+      });
     }
     return {
       vertices: new Float32Array(data),
       vertexCount: data.length / FLOATS_PER_VERTEX,
-      bounds
+      bounds,
+      ranges
     };
   };
 
@@ -36858,19 +36913,31 @@
   var MOVE_3D_GPU_SHADER = (
     /* wgsl */
     `
+const PI = 3.14159265;
+const SKY_COLOR = vec3f(1.2, 1.2, 1.25);
+const GROUND_COLOR = vec3f(0.3, 0.28, 0.26);
+
 struct Uniforms {
     viewProjection: mat4x4f,
     lightDirection: vec4f,
     params: vec4f,
 };
 
+struct Material {
+    // roughness, metalness, specular, opacity
+    surface: vec4f,
+};
+
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var<storage, read> models: array<mat4x4f>;
+@group(0) @binding(2) var<storage, read> materials: array<Material>;
 
 struct VertexOutput {
     @builtin(position) position: vec4f,
-    @location(0) normal: vec3f,
+    @location(0) localNormal: vec3f,
     @location(1) color: vec3f,
+    @location(2) worldPosition: vec3f,
+    @location(3) @interpolate(flat) nodeIndex: u32,
 };
 
 @vertex
@@ -36880,27 +36947,147 @@ fn vertexMain(
     @location(2) color: vec3f,
     @location(3) nodeIndex: f32,
 ) -> VertexOutput {
-    let model = models[u32(nodeIndex + 0.5)];
+    let node = u32(nodeIndex + 0.5);
+    let model = models[node];
     let local = vec4f(position.xy * uniforms.params.x, position.z, 1.0);
+    let world = model * local;
 
     var output: VertexOutput;
-    output.position = uniforms.viewProjection * model * local;
-    output.normal = (model * vec4f(normal, 0.0)).xyz;
+    output.position = uniforms.viewProjection * world;
+    output.localNormal = normal;
     output.color = color;
+    output.worldPosition = world.xyz;
+    output.nodeIndex = node;
     return output;
+}
+
+// ---------- lighting ----------
+
+fn environment(direction: vec3f, roughness: f32) -> vec3f {
+    // Css space: y grows downward, sky is -y.
+    let sharp = mix(GROUND_COLOR, SKY_COLOR, smoothstep(-0.6, 0.6, -direction.y));
+    let blurred = (GROUND_COLOR + SKY_COLOR) * 0.5;
+    return mix(sharp, blurred, roughness * roughness);
+}
+
+fn getDiffuseShade(normal: vec3f, light: vec3f) -> f32 {
+    // Normalized on the front face: a matte face looking at the viewer keeps the svg fill color.
+    let ambient = uniforms.params.y;
+    let diffuse = max(dot(normal, light), 0.0);
+    let frontDiffuse = max(light.z, 0.001);
+    return (ambient + (1.0 - ambient) * diffuse) / (ambient + (1.0 - ambient) * frontDiffuse);
+}
+
+// GGX highlight + environment reflection (Schlick fresnel with roughness).
+fn getSpecular(normal: vec3f, view: vec3f, light: vec3f, f0: vec3f, roughness: f32) -> vec3f {
+    let halfVector = normalize(light + view);
+    let nDotL = max(dot(normal, light), 0.0);
+    let nDotV = max(dot(normal, view), 0.001);
+    let nDotH = max(dot(normal, halfVector), 0.0);
+    let vDotH = max(dot(view, halfVector), 0.0);
+
+    let alpha = roughness * roughness;
+    let alpha2 = alpha * alpha;
+    let denominator = nDotH * nDotH * (alpha2 - 1.0) + 1.0;
+    let distribution = alpha2 / (PI * denominator * denominator);
+    let k = (roughness + 1.0) * (roughness + 1.0) / 8.0;
+    let geometry = (nDotV / (nDotV * (1.0 - k) + k)) * (nDotL / (nDotL * (1.0 - k) + k));
+    let fresnel = f0 + (1.0 - f0) * pow(1.0 - vDotH, 5.0);
+    let highlight = distribution * geometry * fresnel / (4.0 * nDotV * max(nDotL, 0.001)) * nDotL;
+
+    let reflected = reflect(-view, normal);
+    let environmentFresnel = f0 + (max(vec3f(1.0 - roughness), f0) - f0) * pow(1.0 - nDotV, 5.0);
+    let reflection = environmentFresnel * environment(reflected, roughness) * uniforms.params.z;
+
+    return highlight + reflection;
+}
+
+fn getWorldNormal(input: VertexOutput) -> vec3f {
+    let model = models[input.nodeIndex];
+    return normalize((model * vec4f(normalize(input.localNormal), 0.0)).xyz);
+}
+
+fn getView(input: VertexOutput) -> vec3f {
+    return normalize(vec3f(0.0, 0.0, uniforms.params.w) - input.worldPosition);
 }
 
 @fragment
 fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
-    let normal = normalize(input.normal);
+    let material = materials[input.nodeIndex];
+    let roughness = clamp(material.surface.x, 0.04, 1.0);
+    let metalness = material.surface.y;
+    let specularWeight = material.surface.z;
+
+    let normal = getWorldNormal(input);
     let light = normalize(uniforms.lightDirection.xyz);
-    let ambient = uniforms.params.y;
+    let base = input.color;
 
-    let diffuse = max(dot(normal, light), 0.0);
-    let frontDiffuse = max(light.z, 0.001);
-    let shade = (ambient + (1.0 - ambient) * diffuse) / (ambient + (1.0 - ambient) * frontDiffuse);
+    var color = base * getDiffuseShade(normal, light) * (1.0 - metalness);
 
-    return vec4f(clamp(input.color * shade, vec3f(0.0), vec3f(1.0)), 1.0);
+    if (specularWeight > 0.0) {
+        let f0 = mix(vec3f(0.04), base, metalness);
+        color += specularWeight * getSpecular(normal, getView(input), light, f0, roughness);
+    }
+
+    return vec4f(clamp(color, vec3f(0.0), vec3f(1.0)), 1.0);
+}
+
+/**
+ * Transparent pass (material opacity < 1), premultiplied alpha.
+ *
+ * Every transparent node is drawn twice: inner surfaces first (normal facing away from the camera), then outer ones.
+ * Faces are classified by normal vs view (mesh winding is mixed), the other half is discarded.
+ *
+ * - Body: fill tint * opacity, more opaque at grazing angles (fresnel), so edges read like glass.
+ * - Highlight + environment reflection are added on top and are not attenuated by opacity.
+ */
+fn shadeTransparent(input: VertexOutput, isFrontPass: bool) -> vec4f {
+    let material = materials[input.nodeIndex];
+    let roughness = clamp(material.surface.x, 0.04, 1.0);
+    let metalness = material.surface.y;
+    let specularWeight = material.surface.z;
+    let opacity = material.surface.w;
+
+    let view = getView(input);
+    let outward = getWorldNormal(input);
+    let isFacingCamera = dot(outward, view) >= 0.0;
+    if (isFacingCamera != isFrontPass) {
+        discard;
+    }
+
+    // Inner surface: light it from inside the solid.
+    let normal = select(-outward, outward, isFacingCamera);
+    let light = normalize(uniforms.lightDirection.xyz);
+    let base = input.color;
+    let nDotV = max(dot(normal, view), 0.001);
+
+    let f0 = mix(vec3f(0.04), base, metalness);
+    let edge = pow(1.0 - nDotV, 5.0);
+    let bodyAlpha = clamp(mix(opacity, 1.0, edge * 0.85), 0.0, 1.0);
+    let body = base * getDiffuseShade(normal, light) * (1.0 - metalness) * bodyAlpha;
+
+    var specular = vec3f(0.0);
+    if (specularWeight > 0.0) {
+        // Inner surfaces reflect less (light already crossed the front face).
+        let innerFactor = select(0.35, 1.0, isFrontPass);
+        specular = specularWeight * innerFactor * getSpecular(normal, view, light, f0, roughness);
+    }
+
+    let color = clamp(body + specular, vec3f(0.0), vec3f(1.0));
+
+    // Premultiplied output must keep rgb <= alpha: highlights become (locally) opaque.
+    let alpha = max(bodyAlpha, max(color.r, max(color.g, color.b)));
+    return vec4f(color, alpha);
+}
+
+@fragment
+fn fragmentTransparentBack(input: VertexOutput) -> @location(0) vec4f {
+    return shadeTransparent(input, false);
+}
+
+@fragment
+fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
+    return shadeTransparent(input, true);
 }
 `
   );
@@ -36968,30 +37155,77 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         },
         {
           binding: 1,
-          visibility: SHADER_STAGE_VERTEX,
+          visibility: SHADER_STAGE_VERTEX | SHADER_STAGE_FRAGMENT,
+          buffer: { type: "read-only-storage" }
+        },
+        {
+          binding: 2,
+          visibility: SHADER_STAGE_FRAGMENT,
           buffer: { type: "read-only-storage" }
         }
       ]
     });
+    const pipelineLayout = device.createPipelineLayout({
+      bindGroupLayouts: [bindGroupLayout]
+    });
+    const vertexState = {
+      module: shaderModule,
+      entryPoint: "vertexMain",
+      buffers: [
+        {
+          arrayStride: VERTEX_STRIDE,
+          attributes: [
+            { shaderLocation: 0, offset: 0, format: "float32x3" },
+            { shaderLocation: 1, offset: 12, format: "float32x3" },
+            { shaderLocation: 2, offset: 24, format: "float32x3" },
+            { shaderLocation: 3, offset: 36, format: "float32" }
+          ]
+        }
+      ]
+    };
+    const createTransparentPipeline = (entryPoint) => {
+      return device.createRenderPipeline({
+        layout: pipelineLayout,
+        vertex: vertexState,
+        fragment: {
+          module: shaderModule,
+          entryPoint,
+          targets: [
+            {
+              format,
+              blend: {
+                color: {
+                  srcFactor: "one",
+                  dstFactor: "one-minus-src-alpha",
+                  operation: "add"
+                },
+                alpha: {
+                  srcFactor: "one",
+                  dstFactor: "one-minus-src-alpha",
+                  operation: "add"
+                }
+              }
+            }
+          ]
+        },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+        depthStencil: {
+          format: DEPTH_FORMAT,
+          depthWriteEnabled: false,
+          depthCompare: "less"
+        },
+        multisample: { count: SAMPLE_COUNT }
+      });
+    };
+    const transparentBackPipeline = createTransparentPipeline(
+      "fragmentTransparentBack"
+    );
+    const transparentFrontPipeline = createTransparentPipeline(
+      "fragmentTransparentFront"
+    );
     const pipeline = device.createRenderPipeline({
-      layout: device.createPipelineLayout({
-        bindGroupLayouts: [bindGroupLayout]
-      }),
-      vertex: {
-        module: shaderModule,
-        entryPoint: "vertexMain",
-        buffers: [
-          {
-            arrayStride: VERTEX_STRIDE,
-            attributes: [
-              { shaderLocation: 0, offset: 0, format: "float32x3" },
-              { shaderLocation: 1, offset: 12, format: "float32x3" },
-              { shaderLocation: 2, offset: 24, format: "float32x3" },
-              { shaderLocation: 3, offset: 36, format: "float32" }
-            ]
-          }
-        ]
-      },
+      layout: pipelineLayout,
+      vertex: vertexState,
       fragment: {
         module: shaderModule,
         entryPoint: "fragmentMain",
@@ -37016,29 +37250,46 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     const uniformData = new Float32Array(UNIFORM_SIZE / 4);
     let vertexBuffer = null;
     let modelBuffer = null;
+    let materialBuffer = null;
     let bindGroup = null;
     let colorTexture = null;
     let depthTexture = null;
     let vertexCount = 0;
+    let opaqueVertexCount = 0;
     let isDestroyed = false;
-    const createModelBuffer = (nodeCount) => {
+    const createNodeBuffers = (nodeCount, materials) => {
       modelBuffer?.destroy();
+      materialBuffer?.destroy();
       modelBuffer = device.createBuffer({
         size: Math.max(1, nodeCount) * 64,
         usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST
       });
+      materialBuffer = device.createBuffer({
+        size: Math.max(16, materials.byteLength),
+        usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST
+      });
+      if (materials.byteLength > 0)
+        device.queue.writeBuffer(materialBuffer, 0, materials);
       bindGroup = device.createBindGroup({
         layout: bindGroupLayout,
         entries: [
           { binding: 0, resource: { buffer: uniformBuffer } },
-          { binding: 1, resource: { buffer: modelBuffer } }
+          { binding: 1, resource: { buffer: modelBuffer } },
+          { binding: 2, resource: { buffer: materialBuffer } }
         ]
       });
     };
-    createModelBuffer(1);
+    createNodeBuffers(1, new Float32Array(4));
     return {
-      setMesh: (vertices, count, nodeCount) => {
+      setMesh: ({
+        vertices,
+        vertexCount: count,
+        nodeCount,
+        materials,
+        opaqueVertexCount: opaqueCount
+      }) => {
         if (isDestroyed) return;
+        opaqueVertexCount = opaqueCount;
         vertexBuffer?.destroy();
         vertexBuffer = null;
         vertexCount = count;
@@ -37049,7 +37300,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
           });
           device.queue.writeBuffer(vertexBuffer, 0, vertices);
         }
-        createModelBuffer(nodeCount);
+        createNodeBuffers(nodeCount, materials);
       },
       resize: (width, height, pixelRatio) => {
         if (isDestroyed) return;
@@ -37079,13 +37330,19 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         models,
         scale,
         ambient,
-        lightDirection
+        lightDirection,
+        environmentIntensity,
+        perspective,
+        transparentDraws
       }) => {
         if (isDestroyed || !colorTexture || !depthTexture || !modelBuffer || !bindGroup)
           return;
         uniformData.set(viewProjection, 0);
         uniformData.set([...lightDirection, 0], 16);
-        uniformData.set([scale, ambient, 0, 0], 20);
+        uniformData.set(
+          [scale, ambient, environmentIntensity, perspective],
+          20
+        );
         device.queue.writeBuffer(uniformBuffer, 0, uniformData);
         if (models.byteLength <= modelBuffer.size) {
           device.queue.writeBuffer(modelBuffer, 0, models);
@@ -37109,10 +37366,18 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
           }
         });
         if (vertexBuffer && vertexCount > 0) {
-          pass.setPipeline(pipeline);
           pass.setBindGroup(0, bindGroup);
           pass.setVertexBuffer(0, vertexBuffer);
-          pass.draw(vertexCount);
+          if (opaqueVertexCount > 0) {
+            pass.setPipeline(pipeline);
+            pass.draw(opaqueVertexCount);
+          }
+          for (const { first, count } of transparentDraws) {
+            pass.setPipeline(transparentBackPipeline);
+            pass.draw(count, 1, first);
+            pass.setPipeline(transparentFrontPipeline);
+            pass.draw(count, 1, first);
+          }
         }
         pass.end();
         device.queue.submit([encoder.finish()]);
@@ -37122,6 +37387,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         isDestroyed = true;
         vertexBuffer?.destroy();
         modelBuffer?.destroy();
+        materialBuffer?.destroy();
         uniformBuffer.destroy();
         colorTexture?.destroy();
         depthTexture?.destroy();
@@ -38269,8 +38535,48 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     return { viewBox, width, height, layers };
   };
 
+  // src/js/component/common/move-3d-gpu/gpu/materials.js
+  var FLOATS_PER_MATERIAL = 4;
+  var MATERIAL_PRESETS = {
+    matte: { roughness: 1, metalness: 0, specular: 0, opacity: 1 },
+    plastic: { roughness: 0.35, metalness: 0, specular: 1, opacity: 1 },
+    metal: { roughness: 0.3, metalness: 1, specular: 1, opacity: 1 },
+    glass: { roughness: 0.05, metalness: 0, specular: 1, opacity: 0.15 }
+  };
+  var clamp01 = (value) => Math.min(1, Math.max(0, value));
+  var resolveMaterial = (material) => {
+    const { preset = "matte", ...overrides } = typeof material === "string" ? { preset: material } : material ?? {};
+    const isKnownPreset = Object.hasOwn(MATERIAL_PRESETS, preset);
+    if (!isKnownPreset)
+      console.warn(`Move3DGPU: unknown material preset "${preset}"`);
+    const base = isKnownPreset ? MATERIAL_PRESETS[preset] : MATERIAL_PRESETS.matte;
+    return {
+      roughness: clamp01(overrides.roughness ?? base.roughness),
+      metalness: clamp01(overrides.metalness ?? base.metalness),
+      specular: clamp01(overrides.specular ?? base.specular),
+      opacity: clamp01(overrides.opacity ?? base.opacity)
+    };
+  };
+  var buildMaterialBuffer = (materials) => {
+    const data = new Float32Array(
+      Math.max(1, materials.length) * FLOATS_PER_MATERIAL
+    );
+    for (const [index, material] of materials.entries()) {
+      data.set(
+        [
+          material.roughness,
+          material.metalness,
+          material.specular,
+          material.opacity
+        ],
+        index * FLOATS_PER_MATERIAL
+      );
+    }
+    return data;
+  };
+
   // src/js/component/common/move-3d-gpu/utils.js
-  var flattenShape = ({ shape, extrude }) => {
+  var flattenShape = ({ shape, extrude, material }) => {
     const nodes = [];
     const visit = (items, parent) => {
       for (const { props, children } of items) {
@@ -38281,6 +38587,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
           props: {
             layer: props.layer ?? "",
             extrude: props.extrude ?? extrude,
+            material: resolveMaterial(props.material ?? material),
             depth: props.depth ?? 0,
             initialDepth: props.initialDepth ?? 0,
             rotate: props.rotate ?? "x",
@@ -38333,7 +38640,11 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         shapes
       });
     }
-    const { vertices, vertexCount, bounds } = buildMesh({
+    const isTransparent = (nodeIndex) => nodes[nodeIndex].props.material.opacity < 1;
+    items.sort(
+      (a, b) => Number(isTransparent(a.nodeIndex)) - Number(isTransparent(b.nodeIndex))
+    );
+    const { vertices, vertexCount, bounds, ranges } = buildMesh({
       items,
       center: {
         x: viewBox.x + viewBox.width / 2,
@@ -38354,7 +38665,37 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
       parentBounds.maxX = Math.max(parentBounds.maxX, current.maxX);
       parentBounds.maxY = Math.max(parentBounds.maxY, current.maxY);
     }
-    return { vertices, vertexCount };
+    const materials = buildMaterialBuffer(
+      nodes.map(({ props }) => props.material)
+    );
+    const transparentNodes = [];
+    let opaqueVertexCount = 0;
+    for (const { nodeIndex } of items) {
+      const range = ranges.get(nodeIndex);
+      if (!range || range.count === 0) continue;
+      if (!isTransparent(nodeIndex)) {
+        opaqueVertexCount = range.first + range.count;
+        continue;
+      }
+      const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
+      transparentNodes.push({
+        nodeIndex,
+        first: range.first,
+        count: range.count,
+        center: {
+          x: (nodeBounds.minX + nodeBounds.maxX) / 2,
+          y: (nodeBounds.minY + nodeBounds.maxY) / 2,
+          z: -nodes[nodeIndex].props.extrude / 2
+        }
+      });
+    }
+    return {
+      vertices,
+      vertexCount,
+      opaqueVertexCount,
+      transparentNodes,
+      materials
+    };
   };
   var getNodeTarget = ({ node, delta, factor }) => {
     const { depth, initialRotate, range, rotate, anchorPoint } = node.props;
@@ -38397,6 +38738,16 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
       out.set(world, node.index * 16);
     }
   };
+  var sortTransparentNodes = ({ transparentNodes, models, scale }) => {
+    if (transparentNodes.length === 0) return [];
+    return transparentNodes.map(({ nodeIndex, first, count, center }) => {
+      const offset2 = nodeIndex * 16;
+      const x = center.x * scale;
+      const y = center.y * scale;
+      const worldZ = models[offset2 + 2] * x + models[offset2 + 6] * y + models[offset2 + 10] * center.z + models[offset2 + 14];
+      return { first, count, worldZ };
+    }).toSorted((a, b) => a.worldZ - b.worldZ).map(({ first, count }) => ({ first, count }));
+  };
 
   // src/js/component/common/move-3d-gpu/move-3d-gpu.js
   var NOOP3 = () => {
@@ -38436,6 +38787,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     let isRenderScheduled = false;
     let isDestroyed = false;
     let nodes = [];
+    let transparentNodes = [];
     let nodeLerps = [];
     let unsubscribeLerps = [];
     let models = new Float32Array(16);
@@ -38461,7 +38813,14 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         models,
         scale: svgScale,
         ambient: proxi.ambient,
-        lightDirection: proxi.lightDirection
+        lightDirection: proxi.lightDirection,
+        environmentIntensity: proxi.environmentIntensity,
+        perspective: proxi.perspective,
+        transparentDraws: sortTransparentNodes({
+          transparentNodes,
+          models,
+          scale: svgScale
+        })
       });
     };
     const requestRender = () => {
@@ -38499,10 +38858,22 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     const buildScene = () => {
       destroyNodes();
       parsedSvg = parseSvgLayers({ svg: proxi.svg });
-      nodes = flattenShape({ shape: proxi.shape, extrude: proxi.extrude });
+      nodes = flattenShape({
+        shape: proxi.shape,
+        extrude: proxi.extrude,
+        material: proxi.material
+      });
       models = new Float32Array(Math.max(1, nodes.length) * 16);
-      const { vertices, vertexCount } = buildSceneMesh({ nodes, parsedSvg });
-      renderer?.setMesh(vertices, vertexCount, nodes.length);
+      const mesh = buildSceneMesh({ nodes, parsedSvg });
+      const { vertices, vertexCount, materials, opaqueVertexCount } = mesh;
+      transparentNodes = mesh.transparentNodes;
+      renderer?.setMesh({
+        vertices,
+        vertexCount,
+        nodeCount: nodes.length,
+        materials,
+        opaqueVertexCount
+      });
       nodeLerps = nodes.map((node) => {
         const lerp2 = tween_exports.createLerp({
           data: { depth: 0, rotateX: 0, rotateY: 0 }
@@ -38667,6 +39038,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
       watch(() => proxi.svg, rebuildScene);
       watch(() => proxi.shape, rebuildScene);
       watch(() => proxi.extrude, rebuildScene);
+      watch(() => proxi.material, rebuildScene);
+      watch(() => proxi.environmentIntensity, requestRender);
       watch(() => proxi.perspective, requestRender);
       watch(() => proxi.ambient, requestRender);
       watch(() => proxi.lightDirection, requestRender);
@@ -38706,6 +39079,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         renderer = null;
         parsedSvg = null;
         nodes = [];
+        transparentNodes = [];
         models = new Float32Array(0);
         spring = null;
         pageCoord = null;
@@ -38753,6 +39127,18 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         },
         extrude: {
           __value: 20,
+          __type: Number,
+          __validate: (value) => {
+            return value >= 0;
+          },
+          __strict: true
+        },
+        material: {
+          __value: "matte",
+          __type: "any"
+        },
+        environmentIntensity: {
+          __value: 1,
           __type: Number,
           __validate: (value) => {
             return value >= 0;
@@ -38857,6 +39243,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         {
           props: {
             layer: "letter_d",
+            material: "metal",
             depth: 100,
             anchorPoint: "center",
             animate: true,
@@ -38866,6 +39253,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             {
               props: {
                 layer: "letter_d_pieces",
+                material: "glass",
                 depth: 40,
                 anchorPoint: "center",
                 animate: true
@@ -38884,6 +39272,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             {
               props: {
                 layer: "letter_r",
+                material: "metal",
                 depth: -100,
                 initialDepth: -1,
                 anchorPoint: "right",
@@ -38895,6 +39284,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "letter_r_pieces",
+                    material: "glass",
                     depth: 20,
                     anchorPoint: "center",
                     animate: true
@@ -38916,6 +39306,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             {
               props: {
                 layer: "letter_p",
+                material: "metal",
                 depth: 100,
                 initialDepth: 0,
                 anchorPoint: "left",
@@ -38927,6 +39318,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "letter_p_pieces",
+                    material: "glass",
                     depth: 20,
                     anchorPoint: "center",
                     animate: true
@@ -39058,6 +39450,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         {
           props: {
             layer: "U0_block",
+            material: "metal",
             depth: -500,
             anchorPoint: "center",
             animate: true,
@@ -39068,6 +39461,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         {
           props: {
             layer: "U1_block",
+            material: "metal",
             depth: -50,
             anchorPoint: "center",
             animate: true,
@@ -39078,6 +39472,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         {
           props: {
             layer: "O_block",
+            material: "glass",
             depth: 20,
             initialDepth: 0,
             anchorPoint: "center",
@@ -39087,6 +39482,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             {
               props: {
                 layer: "O_b_block",
+                material: "metal",
                 depth: 21,
                 initialDepth: 0,
                 anchorPoint: "center",
@@ -39097,6 +39493,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             {
               props: {
                 layer: "M1_block",
+                material: "plastic",
                 depth: 100,
                 anchorPoint: "right",
                 animate: true,
@@ -39106,6 +39503,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "M1_b_block",
+                    material: "metal",
                     depth: 20,
                     anchorPoint: "center",
                     animate: true,
@@ -39116,6 +39514,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "M4_block",
+                    material: "metal",
                     depth: 45,
                     initialDepth: 1,
                     anchorPoint: "center",
@@ -39127,6 +39526,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "M4_b_block",
+                    material: "metal",
                     depth: 20,
                     initialDepth: 0,
                     anchorPoint: "center",
@@ -39138,6 +39538,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "Mstone_1_block",
+                    material: "plastic",
                     depth: 20,
                     initialDepth: 0,
                     anchorPoint: "center",
@@ -39149,6 +39550,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "M2_block",
+                    material: "glass",
                     depth: 65,
                     initialDepth: 1,
                     anchorPoint: "center",
@@ -39160,6 +39562,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "sign",
+                    material: "plastic",
                     depth: 20,
                     initialDepth: 1,
                     anchorPoint: "center",
@@ -39171,6 +39574,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "M3_block",
+                    material: "plastic",
                     depth: 30,
                     anchorPoint: "center",
                     animate: true,
@@ -39181,6 +39585,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "M3_b_block",
+                    material: "metal",
                     depth: 20,
                     anchorPoint: "center",
                     animate: true,
@@ -39193,6 +39598,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             {
               props: {
                 layer: "B1_b_block",
+                material: "metal",
                 depth: 100,
                 anchorPoint: "left",
                 initialDepth: 0,
@@ -39202,7 +39608,20 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
               children: [
                 {
                   props: {
+                    layer: "B2_block",
+                    material: "plastic",
+                    depth: 40,
+                    anchorPoint: "center",
+                    initialDepth: 1,
+                    animate: true,
+                    rotate: "y"
+                  },
+                  children: []
+                },
+                {
+                  props: {
                     layer: "B1_block",
+                    material: "glass",
                     depth: 51,
                     anchorPoint: "center",
                     initialDepth: 1,
@@ -39214,6 +39633,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "Bstone_1_block",
+                    material: "plastic",
                     depth: 120,
                     anchorPoint: "center",
                     initialDepth: 20,
@@ -39225,6 +39645,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "B3_block",
+                    material: "glass",
                     depth: 70,
                     initialDepth: 10,
                     anchorPoint: "center",
@@ -39236,6 +39657,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "B4_block",
+                    material: "plastic",
                     depth: 170,
                     anchorPoint: "center",
                     initialDepth: 10,
@@ -39247,6 +39669,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "B5_block",
+                    material: "plastic",
                     depth: 100,
                     anchorPoint: "center",
                     initialDepth: 1,
@@ -39321,7 +39744,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
       });
     }
     const { data: svg } = await loadTextContent({
-      source: "./asset/svg/lettering-mob.svg?v=0.9"
+      source: "./asset/svg/lettering_mob_no_shadow.svg?v=0.9"
     });
     return htmlObject({
       tag: "main",

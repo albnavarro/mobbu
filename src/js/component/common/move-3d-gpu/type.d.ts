@@ -11,6 +11,25 @@ type AnchorPoint =
 
 type Rotate = 'x' | 'y' | 'xy' | '';
 
+export type Move3DGPUMaterialPreset = 'matte' | 'plastic' | 'metal' | 'glass';
+
+/**
+ * Preset name, or preset + overrides (all values 0..1).
+ */
+export type Move3DGPUMaterial =
+    | Move3DGPUMaterialPreset
+    | {
+          preset?: Move3DGPUMaterialPreset;
+          roughness?: number;
+          metalness?: number;
+          specular?: number;
+
+          /**
+           * 1 = opaque, below 1 transparent (glass preset: 0.15).
+           */
+          opacity?: number;
+      };
+
 export interface Move3DGPUNodeProps {
     /**
      * Svg layer id (`g[type="layer"][id]`), omit for pure group nodes.
@@ -21,6 +40,12 @@ export interface Move3DGPUNodeProps {
      * Solid thickness in px, fallback to the component `extrude` prop.
      */
     extrude?: number;
+
+    /**
+     * Fallback to the component `material` prop.
+     */
+    material?: Move3DGPUMaterial;
+
     depth?: number;
     initialDepth?: number;
     rotate?: Rotate;
@@ -54,6 +79,8 @@ export interface Move3DGPUType {
         svg: string;
         shape: Move3DGPUChildren[];
         extrude: number;
+        material: Move3DGPUMaterial;
+        environmentIntensity: number;
         ambient: number;
         lightDirection: [number, number, number];
         getSvgWidth: (arg0: Move3DGPUSvgSize) => number;

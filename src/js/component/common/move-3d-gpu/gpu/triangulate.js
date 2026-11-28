@@ -619,7 +619,7 @@ const eliminateHoles = (data, holeIndices, outerNode) => {
  * @param {number[]} holeIndices - Start vertex index of every hole.
  * @returns {number[]} Triangle vertex indices.
  */
-export const earcut = (data, holeIndices) => {
+const earcut = (data, holeIndices) => {
     const hasHoles = holeIndices.length > 0;
     const outerLength = hasHoles ? holeIndices[0] * 2 : data.length;
 
@@ -644,7 +644,7 @@ export const earcut = (data, holeIndices) => {
  * @param {number[]} points
  * @returns {number}
  */
-export const getSignedArea = (points) => {
+const getSignedArea = (points) => {
     let sum = 0;
     const length = points.length;
 

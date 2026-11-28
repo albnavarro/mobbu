@@ -68,7 +68,7 @@ export const mob01Gpu = async () => {
     }
 
     const { data: svg } = await loadTextContent({
-        source: './asset/svg/lettering-mob.svg?v=0.9',
+        source: './asset/svg/lettering_mob_no_shadow.svg?v=0.9',
     });
 
     return htmlObject({

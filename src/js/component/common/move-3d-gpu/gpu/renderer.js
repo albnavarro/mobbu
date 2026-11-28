@@ -22,7 +22,13 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
 
 /**
  * @typedef {object} Move3DGpuRenderer
- * @property {(vertices: Float32Array, vertexCount: number, nodeCount: number) => void} setMesh
+ * @property {(arg0: {
+ *     vertices: Float32Array;
+ *     vertexCount: number;
+ *     nodeCount: number;
+ *     materials: Float32Array;
+ *     opaqueVertexCount: number;
+ * }) => void} setMesh
  * @property {(width: number, height: number, pixelRatio: number) => void} resize
  * @property {(arg0: {
  *     viewProjection: Float32Array;
@@ -30,7 +36,10 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     scale: number;
  *     ambient: number;
  *     lightDirection: [number, number, number];
- * }) => void} render
+ *     environmentIntensity: number;
+ *     perspective: number;
+ *     transparentDraws: { first: number; count: number }[];
+ * }) => void} render - `transparentDraws` must be sorted back to front.
  * @property {() => void} destroy
  */
 
@@ -126,31 +135,92 @@ export const createRenderer = async ({ canvas }) => {
             },
             {
                 binding: 1,
-                visibility: SHADER_STAGE_VERTEX,
+                visibility: SHADER_STAGE_VERTEX | SHADER_STAGE_FRAGMENT,
+                buffer: { type: 'read-only-storage' },
+            },
+            {
+                binding: 2,
+                visibility: SHADER_STAGE_FRAGMENT,
                 buffer: { type: 'read-only-storage' },
             },
         ],
     });
 
+    const pipelineLayout = device.createPipelineLayout({
+        bindGroupLayouts: [bindGroupLayout],
+    });
+
+    /**
+    @type {GPUVertexState}
+    */
+    const vertexState = {
+        module: shaderModule,
+        entryPoint: 'vertexMain',
+        buffers: [
+            {
+                arrayStride: VERTEX_STRIDE,
+                attributes: [
+                    { shaderLocation: 0, offset: 0, format: 'float32x3' },
+                    { shaderLocation: 1, offset: 12, format: 'float32x3' },
+                    { shaderLocation: 2, offset: 24, format: 'float32x3' },
+                    { shaderLocation: 3, offset: 36, format: 'float32' },
+                ],
+            },
+        ],
+    };
+
+    /**
+     * Transparent pipelines: premultiplied alpha blending, depth tested against the opaque solids but not written (a
+     * glass surface must not hide what is behind it).
+     *
+     * @param {string} entryPoint
+     * @returns {GPURenderPipeline}
+     */
+    const createTransparentPipeline = (entryPoint) => {
+        return device.createRenderPipeline({
+            layout: pipelineLayout,
+            vertex: vertexState,
+            fragment: {
+                module: shaderModule,
+                entryPoint,
+                targets: [
+                    {
+                        format,
+                        blend: {
+                            color: {
+                                srcFactor: 'one',
+                                dstFactor: 'one-minus-src-alpha',
+                                operation: 'add',
+                            },
+                            alpha: {
+                                srcFactor: 'one',
+                                dstFactor: 'one-minus-src-alpha',
+                                operation: 'add',
+                            },
+                        },
+                    },
+                ],
+            },
+            primitive: { topology: 'triangle-list', cullMode: 'none' },
+            depthStencil: {
+                format: DEPTH_FORMAT,
+                depthWriteEnabled: false,
+                depthCompare: 'less',
+            },
+            multisample: { count: SAMPLE_COUNT },
+        });
+    };
+
+    const transparentBackPipeline = createTransparentPipeline(
+        'fragmentTransparentBack'
+    );
+    const transparentFrontPipeline = createTransparentPipeline(
+        'fragmentTransparentFront'
+    );
+
     const pipeline = device.createRenderPipeline({
-        layout: device.createPipelineLayout({
-            bindGroupLayouts: [bindGroupLayout],
-        }),
-        vertex: {
-            module: shaderModule,
-            entryPoint: 'vertexMain',
-            buffers: [
-                {
-                    arrayStride: VERTEX_STRIDE,
-                    attributes: [
-                        { shaderLocation: 0, offset: 0, format: 'float32x3' },
-                        { shaderLocation: 1, offset: 12, format: 'float32x3' },
-                        { shaderLocation: 2, offset: 24, format: 'float32x3' },
-                        { shaderLocation: 3, offset: 36, format: 'float32' },
-                    ],
-                },
-            ],
-        },
+        layout: pipelineLayout,
+        vertex: vertexState,
         fragment: {
             module: shaderModule,
             entryPoint: 'fragmentMain',
@@ -187,6 +257,11 @@ export const createRenderer = async ({ canvas }) => {
     let modelBuffer = null;
 
     /**
+    @type {GPUBuffer | null}
+    */
+    let materialBuffer = null;
+
+    /**
     @type {GPUBindGroup | null}
     */
     let bindGroup = null;
@@ -202,32 +277,55 @@ export const createRenderer = async ({ canvas }) => {
     let depthTexture = null;
 
     let vertexCount = 0;
+    let opaqueVertexCount = 0;
     let isDestroyed = false;
 
     /**
+     * Per node storage buffers (models are written every frame, materials only here).
+     *
      * @param {number} nodeCount
+     * @param {Float32Array} materials
      */
-    const createModelBuffer = (nodeCount) => {
+    const createNodeBuffers = (nodeCount, materials) => {
         modelBuffer?.destroy();
+        materialBuffer?.destroy();
+
         modelBuffer = device.createBuffer({
             size: Math.max(1, nodeCount) * 64,
             usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST,
         });
+
+        materialBuffer = device.createBuffer({
+            size: Math.max(16, materials.byteLength),
+            usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST,
+        });
+
+        if (materials.byteLength > 0)
+            device.queue.writeBuffer(materialBuffer, 0, materials);
 
         bindGroup = device.createBindGroup({
             layout: bindGroupLayout,
             entries: [
                 { binding: 0, resource: { buffer: uniformBuffer } },
                 { binding: 1, resource: { buffer: modelBuffer } },
+                { binding: 2, resource: { buffer: materialBuffer } },
             ],
         });
     };
 
-    createModelBuffer(1);
+    createNodeBuffers(1, new Float32Array(4));
 
     return {
-        setMesh: (vertices, count, nodeCount) => {
+        setMesh: ({
+            vertices,
+            vertexCount: count,
+            nodeCount,
+            materials,
+            opaqueVertexCount: opaqueCount,
+        }) => {
             if (isDestroyed) return;
+
+            opaqueVertexCount = opaqueCount;
 
             vertexBuffer?.destroy();
             vertexBuffer = null;
@@ -241,7 +339,7 @@ export const createRenderer = async ({ canvas }) => {
                 device.queue.writeBuffer(vertexBuffer, 0, vertices);
             }
 
-            createModelBuffer(nodeCount);
+            createNodeBuffers(nodeCount, materials);
         },
 
         resize: (width, height, pixelRatio) => {
@@ -284,6 +382,9 @@ export const createRenderer = async ({ canvas }) => {
             scale,
             ambient,
             lightDirection,
+            environmentIntensity,
+            perspective,
+            transparentDraws,
         }) => {
             if (
                 isDestroyed ||
@@ -296,7 +397,10 @@ export const createRenderer = async ({ canvas }) => {
 
             uniformData.set(viewProjection, 0);
             uniformData.set([...lightDirection, 0], 16);
-            uniformData.set([scale, ambient, 0, 0], 20);
+            uniformData.set(
+                [scale, ambient, environmentIntensity, perspective],
+                20
+            );
             device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
             if (models.byteLength <= modelBuffer.size) {
@@ -323,10 +427,23 @@ export const createRenderer = async ({ canvas }) => {
             });
 
             if (vertexBuffer && vertexCount > 0) {
-                pass.setPipeline(pipeline);
                 pass.setBindGroup(0, bindGroup);
                 pass.setVertexBuffer(0, vertexBuffer);
-                pass.draw(vertexCount);
+
+                if (opaqueVertexCount > 0) {
+                    pass.setPipeline(pipeline);
+                    pass.draw(opaqueVertexCount);
+                }
+
+                /**
+                 * Transparent nodes back to front, each one inner surfaces first, then outer surfaces.
+                 */
+                for (const { first, count } of transparentDraws) {
+                    pass.setPipeline(transparentBackPipeline);
+                    pass.draw(count, 1, first);
+                    pass.setPipeline(transparentFrontPipeline);
+                    pass.draw(count, 1, first);
+                }
             }
 
             pass.end();
@@ -339,6 +456,7 @@ export const createRenderer = async ({ canvas }) => {
 
             vertexBuffer?.destroy();
             modelBuffer?.destroy();
+            materialBuffer?.destroy();
             uniformBuffer.destroy();
             colorTexture?.destroy();
             depthTexture?.destroy();
