@@ -334,6 +334,8 @@ const nextTickFn = () => {
         currentFrame = 0;
         lastTime = time;
         eventStore.quickSetProp('currentFrame', currentFrame);
+        handleFrameIndex.resetFiredFrame();
+        handleCache.resetFiredFrame();
     }
 };
 
@@ -442,6 +444,15 @@ const render = (timestamp) => {
      */
     for (const item of callback) item({ time, fps });
 
+    /**
+     * Reset callback list right after its loop:
+     *
+     * - Callbacks added during the loop above are run by the loop itself (same frame).
+     * - Callbacks added by handleFrameIndex / handleCache callbacks below (e.g. a tween started from a staggered
+     *   subscriber) are kept for the next frame: clearing the list at the end of render would drop them.
+     */
+    callback.length = 0;
+
     /*
      * Fire callback related to specific index frame
      */
@@ -461,7 +472,6 @@ const render = (timestamp) => {
     /**
      * Reset props
      */
-    callback.length = 0;
     isStopped = false;
 
     const deferredNextTick = eventStore.getProp('deferredNextTick');
