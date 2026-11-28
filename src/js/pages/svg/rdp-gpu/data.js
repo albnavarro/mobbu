@@ -13,7 +13,7 @@ export const rdp_gpu_schema = [
             {
                 props: {
                     layer: 'letter_d',
-                    material: 'metal',
+                    material: 'plastic',
                     depth: 100,
                     anchorPoint: 'center',
                     animate: true,
@@ -23,7 +23,7 @@ export const rdp_gpu_schema = [
                     {
                         props: {
                             layer: 'letter_d_pieces',
-                            material: { preset: 'glass', iridescence: 0.6 },
+                            material: { preset: 'plastic' },
                             depth: 40,
                             anchorPoint: 'center',
                             animate: true,
@@ -42,7 +42,7 @@ export const rdp_gpu_schema = [
                     {
                         props: {
                             layer: 'letter_r',
-                            material: 'metal',
+                            material: 'plastic',
                             depth: -100,
                             initialDepth: -1,
                             anchorPoint: 'right',
@@ -54,10 +54,7 @@ export const rdp_gpu_schema = [
                             {
                                 props: {
                                     layer: 'letter_r_pieces',
-                                    material: {
-                                        preset: 'glass',
-                                        iridescence: 0.6,
-                                    },
+                                    material: { preset: 'plastic' },
                                     depth: 20,
                                     anchorPoint: 'center',
                                     animate: true,
@@ -79,7 +76,7 @@ export const rdp_gpu_schema = [
                     {
                         props: {
                             layer: 'letter_p',
-                            material: 'metal',
+                            material: 'plastic',
                             depth: 100,
                             initialDepth: 0,
                             anchorPoint: 'left',
@@ -91,10 +88,7 @@ export const rdp_gpu_schema = [
                             {
                                 props: {
                                     layer: 'letter_p_pieces',
-                                    material: {
-                                        preset: 'glass',
-                                        iridescence: 0.6,
-                                    },
+                                    material: { preset: 'plastic' },
                                     depth: 20,
                                     anchorPoint: 'center',
                                     animate: true,

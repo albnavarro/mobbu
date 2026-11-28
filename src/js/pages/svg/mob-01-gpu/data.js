@@ -12,7 +12,7 @@ export const mob_01_gpu_schema = [
             {
                 props: {
                     layer: 'U0_block',
-                    material: 'metal',
+                    material: 'plastic',
                     depth: -500,
                     anchorPoint: 'center',
                     animate: true,
@@ -23,7 +23,7 @@ export const mob_01_gpu_schema = [
             {
                 props: {
                     layer: 'U1_block',
-                    material: 'metal',
+                    material: 'plastic',
                     depth: -50,
                     anchorPoint: 'center',
                     animate: true,
@@ -44,7 +44,7 @@ export const mob_01_gpu_schema = [
                     {
                         props: {
                             layer: 'O_b_block',
-                            material: 'metal',
+                            material: 'plastic',
                             depth: 21,
                             initialDepth: 0,
                             anchorPoint: 'center',
@@ -65,7 +65,7 @@ export const mob_01_gpu_schema = [
                             {
                                 props: {
                                     layer: 'M1_b_block',
-                                    material: 'metal',
+                                    material: 'plastic',
                                     depth: 20,
                                     anchorPoint: 'center',
                                     animate: true,
@@ -76,7 +76,7 @@ export const mob_01_gpu_schema = [
                             {
                                 props: {
                                     layer: 'M4_block',
-                                    material: 'metal',
+                                    material: 'plastic',
                                     depth: 45,
                                     initialDepth: 1,
                                     anchorPoint: 'center',
@@ -88,7 +88,7 @@ export const mob_01_gpu_schema = [
                             {
                                 props: {
                                     layer: 'M4_b_block',
-                                    material: 'metal',
+                                    material: 'plastic',
                                     depth: 20,
                                     initialDepth: 0,
                                     anchorPoint: 'center',
@@ -147,7 +147,7 @@ export const mob_01_gpu_schema = [
                             {
                                 props: {
                                     layer: 'M3_b_block',
-                                    material: 'metal',
+                                    material: 'plastic',
                                     depth: 20,
                                     anchorPoint: 'center',
                                     animate: true,
@@ -160,7 +160,7 @@ export const mob_01_gpu_schema = [
                     {
                         props: {
                             layer: 'B1_b_block',
-                            material: 'metal',
+                            material: 'plastic',
                             depth: 100,
                             anchorPoint: 'left',
                             initialDepth: 0,
