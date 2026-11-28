@@ -196,9 +196,15 @@ export const Move3DGPUFunction = ({
 
         isRenderScheduled = true;
 
-        MobCore.useFrame(() => {
-            MobCore.useNextTick(() => draw());
-        });
+        /**
+         * Draw inside the rAF, not in the next tick: with `deferredNextTick: true` the next tick runs in a setTimeout
+         * after the frame, the canvas would be presented one frame later than the DOM.
+         *
+         * Called by a tween subscriber (the common case) the callback is appended to the list of the running frame, after
+         * every subscriber of that frame: one draw per frame with the final values. Called between frames (resize,
+         * watchers) it can run before the subscribers of the next frame: a second draw follows in the same frame.
+         */
+        MobCore.useFrame(() => draw());
     };
 
     /**
