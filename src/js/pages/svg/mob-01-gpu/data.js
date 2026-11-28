@@ -1,0 +1,214 @@
+/**
+ * Same tree of `../mob-01/data.js`: every node references an svg layer id instead of a dom component.
+ *
+ * @type {import('@commonComponent/move-3d-gpu/type').Move3DGPUChildren[]}
+ */
+export const mob_01_gpu_schema = [
+    {
+        props: { depth: 200, anchorPoint: 'center', animate: true },
+        children: [
+            {
+                props: {
+                    layer: 'U0_block',
+                    depth: -500,
+                    anchorPoint: 'center',
+                    animate: true,
+                },
+                children: [],
+            },
+            {
+                props: {
+                    layer: 'U1_block',
+                    depth: -50,
+                    anchorPoint: 'center',
+                    animate: true,
+                },
+                children: [],
+            },
+            {
+                props: {
+                    layer: 'O_block',
+                    depth: 20,
+                    initialDepth: 0,
+                    anchorPoint: 'center',
+                    animate: true,
+                },
+                children: [
+                    {
+                        props: {
+                            layer: 'O_b_block',
+                            depth: 21,
+                            initialDepth: 0,
+                            anchorPoint: 'center',
+                            animate: true,
+                        },
+                        children: [],
+                    },
+                    {
+                        props: {
+                            layer: 'M1_block',
+                            depth: 100,
+                            anchorPoint: 'right',
+                            animate: true,
+                            rotate: 'y',
+                        },
+                        children: [
+                            {
+                                props: {
+                                    layer: 'M1_b_block',
+                                    depth: 20,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'M4_block',
+                                    depth: 45,
+                                    initialDepth: 1,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'M4_b_block',
+                                    depth: 20,
+                                    initialDepth: 0,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'Mstone_1_block',
+                                    depth: 20,
+                                    initialDepth: 0,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'M2_block',
+                                    depth: 65,
+                                    initialDepth: 1,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'sign',
+                                    depth: 20,
+                                    initialDepth: 1,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'M3_block',
+                                    depth: 30,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'M3_b_block',
+                                    depth: 20,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                        ],
+                    },
+                    {
+                        props: {
+                            layer: 'B1_b_block',
+                            depth: 100,
+                            anchorPoint: 'left',
+                            initialDepth: 0,
+                            animate: true,
+                            rotate: 'y',
+                        },
+                        children: [
+                            {
+                                props: {
+                                    layer: 'B1_block',
+                                    depth: 51,
+                                    anchorPoint: 'center',
+                                    initialDepth: 1,
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'Bstone_1_block',
+                                    depth: 120,
+                                    anchorPoint: 'center',
+                                    initialDepth: 20,
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'B3_block',
+                                    depth: 70,
+                                    initialDepth: 10,
+                                    anchorPoint: 'center',
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'B4_block',
+                                    depth: 170,
+                                    anchorPoint: 'center',
+                                    initialDepth: 10,
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                            {
+                                props: {
+                                    layer: 'B5_block',
+                                    depth: 100,
+                                    anchorPoint: 'center',
+                                    initialDepth: 1,
+                                    animate: true,
+                                    rotate: 'y',
+                                },
+                                children: [],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+];

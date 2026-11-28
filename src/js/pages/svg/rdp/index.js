@@ -71,7 +71,7 @@ export const rdp = async () => {
     updateQuickNavState({
         active: true,
         prevRoute: '',
-        nextRoute: '#mob-01',
+        nextRoute: '#rdp-01-gpu',
         backRoute: '#svg-overview',
     });
 

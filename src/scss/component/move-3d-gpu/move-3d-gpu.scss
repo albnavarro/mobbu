@@ -1,0 +1,42 @@
+@use '../../abstract' as *;
+
+@layer layout {
+    @scope (.c-move-3d-gpu) {
+        :scope {
+            position: relative;
+            block-size: 100dvh;
+            overflow: hidden;
+
+            &.use-drag {
+                cursor: move;
+            }
+        }
+
+        .canvas {
+            display: block;
+            position: absolute;
+            inset: 0;
+            block-size: 100%;
+            inline-size: 100%;
+        }
+
+        .unsupported {
+            display: none;
+            position: absolute;
+            transform: translateY(-50%);
+            text-align: center;
+            inset-block-start: 50%;
+            inset-inline: 0;
+        }
+
+        :scope.is-unsupported {
+            .canvas {
+                display: none;
+            }
+
+            .unsupported {
+                display: block;
+            }
+        }
+    }
+}

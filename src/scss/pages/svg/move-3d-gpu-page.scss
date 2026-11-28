@@ -1,0 +1,13 @@
+@use '../../abstract' as *;
+
+@layer layout {
+    @scope (.l-move-3d-gpu-page) {
+        .unsupported {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            block-size: 100dvh;
+            text-align: center;
+        }
+    }
+}

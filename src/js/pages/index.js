@@ -19,6 +19,8 @@ import { move3DrouteProps } from './plugin/move-3d/props';
 import { lettering01 } from './svg/mob-01';
 import { asyncTimeline } from './canvas/async-timeline';
 import { rdp } from './svg/rdp';
+import { rdpGpu } from './svg/rdp-gpu';
+import { mob01Gpu } from './svg/mob-01-gpu';
 import { mob_02 } from './svg/mob-02';
 import { DraggerRoute } from './plugin/dragger';
 import { mathAnimationRoute } from './plugin/math-animation';
@@ -1107,6 +1109,22 @@ export const routes = [
         hash: 'rdp-01',
         pageName: 'rdp 01',
         layout: rdp,
+        templateName: PAGE_TEMPLATE_ANIMATION,
+        parent: 'svg-overview',
+        props: {},
+    },
+    {
+        hash: 'rdp-01-gpu',
+        pageName: 'rdp 01 webgpu',
+        layout: rdpGpu,
+        templateName: PAGE_TEMPLATE_ANIMATION,
+        parent: 'svg-overview',
+        props: {},
+    },
+    {
+        hash: 'mob-01-gpu',
+        pageName: 'mob 01 webgpu',
+        layout: mob01Gpu,
         templateName: PAGE_TEMPLATE_ANIMATION,
         parent: 'svg-overview',
         props: {},

@@ -1,0 +1,115 @@
+import { Move3DGPU } from '@commonComponent/move-3d-gpu/definition';
+import { isWebGpuAvailable } from '@commonComponent/move-3d-gpu/gpu/renderer';
+import { MouseTrail } from '@commonComponent/mouse-trail/definition';
+import { OnlyTablet } from '@commonComponent/only-tablet/definition';
+import { updateQuickNavState } from '@commonComponent/quick-nav/utils';
+import { H1Standalone } from '@commonComponent/typography/h1-standalone/definition';
+import { htmlObject, MobJs } from '@mobJs';
+import { MobMotionCore } from '@mobMotion';
+import { loadTextContent } from '@utils/utils';
+import { rdp_gpu_schema } from './data';
+
+/**
+ * Same size used by `.l-rdp-01 svg` in the dom version.
+ *
+ * @param {import('@commonComponent/move-3d-gpu/type').Move3DGPUSvgSize} size
+ * @returns {number}
+ */
+const getRdpSvgWidth = ({ viewportWidth, viewportHeight }) => {
+    const base = viewportWidth / viewportHeight >= 3 / 2 ? 1400 : 1240;
+    return (1098 * viewportWidth) / base;
+};
+
+export const rdpGpu = async () => {
+    const { data: bg } = await loadTextContent({
+        source: './asset/svg/lettering-mob.svg?v=1.3',
+    });
+
+    if (MobMotionCore.mq('max', 'medium')) {
+        return htmlObject({
+            content: [
+                {
+                    className: 'l-background-shape',
+                    content: bg,
+                },
+                {
+                    component: OnlyTablet,
+                },
+            ],
+        });
+    }
+
+    updateQuickNavState({
+        active: true,
+        prevRoute: '#rdp-01',
+        nextRoute: '#mob-01',
+        backRoute: '#svg-overview',
+    });
+
+    const title = {
+        component: H1Standalone,
+        modules: MobJs.staticProps(
+            /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
+                text: 'Svg animation: RDP01 WebGPU',
+            })
+        ),
+    };
+
+    if (!isWebGpuAvailable()) {
+        return htmlObject({
+            tag: 'main',
+            className: 'l-move-3d-gpu-page',
+            content: [
+                title,
+                {
+                    className: 'l-background-shape',
+                    content: bg,
+                },
+                {
+                    tag: 'p',
+                    className: 'unsupported',
+                    content: /* HTML */ `WebGPU is not supported by this
+                        browser.<br />
+                        <a href="#rdp-01">See the svg version</a>`,
+                },
+            ],
+        });
+    }
+
+    const { data: svg } = await loadTextContent({
+        source: './asset/svg/rdp_no_shadow.svg?v=0.4',
+    });
+
+    return htmlObject({
+        tag: 'main',
+        className: 'l-move-3d-gpu-page',
+        content: [
+            title,
+            {
+                className: 'l-background-shape',
+                content: bg,
+            },
+            {
+                component: MouseTrail,
+            },
+            {
+                component: Move3DGPU,
+                modules: MobJs.staticProps(
+                    /** @type {Partial<import('@commonComponent/move-3d-gpu/type').Move3DGPUType['props']>} */ ({
+                        svg,
+                        shape: rdp_gpu_schema,
+                        extrude: 20,
+                        getSvgWidth: getRdpSvgWidth,
+                        xDepth: 100,
+                        yDepth: 30,
+                        factor: 20,
+                        xLimit: 10,
+                        yLimit: 20,
+                        drag: true,
+                        perspective: 1000,
+                    })
+                ),
+            },
+        ],
+    });
+};

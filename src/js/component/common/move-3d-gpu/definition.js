@@ -1,0 +1,120 @@
+import { MobJs } from '@mobJs';
+import { Move3DGPUFunction } from './move-3d-gpu';
+
+/**
+ * @import {CreateComponentParams} from '@mobJsType'
+ */
+
+export const Move3DGPU = MobJs.createComponent(
+    /**
+    @type {CreateComponentParams<import('./type').Move3DGPUType>}
+    */
+    ({
+        tag: 'move-3d-gpu',
+        component: Move3DGPUFunction,
+        props: {
+            svg: {
+                __value: '',
+                __type: String,
+            },
+            shape: {
+                __value: [],
+                __type: Array,
+            },
+            extrude: {
+                __value: 20,
+                __type: Number,
+                __validate: (value) => {
+                    return value >= 0;
+                },
+                __strict: true,
+            },
+            ambient: {
+                __value: 0.45,
+                __type: Number,
+                __validate: (value) => {
+                    return value >= 0 && value <= 1;
+                },
+                __strict: true,
+            },
+            lightDirection: {
+                __value: [-0.4, -0.6, 1],
+                __type: Array,
+            },
+            getSvgWidth: {
+                __value: (
+                    /** @type {import('./type').Move3DGPUSvgSize} */ {
+                        intrinsicWidth,
+                    }
+                ) => intrinsicWidth,
+                __type: Function,
+            },
+            unsupportedMessage: {
+                __value: 'WebGPU is not supported by this browser.',
+                __type: String,
+            },
+            drag: {
+                __value: false,
+                __type: Boolean,
+            },
+            centerToViewoport: {
+                __value: false,
+                __type: Boolean,
+            },
+            perspective: {
+                __value: 700,
+                __type: Number,
+            },
+            xDepth: {
+                __value: 20,
+                __type: Number,
+                __validate: (value) => {
+                    return value > 1;
+                },
+                __strict: true,
+            },
+            yDepth: {
+                __value: 20,
+                __type: Number,
+                __validate: (value) => {
+                    return value > 1;
+                },
+                __strict: true,
+            },
+            xLimit: {
+                __value: 10_000,
+                __type: Number,
+            },
+            yLimit: {
+                __value: 10_000,
+                __type: Number,
+            },
+            factor: {
+                __value: 45,
+                __type: Number,
+                __validate: (value) => {
+                    return value > 1;
+                },
+                __strict: true,
+            },
+            afterInit: {
+                __value: () => {},
+                __type: Function,
+            },
+            onUpdate: {
+                __value: () => {},
+                __type: Function,
+            },
+        },
+        state: {
+            useScroll: {
+                __value: true,
+                __type: Boolean,
+            },
+            isUnsupported: {
+                __value: false,
+                __type: Boolean,
+            },
+        },
+    })
+);

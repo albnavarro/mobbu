@@ -84,8 +84,8 @@ export const lettering01 = async () => {
     */
     updateQuickNavState({
         active: true,
-        prevRoute: '#rdp-01',
-        nextRoute: '#mob-02',
+        prevRoute: '#rdp-01-gpu',
+        nextRoute: '#mob-01-gpu',
         backRoute: '#svg-overview',
     });
 

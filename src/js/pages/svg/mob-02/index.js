@@ -41,7 +41,7 @@ export const mob_02 = async () => {
     */
     updateQuickNavState({
         active: true,
-        prevRoute: '#mob-01',
+        prevRoute: '#mob-01-gpu',
         nextRoute: '',
         backRoute: '#svg-overview',
     });

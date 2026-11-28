@@ -6,8 +6,16 @@
             "url": "./#rdp-01"
         },
         {
+            "title": "rdp 01 webgpu",
+            "url": "./#rdp-01-gpu"
+        },
+        {
             "title": "mob 01",
             "url": "./#mob-01"
+        },
+        {
+            "title": "mob 01 webgpu",
+            "url": "./#mob-01-gpu"
         },
         {
             "title": "mob 02",

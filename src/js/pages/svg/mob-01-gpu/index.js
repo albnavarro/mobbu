@@ -1,0 +1,103 @@
+import { Move3DGPU } from '@commonComponent/move-3d-gpu/definition';
+import { isWebGpuAvailable } from '@commonComponent/move-3d-gpu/gpu/renderer';
+import { MouseTrail } from '@commonComponent/mouse-trail/definition';
+import { OnlyTablet } from '@commonComponent/only-tablet/definition';
+import { updateQuickNavState } from '@commonComponent/quick-nav/utils';
+import { H1Standalone } from '@commonComponent/typography/h1-standalone/definition';
+import { htmlObject, MobJs } from '@mobJs';
+import { MobMotionCore } from '@mobMotion';
+import { loadTextContent } from '@utils/utils';
+import { mob_01_gpu_schema } from './data';
+
+export const mob01Gpu = async () => {
+    const { data: bg } = await loadTextContent({
+        source: './asset/svg/rdp.svg?v=1.3',
+    });
+
+    if (MobMotionCore.mq('max', 'medium')) {
+        return htmlObject({
+            content: [
+                {
+                    className: 'l-background-shape',
+                    content: bg,
+                },
+                {
+                    component: OnlyTablet,
+                },
+            ],
+        });
+    }
+
+    updateQuickNavState({
+        active: true,
+        prevRoute: '#mob-01',
+        nextRoute: '#mob-02',
+        backRoute: '#svg-overview',
+    });
+
+    const title = {
+        component: H1Standalone,
+        modules: MobJs.staticProps(
+            /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
+                text: 'Svg animation: Mob01 WebGPU',
+            })
+        ),
+    };
+
+    if (!isWebGpuAvailable()) {
+        return htmlObject({
+            tag: 'main',
+            className: 'l-move-3d-gpu-page',
+            content: [
+                title,
+                {
+                    className: 'l-background-shape',
+                    content: bg,
+                },
+                {
+                    tag: 'p',
+                    className: 'unsupported',
+                    content: /* HTML */ `WebGPU is not supported by this
+                        browser.<br />
+                        <a href="#mob-01">See the svg version</a>`,
+                },
+            ],
+        });
+    }
+
+    const { data: svg } = await loadTextContent({
+        source: './asset/svg/lettering-mob.svg?v=0.9',
+    });
+
+    return htmlObject({
+        tag: 'main',
+        className: 'l-move-3d-gpu-page',
+        content: [
+            title,
+            {
+                className: 'l-background-shape',
+                content: bg,
+            },
+            {
+                component: MouseTrail,
+            },
+            {
+                component: Move3DGPU,
+                modules: MobJs.staticProps(
+                    /** @type {Partial<import('@commonComponent/move-3d-gpu/type').Move3DGPUType['props']>} */ ({
+                        svg,
+                        shape: mob_01_gpu_schema,
+                        extrude: 20,
+                        xDepth: 100,
+                        yDepth: 30,
+                        factor: 20,
+                        xLimit: 10,
+                        yLimit: 20,
+                        drag: true,
+                        perspective: 1000,
+                    })
+                ),
+            },
+        ],
+    });
+};
