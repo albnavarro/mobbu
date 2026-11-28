@@ -6462,6 +6462,9 @@
         font-size: 3.75rem;
       }
     }
+    h1 span {
+      font-size: 1.875rem;
+    }
   }
 }
 @layer layout {

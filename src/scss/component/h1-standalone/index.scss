@@ -58,6 +58,10 @@
             @include mq(desktop) {
                 font-size: rem(60);
             }
+
+            span {
+                font-size: rem(30);
+            }
         }
     }
 }

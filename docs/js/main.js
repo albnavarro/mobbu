@@ -39501,7 +39501,7 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
       modules: modules_exports2.staticProps(
         /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */
         {
-          text: "Svg animation: RDP01 WebGPU"
+          text: "WebGPU animation: RDP01 <span>( WebGPU made by LLM )</span>"
         }
       )
     };
@@ -39840,7 +39840,7 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
       modules: modules_exports2.staticProps(
         /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */
         {
-          text: "Svg animation: Mob01 WebGPU"
+          text: "WebGPU animation: MOB01 <span>( WebGPU made by LLM )</span>"
         }
       )
     };

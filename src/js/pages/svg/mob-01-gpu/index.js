@@ -39,7 +39,7 @@ export const mob01Gpu = async () => {
         component: H1Standalone,
         modules: MobJs.staticProps(
             /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                text: 'Svg animation: Mob01 WebGPU',
+                text: 'WebGPU animation: MOB01 <span>( WebGPU made by LLM )</span>',
             })
         ),
     };
