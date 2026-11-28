@@ -36916,11 +36916,28 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
   var BUFFER_USAGE_UNIFORM = 64;
   var BUFFER_USAGE_STORAGE = 128;
   var TEXTURE_USAGE_RENDER_ATTACHMENT = 16;
-  var isWebGpuAvailable = () => {
+  var hasWebGpuApi = () => {
     return typeof navigator !== "undefined" && "gpu" in navigator;
   };
+  var webGpuSupport = null;
+  var isWebGpuAvailable = () => {
+    if (webGpuSupport) return webGpuSupport;
+    webGpuSupport = (async () => {
+      if (!hasWebGpuApi()) return false;
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) return false;
+        const device = await adapter.requestDevice();
+        device.destroy();
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    return webGpuSupport;
+  };
   var createRenderer = async ({ canvas }) => {
-    if (!isWebGpuAvailable()) return null;
+    if (!hasWebGpuApi()) return null;
     let device = null;
     try {
       const adapter = await navigator.gpu.requestAdapter();
@@ -38971,7 +38988,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         }
       )
     };
-    if (!isWebGpuAvailable()) {
+    const hasWebGpu = await isWebGpuAvailable();
+    if (!hasWebGpu) {
       return htmlObject({
         tag: "main",
         className: "l-move-3d-gpu-page",
@@ -39278,7 +39296,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         }
       )
     };
-    if (!isWebGpuAvailable()) {
+    const hasWebGpu = await isWebGpuAvailable();
+    if (!hasWebGpu) {
       return htmlObject({
         tag: "main",
         className: "l-move-3d-gpu-page",

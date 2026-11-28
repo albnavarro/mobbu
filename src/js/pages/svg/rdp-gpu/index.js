@@ -55,7 +55,9 @@ export const rdpGpu = async () => {
         ),
     };
 
-    if (!isWebGpuAvailable()) {
+    const hasWebGpu = await isWebGpuAvailable();
+
+    if (!hasWebGpu) {
         return htmlObject({
             tag: 'main',
             className: 'l-move-3d-gpu-page',

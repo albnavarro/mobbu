@@ -37,8 +37,46 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
 /**
  * @returns {boolean}
  */
-export const isWebGpuAvailable = () => {
+const hasWebGpuApi = () => {
     return typeof navigator !== 'undefined' && 'gpu' in navigator;
+};
+
+/**
+ * Cached result: the check runs once per session.
+ *
+ * @type {Promise<boolean> | null}
+ */
+let webGpuSupport = null;
+
+/**
+ * Strict WebGPU check.
+ *
+ * `navigator.gpu` alone is not enough: Chrome exposes the api even when no adapter is available (blocklisted gpu,
+ * disabled hardware acceleration, ...), `requestAdapter()` then resolves null ("No available adapters"). The check
+ * requests an adapter and a device, then releases the device (an adapter can create only one device, the renderer
+ * requests its own).
+ *
+ * @returns {Promise<boolean>}
+ */
+export const isWebGpuAvailable = () => {
+    if (webGpuSupport) return webGpuSupport;
+
+    webGpuSupport = (async () => {
+        if (!hasWebGpuApi()) return false;
+
+        try {
+            const adapter = await navigator.gpu.requestAdapter();
+            if (!adapter) return false;
+
+            const device = await adapter.requestDevice();
+            device.destroy();
+            return true;
+        } catch {
+            return false;
+        }
+    })();
+
+    return webGpuSupport;
 };
 
 /**
@@ -49,7 +87,7 @@ export const isWebGpuAvailable = () => {
  * @returns {Promise<Move3DGpuRenderer | null>}
  */
 export const createRenderer = async ({ canvas }) => {
-    if (!isWebGpuAvailable()) return null;
+    if (!hasWebGpuApi()) return null;
 
     /**
     @type {GPUDevice | null}
