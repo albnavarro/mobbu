@@ -12,6 +12,9 @@
  * - `material.surface.z` (specular weight) = 0 gives exactly the pure diffuse look.
  * - `material.surface.w` (opacity) < 1: the node is drawn by the transparent pipelines (see `shadeTransparent`).
  * - `material.extra.x` (iridescence) > 0: thin film tint on reflections (see `getIridescence`).
+ *
+ * Wireframe: every segment is one instance expanded to a screen space quad (`lineVertexMain`), width in css px, color
+ * and opacity from `material.line` / `material.extra.y`.
  */
 export const MOVE_3D_GPU_SHADER = /* wgsl */ `
 const PI = 3.14159265;
@@ -24,13 +27,17 @@ struct Uniforms {
     // Environment reflected by specular materials (rgb, can exceed 1).
     skyColor: vec4f,
     groundColor: vec4f,
+    // Canvas size in device pixels, device pixel ratio, unused.
+    viewport: vec4f,
 };
 
 struct Material {
     // roughness, metalness, specular, opacity
     surface: vec4f,
-    // iridescence, unused, unused, unused
+    // iridescence, wireframe line opacity, unused, unused
     extra: vec4f,
+    // wireframe line color rgb, line width (css px)
+    line: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -39,7 +46,8 @@ struct Material {
 
 struct VertexOutput {
     @builtin(position) position: vec4f,
-    @location(0) localNormal: vec3f,
+    // Not normalized: interpolated across smooth walls, the fragment shader normalizes it.
+    @location(0) worldNormal: vec3f,
     @location(1) color: vec3f,
     @location(2) worldPosition: vec3f,
     @location(3) @interpolate(flat) nodeIndex: u32,
@@ -60,7 +68,8 @@ fn vertexMain(
 
     var output: VertexOutput;
     output.position = uniforms.viewProjection * world;
-    output.localNormal = normal;
+    // Models are rotations + translations: the model matrix itself transforms normals.
+    output.worldNormal = (model * vec4f(normal, 0.0)).xyz;
     output.color = color;
     output.worldPosition = world.xyz;
     output.nodeIndex = node;
@@ -130,8 +139,7 @@ fn getIridescence(localPosition: vec3f, nDotV: f32, amount: f32) -> vec3f {
 }
 
 fn getWorldNormal(input: VertexOutput) -> vec3f {
-    let model = models[input.nodeIndex];
-    return normalize((model * vec4f(normalize(input.localNormal), 0.0)).xyz);
+    return normalize(input.worldNormal);
 }
 
 fn getView(input: VertexOutput) -> vec3f {
@@ -159,6 +167,12 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     }
 
     return vec4f(clamp(color, vec3f(0.0), vec3f(1.0)), 1.0);
+}
+
+// Solids of 'hidden' wireframe nodes: only depth is written (color write mask 0), no shading needed.
+@fragment
+fn fragmentDepthOnly() -> @location(0) vec4f {
+    return vec4f(0.0);
 }
 
 /**
@@ -222,5 +236,81 @@ fn fragmentTransparentBack(input: VertexOutput) -> @location(0) vec4f {
 @fragment
 fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
     return shadeTransparent(input, true);
+}
+
+// ---------- wireframe ----------
+
+struct LineOutput {
+    @builtin(position) position: vec4f,
+    @location(0) @interpolate(flat) nodeIndex: u32,
+};
+
+// Same transform of vertexMain: lines lie exactly on the solid surfaces, the solids are pushed back by the depth bias
+// of their pipelines (SOLID_DEPTH_BIAS in renderer.js).
+fn getLineClip(point: vec3f, model: mat4x4f) -> vec4f {
+    return uniforms.viewProjection * (model * vec4f(point.xy * uniforms.params.x, point.z, 1.0));
+}
+
+@vertex
+fn lineVertexMain(
+    @builtin(vertex_index) vertexIndex: u32,
+    @location(0) start: vec3f,
+    @location(1) end: vec3f,
+    @location(2) nodeIndex: f32,
+) -> LineOutput {
+    let node = u32(nodeIndex + 0.5);
+    let model = models[node];
+    let material = materials[node];
+
+    var clipStart = getLineClip(start, model);
+    var clipEnd = getLineClip(end, model);
+
+    // An endpoint at the camera plane or behind it (w <= 0) has no screen position: cut the segment 1px in front of
+    // the camera (still closer than the near plane, the rasterizer clips the rest). Both behind: fully clipped anyway.
+    let minW = 1.0;
+    if (clipStart.w < minW && clipEnd.w > minW) {
+        clipStart = mix(clipStart, clipEnd, (minW - clipStart.w) / (clipEnd.w - clipStart.w));
+    } else if (clipEnd.w < minW && clipStart.w > minW) {
+        clipEnd = mix(clipEnd, clipStart, (minW - clipEnd.w) / (clipStart.w - clipEnd.w));
+    }
+
+    // Screen space in device pixels (origin at the center).
+    let halfViewport = uniforms.viewport.xy * 0.5;
+    let screenStart = clipStart.xy / clipStart.w * halfViewport;
+    let screenEnd = clipEnd.xy / clipEnd.w * halfViewport;
+
+    // Segments seen end-on (e.g. vertical edges viewed from the front) collapse to a point: draw a small square.
+    let delta = screenEnd - screenStart;
+    let deltaLength = length(delta);
+    let direction = select(vec2f(1.0, 0.0), delta / deltaLength, deltaLength > 0.0001);
+    let normal = vec2f(-direction.y, direction.x);
+    let halfWidth = material.line.w * uniforms.viewport.z * 0.5;
+
+    // Two triangles: x = 0 start / 1 end, y = side. Square caps close the joints between segments.
+    var corners = array<vec2f, 6>(
+        vec2f(0.0, -1.0),
+        vec2f(1.0, -1.0),
+        vec2f(1.0, 1.0),
+        vec2f(0.0, -1.0),
+        vec2f(1.0, 1.0),
+        vec2f(0.0, 1.0)
+    );
+    let corner = corners[vertexIndex];
+    let isEnd = corner.x > 0.5;
+    let clip = select(clipStart, clipEnd, isEnd);
+    let along = select(-1.0, 1.0, isEnd);
+    let offset = (normal * corner.y + direction * along) * halfWidth;
+
+    var output: LineOutput;
+    output.position = vec4f(clip.xy + offset / halfViewport * clip.w, clip.z, clip.w);
+    output.nodeIndex = node;
+    return output;
+}
+
+@fragment
+fn lineFragmentMain(input: LineOutput) -> @location(0) vec4f {
+    let material = materials[input.nodeIndex];
+    let alpha = material.extra.y;
+    return vec4f(material.line.rgb * alpha, alpha);
 }
 `;

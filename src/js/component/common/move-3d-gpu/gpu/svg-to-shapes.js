@@ -21,7 +21,8 @@ import { triangulateContours } from './triangulate';
 
 /**
  * @typedef {object} SvgShape
- * @property {[number, number, number]} color - Linear 0..1 rgb (sRGB encoded values).
+ * @property {[number, number, number]} color - Rgb 0..1, sRGB encoded as written in the svg (the shader lights these
+ *   values as they are, so a matte face keeps the svg fill color).
  * @property {import('./triangulate').TriangulatedShape} geometry - In root svg user space.
  */
 
@@ -31,6 +32,7 @@ import { triangulateContours } from './triangulate';
  * @property {number} width - Intrinsic width in px (width attribute or viewBox width).
  * @property {number} height - Intrinsic height in px.
  * @property {Map<string, SvgShape[]>} layers
+ * @property {number} segmentLength - Target length of the segments used to flatten curves (svg units).
  */
 
 /**
@@ -43,6 +45,35 @@ const parseLength = (value) => {
     if (value === null) return NaN;
     const match = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/.exec(value);
     return match ? Number(match[0]) : NaN;
+};
+
+/**
+ * Css px per absolute unit.
+ *
+ * @type {Map<string, number>}
+ */
+const UNIT_TO_PX = new Map([
+    ['', 1],
+    ['px', 1],
+    ['in', 96],
+    ['cm', 96 / 2.54],
+    ['mm', 96 / 25.4],
+    ['pt', 96 / 72],
+    ['pc', 16],
+]);
+
+/**
+ * Px value of the root `width` / `height` attribute ('210mm' -> 793.7); NaN when missing or not absolute ('100%',
+ * 'auto', '10em'): the caller falls back to the viewBox.
+ *
+ * @param {string | null} value
+ * @returns {number}
+ */
+const parseAbsoluteLength = (value) => {
+    if (value === null) return NaN;
+
+    const unit = /[a-z%]*\s*$/i.exec(value)?.[0].trim().toLowerCase() ?? '';
+    return parseLength(value) * (UNIT_TO_PX.get(unit) ?? NaN);
 };
 
 /**
@@ -209,30 +240,66 @@ const colorContext = (() => {
 })();
 
 /**
+ * Parsed colors by css string: the same few fills repeat on every shape.
+ *
+ * @type {Map<string, [number, number, number] | null>}
+ */
+const colorCache = new Map();
+
+/**
+ * Canvas normalized color (`#rrggbb`, or `rgba(...)` when it has alpha) of a css color, the sentinel when not valid:
+ * an invalid `fillStyle` is ignored and leaves the previous value.
+ *
+ * @param {CanvasRenderingContext2D} context
  * @param {string} value
- * @returns {[number, number, number] | null}
+ * @param {string} sentinel - `#rrggbb` lowercase.
+ * @returns {string}
+ */
+const normalizeColor = (context, value, sentinel) => {
+    context.fillStyle = sentinel;
+    context.fillStyle = value;
+    return String(context.fillStyle);
+};
+
+/**
+ * @param {string} value
+ * @returns {[number, number, number] | null} Null when the string is not a css color.
  */
 export const parseColor = (value) => {
+    const cached = colorCache.get(value);
+    if (cached !== undefined) return cached ? [...cached] : null;
+
     const context = colorContext();
     if (!context) return null;
 
-    context.fillStyle = '#000000';
-    context.fillStyle = value;
-    const normalized = String(context.fillStyle);
+    /**
+     * A result equal to the sentinel is either that very color or an invalid string: a second sentinel tells them apart.
+     */
+    const normalized = normalizeColor(context, value, '#000000');
+    const isInvalid =
+        normalized === '#000000' &&
+        normalizeColor(context, value, '#ffffff') === '#ffffff';
 
-    if (normalized.startsWith('#')) {
+    /**
+    @type {[number, number, number] | null}
+    */
+    let color = null;
+
+    if (!isInvalid && normalized.startsWith('#')) {
         const hex = normalized.slice(1);
-        return [
+        color = [
             Number.parseInt(hex.slice(0, 2), 16) / 255,
             Number.parseInt(hex.slice(2, 4), 16) / 255,
             Number.parseInt(hex.slice(4, 6), 16) / 255,
         ];
+    } else if (!isInvalid && normalized.startsWith('rgb')) {
+        const channels = normalized.match(/[\d.]+/g)?.map(Number) ?? [];
+        if (channels.length >= 3)
+            color = [channels[0] / 255, channels[1] / 255, channels[2] / 255];
     }
 
-    const channels = normalized.match(/[\d.]+/g)?.map(Number) ?? [];
-    return channels.length >= 3
-        ? [channels[0] / 255, channels[1] / 255, channels[2] / 255]
-        : null;
+    colorCache.set(value, color);
+    return color ? [...color] : null;
 };
 
 /**
@@ -287,7 +354,10 @@ const resolveFill = (fill, doc) => {
         return average;
     }
 
-    return fill === 'currentColor' ? [0, 0, 0] : parseColor(fill);
+    // Not a valid color: svg ignores the declaration, the default fill is black.
+    return fill === 'currentColor'
+        ? [0, 0, 0]
+        : (parseColor(fill) ?? [0, 0, 0]);
 };
 
 /**
@@ -513,8 +583,8 @@ export const parseSvgLayers = ({ svg, segmentsPerWidth = 600 }) => {
         .map(Number)
         .filter((value) => !Number.isNaN(value));
 
-    const attributeWidth = parseLength(root.getAttribute('width'));
-    const attributeHeight = parseLength(root.getAttribute('height'));
+    const attributeWidth = parseAbsoluteLength(root.getAttribute('width'));
+    const attributeHeight = parseAbsoluteLength(root.getAttribute('height'));
 
     const viewBox =
         viewBoxValues.length === 4
@@ -561,5 +631,5 @@ export const parseSvgLayers = ({ svg, segmentsPerWidth = 600 }) => {
         layers.set(layer.id, shapes);
     }
 
-    return { viewBox, width, height, layers };
+    return { viewBox, width, height, layers, segmentLength };
 };

@@ -12,7 +12,7 @@ type AnchorPoint =
 type Rotate = 'x' | 'y' | 'xy' | '';
 
 /**
- * `[r, g, b]` (linear, values above 1 allowed) or any css color string.
+ * `[r, g, b]` (0..1 in the same space of the svg fills, sRGB encoded; values above 1 allowed) or any css color string.
  */
 export type Move3DGPUColor = string | [number, number, number];
 
@@ -40,6 +40,49 @@ export type Move3DGPUMaterial =
           iridescence?: number;
       };
 
+export interface Move3DGPUWireframe {
+    /**
+     * - `none`: no lines (default)
+     * - `overlay`: solid + lines
+     * - `hidden`: lines only, the ones behind the solid are hidden
+     * - `xray`: lines only, all visible
+     */
+    mode?: 'none' | 'overlay' | 'hidden' | 'xray';
+
+    /**
+     * - `all`: front outline, back outline, vertical edges on sharp corners, rings (default)
+     * - `front`: front outline only
+     */
+    edges?: 'all' | 'front';
+
+    /**
+     * Cut lines at regular steps along the depth (the outline repeated inside the solid), 0 = off. Ignored with
+     * `edges: 'front'`.
+     */
+    rings?: number;
+
+    /**
+     * Line width in css px.
+     */
+    width?: number;
+
+    /**
+     * Line color, default white.
+     */
+    color?: Move3DGPUColor;
+
+    /**
+     * Line opacity 0..1, default 1.
+     */
+    opacity?: number;
+
+    /**
+     * Degrees (1..180, default 40): min turn of the outline, within a few px, that gets a vertical edge. Convex and
+     * concave corners alike. Lower ⇒ wider corners get an edge too.
+     */
+    cornerAngle?: number;
+}
+
 export interface Move3DGPUNodeProps {
     /**
      * Svg layer id (`g[type="layer"][id]`), omit for pure group nodes.
@@ -55,6 +98,11 @@ export interface Move3DGPUNodeProps {
      * Fallback to the component `material` prop.
      */
     material?: Move3DGPUMaterial;
+
+    /**
+     * Fallback to the component `wireframe` prop.
+     */
+    wireframe?: Move3DGPUWireframe;
 
     depth?: number;
     initialDepth?: number;
@@ -90,6 +138,7 @@ export interface Move3DGPUType {
         shape: Move3DGPUChildren[];
         extrude: number;
         material: Move3DGPUMaterial;
+        wireframe: Move3DGPUWireframe;
         environmentIntensity: number;
         skyColor: Move3DGPUColor;
         groundColor: Move3DGPUColor;

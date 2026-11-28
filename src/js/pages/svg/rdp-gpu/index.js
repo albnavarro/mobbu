@@ -1,4 +1,3 @@
-import { Move3DGPU } from '@commonComponent/move-3d-gpu/definition';
 import { isWebGpuAvailable } from '@commonComponent/move-3d-gpu/gpu/renderer';
 import { MouseTrail } from '@commonComponent/mouse-trail/definition';
 import { OnlyTablet } from '@commonComponent/only-tablet/definition';
@@ -7,7 +6,9 @@ import { H1Standalone } from '@commonComponent/typography/h1-standalone/definiti
 import { htmlObject, MobJs } from '@mobJs';
 import { MobMotionCore } from '@mobMotion';
 import { loadTextContent } from '@utils/utils';
+import { Move3DGpuVariants } from '@pagesComponent/svg/move-3d-gpu-variants/definition';
 import { rdp_gpu_schema } from './data';
+import { rdp_gpu_wireframe_schema } from './data-wireframe';
 
 /**
  * Same size used by `.l-rdp-01 svg` in the dom version.
@@ -50,7 +51,7 @@ export const rdpGpu = async () => {
         component: H1Standalone,
         modules: MobJs.staticProps(
             /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                text: 'WebGPU animation: RDP01 <span>( LLM version )</span>',
+                text: 'WebGPU animation: RDP01 <span>( LLM version from svg )</span>',
             })
         ),
     };
@@ -95,20 +96,28 @@ export const rdpGpu = async () => {
                 component: MouseTrail,
             },
             {
-                component: Move3DGPU,
+                component: Move3DGpuVariants,
                 modules: MobJs.staticProps(
-                    /** @type {Partial<import('@commonComponent/move-3d-gpu/type').Move3DGPUType['props']>} */ ({
-                        svg,
-                        shape: rdp_gpu_schema,
-                        extrude: 20,
-                        getSvgWidth: getRdpSvgWidth,
-                        xDepth: 100,
-                        yDepth: 30,
-                        factor: 20,
-                        xLimit: 10,
-                        yLimit: 20,
-                        drag: true,
-                        perspective: 1000,
+                    /** @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariants['props']} */ ({
+                        move3dProps: {
+                            svg,
+                            extrude: 20,
+                            getSvgWidth: getRdpSvgWidth,
+                            xDepth: 100,
+                            yDepth: 30,
+                            factor: 20,
+                            xLimit: 10,
+                            yLimit: 20,
+                            drag: true,
+                            perspective: 1000,
+                        },
+                        variants: [
+                            { label: 'Colored', shape: rdp_gpu_schema },
+                            {
+                                label: 'Colored + wireframe',
+                                shape: rdp_gpu_wireframe_schema,
+                            },
+                        ],
                     })
                 ),
             },

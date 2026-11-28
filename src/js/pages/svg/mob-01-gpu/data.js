@@ -1,7 +1,8 @@
 /**
  * Same tree of `../mob-01/data.js`: every node references an svg layer id instead of a dom component.
  *
- * Materials: blocks with white shapes `glass`, black blocks `plastic`, everything else `metal`.
+ * Materials: blocks with white shapes `glass`, every other block `plastic`. The wireframe variant
+ * (`./data-wireframe.js`) is built from this schema: every value except the wireframe lives here.
  *
  * @type {import('@commonComponent/move-3d-gpu/type').Move3DGPUChildren[]}
  */

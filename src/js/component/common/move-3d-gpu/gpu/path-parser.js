@@ -324,7 +324,12 @@ export const parsePathData = (d, segmentLength) => {
 
             if (nextCommand) {
                 command = nextCommand;
-            } else if (!command || !scanner.hasNumber()) {
+            } else if (
+                !command ||
+                command.toUpperCase() === 'Z' ||
+                !scanner.hasNumber()
+            ) {
+                // Nothing left to read, or numbers after `z`: closepath takes no arguments, they would never be consumed.
                 break;
             } else if (command === 'M') {
                 // Implicit lineto after moveto.

@@ -3,6 +3,8 @@
  *
  * Coordinate system is the css one: x right, y down, z toward the viewer. Rotations follow css `rotateX` / `rotateY`,
  * so values computed for the dom version can be used as they are.
+ *
+ * Every function takes an optional `out`: the render loop passes reused matrices, so a frame allocates nothing.
  */
 
 /**
@@ -10,10 +12,11 @@
  */
 
 /**
+ * @param {Mat4} out
  * @returns {Mat4}
  */
-export const identity = () => {
-    const out = new Float32Array(16);
+const setIdentity = (out) => {
+    out.fill(0);
     out[0] = 1;
     out[5] = 1;
     out[10] = 1;
@@ -22,26 +25,36 @@ export const identity = () => {
 };
 
 /**
- * Out = a * b.
- *
- * @param {Mat4} a
- * @param {Mat4} b
- * @param {Mat4} [out]
  * @returns {Mat4}
  */
-export const multiply = (a, b, out = new Float32Array(16)) => {
+export const identity = () => setIdentity(new Float32Array(16));
+
+/**
+ * Out = a * b, every matrix read / written at an offset of its array (16 floats per matrix).
+ *
+ * The 16 floats of `out` must not overlap the ones of `a` or `b`.
+ *
+ * @param {Float32Array} a
+ * @param {number} aOffset
+ * @param {Float32Array} b
+ * @param {number} bOffset
+ * @param {Float32Array} out
+ * @param {number} outOffset
+ * @returns {Float32Array}
+ */
+export const multiplyAt = (a, aOffset, b, bOffset, out, outOffset) => {
     for (let column = 0; column < 4; column++) {
-        const b0 = b[column * 4];
-        const b1 = b[column * 4 + 1];
-        const b2 = b[column * 4 + 2];
-        const b3 = b[column * 4 + 3];
+        const b0 = b[bOffset + column * 4];
+        const b1 = b[bOffset + column * 4 + 1];
+        const b2 = b[bOffset + column * 4 + 2];
+        const b3 = b[bOffset + column * 4 + 3];
 
         for (let row = 0; row < 4; row++) {
-            out[column * 4 + row] =
-                a[row] * b0 +
-                a[4 + row] * b1 +
-                a[8 + row] * b2 +
-                a[12 + row] * b3;
+            out[outOffset + column * 4 + row] =
+                a[aOffset + row] * b0 +
+                a[aOffset + 4 + row] * b1 +
+                a[aOffset + 8 + row] * b2 +
+                a[aOffset + 12 + row] * b3;
         }
     }
 
@@ -49,13 +62,26 @@ export const multiply = (a, b, out = new Float32Array(16)) => {
 };
 
 /**
+ * Out = a * b. `out` must not be `a` or `b`.
+ *
+ * @param {Mat4} a
+ * @param {Mat4} b
+ * @param {Mat4} [out]
+ * @returns {Mat4}
+ */
+export const multiply = (a, b, out = new Float32Array(16)) => {
+    return multiplyAt(a, 0, b, 0, out, 0);
+};
+
+/**
  * @param {number} x
  * @param {number} y
  * @param {number} z
+ * @param {Mat4} [out]
  * @returns {Mat4}
  */
-export const translation = (x, y, z) => {
-    const out = identity();
+export const translation = (x, y, z, out = new Float32Array(16)) => {
+    setIdentity(out);
     out[12] = x;
     out[13] = y;
     out[14] = z;
@@ -66,13 +92,14 @@ export const translation = (x, y, z) => {
  * Css rotateX(deg).
  *
  * @param {number} degrees
+ * @param {Mat4} [out]
  * @returns {Mat4}
  */
-export const rotationX = (degrees) => {
+export const rotationX = (degrees, out = new Float32Array(16)) => {
     const radians = (degrees * Math.PI) / 180;
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    const out = identity();
+    setIdentity(out);
     out[5] = cos;
     out[6] = sin;
     out[9] = -sin;
@@ -84,13 +111,14 @@ export const rotationX = (degrees) => {
  * Css rotateY(deg).
  *
  * @param {number} degrees
+ * @param {Mat4} [out]
  * @returns {Mat4}
  */
-export const rotationY = (degrees) => {
+export const rotationY = (degrees, out = new Float32Array(16)) => {
     const radians = (degrees * Math.PI) / 180;
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    const out = identity();
+    setIdentity(out);
     out[0] = cos;
     out[2] = -sin;
     out[8] = sin;
@@ -106,9 +134,15 @@ export const rotationY = (degrees) => {
  * @param {number} params.width - Viewport css px.
  * @param {number} params.height - Viewport css px.
  * @param {number} params.perspective - Css px.
+ * @param {Mat4} [params.out]
  * @returns {Mat4}
  */
-export const cssPerspective = ({ width, height, perspective }) => {
+export const cssPerspective = ({
+    width,
+    height,
+    perspective,
+    out = new Float32Array(16),
+}) => {
     /**
      * A far near plane keeps depth precision high around z = 0 (where the scene lives): with perspective 1000 the
      * resolution at z = 0 is ~0.0003px. Geometry closer than `near` to the camera is clipped.
@@ -116,8 +150,8 @@ export const cssPerspective = ({ width, height, perspective }) => {
     const near = perspective * 0.25;
     const far = perspective + 5000;
     const k = far / (far - near);
-    const out = new Float32Array(16);
 
+    out.fill(0);
     out[0] = (2 * perspective) / width;
     out[5] = (-2 * perspective) / height;
     out[10] = -k;

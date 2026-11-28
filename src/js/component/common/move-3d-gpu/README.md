@@ -38,6 +38,15 @@ Non supportato (limiti noti):
 - `stroke`: i contorni non diventano geometria. In Inkscape converti i tratti in percorsi (_Path → Stroke to Path_).
 - Trasparenze (`opacity`, `fill-opacity`): le forme sono opache. Per la trasparenza usa il materiale `glass`.
 - `clipPath`, `mask`, `filter`, testo: ignorati (converti il testo in percorsi).
+- `<use>` e stili da classi CSS o `<style>`: ignorati. Vengono letti solo attributi e `style` inline (quello che
+  scrive Inkscape).
+- Percorsi auto-intersecanti o con sottopercorsi che si sovrappongono in parte: ogni contorno diventa un solido a sé,
+  con pareti anche all'interno. Unisci le forme in Inkscape (_Path → Union_).
+- Layer annidati: le forme di un `type="layer"` dentro un altro layer appartengono a **entrambi**. Se lo schema li usa
+  tutti e due, quella geometria viene creata due volte.
+
+Dimensioni: la larghezza intrinseca viene da `width` del tag `<svg>` convertita in px (`px`, `mm`, `cm`, `in`, `pt`,
+`pc`); se manca o è relativa (`100%`) vale la larghezza del `viewBox`.
 
 Tutti i layer condividono il sistema di coordinate dell'SVG, quindi **le posizioni sono già quelle del disegno**: non
 serve posizionare i layer nello schema.
@@ -77,33 +86,44 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 
 ## 3. Props del componente
 
-| Prop                   | Tipo                                  | Default                      | Descrizione                                                                                                                                                                                         |
-| ---------------------- | ------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `svg`                  | `string`                              | `''`                         | Markup SVG completo.                                                                                                                                                                                |
-| `shape`                | `Move3DGPUChildren[]`                 | `[]`                         | Lo schema (vedi sotto).                                                                                                                                                                             |
-| `extrude`              | `number`                              | `20`                         | Spessore di default dei solidi, in px.                                                                                                                                                              |
-| `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                                     |
-| `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                         |
-| `skyColor`             | `[r, g, b]` \| colore CSS             | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1. |
-| `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                     |
-| `ambient`              | `number` 0..1                         | `0.45`                       | Luce di base. Più basso ⇒ ombre più marcate sulle pareti.                                                                                                                                           |
-| `lightDirection`       | `[x, y, z]`                           | `[-0.4, -0.6, 1]`            | Direzione della luce in spazio CSS (x destra, y **giù**, z verso chi guarda). Il default è luce dall'alto a sinistra.                                                                               |
-| `getSvgWidth`          | `(size) => number`                    | larghezza intrinseca         | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, intrinsicWidth, intrinsicHeight }`. Equivale alla regola CSS sulla larghezza dell'svg nella versione DOM.                     |
-| `unsupportedMessage`   | `string`                              | `'WebGPU is not supported…'` | Messaggio mostrato dal componente se l'inizializzazione fallisce.                                                                                                                                   |
-| `perspective`          | `number`                              | `700`                        | Equivalente di `perspective` CSS, in px.                                                                                                                                                            |
-| `drag`                 | `boolean`                             | `false`                      | Orbit trascinando invece che seguendo il mouse.                                                                                                                                                     |
-| `centerToViewoport`    | `boolean`                             | `false`                      | Calcola l'orbit rispetto al viewport invece che al componente.                                                                                                                                      |
-| `xDepth` / `yDepth`    | `number` > 1                          | `20`                         | Sensibilità dell'orbit: più alto ⇒ rotazione più lenta.                                                                                                                                             |
-| `xLimit` / `yLimit`    | `number`                              | `10000`                      | Rotazione massima della scena in gradi.                                                                                                                                                             |
-| `factor`               | `number` > 1                          | `45`                         | Divisore dell'ampiezza: più alto ⇒ meno spostamento in Z e meno rotazione dei nodi.                                                                                                                 |
-| `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                  |
-| `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                   |
+| Prop                   | Tipo                                  | Default                      | Descrizione                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `svg`                  | `string`                              | `''`                         | Markup SVG completo.                                                                                                                                                                                               |
+| `shape`                | `Move3DGPUChildren[]`                 | `[]`                         | Lo schema (vedi sotto).                                                                                                                                                                                            |
+| `extrude`              | `number`                              | `20`                         | Spessore di default dei solidi, in px.                                                                                                                                                                             |
+| `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                                                    |
+| `wireframe`            | `Move3DGPUWireframe`                  | `{ mode: 'none' }`           | Wireframe di default (vedi §7).                                                                                                                                                                                    |
+| `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                                        |
+| `skyColor`             | `[r, g, b]` \| colore CSS             | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1.                |
+| `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                                    |
+| `ambient`              | `number` 0..1                         | `0.45`                       | Luce di base. Più basso ⇒ ombre più marcate sulle pareti.                                                                                                                                                          |
+| `lightDirection`       | `[x, y, z]`, z > 0                    | `[-0.4, -0.6, 1]`            | Direzione della luce in spazio CSS (x destra, y **giù**, z verso chi guarda). Il default è luce dall'alto a sinistra. `z` deve essere positivo (luce dal lato di chi guarda): un valore non valido viene scartato. |
+| `getSvgWidth`          | `(size) => number`                    | larghezza intrinseca         | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, intrinsicWidth, intrinsicHeight }`. Equivale alla regola CSS sulla larghezza dell'svg nella versione DOM.                                    |
+| `unsupportedMessage`   | `string`                              | `'WebGPU is not supported…'` | Messaggio mostrato dal componente se l'inizializzazione fallisce.                                                                                                                                                  |
+| `perspective`          | `number` > 0                          | `700`                        | Equivalente di `perspective` CSS, in px.                                                                                                                                                                           |
+| `drag`                 | `boolean`                             | `false`                      | Orbit trascinando invece che seguendo il mouse.                                                                                                                                                                    |
+| `centerToViewoport`    | `boolean`                             | `false`                      | Calcola l'orbit rispetto al viewport invece che al componente.                                                                                                                                                     |
+| `xDepth` / `yDepth`    | `number` > 1                          | `20`                         | Sensibilità dell'orbit: più alto ⇒ rotazione più lenta.                                                                                                                                                            |
+| `xLimit` / `yLimit`    | `number`                              | `10000`                      | Rotazione massima della scena in gradi.                                                                                                                                                                            |
+| `factor`               | `number` > 1                          | `45`                         | Divisore dell'ampiezza: più alto ⇒ meno spostamento in Z e meno rotazione dei nodi.                                                                                                                                |
+| `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                                 |
+| `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                  |
 
-Le prop di geometria (`svg`, `shape`, `extrude`, `material`) ricostruiscono la scena quando cambiano. Le prop visive
+Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`) ricostruiscono la scena quando cambiano. Le prop visive
 (`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`) ridisegnano soltanto.
+
+L'SVG viene letto e triangolato solo quando cambia `svg`: cambiare `shape`, `material` o `wireframe` (es. una variante
+dello schema) ricrea solo i solidi. Se la nuova `shape` ha la stessa struttura ad albero della precedente, i nodi
+mantengono la posa corrente invece di ripartire da fermi.
 
 Quando il componente esce dallo schermo smette di disegnare (`IntersectionObserver`). Se nel frattempo qualcosa è
 cambiato, ridisegna appena torna visibile.
+
+Risoluzione: il canvas usa il `devicePixelRatio` fino a 2 e non supera i pixel di un 4K (3840×2160); oltre, la
+densità viene ridotta per contenere la memoria dell'antialiasing.
+
+Se il device grafico viene perso (reset del driver, tab sospeso a lungo) il renderer viene ricreato da solo, fino a 3
+volte; poi compare `unsupportedMessage`.
 
 ---
 
@@ -139,20 +159,21 @@ I figli **ereditano** posizione, Z e rotazione del padre, come gli elementi anni
 
 Tutte opzionali.
 
-| Prop                  | Tipo                       | Default         | Descrizione                                                                                                        |
-| --------------------- | -------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `layer`               | `string`                   | —               | id del `g[type="layer"]`. Senza `layer` il nodo è un gruppo vuoto. Un id inesistente stampa un warning in console. |
-| `extrude`             | `number`                   | prop `extrude`  | Spessore in px. `0` ⇒ lastra piatta (solo faccia frontale).                                                        |
-| `material`            | `Move3DGPUMaterial`        | prop `material` | Vedi §6.                                                                                                           |
-| `depth`               | `number`                   | `0`             | Spostamento in Z durante l'orbit (vedi §5). Negativo ⇒ va indietro.                                                |
-| `initialDepth`        | `number`                   | `0`             | Z statica di partenza, in px.                                                                                      |
-| `rotate`              | `'x' \| 'y' \| 'xy' \| ''` | `'x'`           | Asse della rotazione durante l'orbit (vedi §5).                                                                    |
-| `anchorPoint`         | vedi sotto                 | `'center'`      | Perno della rotazione, sul bounding box del nodo e dei suoi figli.                                                 |
-| `range`               | `number`                   | `20`            | Ampiezza della rotazione in gradi.                                                                                 |
-| `initialRotate`       | `number`                   | `0`             | Rotazione sottratta: sposta il punto di riposo.                                                                    |
-| `animate`             | `boolean`                  | `true`          | `false` ⇒ il nodo resta fermo su `initialDepth` (i figli continuano ad animarsi).                                  |
-| `offsetX` / `offsetY` | `number`                   | `0`             | Traslazione in px. Di norma non serve: le posizioni vengono dall'SVG.                                              |
-| `id`                  | `number \| string`         | —               | Ignorato, tenuto per compatibilità con gli schemi di `Move3D`.                                                     |
+| Prop                  | Tipo                       | Default          | Descrizione                                                                                                        |
+| --------------------- | -------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `layer`               | `string`                   | —                | id del `g[type="layer"]`. Senza `layer` il nodo è un gruppo vuoto. Un id inesistente stampa un warning in console. |
+| `extrude`             | `number`                   | prop `extrude`   | Spessore in px. `0` ⇒ lastra piatta (solo faccia frontale).                                                        |
+| `material`            | `Move3DGPUMaterial`        | prop `material`  | Vedi §6.                                                                                                           |
+| `wireframe`           | `Move3DGPUWireframe`       | prop `wireframe` | Vedi §7.                                                                                                           |
+| `depth`               | `number`                   | `0`              | Spostamento in Z durante l'orbit (vedi §5). Negativo ⇒ va indietro.                                                |
+| `initialDepth`        | `number`                   | `0`              | Z statica di partenza, in px.                                                                                      |
+| `rotate`              | `'x' \| 'y' \| 'xy' \| ''` | `'x'`            | Asse della rotazione durante l'orbit (vedi §5).                                                                    |
+| `anchorPoint`         | vedi sotto                 | `'center'`       | Perno della rotazione, sul bounding box del nodo e dei suoi figli.                                                 |
+| `range`               | `number`                   | `20`             | Ampiezza della rotazione in gradi.                                                                                 |
+| `initialRotate`       | `number`                   | `0`              | Rotazione sottratta: sposta il punto di riposo.                                                                    |
+| `animate`             | `boolean`                  | `true`           | `false` ⇒ il nodo resta fermo su `initialDepth` (i figli continuano ad animarsi).                                  |
+| `offsetX` / `offsetY` | `number`                   | `0`              | Traslazione in px. Di norma non serve: le posizioni vengono dall'SVG.                                              |
+| `id`                  | `number \| string`         | —                | Ignorato, tenuto per compatibilità con gli schemi di `Move3D`.                                                     |
 
 `anchorPoint`: `'center'`, `'left'`, `'right'`, `'top'`, `'bottom'`, `'top-left'`, `'top-right'`, `'bottom-left'`,
 `'bottom-right'`.
@@ -240,7 +261,74 @@ Consigli:
 
 ---
 
-## 7. Esempio completo
+## 7. Wireframe
+
+```js
+wireframe: { mode: 'overlay', rings: 6, width: 1, color: '#ffffff', opacity: 0.6 }
+```
+
+Le linee sono gli **spigoli del solido**: contorno frontale, contorno posteriore e spigoli verticali solo sugli
+angoli. Un angolo è un punto dove il contorno gira, verso l'esterno o verso l'interno, di almeno `cornerAngle` (40° di
+default) in un tratto breve (pochi px): così contano anche le
+curve molto strette, che a vista sono spigoli, mentre sulle curve ampie non si mettono spigoli (sarebbero un pettine
+fitto). Ogni curva stretta riceve un solo spigolo, nel punto più acuto. Gli **anelli** sono tagli paralleli alla
+faccia frontale, a distanza regolare lungo lo spessore: il contorno ripetuto dentro il solido, che rende leggibile la
+profondità.
+
+| Chiave        | Default     | Descrizione                                                                                                                                                                                                                       |
+| ------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`        | `'none'`    | Vedi sotto.                                                                                                                                                                                                                       |
+| `edges`       | `'all'`     | `'all'`: contorno frontale, posteriore, spigoli verticali e anelli. `'front'`: solo il contorno frontale.                                                                                                                         |
+| `rings`       | `0`         | Numero di tagli tra fronte e retro, ignorato con `edges: 'front'` (`rings: 3` ⇒ tagli a 1/4, 2/4, 3/4 dello spessore).                                                                                                            |
+| `width`       | `1`         | Spessore in px CSS (minimo 0.5), indipendente dalla densità di pixel dello schermo.                                                                                                                                               |
+| `color`       | `'#ffffff'` | `[r, g, b]` o colore CSS.                                                                                                                                                                                                         |
+| `opacity`     | `1`         | Opacità delle linee.                                                                                                                                                                                                              |
+| `cornerAngle` | `40`        | Gradi (1..180): rotazione minima del contorno che riceve uno spigolo verticale. Più basso ⇒ spigoli anche sugli angoli più aperti (es. `20` ⇒ angoli interni fino a 160°). Troppo basso e le curve ampie si riempiono di spigoli. |
+
+| `mode`      | Solido                                 | Linee                                                  |
+| ----------- | -------------------------------------- | ------------------------------------------------------ |
+| `'none'`    | normale                                | nessuna                                                |
+| `'overlay'` | normale, con il suo materiale          | sopra il solido, quelle dietro nascoste                |
+| `'hidden'`  | invisibile (scrive solo la profondità) | solo quelle visibili: disegno tecnico a linee nascoste |
+| `'xray'`    | non disegnato                          | tutte, comprese quelle posteriori e gli anelli interni |
+
+- **Variante wireframe di uno schema**: `withWireframe` (da `@commonComponent/move-3d-gpu/utils`) copia lo schema e
+  aggiunge `wireframe` a ogni nodo con `layer`, con eventuali override per layer (`byLayer`). `propsByLayer` cambia
+  altre props del nodo solo nella variante (es. il materiale). Tutto il resto resta definito solo nello schema
+  originale:
+
+    ```js
+    export const schemaWireframe = withWireframe({
+        shape: schema,
+        wireframe: { mode: 'overlay', color: '#000000', cornerAngle: 20 },
+        byLayer: { letter_d: { rings: 5 } },
+        propsByLayer: { letter_o: { material: 'plastic' } },
+    });
+    ```
+
+- Con `hidden` e `xray` il materiale del nodo viene ignorato.
+- Il **vetro** non nasconde le linee (non scrive la profondità): con `overlay` su un nodo `glass` si vedono anche il
+  contorno posteriore e gli spigoli dietro, come in `xray`. Per il solo contorno usa `edges: 'front'`.
+- In `hidden` ogni solido nasconde le linee che gli stanno dietro, anche quelle dei nodi vicini o dei figli: le linee
+  "interrotte" sono le parti coperte. Per vederle tutte usa `xray`.
+- Un solido `hidden` fa da schermo invisibile: nasconde tutto ciò che gli sta dietro, anche degli **altri** nodi
+  (solidi, vetro, linee). Lì si vede lo sfondo della pagina.
+- Le linee vengono disegnate per ultime, quindi restano nitide anche sopra il vetro.
+- Con `opacity` sotto 1 le giunzioni tra segmenti vengono sfumate due volte (le estremità si sovrappongono): sulle
+  curve, fatte di segmenti corti, la linea risulta più opaca che sui tratti dritti.
+- Le linee stanno esattamente sulle superfici del solido; sono i solidi a essere spinti leggermente indietro nel test
+  di profondità (depth bias). Sulle facce viste di fronte la spinta è minima (millesimi di px), quindi un altro nodo
+  anche a 1 px davanti nasconde le linee. Sulle pareti viste di taglio la spinta cresce con l'inclinazione e copre lo
+  spessore della linea, che quindi non si assottiglia ruotando. Linee molto spesse (oltre ~4 px di schermo per lato) su
+  pareti quasi di taglio possono assottigliarsi un po'.
+- Su solidi sottili conviene un numero basso di anelli: con `extrude: 100` e `rings: 20` le linee distano 5 px e si
+  confondono.
+- Costo: un segmento per lato del contorno per ogni livello (fronte, retro, anelli). Su contorni molto curvi e con molti
+  anelli si arriva a decine di migliaia di segmenti, comunque disegnati in due draw call.
+
+---
+
+## 8. Esempio completo
 
 ```js
 /**
@@ -254,6 +342,7 @@ export const schema = [
                 props: {
                     layer: 'letter_d',
                     material: 'metal',
+                    wireframe: { mode: 'overlay', rings: 4, opacity: 0.5 },
                     depth: 100,
                 },
                 children: [
@@ -290,7 +379,7 @@ export const schema = [
 
 ---
 
-## 8. Problemi comuni
+## 9. Problemi comuni
 
 | Sintomo                         | Causa / soluzione                                                                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

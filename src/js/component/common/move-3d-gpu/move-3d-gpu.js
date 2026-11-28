@@ -5,7 +5,11 @@ import { getMove3DDimension } from '@commonComponent/move-3d/utils';
 import { cssPerspective } from './gpu/mat4';
 import { createRenderer } from './gpu/renderer';
 import { parseSvgLayers } from './gpu/svg-to-shapes';
-import { resolveEnvironmentColor } from './gpu/materials';
+import {
+    DEFAULT_GROUND_COLOR,
+    DEFAULT_SKY_COLOR,
+    resolveColor,
+} from './gpu/materials';
 import {
     buildSceneMesh,
     computeModels,
@@ -18,16 +22,15 @@ const NOOP = () => {};
 const MAX_PIXEL_RATIO = 2;
 
 /**
- * Default environment (rgb, can exceed 1): slightly cool sky, warm dark ground.
- *
- * @type {[number, number, number]}
+ * Max device pixels of the canvas (4K): the 4x multisampled color + depth textures take ~32 bytes per pixel, above this
+ * size the pixel ratio is lowered.
  */
-const DEFAULT_SKY_COLOR = [1.2, 1.2, 1.25];
+const MAX_PIXEL_COUNT = 3840 * 2160;
 
 /**
-@type {[number, number, number]}
-*/
-const DEFAULT_GROUND_COLOR = [0.3, 0.28, 0.26];
+ * Times the renderer is created again after a lost gpu device, then the component shows the unsupported message.
+ */
+const MAX_RENDERER_RESTORES = 3;
 
 /**
  * @import {MobComponent} from '@mobJsType'
@@ -77,6 +80,8 @@ export const Move3DGPUFunction = ({
     let svgScale = 1;
     let isRenderScheduled = false;
     let isDestroyed = false;
+    let rendererRestores = 0;
+    let hasInitialPose = false;
 
     /**
      * Off screen the component does not draw, a render requested meanwhile runs as soon as it is visible again.
@@ -129,6 +134,18 @@ export const Move3DGPUFunction = ({
     */
     let parsedSvg = null;
 
+    /**
+     * Svg markup `parsedSvg` comes from: parsing + triangulation run again only when the markup changes.
+     *
+     * @type {string | null}
+     */
+    let parsedSvgSource = null;
+
+    /**
+     * Reused every frame.
+     */
+    const viewProjection = new Float32Array(16);
+
     let spring = MobTween.createSpring({ data: { delta: 0, ax: 0, ay: 0 } });
 
     const draw = () => {
@@ -148,6 +165,7 @@ export const Move3DGPUFunction = ({
                 width,
                 height,
                 perspective: proxi.perspective,
+                out: viewProjection,
             }),
             models,
             scale: svgScale,
@@ -202,11 +220,14 @@ export const Move3DGPUFunction = ({
 
         svgScale = svgWidth / parsedSvg.viewBox.width;
 
-        renderer?.resize(
-            width,
-            height,
-            Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
+        const pixelCount = Math.max(1, width * height);
+        const pixelRatio = Math.min(
+            window.devicePixelRatio || 1,
+            MAX_PIXEL_RATIO,
+            Math.sqrt(MAX_PIXEL_COUNT / pixelCount)
         );
+
+        renderer?.resize(width, height, pixelRatio);
 
         requestRender();
     };
@@ -222,31 +243,51 @@ export const Move3DGPUFunction = ({
      * (Re)build geometry and per node tweens from svg + shape.
      */
     const buildScene = () => {
+        const previousNodes = nodes;
         destroyNodes();
 
-        parsedSvg = parseSvgLayers({ svg: proxi.svg });
+        const svg = proxi.svg;
+        if (!parsedSvg || parsedSvgSource !== svg) {
+            parsedSvg = parseSvgLayers({ svg });
+            parsedSvgSource = svg;
+        }
+
         nodes = flattenShape({
             shape: proxi.shape,
             extrude: proxi.extrude,
             material: proxi.material,
+            wireframe: proxi.wireframe,
         });
         models = new Float32Array(Math.max(1, nodes.length) * 16);
 
-        const mesh = buildSceneMesh({ nodes, parsedSvg });
-        const { vertices, vertexCount, materials, opaqueVertexCount } = mesh;
-        transparentNodes = mesh.transparentNodes;
+        /**
+         * Same tree (e.g. a variant that changes only materials / wireframe): nodes keep their current pose instead of
+         * restarting from rest.
+         */
+        const hasSameTree =
+            previousNodes.length === nodes.length &&
+            nodes.every(
+                ({ index, parent }) => previousNodes[index].parent === parent
+            );
 
-        renderer?.setMesh({
-            vertices,
-            vertexCount,
-            nodeCount: nodes.length,
-            materials,
-            opaqueVertexCount,
+        if (hasSameTree) {
+            for (const node of nodes) {
+                if (node.props.animate)
+                    node.values = { ...previousNodes[node.index].values };
+            }
+        }
+
+        const { transparentNodes: transparent, ...mesh } = buildSceneMesh({
+            nodes,
+            parsedSvg,
         });
+        transparentNodes = transparent;
+
+        renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
 
         nodeLerps = nodes.map((node) => {
             const lerp = MobTween.createLerp({
-                data: { depth: 0, rotateX: 0, rotateY: 0 },
+                data: { ...node.values },
             });
 
             /**
@@ -495,6 +536,7 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.shape, rebuildScene);
         watch(() => proxi.extrude, rebuildScene);
         watch(() => proxi.material, rebuildScene);
+        watch(() => proxi.wireframe, rebuildScene);
         watch(() => proxi.environmentIntensity, requestRender);
         watch(() => proxi.perspective, requestRender);
         watch(() => proxi.ambient, requestRender);
@@ -504,14 +546,8 @@ export const Move3DGPUFunction = ({
          * Environment colors: resolved here (css strings go through canvas parsing), not every frame.
          */
         const updateEnvironment = () => {
-            skyColor = resolveEnvironmentColor(
-                proxi.skyColor,
-                DEFAULT_SKY_COLOR
-            );
-            groundColor = resolveEnvironmentColor(
-                proxi.groundColor,
-                DEFAULT_GROUND_COLOR
-            );
+            skyColor = resolveColor(proxi.skyColor, DEFAULT_SKY_COLOR);
+            groundColor = resolveColor(proxi.groundColor, DEFAULT_GROUND_COLOR);
             requestRender();
         };
 
@@ -522,8 +558,9 @@ export const Move3DGPUFunction = ({
         /**
          * Pause drawing while the component is off screen.
          */
-        const visibilityObserver = new IntersectionObserver(([entry]) => {
-            isVisible = entry?.isIntersecting ?? true;
+        const visibilityObserver = new IntersectionObserver((entries) => {
+            // Entries are in chronological order: the last one is the current state.
+            isVisible = entries.at(-1)?.isIntersecting ?? true;
             if (!isVisible || !hasSkippedRender) return;
 
             hasSkippedRender = false;
@@ -533,26 +570,60 @@ export const Move3DGPUFunction = ({
         visibilityObserver.observe(element);
 
         /**
-         * Async WebGPU init.
+         * Async WebGPU init, also used to create the renderer again when the gpu device is lost.
          */
-        void createRenderer({ canvas }).then((gpuRenderer) => {
-            if (isDestroyed) {
-                gpuRenderer?.destroy();
-                return;
-            }
+        const initRenderer = () => {
+            void createRenderer({ canvas, onDeviceLost })
+                .then((gpuRenderer) => {
+                    if (isDestroyed) {
+                        gpuRenderer?.destroy();
+                        return;
+                    }
 
-            if (!gpuRenderer) {
+                    if (!gpuRenderer) {
+                        proxi.isUnsupported = true;
+                        return;
+                    }
+
+                    renderer = gpuRenderer;
+                    buildScene();
+                    updateSize(element);
+
+                    if (!hasInitialPose) {
+                        hasInitialPose = true;
+                        pageCoord = {
+                            x: window.innerWidth / 2,
+                            y: window.innerHeight / 2,
+                        };
+                    }
+
+                    onMove();
+                })
+                .catch((/** @type {unknown} */ error) => {
+                    console.warn('Move3DGPU: init failed', error);
+                    renderer?.destroy();
+                    renderer = null;
+                    if (!isDestroyed) proxi.isUnsupported = true;
+                });
+        };
+
+        /**
+         * The lost renderer has already released itself.
+         */
+        function onDeviceLost() {
+            renderer = null;
+            if (isDestroyed) return;
+
+            if (rendererRestores >= MAX_RENDERER_RESTORES) {
                 proxi.isUnsupported = true;
                 return;
             }
 
-            renderer = gpuRenderer;
-            buildScene();
-            updateSize(element);
+            rendererRestores++;
+            initRenderer();
+        }
 
-            pageCoord = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-            onMove();
-        });
+        initRenderer();
 
         MobCore.useNextLoop(() => {
             updateSize(element);
@@ -577,6 +648,7 @@ export const Move3DGPUFunction = ({
 
             renderer = null;
             parsedSvg = null;
+            parsedSvgSource = null;
             nodes = [];
             transparentNodes = [];
             models = new Float32Array(0);

@@ -1,4 +1,5 @@
 import { MobJs } from '@mobJs';
+import { DEFAULT_GROUND_COLOR, DEFAULT_SKY_COLOR } from './gpu/materials';
 import { Move3DGPUFunction } from './move-3d-gpu';
 
 /**
@@ -33,12 +34,16 @@ export const Move3DGPU = MobJs.createComponent(
                 __value: 'matte',
                 __type: 'any',
             },
+            wireframe: {
+                __value: { mode: 'none' },
+                __type: 'any',
+            },
             skyColor: {
-                __value: [1.2, 1.2, 1.25],
+                __value: DEFAULT_SKY_COLOR,
                 __type: 'any',
             },
             groundColor: {
-                __value: [0.3, 0.28, 0.26],
+                __value: DEFAULT_GROUND_COLOR,
                 __type: 'any',
             },
             environmentIntensity: {
@@ -60,6 +65,20 @@ export const Move3DGPU = MobJs.createComponent(
             lightDirection: {
                 __value: [-0.4, -0.6, 1],
                 __type: Array,
+
+                /**
+                 * Three finite numbers, z > 0: the light must come from the viewer side. The shader normalizes the
+                 * diffuse on the front face, a light from behind (or a null vector) burns every color to white / NaN.
+                 */
+                __validate: (value) => {
+                    return (
+                        Array.isArray(value) &&
+                        value.length === 3 &&
+                        value.every((item) => Number.isFinite(item)) &&
+                        value[2] > 0
+                    );
+                },
+                __strict: true,
             },
             getSvgWidth: {
                 __value: (
@@ -84,6 +103,10 @@ export const Move3DGPU = MobJs.createComponent(
             perspective: {
                 __value: 700,
                 __type: Number,
+                __validate: (value) => {
+                    return value > 0;
+                },
+                __strict: true,
             },
             xDepth: {
                 __value: 20,

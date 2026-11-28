@@ -3,11 +3,50 @@ import { parseColor } from './svg-to-shapes';
 /**
  * Material presets and per node material buffer.
  *
- * Buffer layout (8 x float32 per node, matches `Material` in shader.js): surface = (roughness, metalness, specular,
- * opacity) extra = (iridescence, 0, 0, 0)
+ * Buffer layout (12 x float32 per node, matches `Material` in shader.js):
+ *
+ * - Surface = (roughness, metalness, specular, opacity)
+ * - Extra = (iridescence, wireframe line opacity, 0, 0)
+ * - Line = (wireframe color rgb, wireframe line width in css px)
  */
 
-const FLOATS_PER_MATERIAL = 8;
+const FLOATS_PER_MATERIAL = 12;
+export const MATERIAL_STRIDE = FLOATS_PER_MATERIAL * 4;
+
+/**
+ * @typedef {'none' | 'overlay' | 'hidden' | 'xray'} WireframeMode
+ */
+
+/**
+ * @typedef {object} ResolvedWireframe
+ * @property {WireframeMode} mode
+ * @property {'all' | 'front'} edges - `front`: front outline only (no back outline, vertical edges, rings).
+ * @property {number} rings - Cut lines along the depth (0 = only front / back outlines).
+ * @property {number} width - Css px.
+ * @property {[number, number, number]} color
+ * @property {number} opacity
+ * @property {number} cornerAngle - Degrees, min turn of the outline that gets a vertical edge.
+ */
+
+const WIREFRAME_MODES = new Set(['none', 'overlay', 'hidden', 'xray']);
+const DEFAULT_CORNER_ANGLE = 40;
+
+/**
+@type {[number, number, number]}
+*/
+const DEFAULT_LINE_COLOR = [1, 1, 1];
+
+/**
+ * Default environment (rgb, can exceed 1): slightly cool sky, warm dark ground.
+ *
+ * @type {[number, number, number]}
+ */
+export const DEFAULT_SKY_COLOR = [1.2, 1.2, 1.25];
+
+/**
+@type {[number, number, number]}
+*/
+export const DEFAULT_GROUND_COLOR = [0.3, 0.28, 0.26];
 
 /**
  * @typedef {object} ResolvedMaterial
@@ -84,15 +123,16 @@ export const resolveMaterial = (material) => {
 };
 
 /**
- * @param {ResolvedMaterial[]} materials - One entry per node, in node index order.
+ * @param {{ material: ResolvedMaterial; wireframe: ResolvedWireframe }[]} items - One entry per node, in node index
+ *   order.
  * @returns {Float32Array}
  */
-export const buildMaterialBuffer = (materials) => {
+export const buildMaterialBuffer = (items) => {
     const data = new Float32Array(
-        Math.max(1, materials.length) * FLOATS_PER_MATERIAL
+        Math.max(1, items.length) * FLOATS_PER_MATERIAL
     );
 
-    for (const [index, material] of materials.entries()) {
+    for (const [index, { material, wireframe }] of items.entries()) {
         data.set(
             [
                 material.roughness,
@@ -100,9 +140,11 @@ export const buildMaterialBuffer = (materials) => {
                 material.specular,
                 material.opacity,
                 material.iridescence,
+                wireframe.opacity,
                 0,
                 0,
-                0,
+                ...wireframe.color,
+                wireframe.width,
             ],
             index * FLOATS_PER_MATERIAL
         );
@@ -112,13 +154,14 @@ export const buildMaterialBuffer = (materials) => {
 };
 
 /**
- * Environment color: `[r, g, b]` (linear, may exceed 1 for a brighter sky) or any css color string.
+ * Environment / wireframe color: `[r, g, b]` (same space of the svg fills, may exceed 1 for a brighter sky) or any css
+ * color string. A string that is not a css color gives the fallback.
  *
  * @param {import('../type').Move3DGPUColor} value
  * @param {[number, number, number]} fallback
  * @returns {[number, number, number]}
  */
-export const resolveEnvironmentColor = (value, fallback) => {
+export const resolveColor = (value, fallback) => {
     if (Array.isArray(value) && value.length >= 3) {
         return [
             Math.max(0, Number(value[0]) || 0),
@@ -130,4 +173,32 @@ export const resolveEnvironmentColor = (value, fallback) => {
     if (typeof value === 'string') return parseColor(value) ?? fallback;
 
     return fallback;
+};
+
+/**
+ * @param {import('../type').Move3DGPUWireframe | undefined} wireframe
+ * @returns {ResolvedWireframe}
+ */
+export const resolveWireframe = (wireframe) => {
+    const mode = wireframe?.mode ?? 'none';
+    if (!WIREFRAME_MODES.has(mode))
+        console.warn(`Move3DGPU: unknown wireframe mode "${mode}"`);
+
+    return {
+        mode: WIREFRAME_MODES.has(mode)
+            ? /** @type {WireframeMode} */ (mode)
+            : 'none',
+        edges: wireframe?.edges === 'front' ? 'front' : 'all',
+        rings: Math.max(0, Math.floor(wireframe?.rings ?? 0)),
+        width: Math.max(0.5, wireframe?.width ?? 1),
+        color: resolveColor(
+            wireframe?.color ?? DEFAULT_LINE_COLOR,
+            DEFAULT_LINE_COLOR
+        ),
+        opacity: clamp01(wireframe?.opacity ?? 1),
+        cornerAngle: Math.min(
+            180,
+            Math.max(1, wireframe?.cornerAngle ?? DEFAULT_CORNER_ANGLE)
+        ),
+    };
 };

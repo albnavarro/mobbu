@@ -1,13 +1,32 @@
-import { VERTEX_STRIDE } from './extrude';
+import { LINE_STRIDE, VERTEX_STRIDE } from './extrude';
+import { MATERIAL_STRIDE } from './materials';
 import { MOVE_3D_GPU_SHADER } from './shader';
 
 const SAMPLE_COUNT = 4;
 const DEPTH_FORMAT = 'depth32float';
 
 /**
- * Uniform block: mat4 (64) + light vec4 (16) + params vec4 (16) + sky vec4 (16) + ground vec4 (16).
+ * Depth bias of the solids that write depth (opaque, `hidden` wireframe): wireframe lines lie exactly on the surfaces
+ * and win the depth test only because the solids are pushed back a little.
+ *
+ * - `depthBias`: constant part, ~0.005px at z = 0 (depth32float, see `cssPerspective`). Smaller than the paint order
+ *   step between shapes (0.02px): a solid of another node even 1px in front still hides the lines.
+ * - `depthBiasSlopeScale`: lines are screen aligned quads, on a surface seen at a grazing angle its depth changes fast
+ *   across the line width. The slope term (in device px of the surface) keeps lines up to ~4 device px of half width
+ *   on top of it.
+ * - `depthBiasClamp`: limit on very grazing walls (~4px at z = 0), so they do not let through what is behind them.
  */
-const UNIFORM_SIZE = 128;
+const SOLID_DEPTH_BIAS = {
+    depthBias: 20,
+    depthBiasSlopeScale: 4,
+    depthBiasClamp: 0.001,
+};
+
+/**
+ * Uniform block: mat4 (64) + light vec4 (16) + params vec4 (16) + sky vec4 (16) + ground vec4 (16) + viewport vec4
+ * (16).
+ */
+const UNIFORM_SIZE = 144;
 
 /**
  * WebGPU flag constants (spec values), local copies: the globals are not typed in the TS dom lib.
@@ -28,6 +47,10 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     nodeCount: number;
  *     materials: Float32Array;
  *     opaqueVertexCount: number;
+ *     hiddenRange: { first: number; count: number };
+ *     lines: Float32Array;
+ *     testedLineCount: number;
+ *     xrayLineCount: number;
  * }) => void} setMesh
  * @property {(width: number, height: number, pixelRatio: number) => void} resize
  * @property {(arg0: {
@@ -38,11 +61,23 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     lightDirection: [number, number, number];
  *     environmentIntensity: number;
  *     perspective: number;
- *     transparentDraws: { first: number; count: number }[];
+ *     transparentDraws: readonly { first: number; count: number }[];
  *     skyColor: [number, number, number];
  *     groundColor: [number, number, number];
  * }) => void} render - `transparentDraws` must be sorted back to front.
  * @property {() => void} destroy
+ */
+
+/**
+ * Pipelines depend only on the canvas format: compiled off the main thread (`createRenderPipelineAsync`), all together.
+ *
+ * @typedef {object} Move3DGpuPipelines
+ * @property {GPURenderPipeline} opaque
+ * @property {GPURenderPipeline} depthOnly
+ * @property {GPURenderPipeline} transparentBack
+ * @property {GPURenderPipeline} transparentFront
+ * @property {GPURenderPipeline} testedLine
+ * @property {GPURenderPipeline} xrayLine
  */
 
 /**
@@ -95,9 +130,11 @@ export const isWebGpuAvailable = () => {
  *
  * @param {object} params
  * @param {HTMLCanvasElement} params.canvas
+ * @param {() => void} [params.onDeviceLost] - The gpu device was lost (driver reset, suspended tab, ...) and not by
+ *   `destroy()`: the renderer is dead, it has already released itself. Create a new one to draw again.
  * @returns {Promise<Move3DGpuRenderer | null>}
  */
-export const createRenderer = async ({ canvas }) => {
+export const createRenderer = async ({ canvas, onDeviceLost }) => {
     if (!hasWebGpuApi()) return null;
 
     /**
@@ -141,8 +178,9 @@ export const createRenderer = async ({ canvas }) => {
                 buffer: { type: 'read-only-storage' },
             },
             {
+                // Vertex too: the wireframe vertex shader reads the line width.
                 binding: 2,
-                visibility: SHADER_STAGE_FRAGMENT,
+                visibility: SHADER_STAGE_VERTEX | SHADER_STAGE_FRAGMENT,
                 buffer: { type: 'read-only-storage' },
             },
         ],
@@ -176,10 +214,10 @@ export const createRenderer = async ({ canvas }) => {
      * glass surface must not hide what is behind it).
      *
      * @param {string} entryPoint
-     * @returns {GPURenderPipeline}
+     * @returns {Promise<GPURenderPipeline>}
      */
     const createTransparentPipeline = (entryPoint) => {
-        return device.createRenderPipeline({
+        return device.createRenderPipelineAsync({
             layout: pipelineLayout,
             vertex: vertexState,
             fragment: {
@@ -213,14 +251,97 @@ export const createRenderer = async ({ canvas }) => {
         });
     };
 
-    const transparentBackPipeline = createTransparentPipeline(
-        'fragmentTransparentBack'
-    );
-    const transparentFrontPipeline = createTransparentPipeline(
-        'fragmentTransparentFront'
-    );
+    /**
+     * Solids of `hidden` wireframe nodes: depth only (no color, trivial fragment shader), they hide the lines behind
+     * them.
+     */
+    const depthOnlyPipeline = device.createRenderPipelineAsync({
+        layout: pipelineLayout,
+        vertex: vertexState,
+        fragment: {
+            module: shaderModule,
+            entryPoint: 'fragmentDepthOnly',
+            targets: [{ format, writeMask: 0 }],
+        },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: {
+            format: DEPTH_FORMAT,
+            depthWriteEnabled: true,
+            depthCompare: 'less',
+            ...SOLID_DEPTH_BIAS,
+        },
+        multisample: { count: SAMPLE_COUNT },
+    });
 
-    const pipeline = device.createRenderPipeline({
+    /**
+     * Wireframe pipelines: one instance per segment, 6 vertices (screen space quad). Premultiplied alpha blending,
+     * depth never written; `xray` lines ignore the depth test.
+     *
+     * @param {boolean} isDepthTested
+     * @returns {Promise<GPURenderPipeline>}
+     */
+    const createLinePipeline = (isDepthTested) => {
+        return device.createRenderPipelineAsync({
+            layout: pipelineLayout,
+            vertex: {
+                module: shaderModule,
+                entryPoint: 'lineVertexMain',
+                buffers: [
+                    {
+                        arrayStride: LINE_STRIDE,
+                        stepMode: 'instance',
+                        attributes: [
+                            {
+                                shaderLocation: 0,
+                                offset: 0,
+                                format: 'float32x3',
+                            },
+                            {
+                                shaderLocation: 1,
+                                offset: 12,
+                                format: 'float32x3',
+                            },
+                            {
+                                shaderLocation: 2,
+                                offset: 24,
+                                format: 'float32',
+                            },
+                        ],
+                    },
+                ],
+            },
+            fragment: {
+                module: shaderModule,
+                entryPoint: 'lineFragmentMain',
+                targets: [
+                    {
+                        format,
+                        blend: {
+                            color: {
+                                srcFactor: 'one',
+                                dstFactor: 'one-minus-src-alpha',
+                                operation: 'add',
+                            },
+                            alpha: {
+                                srcFactor: 'one',
+                                dstFactor: 'one-minus-src-alpha',
+                                operation: 'add',
+                            },
+                        },
+                    },
+                ],
+            },
+            primitive: { topology: 'triangle-list', cullMode: 'none' },
+            depthStencil: {
+                format: DEPTH_FORMAT,
+                depthWriteEnabled: false,
+                depthCompare: isDepthTested ? 'less' : 'always',
+            },
+            multisample: { count: SAMPLE_COUNT },
+        });
+    };
+
+    const opaquePipeline = device.createRenderPipelineAsync({
         layout: pipelineLayout,
         vertex: vertexState,
         fragment: {
@@ -237,9 +358,52 @@ export const createRenderer = async ({ canvas }) => {
             format: DEPTH_FORMAT,
             depthWriteEnabled: true,
             depthCompare: 'less',
+            ...SOLID_DEPTH_BIAS,
         },
         multisample: { count: SAMPLE_COUNT },
     });
+
+    /**
+    @type {Move3DGpuPipelines}
+    */
+    let pipelines;
+
+    try {
+        const [
+            opaque,
+            depthOnly,
+            transparentBack,
+            transparentFront,
+            testedLine,
+            xrayLine,
+        ] = await Promise.all([
+            opaquePipeline,
+            depthOnlyPipeline,
+            createTransparentPipeline('fragmentTransparentBack'),
+            createTransparentPipeline('fragmentTransparentFront'),
+            createLinePipeline(true),
+            createLinePipeline(false),
+        ]);
+
+        pipelines = {
+            opaque,
+            depthOnly,
+            transparentBack,
+            transparentFront,
+            testedLine,
+            xrayLine,
+        };
+    } catch (error) {
+        // Shader / pipeline not accepted by this implementation, or device lost meanwhile.
+        console.warn('Move3DGPU: pipeline creation failed', error);
+        device.destroy();
+        return null;
+    }
+
+    /**
+     * Canvas size limit of the device (a texture can not be larger).
+     */
+    const maxTextureSize = device.limits.maxTextureDimension2D;
 
     const uniformBuffer = device.createBuffer({
         size: UNIFORM_SIZE,
@@ -278,8 +442,33 @@ export const createRenderer = async ({ canvas }) => {
     */
     let depthTexture = null;
 
+    /**
+     * Views of the two textures above, created once per resize.
+     *
+     * @type {GPUTextureView | null}
+     */
+    let colorView = null;
+
+    /**
+    @type {GPUTextureView | null}
+    */
+    let depthView = null;
+
+    /**
+    @type {GPUBuffer | null}
+    */
+    let lineBuffer = null;
+
     let vertexCount = 0;
     let opaqueVertexCount = 0;
+    let hiddenRange = { first: 0, count: 0 };
+    let testedLineCount = 0;
+    let xrayLineCount = 0;
+
+    /**
+     * Device pixels of the canvas + pixel ratio (line width).
+     */
+    let viewport = [1, 1, 1];
     let isDestroyed = false;
 
     /**
@@ -298,7 +487,7 @@ export const createRenderer = async ({ canvas }) => {
         });
 
         materialBuffer = device.createBuffer({
-            size: Math.max(32, materials.byteLength),
+            size: Math.max(MATERIAL_STRIDE, materials.byteLength),
             usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST,
         });
 
@@ -315,7 +504,32 @@ export const createRenderer = async ({ canvas }) => {
         });
     };
 
-    createNodeBuffers(1, new Float32Array(8));
+    createNodeBuffers(1, new Float32Array(MATERIAL_STRIDE / 4));
+
+    const destroy = () => {
+        if (isDestroyed) return;
+        isDestroyed = true;
+
+        vertexBuffer?.destroy();
+        lineBuffer?.destroy();
+        modelBuffer?.destroy();
+        materialBuffer?.destroy();
+        uniformBuffer.destroy();
+        colorTexture?.destroy();
+        depthTexture?.destroy();
+        context.unconfigure();
+        device.destroy();
+    };
+
+    /**
+     * `destroy()` resolves it too (reason `destroyed`, `isDestroyed` already true): only a real loss is notified.
+     */
+    void device.lost.then(() => {
+        if (isDestroyed) return;
+
+        destroy();
+        onDeviceLost?.();
+    });
 
     return {
         setMesh: ({
@@ -324,10 +538,28 @@ export const createRenderer = async ({ canvas }) => {
             nodeCount,
             materials,
             opaqueVertexCount: opaqueCount,
+            hiddenRange: hidden,
+            lines,
+            testedLineCount: testedLines,
+            xrayLineCount: xrayLines,
         }) => {
             if (isDestroyed) return;
 
             opaqueVertexCount = opaqueCount;
+            hiddenRange = hidden;
+            testedLineCount = testedLines;
+            xrayLineCount = xrayLines;
+
+            lineBuffer?.destroy();
+            lineBuffer = null;
+
+            if (lines.byteLength > 0) {
+                lineBuffer = device.createBuffer({
+                    size: lines.byteLength,
+                    usage: BUFFER_USAGE_VERTEX | BUFFER_USAGE_COPY_DST,
+                });
+                device.queue.writeBuffer(lineBuffer, 0, lines);
+            }
 
             vertexBuffer?.destroy();
             vertexBuffer = null;
@@ -347,8 +579,15 @@ export const createRenderer = async ({ canvas }) => {
         resize: (width, height, pixelRatio) => {
             if (isDestroyed) return;
 
-            const pixelWidth = Math.max(1, Math.round(width * pixelRatio));
-            const pixelHeight = Math.max(1, Math.round(height * pixelRatio));
+            const pixelWidth = Math.min(
+                maxTextureSize,
+                Math.max(1, Math.round(width * pixelRatio))
+            );
+            const pixelHeight = Math.min(
+                maxTextureSize,
+                Math.max(1, Math.round(height * pixelRatio))
+            );
+            viewport = [pixelWidth, pixelHeight, pixelRatio];
 
             if (
                 colorTexture &&
@@ -376,6 +615,9 @@ export const createRenderer = async ({ canvas }) => {
                 format: DEPTH_FORMAT,
                 usage: TEXTURE_USAGE_RENDER_ATTACHMENT,
             });
+
+            colorView = colorTexture.createView();
+            depthView = depthTexture.createView();
         },
 
         render: ({
@@ -392,21 +634,31 @@ export const createRenderer = async ({ canvas }) => {
         }) => {
             if (
                 isDestroyed ||
-                !colorTexture ||
-                !depthTexture ||
+                !colorView ||
+                !depthView ||
                 !modelBuffer ||
                 !bindGroup
             )
                 return;
 
+            // Every vec4 below has an unused 4th float, left to 0.
             uniformData.set(viewProjection, 0);
-            uniformData.set([...lightDirection, 0], 16);
-            uniformData.set(
-                [scale, ambient, environmentIntensity, perspective],
-                20
-            );
-            uniformData.set([...skyColor, 0], 24);
-            uniformData.set([...groundColor, 0], 28);
+            uniformData[16] = lightDirection[0];
+            uniformData[17] = lightDirection[1];
+            uniformData[18] = lightDirection[2];
+            uniformData[20] = scale;
+            uniformData[21] = ambient;
+            uniformData[22] = environmentIntensity;
+            uniformData[23] = perspective;
+            uniformData[24] = skyColor[0];
+            uniformData[25] = skyColor[1];
+            uniformData[26] = skyColor[2];
+            uniformData[28] = groundColor[0];
+            uniformData[29] = groundColor[1];
+            uniformData[30] = groundColor[2];
+            uniformData[32] = viewport[0];
+            uniformData[33] = viewport[1];
+            uniformData[34] = viewport[2];
             device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
             if (models.byteLength <= modelBuffer.size) {
@@ -417,7 +669,7 @@ export const createRenderer = async ({ canvas }) => {
             const pass = encoder.beginRenderPass({
                 colorAttachments: [
                     {
-                        view: colorTexture.createView(),
+                        view: colorView,
                         resolveTarget: context.getCurrentTexture().createView(),
                         clearValue: { r: 0, g: 0, b: 0, a: 0 },
                         loadOp: 'clear',
@@ -425,7 +677,7 @@ export const createRenderer = async ({ canvas }) => {
                     },
                 ],
                 depthStencilAttachment: {
-                    view: depthTexture.createView(),
+                    view: depthView,
                     depthClearValue: 1,
                     depthLoadOp: 'clear',
                     depthStoreOp: 'discard',
@@ -436,8 +688,16 @@ export const createRenderer = async ({ canvas }) => {
                 pass.setBindGroup(0, bindGroup);
                 pass.setVertexBuffer(0, vertexBuffer);
 
+                /**
+                 * `hidden` wireframe solids first: depth only, they hide everything behind them (solids, glass, lines).
+                 */
+                if (hiddenRange.count > 0) {
+                    pass.setPipeline(pipelines.depthOnly);
+                    pass.draw(hiddenRange.count, 1, hiddenRange.first);
+                }
+
                 if (opaqueVertexCount > 0) {
-                    pass.setPipeline(pipeline);
+                    pass.setPipeline(pipelines.opaque);
                     pass.draw(opaqueVertexCount);
                 }
 
@@ -445,10 +705,28 @@ export const createRenderer = async ({ canvas }) => {
                  * Transparent nodes back to front, each one inner surfaces first, then outer surfaces.
                  */
                 for (const { first, count } of transparentDraws) {
-                    pass.setPipeline(transparentBackPipeline);
+                    pass.setPipeline(pipelines.transparentBack);
                     pass.draw(count, 1, first);
-                    pass.setPipeline(transparentFrontPipeline);
+                    pass.setPipeline(pipelines.transparentFront);
                     pass.draw(count, 1, first);
+                }
+            }
+
+            /**
+             * Wireframe last: always crisp, also over glass.
+             */
+            if (lineBuffer && testedLineCount + xrayLineCount > 0) {
+                pass.setBindGroup(0, bindGroup);
+                pass.setVertexBuffer(0, lineBuffer);
+
+                if (testedLineCount > 0) {
+                    pass.setPipeline(pipelines.testedLine);
+                    pass.draw(6, testedLineCount, 0, 0);
+                }
+
+                if (xrayLineCount > 0) {
+                    pass.setPipeline(pipelines.xrayLine);
+                    pass.draw(6, xrayLineCount, 0, testedLineCount);
                 }
             }
 
@@ -456,18 +734,6 @@ export const createRenderer = async ({ canvas }) => {
             device.queue.submit([encoder.finish()]);
         },
 
-        destroy: () => {
-            if (isDestroyed) return;
-            isDestroyed = true;
-
-            vertexBuffer?.destroy();
-            modelBuffer?.destroy();
-            materialBuffer?.destroy();
-            uniformBuffer.destroy();
-            colorTexture?.destroy();
-            depthTexture?.destroy();
-            context.unconfigure();
-            device.destroy();
-        },
+        destroy,
     };
 };
