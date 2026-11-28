@@ -50,7 +50,7 @@ export const rdpGpu = async () => {
         component: H1Standalone,
         modules: MobJs.staticProps(
             /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                text: 'WebGPU animation: RDP01 <span>( WebGPU made by LLM )</span>',
+                text: 'WebGPU animation: RDP01 <span>( LLM version )</span>',
             })
         ),
     };

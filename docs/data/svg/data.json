@@ -2,19 +2,19 @@
     "title": "Illustration",
     "items": [
         {
-            "title": "rdp 01",
+            "title": "rdp 01 svg <br/>( human version )",
             "url": "./#rdp-01"
         },
         {
-            "title": "rdp 01 webgpu",
+            "title": "rdp 01 webgpu <br/>( LLM version )",
             "url": "./#rdp-01-gpu"
         },
         {
-            "title": "mob 01",
+            "title": "mob 01 svg <br/>( human version )",
             "url": "./#mob-01"
         },
         {
-            "title": "mob 01 webgpu",
+            "title": "mob 01 webgpu <br/>( LLM version )",
             "url": "./#mob-01-gpu"
         },
         {
