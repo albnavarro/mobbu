@@ -38842,7 +38842,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             layer: "letter_d",
             depth: 100,
             anchorPoint: "center",
-            animate: true
+            animate: true,
+            extrude: 2e3
           },
           children: [
             {
@@ -38870,7 +38871,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 initialDepth: -1,
                 anchorPoint: "right",
                 rotate: "y",
-                animate: true
+                animate: true,
+                extrude: 100
               },
               children: [
                 {
@@ -38901,7 +38903,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
                 initialDepth: 0,
                 anchorPoint: "left",
                 animate: true,
-                rotate: "y"
+                rotate: "y",
+                extrude: 100
               },
               children: [
                 {
@@ -39039,7 +39042,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             layer: "U0_block",
             depth: -500,
             anchorPoint: "center",
-            animate: true
+            animate: true,
+            extrude: 1e3
           },
           children: []
         },
@@ -39048,7 +39052,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             layer: "U1_block",
             depth: -50,
             anchorPoint: "center",
-            animate: true
+            animate: true,
+            extrude: 50
           },
           children: []
         },
@@ -39322,7 +39327,7 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
               xDepth: 100,
               yDepth: 30,
               factor: 20,
-              xLimit: 10,
+              xLimit: 20,
               yLimit: 20,
               drag: true,
               perspective: 1e3

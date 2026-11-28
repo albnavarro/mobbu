@@ -14,6 +14,7 @@ export const rdp_gpu_schema = [
                     depth: 100,
                     anchorPoint: 'center',
                     animate: true,
+                    extrude: 2000,
                 },
                 children: [
                     {
@@ -42,6 +43,7 @@ export const rdp_gpu_schema = [
                             anchorPoint: 'right',
                             rotate: 'y',
                             animate: true,
+                            extrude: 100,
                         },
                         children: [
                             {
@@ -73,6 +75,7 @@ export const rdp_gpu_schema = [
                             anchorPoint: 'left',
                             animate: true,
                             rotate: 'y',
+                            extrude: 100,
                         },
                         children: [
                             {
