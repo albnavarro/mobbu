@@ -11,6 +11,11 @@ type AnchorPoint =
 
 type Rotate = 'x' | 'y' | 'xy' | '';
 
+/**
+ * `[r, g, b]` (linear, values above 1 allowed) or any css color string.
+ */
+export type Move3DGPUColor = string | [number, number, number];
+
 export type Move3DGPUMaterialPreset = 'matte' | 'plastic' | 'metal' | 'glass';
 
 /**
@@ -28,6 +33,11 @@ export type Move3DGPUMaterial =
            * 1 = opaque, below 1 transparent (glass preset: 0.15).
            */
           opacity?: number;
+
+          /**
+           * Thin film tint on reflections (soap bubble / dichroic), 0 = off.
+           */
+          iridescence?: number;
       };
 
 export interface Move3DGPUNodeProps {
@@ -81,6 +91,8 @@ export interface Move3DGPUType {
         extrude: number;
         material: Move3DGPUMaterial;
         environmentIntensity: number;
+        skyColor: Move3DGPUColor;
+        groundColor: Move3DGPUColor;
         ambient: number;
         lightDirection: [number, number, number];
         getSvgWidth: (arg0: Move3DGPUSvgSize) => number;

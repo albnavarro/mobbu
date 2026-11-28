@@ -11,21 +11,26 @@
  * - Specular: GGX + Schlick fresnel, plus a procedural sky/ground environment for reflections (no textures).
  * - `material.surface.z` (specular weight) = 0 gives exactly the pure diffuse look.
  * - `material.surface.w` (opacity) < 1: the node is drawn by the transparent pipelines (see `shadeTransparent`).
+ * - `material.extra.x` (iridescence) > 0: thin film tint on reflections (see `getIridescence`).
  */
 export const MOVE_3D_GPU_SHADER = /* wgsl */ `
 const PI = 3.14159265;
-const SKY_COLOR = vec3f(1.2, 1.2, 1.25);
-const GROUND_COLOR = vec3f(0.3, 0.28, 0.26);
+const TAU = 6.2831853;
 
 struct Uniforms {
     viewProjection: mat4x4f,
     lightDirection: vec4f,
     params: vec4f,
+    // Environment reflected by specular materials (rgb, can exceed 1).
+    skyColor: vec4f,
+    groundColor: vec4f,
 };
 
 struct Material {
     // roughness, metalness, specular, opacity
     surface: vec4f,
+    // iridescence, unused, unused, unused
+    extra: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -38,6 +43,7 @@ struct VertexOutput {
     @location(1) color: vec3f,
     @location(2) worldPosition: vec3f,
     @location(3) @interpolate(flat) nodeIndex: u32,
+    @location(4) localPosition: vec3f,
 };
 
 @vertex
@@ -58,6 +64,7 @@ fn vertexMain(
     output.color = color;
     output.worldPosition = world.xyz;
     output.nodeIndex = node;
+    output.localPosition = local.xyz;
     return output;
 }
 
@@ -65,8 +72,10 @@ fn vertexMain(
 
 fn environment(direction: vec3f, roughness: f32) -> vec3f {
     // Css space: y grows downward, sky is -y.
-    let sharp = mix(GROUND_COLOR, SKY_COLOR, smoothstep(-0.6, 0.6, -direction.y));
-    let blurred = (GROUND_COLOR + SKY_COLOR) * 0.5;
+    let sky = uniforms.skyColor.rgb;
+    let ground = uniforms.groundColor.rgb;
+    let sharp = mix(ground, sky, smoothstep(-0.6, 0.6, -direction.y));
+    let blurred = (ground + sky) * 0.5;
     return mix(sharp, blurred, roughness * roughness);
 }
 
@@ -102,6 +111,24 @@ fn getSpecular(normal: vec3f, view: vec3f, light: vec3f, f0: vec3f, roughness: f
     return highlight + reflection;
 }
 
+/**
+ * Thin film (soap bubble / dichroic glass): film thickness varies slowly across the solid, in local space so the
+ * pattern sticks to it while it rotates; the color shifts with the view angle. Returns a tint averaging 1.
+ */
+fn getIridescence(localPosition: vec3f, nDotV: f32, amount: f32) -> vec3f {
+    if (amount <= 0.0) {
+        return vec3f(1.0);
+    }
+
+    let thickness = 1.0
+        + 0.35 * sin(localPosition.x * 0.012 + localPosition.y * 0.007)
+        + 0.25 * sin(localPosition.y * 0.010 - localPosition.x * 0.005 + localPosition.z * 0.03);
+    let phase = thickness * (2.2 - 1.2 * nDotV);
+    let film = 0.5 + 0.5 * cos(TAU * (phase + vec3f(0.0, 0.33, 0.67)));
+
+    return mix(vec3f(1.0), film * 2.0, amount);
+}
+
 fn getWorldNormal(input: VertexOutput) -> vec3f {
     let model = models[input.nodeIndex];
     return normalize((model * vec4f(normalize(input.localNormal), 0.0)).xyz);
@@ -125,8 +152,10 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     var color = base * getDiffuseShade(normal, light) * (1.0 - metalness);
 
     if (specularWeight > 0.0) {
+        let view = getView(input);
         let f0 = mix(vec3f(0.04), base, metalness);
-        color += specularWeight * getSpecular(normal, getView(input), light, f0, roughness);
+        let tint = getIridescence(input.localPosition, max(dot(normal, view), 0.0), material.extra.x);
+        color += specularWeight * tint * getSpecular(normal, view, light, f0, roughness);
     }
 
     return vec4f(clamp(color, vec3f(0.0), vec3f(1.0)), 1.0);
@@ -164,13 +193,18 @@ fn shadeTransparent(input: VertexOutput, isFrontPass: bool) -> vec4f {
     let f0 = mix(vec3f(0.04), base, metalness);
     let edge = pow(1.0 - nDotV, 5.0);
     let bodyAlpha = clamp(mix(opacity, 1.0, edge * 0.85), 0.0, 1.0);
-    let body = base * getDiffuseShade(normal, light) * (1.0 - metalness) * bodyAlpha;
+    let iridescence = material.extra.x;
+    let tint = getIridescence(input.localPosition, nDotV, iridescence);
+
+    // Iridescence also colors the body at grazing angles, so the film reads even away from reflections.
+    let bodyColor = mix(base, base * tint, iridescence * edge);
+    let body = bodyColor * getDiffuseShade(normal, light) * (1.0 - metalness) * bodyAlpha;
 
     var specular = vec3f(0.0);
     if (specularWeight > 0.0) {
         // Inner surfaces reflect less (light already crossed the front face).
         let innerFactor = select(0.35, 1.0, isFrontPass);
-        specular = specularWeight * innerFactor * getSpecular(normal, view, light, f0, roughness);
+        specular = specularWeight * innerFactor * tint * getSpecular(normal, view, light, f0, roughness);
     }
 
     let color = clamp(body + specular, vec3f(0.0), vec3f(1.0));

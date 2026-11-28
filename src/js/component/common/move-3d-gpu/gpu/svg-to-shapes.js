@@ -212,7 +212,7 @@ const colorContext = (() => {
  * @param {string} value
  * @returns {[number, number, number] | null}
  */
-const parseColor = (value) => {
+export const parseColor = (value) => {
     const context = colorContext();
     if (!context) return null;
 

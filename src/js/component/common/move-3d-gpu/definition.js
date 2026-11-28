@@ -33,6 +33,14 @@ export const Move3DGPU = MobJs.createComponent(
                 __value: 'matte',
                 __type: 'any',
             },
+            skyColor: {
+                __value: [1.2, 1.2, 1.25],
+                __type: 'any',
+            },
+            groundColor: {
+                __value: [0.3, 0.28, 0.26],
+                __type: 'any',
+            },
             environmentIntensity: {
                 __value: 1,
                 __type: Number,

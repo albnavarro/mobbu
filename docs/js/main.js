@@ -36914,18 +36914,22 @@
     /* wgsl */
     `
 const PI = 3.14159265;
-const SKY_COLOR = vec3f(1.2, 1.2, 1.25);
-const GROUND_COLOR = vec3f(0.3, 0.28, 0.26);
+const TAU = 6.2831853;
 
 struct Uniforms {
     viewProjection: mat4x4f,
     lightDirection: vec4f,
     params: vec4f,
+    // Environment reflected by specular materials (rgb, can exceed 1).
+    skyColor: vec4f,
+    groundColor: vec4f,
 };
 
 struct Material {
     // roughness, metalness, specular, opacity
     surface: vec4f,
+    // iridescence, unused, unused, unused
+    extra: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -36938,6 +36942,7 @@ struct VertexOutput {
     @location(1) color: vec3f,
     @location(2) worldPosition: vec3f,
     @location(3) @interpolate(flat) nodeIndex: u32,
+    @location(4) localPosition: vec3f,
 };
 
 @vertex
@@ -36958,6 +36963,7 @@ fn vertexMain(
     output.color = color;
     output.worldPosition = world.xyz;
     output.nodeIndex = node;
+    output.localPosition = local.xyz;
     return output;
 }
 
@@ -36965,8 +36971,10 @@ fn vertexMain(
 
 fn environment(direction: vec3f, roughness: f32) -> vec3f {
     // Css space: y grows downward, sky is -y.
-    let sharp = mix(GROUND_COLOR, SKY_COLOR, smoothstep(-0.6, 0.6, -direction.y));
-    let blurred = (GROUND_COLOR + SKY_COLOR) * 0.5;
+    let sky = uniforms.skyColor.rgb;
+    let ground = uniforms.groundColor.rgb;
+    let sharp = mix(ground, sky, smoothstep(-0.6, 0.6, -direction.y));
+    let blurred = (ground + sky) * 0.5;
     return mix(sharp, blurred, roughness * roughness);
 }
 
@@ -37002,6 +37010,24 @@ fn getSpecular(normal: vec3f, view: vec3f, light: vec3f, f0: vec3f, roughness: f
     return highlight + reflection;
 }
 
+/**
+ * Thin film (soap bubble / dichroic glass): film thickness varies slowly across the solid, in local space so the
+ * pattern sticks to it while it rotates; the color shifts with the view angle. Returns a tint averaging 1.
+ */
+fn getIridescence(localPosition: vec3f, nDotV: f32, amount: f32) -> vec3f {
+    if (amount <= 0.0) {
+        return vec3f(1.0);
+    }
+
+    let thickness = 1.0
+        + 0.35 * sin(localPosition.x * 0.012 + localPosition.y * 0.007)
+        + 0.25 * sin(localPosition.y * 0.010 - localPosition.x * 0.005 + localPosition.z * 0.03);
+    let phase = thickness * (2.2 - 1.2 * nDotV);
+    let film = 0.5 + 0.5 * cos(TAU * (phase + vec3f(0.0, 0.33, 0.67)));
+
+    return mix(vec3f(1.0), film * 2.0, amount);
+}
+
 fn getWorldNormal(input: VertexOutput) -> vec3f {
     let model = models[input.nodeIndex];
     return normalize((model * vec4f(normalize(input.localNormal), 0.0)).xyz);
@@ -37025,8 +37051,10 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     var color = base * getDiffuseShade(normal, light) * (1.0 - metalness);
 
     if (specularWeight > 0.0) {
+        let view = getView(input);
         let f0 = mix(vec3f(0.04), base, metalness);
-        color += specularWeight * getSpecular(normal, getView(input), light, f0, roughness);
+        let tint = getIridescence(input.localPosition, max(dot(normal, view), 0.0), material.extra.x);
+        color += specularWeight * tint * getSpecular(normal, view, light, f0, roughness);
     }
 
     return vec4f(clamp(color, vec3f(0.0), vec3f(1.0)), 1.0);
@@ -37064,13 +37092,18 @@ fn shadeTransparent(input: VertexOutput, isFrontPass: bool) -> vec4f {
     let f0 = mix(vec3f(0.04), base, metalness);
     let edge = pow(1.0 - nDotV, 5.0);
     let bodyAlpha = clamp(mix(opacity, 1.0, edge * 0.85), 0.0, 1.0);
-    let body = base * getDiffuseShade(normal, light) * (1.0 - metalness) * bodyAlpha;
+    let iridescence = material.extra.x;
+    let tint = getIridescence(input.localPosition, nDotV, iridescence);
+
+    // Iridescence also colors the body at grazing angles, so the film reads even away from reflections.
+    let bodyColor = mix(base, base * tint, iridescence * edge);
+    let body = bodyColor * getDiffuseShade(normal, light) * (1.0 - metalness) * bodyAlpha;
 
     var specular = vec3f(0.0);
     if (specularWeight > 0.0) {
         // Inner surfaces reflect less (light already crossed the front face).
         let innerFactor = select(0.35, 1.0, isFrontPass);
-        specular = specularWeight * innerFactor * getSpecular(normal, view, light, f0, roughness);
+        specular = specularWeight * innerFactor * tint * getSpecular(normal, view, light, f0, roughness);
     }
 
     let color = clamp(body + specular, vec3f(0.0), vec3f(1.0));
@@ -37095,7 +37128,7 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
   // src/js/component/common/move-3d-gpu/gpu/renderer.js
   var SAMPLE_COUNT = 4;
   var DEPTH_FORMAT = "depth32float";
-  var UNIFORM_SIZE = 96;
+  var UNIFORM_SIZE = 128;
   var SHADER_STAGE_VERTEX = 1;
   var SHADER_STAGE_FRAGMENT = 2;
   var BUFFER_USAGE_COPY_DST = 8;
@@ -37265,7 +37298,7 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
         usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST
       });
       materialBuffer = device.createBuffer({
-        size: Math.max(16, materials.byteLength),
+        size: Math.max(32, materials.byteLength),
         usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST
       });
       if (materials.byteLength > 0)
@@ -37279,7 +37312,7 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
         ]
       });
     };
-    createNodeBuffers(1, new Float32Array(4));
+    createNodeBuffers(1, new Float32Array(8));
     return {
       setMesh: ({
         vertices,
@@ -37333,7 +37366,9 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
         lightDirection,
         environmentIntensity,
         perspective,
-        transparentDraws
+        transparentDraws,
+        skyColor,
+        groundColor
       }) => {
         if (isDestroyed || !colorTexture || !depthTexture || !modelBuffer || !bindGroup)
           return;
@@ -37343,6 +37378,8 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
           [scale, ambient, environmentIntensity, perspective],
           20
         );
+        uniformData.set([...skyColor, 0], 24);
+        uniformData.set([...groundColor, 0], 28);
         device.queue.writeBuffer(uniformBuffer, 0, uniformData);
         if (models.byteLength <= modelBuffer.size) {
           device.queue.writeBuffer(modelBuffer, 0, models);
@@ -38536,12 +38573,36 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
   };
 
   // src/js/component/common/move-3d-gpu/gpu/materials.js
-  var FLOATS_PER_MATERIAL = 4;
+  var FLOATS_PER_MATERIAL = 8;
   var MATERIAL_PRESETS = {
-    matte: { roughness: 1, metalness: 0, specular: 0, opacity: 1 },
-    plastic: { roughness: 0.35, metalness: 0, specular: 1, opacity: 1 },
-    metal: { roughness: 0.3, metalness: 1, specular: 1, opacity: 1 },
-    glass: { roughness: 0.05, metalness: 0, specular: 1, opacity: 0.15 }
+    matte: {
+      roughness: 1,
+      metalness: 0,
+      specular: 0,
+      opacity: 1,
+      iridescence: 0
+    },
+    plastic: {
+      roughness: 0.35,
+      metalness: 0,
+      specular: 1,
+      opacity: 1,
+      iridescence: 0
+    },
+    metal: {
+      roughness: 0.3,
+      metalness: 1,
+      specular: 1,
+      opacity: 1,
+      iridescence: 0
+    },
+    glass: {
+      roughness: 0.05,
+      metalness: 0,
+      specular: 1,
+      opacity: 0.15,
+      iridescence: 0
+    }
   };
   var clamp01 = (value) => Math.min(1, Math.max(0, value));
   var resolveMaterial = (material) => {
@@ -38554,7 +38615,8 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
       roughness: clamp01(overrides.roughness ?? base.roughness),
       metalness: clamp01(overrides.metalness ?? base.metalness),
       specular: clamp01(overrides.specular ?? base.specular),
-      opacity: clamp01(overrides.opacity ?? base.opacity)
+      opacity: clamp01(overrides.opacity ?? base.opacity),
+      iridescence: clamp01(overrides.iridescence ?? base.iridescence)
     };
   };
   var buildMaterialBuffer = (materials) => {
@@ -38567,12 +38629,27 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
           material.roughness,
           material.metalness,
           material.specular,
-          material.opacity
+          material.opacity,
+          material.iridescence,
+          0,
+          0,
+          0
         ],
         index * FLOATS_PER_MATERIAL
       );
     }
     return data;
+  };
+  var resolveEnvironmentColor = (value, fallback) => {
+    if (Array.isArray(value) && value.length >= 3) {
+      return [
+        Math.max(0, Number(value[0]) || 0),
+        Math.max(0, Number(value[1]) || 0),
+        Math.max(0, Number(value[2]) || 0)
+      ];
+    }
+    if (typeof value === "string") return parseColor(value) ?? fallback;
+    return fallback;
   };
 
   // src/js/component/common/move-3d-gpu/utils.js
@@ -38651,9 +38728,9 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
         y: viewBox.y + viewBox.height / 2
       }
     });
-    const subtreeBounds = nodes.map(
-      (node) => bounds.get(node.index) ?? createEmptyBounds()
-    );
+    const subtreeBounds = nodes.map((node) => ({
+      ...bounds.get(node.index) ?? createEmptyBounds()
+    }));
     for (let index = nodes.length - 1; index >= 0; index--) {
       const node = nodes[index];
       const current = subtreeBounds[index];
@@ -38753,6 +38830,8 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
   var NOOP3 = () => {
   };
   var MAX_PIXEL_RATIO = 2;
+  var DEFAULT_SKY_COLOR = [1.2, 1.2, 1.25];
+  var DEFAULT_GROUND_COLOR = [0.3, 0.28, 0.26];
   var Move3DGPUFunction = ({
     onMount,
     setRef,
@@ -38786,6 +38865,10 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
     let svgScale = 1;
     let isRenderScheduled = false;
     let isDestroyed = false;
+    let isVisible = true;
+    let hasSkippedRender = false;
+    let skyColor = DEFAULT_SKY_COLOR;
+    let groundColor = DEFAULT_GROUND_COLOR;
     let nodes = [];
     let transparentNodes = [];
     let nodeLerps = [];
@@ -38820,11 +38903,17 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
           transparentNodes,
           models,
           scale: svgScale
-        })
+        }),
+        skyColor,
+        groundColor
       });
     };
     const requestRender = () => {
       if (isRenderScheduled || isDestroyed) return;
+      if (!isVisible) {
+        hasSkippedRender = true;
+        return;
+      }
       isRenderScheduled = true;
       modules_exports.useFrame(() => {
         modules_exports.useNextTick(() => draw());
@@ -39043,6 +39132,27 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
       watch(() => proxi.perspective, requestRender);
       watch(() => proxi.ambient, requestRender);
       watch(() => proxi.lightDirection, requestRender);
+      const updateEnvironment = () => {
+        skyColor = resolveEnvironmentColor(
+          proxi.skyColor,
+          DEFAULT_SKY_COLOR
+        );
+        groundColor = resolveEnvironmentColor(
+          proxi.groundColor,
+          DEFAULT_GROUND_COLOR
+        );
+        requestRender();
+      };
+      updateEnvironment();
+      watch(() => proxi.skyColor, updateEnvironment);
+      watch(() => proxi.groundColor, updateEnvironment);
+      const visibilityObserver = new IntersectionObserver(([entry]) => {
+        isVisible = entry?.isIntersecting ?? true;
+        if (!isVisible || !hasSkippedRender) return;
+        hasSkippedRender = false;
+        requestRender();
+      });
+      visibilityObserver.observe(element);
       void createRenderer({ canvas }).then((gpuRenderer) => {
         if (isDestroyed) {
           gpuRenderer?.destroy();
@@ -39063,6 +39173,7 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
       });
       return () => {
         isDestroyed = true;
+        visibilityObserver.disconnect();
         unsubscribeSpring();
         unsubscribeOnComplete();
         unsubscribeResize();
@@ -39135,6 +39246,14 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
         },
         material: {
           __value: "matte",
+          __type: "any"
+        },
+        skyColor: {
+          __value: [1.2, 1.2, 1.25],
+          __type: "any"
+        },
+        groundColor: {
+          __value: [0.3, 0.28, 0.26],
           __type: "any"
         },
         environmentIntensity: {
@@ -39253,7 +39372,7 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
             {
               props: {
                 layer: "letter_d_pieces",
-                material: "glass",
+                material: { preset: "glass", iridescence: 0.6 },
                 depth: 40,
                 anchorPoint: "center",
                 animate: true
@@ -39284,7 +39403,10 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "letter_r_pieces",
-                    material: "glass",
+                    material: {
+                      preset: "glass",
+                      iridescence: 0.6
+                    },
                     depth: 20,
                     anchorPoint: "center",
                     animate: true
@@ -39318,7 +39440,10 @@ fn fragmentTransparentFront(input: VertexOutput) -> @location(0) vec4f {
                 {
                   props: {
                     layer: "letter_p_pieces",
-                    material: "glass",
+                    material: {
+                      preset: "glass",
+                      iridescence: 0.6
+                    },
                     depth: 20,
                     anchorPoint: "center",
                     animate: true

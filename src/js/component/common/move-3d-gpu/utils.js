@@ -180,9 +180,12 @@ export const buildSceneMesh = ({ nodes, parsedSvg }) => {
     /**
      * Subtree bounds: children follow parents, so a reverse loop merges children first.
      */
-    const subtreeBounds = nodes.map(
-        (node) => bounds.get(node.index) ?? createEmptyBounds()
-    );
+    /**
+     * Copies: the merge below must not change the own bounds of a node (used to sort transparent nodes).
+     */
+    const subtreeBounds = nodes.map((node) => ({
+        ...(bounds.get(node.index) ?? createEmptyBounds()),
+    }));
 
     for (let index = nodes.length - 1; index >= 0; index--) {
         const node = nodes[index];

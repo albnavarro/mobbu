@@ -77,28 +77,33 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 
 ## 3. Props del componente
 
-| Prop                   | Tipo                                  | Default                      | Descrizione                                                                                                                                                                     |
-| ---------------------- | ------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `svg`                  | `string`                              | `''`                         | Markup SVG completo.                                                                                                                                                            |
-| `shape`                | `Move3DGPUChildren[]`                 | `[]`                         | Lo schema (vedi sotto).                                                                                                                                                         |
-| `extrude`              | `number`                              | `20`                         | Spessore di default dei solidi, in px.                                                                                                                                          |
-| `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                 |
-| `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                     |
-| `ambient`              | `number` 0..1                         | `0.45`                       | Luce di base. Più basso ⇒ ombre più marcate sulle pareti.                                                                                                                       |
-| `lightDirection`       | `[x, y, z]`                           | `[-0.4, -0.6, 1]`            | Direzione della luce in spazio CSS (x destra, y **giù**, z verso chi guarda). Il default è luce dall'alto a sinistra.                                                           |
-| `getSvgWidth`          | `(size) => number`                    | larghezza intrinseca         | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, intrinsicWidth, intrinsicHeight }`. Equivale alla regola CSS sulla larghezza dell'svg nella versione DOM. |
-| `unsupportedMessage`   | `string`                              | `'WebGPU is not supported…'` | Messaggio mostrato dal componente se l'inizializzazione fallisce.                                                                                                               |
-| `perspective`          | `number`                              | `700`                        | Equivalente di `perspective` CSS, in px.                                                                                                                                        |
-| `drag`                 | `boolean`                             | `false`                      | Orbit trascinando invece che seguendo il mouse.                                                                                                                                 |
-| `centerToViewoport`    | `boolean`                             | `false`                      | Calcola l'orbit rispetto al viewport invece che al componente.                                                                                                                  |
-| `xDepth` / `yDepth`    | `number` > 1                          | `20`                         | Sensibilità dell'orbit: più alto ⇒ rotazione più lenta.                                                                                                                         |
-| `xLimit` / `yLimit`    | `number`                              | `10000`                      | Rotazione massima della scena in gradi.                                                                                                                                         |
-| `factor`               | `number` > 1                          | `45`                         | Divisore dell'ampiezza: più alto ⇒ meno spostamento in Z e meno rotazione dei nodi.                                                                                             |
-| `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                              |
-| `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                               |
+| Prop                   | Tipo                                  | Default                      | Descrizione                                                                                                                                                                                         |
+| ---------------------- | ------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `svg`                  | `string`                              | `''`                         | Markup SVG completo.                                                                                                                                                                                |
+| `shape`                | `Move3DGPUChildren[]`                 | `[]`                         | Lo schema (vedi sotto).                                                                                                                                                                             |
+| `extrude`              | `number`                              | `20`                         | Spessore di default dei solidi, in px.                                                                                                                                                              |
+| `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                                     |
+| `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                         |
+| `skyColor`             | `[r, g, b]` \| colore CSS             | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1. |
+| `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                     |
+| `ambient`              | `number` 0..1                         | `0.45`                       | Luce di base. Più basso ⇒ ombre più marcate sulle pareti.                                                                                                                                           |
+| `lightDirection`       | `[x, y, z]`                           | `[-0.4, -0.6, 1]`            | Direzione della luce in spazio CSS (x destra, y **giù**, z verso chi guarda). Il default è luce dall'alto a sinistra.                                                                               |
+| `getSvgWidth`          | `(size) => number`                    | larghezza intrinseca         | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, intrinsicWidth, intrinsicHeight }`. Equivale alla regola CSS sulla larghezza dell'svg nella versione DOM.                     |
+| `unsupportedMessage`   | `string`                              | `'WebGPU is not supported…'` | Messaggio mostrato dal componente se l'inizializzazione fallisce.                                                                                                                                   |
+| `perspective`          | `number`                              | `700`                        | Equivalente di `perspective` CSS, in px.                                                                                                                                                            |
+| `drag`                 | `boolean`                             | `false`                      | Orbit trascinando invece che seguendo il mouse.                                                                                                                                                     |
+| `centerToViewoport`    | `boolean`                             | `false`                      | Calcola l'orbit rispetto al viewport invece che al componente.                                                                                                                                      |
+| `xDepth` / `yDepth`    | `number` > 1                          | `20`                         | Sensibilità dell'orbit: più alto ⇒ rotazione più lenta.                                                                                                                                             |
+| `xLimit` / `yLimit`    | `number`                              | `10000`                      | Rotazione massima della scena in gradi.                                                                                                                                                             |
+| `factor`               | `number` > 1                          | `45`                         | Divisore dell'ampiezza: più alto ⇒ meno spostamento in Z e meno rotazione dei nodi.                                                                                                                 |
+| `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                  |
+| `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                   |
 
 Le prop di geometria (`svg`, `shape`, `extrude`, `material`) ricostruiscono la scena quando cambiano. Le prop visive
-(`perspective`, `ambient`, `lightDirection`, `environmentIntensity`) ridisegnano soltanto.
+(`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`) ridisegnano soltanto.
+
+Quando il componente esce dallo schermo smette di disegnare (`IntersectionObserver`). Se nel frattempo qualcosa è
+cambiato, ridisegna appena torna visibile.
 
 ---
 
@@ -201,29 +206,33 @@ ruota attorno al bordo destro della lettera.
 material: 'metal'
 material: { preset: 'metal', roughness: 0.15 }
 material: { preset: 'glass', opacity: 0.3, roughness: 0.4 }   // vetro più opaco e satinato
+material: { preset: 'glass', iridescence: 0.6 }                // vetro iridescente
 ```
 
-| Preset    | `roughness` | `metalness` | `specular` | `opacity` | Resa                                                      |
-| --------- | ----------- | ----------- | ---------- | --------- | --------------------------------------------------------- |
-| `matte`   | 1           | 0           | 0          | 1         | Identico al colore dell'SVG, solo luce diffusa (default). |
-| `plastic` | 0.35        | 0           | 1          | 1         | Riflesso bianco morbido, colore pieno.                    |
-| `metal`   | 0.3         | 1           | 1          | 1         | Riflesso colorato dal fill, ambiente riflesso.            |
-| `glass`   | 0.05        | 0           | 1          | 0.15      | Trasparente, bordi più opachi (fresnel), riflessi netti.  |
+| Preset    | `roughness` | `metalness` | `specular` | `opacity` | `iridescence` | Resa                                                      |
+| --------- | ----------- | ----------- | ---------- | --------- | ------------- | --------------------------------------------------------- |
+| `matte`   | 1           | 0           | 0          | 1         | 0             | Identico al colore dell'SVG, solo luce diffusa (default). |
+| `plastic` | 0.35        | 0           | 1          | 1         | 0             | Riflesso bianco morbido, colore pieno.                    |
+| `metal`   | 0.3         | 1           | 1          | 1         | 0             | Riflesso colorato dal fill, ambiente riflesso.            |
+| `glass`   | 0.05        | 0           | 1          | 0.15      | 0             | Trasparente, bordi più opachi (fresnel), riflessi netti.  |
 
 Override (tutti 0..1):
 
-| Chiave      | Effetto                                                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `roughness` | 0 = specchio, 1 = ruvido (riflessi sfocati).                                                                                                                    |
-| `metalness` | 0 = dielettrico (riflesso bianco), 1 = metallo (riflesso del colore del fill, niente diffusa).                                                                  |
-| `specular`  | Peso di riflessi e ambiente. 0 = solo diffusa (look SVG).                                                                                                       |
-| `opacity`   | 1 = opaco. Sotto 1 il nodo passa nella **passata trasparente**, con qualsiasi preset. Ad es. `{ preset: 'metal', opacity: 0.5 }` dà un metallo semitrasparente. |
+| Chiave        | Effetto                                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `roughness`   | 0 = specchio, 1 = ruvido (riflessi sfocati).                                                                                                                                                                                               |
+| `metalness`   | 0 = dielettrico (riflesso bianco), 1 = metallo (riflesso del colore del fill, niente diffusa).                                                                                                                                             |
+| `specular`    | Peso di riflessi e ambiente. 0 = solo diffusa (look SVG).                                                                                                                                                                                  |
+| `opacity`     | 1 = opaco. Sotto 1 il nodo passa nella **passata trasparente**, con qualsiasi preset. Ad es. `{ preset: 'metal', opacity: 0.5 }` dà un metallo semitrasparente.                                                                            |
+| `iridescence` | Film sottile sui riflessi (bolla di sapone, vetro dicroico): la tinta cambia con l'angolo di vista e varia lentamente sulla superficie. Sul vetro colora anche i bordi. 0 = disattivato. Funziona con qualsiasi preset con `specular` > 0. |
 
 Consigli:
 
 - **Metallo e colori scuri**: il metallo riflette il colore del fill, quindi un fill nero resta nero, senza riflessi.
   Sul nero usa `plastic`, i cui riflessi sono bianchi, oppure riduci `metalness` (es. `0.6`).
 - **Bianco + `metal`** ⇒ cromo.
+- **Colori d'ambiente**: il metallo riflette soprattutto `skyColor` e `groundColor`. Intonarli alla palette della pagina
+  è il modo più rapido per cambiare il carattere dei riflessi (caldi, freddi, tema scuro).
 - **Vetro e layer con più forme sovrapposte**: attraverso il vetro si vedono anche le forme interne del layer.
 - **Vetro su vetro**: i nodi trasparenti sono ordinati dal più lontano al più vicino in base al loro centro. Dove due
   nodi di vetro si compenetrano, l'ordine può risultare sbagliato a tratti.

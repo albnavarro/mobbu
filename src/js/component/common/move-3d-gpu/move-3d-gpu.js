@@ -5,6 +5,7 @@ import { getMove3DDimension } from '@commonComponent/move-3d/utils';
 import { cssPerspective } from './gpu/mat4';
 import { createRenderer } from './gpu/renderer';
 import { parseSvgLayers } from './gpu/svg-to-shapes';
+import { resolveEnvironmentColor } from './gpu/materials';
 import {
     buildSceneMesh,
     computeModels,
@@ -15,6 +16,18 @@ import {
 
 const NOOP = () => {};
 const MAX_PIXEL_RATIO = 2;
+
+/**
+ * Default environment (rgb, can exceed 1): slightly cool sky, warm dark ground.
+ *
+ * @type {[number, number, number]}
+ */
+const DEFAULT_SKY_COLOR = [1.2, 1.2, 1.25];
+
+/**
+@type {[number, number, number]}
+*/
+const DEFAULT_GROUND_COLOR = [0.3, 0.28, 0.26];
 
 /**
  * @import {MobComponent} from '@mobJsType'
@@ -64,6 +77,22 @@ export const Move3DGPUFunction = ({
     let svgScale = 1;
     let isRenderScheduled = false;
     let isDestroyed = false;
+
+    /**
+     * Off screen the component does not draw, a render requested meanwhile runs as soon as it is visible again.
+     */
+    let isVisible = true;
+    let hasSkippedRender = false;
+
+    /**
+    @type {[number, number, number]}
+    */
+    let skyColor = DEFAULT_SKY_COLOR;
+
+    /**
+    @type {[number, number, number]}
+    */
+    let groundColor = DEFAULT_GROUND_COLOR;
 
     /**
     @type {import('./utils').Move3DGpuNode[]}
@@ -131,6 +160,8 @@ export const Move3DGPUFunction = ({
                 models,
                 scale: svgScale,
             }),
+            skyColor,
+            groundColor,
         });
     };
 
@@ -139,6 +170,12 @@ export const Move3DGPUFunction = ({
      */
     const requestRender = () => {
         if (isRenderScheduled || isDestroyed) return;
+
+        if (!isVisible) {
+            hasSkippedRender = true;
+            return;
+        }
+
         isRenderScheduled = true;
 
         MobCore.useFrame(() => {
@@ -464,6 +501,38 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.lightDirection, requestRender);
 
         /**
+         * Environment colors: resolved here (css strings go through canvas parsing), not every frame.
+         */
+        const updateEnvironment = () => {
+            skyColor = resolveEnvironmentColor(
+                proxi.skyColor,
+                DEFAULT_SKY_COLOR
+            );
+            groundColor = resolveEnvironmentColor(
+                proxi.groundColor,
+                DEFAULT_GROUND_COLOR
+            );
+            requestRender();
+        };
+
+        updateEnvironment();
+        watch(() => proxi.skyColor, updateEnvironment);
+        watch(() => proxi.groundColor, updateEnvironment);
+
+        /**
+         * Pause drawing while the component is off screen.
+         */
+        const visibilityObserver = new IntersectionObserver(([entry]) => {
+            isVisible = entry?.isIntersecting ?? true;
+            if (!isVisible || !hasSkippedRender) return;
+
+            hasSkippedRender = false;
+            requestRender();
+        });
+
+        visibilityObserver.observe(element);
+
+        /**
          * Async WebGPU init.
          */
         void createRenderer({ canvas }).then((gpuRenderer) => {
@@ -491,6 +560,7 @@ export const Move3DGPUFunction = ({
 
         return () => {
             isDestroyed = true;
+            visibilityObserver.disconnect();
             unsubscribeSpring();
             unsubscribeOnComplete();
             unsubscribeResize();

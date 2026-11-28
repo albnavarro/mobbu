@@ -2,7 +2,7 @@
  * Same tree of `../rdp/data.js` without the shadow layers (`rdp_no_shadow.svg`): every node references an svg layer id
  * instead of a dom component.
  *
- * Materials test: letters `metal`, pieces `glass`, fills matte.
+ * Materials test: letters `metal`, pieces iridescent `glass`, fills matte.
  *
  * @type {import('@commonComponent/move-3d-gpu/type').Move3DGPUChildren[]}
  */
@@ -23,7 +23,7 @@ export const rdp_gpu_schema = [
                     {
                         props: {
                             layer: 'letter_d_pieces',
-                            material: 'glass',
+                            material: { preset: 'glass', iridescence: 0.6 },
                             depth: 40,
                             anchorPoint: 'center',
                             animate: true,
@@ -54,7 +54,10 @@ export const rdp_gpu_schema = [
                             {
                                 props: {
                                     layer: 'letter_r_pieces',
-                                    material: 'glass',
+                                    material: {
+                                        preset: 'glass',
+                                        iridescence: 0.6,
+                                    },
                                     depth: 20,
                                     anchorPoint: 'center',
                                     animate: true,
@@ -88,7 +91,10 @@ export const rdp_gpu_schema = [
                             {
                                 props: {
                                     layer: 'letter_p_pieces',
-                                    material: 'glass',
+                                    material: {
+                                        preset: 'glass',
+                                        iridescence: 0.6,
+                                    },
                                     depth: 20,
                                     anchorPoint: 'center',
                                     animate: true,

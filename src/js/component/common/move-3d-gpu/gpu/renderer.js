@@ -5,9 +5,9 @@ const SAMPLE_COUNT = 4;
 const DEPTH_FORMAT = 'depth32float';
 
 /**
- * Uniform block: mat4 (64) + vec4 (16) + vec4 (16).
+ * Uniform block: mat4 (64) + light vec4 (16) + params vec4 (16) + sky vec4 (16) + ground vec4 (16).
  */
-const UNIFORM_SIZE = 96;
+const UNIFORM_SIZE = 128;
 
 /**
  * WebGPU flag constants (spec values), local copies: the globals are not typed in the TS dom lib.
@@ -39,6 +39,8 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     environmentIntensity: number;
  *     perspective: number;
  *     transparentDraws: { first: number; count: number }[];
+ *     skyColor: [number, number, number];
+ *     groundColor: [number, number, number];
  * }) => void} render - `transparentDraws` must be sorted back to front.
  * @property {() => void} destroy
  */
@@ -296,7 +298,7 @@ export const createRenderer = async ({ canvas }) => {
         });
 
         materialBuffer = device.createBuffer({
-            size: Math.max(16, materials.byteLength),
+            size: Math.max(32, materials.byteLength),
             usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST,
         });
 
@@ -313,7 +315,7 @@ export const createRenderer = async ({ canvas }) => {
         });
     };
 
-    createNodeBuffers(1, new Float32Array(4));
+    createNodeBuffers(1, new Float32Array(8));
 
     return {
         setMesh: ({
@@ -385,6 +387,8 @@ export const createRenderer = async ({ canvas }) => {
             environmentIntensity,
             perspective,
             transparentDraws,
+            skyColor,
+            groundColor,
         }) => {
             if (
                 isDestroyed ||
@@ -401,6 +405,8 @@ export const createRenderer = async ({ canvas }) => {
                 [scale, ambient, environmentIntensity, perspective],
                 20
             );
+            uniformData.set([...skyColor, 0], 24);
+            uniformData.set([...groundColor, 0], 28);
             device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
             if (models.byteLength <= modelBuffer.size) {
