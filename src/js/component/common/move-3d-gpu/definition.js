@@ -93,10 +93,26 @@ export const Move3DGPU = MobJs.createComponent(
             getSvgWidth: {
                 __value: (
                     /** @type {import('./type').Move3DGPUSvgSize} */ {
-                        intrinsicWidth,
+                        fitWidth,
                     }
-                ) => intrinsicWidth,
+                ) => fitWidth,
                 __type: Function,
+            },
+            fitRatio: {
+                __value: 0.8,
+                __type: Number,
+                __validate: (value) => {
+                    return value > 0 && value <= 1;
+                },
+                __strict: true,
+            },
+            maxWidth: {
+                __value: 1980,
+                __type: Number,
+                __validate: (value) => {
+                    return value > 0;
+                },
+                __strict: true,
             },
             unsupportedMessage: {
                 __value: 'WebGPU is not supported by this browser.',

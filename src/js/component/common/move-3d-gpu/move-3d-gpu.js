@@ -283,14 +283,30 @@ export const Move3DGPUFunction = ({
 
         if (!parsedSvg) return;
 
+        /**
+         * Largest width that keeps the drawing (viewBox aspect ratio) within `fitRatio` of the component on both axes,
+         * and never above `maxWidth`.
+         */
+        const { viewBox } = parsedSvg;
+        const maxWidth = Math.max(0, proxi.maxWidth);
+        const fitWidth = Math.min(
+            width * proxi.fitRatio,
+            (height * proxi.fitRatio * viewBox.width) / viewBox.height,
+            maxWidth
+        );
+
         const svgWidth = proxi.getSvgWidth({
             viewportWidth: window.innerWidth,
             viewportHeight: window.innerHeight,
+            availableWidth: width,
+            availableHeight: height,
             intrinsicWidth: parsedSvg.width,
             intrinsicHeight: parsedSvg.height,
+            fitWidth,
         });
 
-        svgScale = svgWidth / parsedSvg.viewBox.width;
+        // `maxWidth` is a hard cap, a custom `getSvgWidth` included.
+        svgScale = Math.min(svgWidth, maxWidth) / viewBox.width;
 
         const pixelCount = Math.max(1, width * height);
         const pixelRatio = Math.min(
@@ -614,6 +630,14 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.extrude, rebuildScene);
         watch(() => proxi.material, rebuildScene);
         watch(() => proxi.wireframe, rebuildScene);
+        watch(
+            () => proxi.fitRatio,
+            () => updateSize(element)
+        );
+        watch(
+            () => proxi.maxWidth,
+            () => updateSize(element)
+        );
         watch(() => proxi.environmentIntensity, requestRender);
         watch(() => proxi.perspective, requestRender);
         watch(() => proxi.ambient, requestRender);

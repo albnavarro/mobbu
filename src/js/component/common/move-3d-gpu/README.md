@@ -99,7 +99,9 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                                    |
 | `ambient`              | `number` 0..1                         | `0.45`                       | Luce di base. Più basso ⇒ ombre più marcate sulle pareti.                                                                                                                                                          |
 | `lightDirection`       | `[x, y, z]`, z > 0                    | `[-0.4, -0.6, 1]`            | Direzione della luce in spazio CSS (x destra, y **giù**, z verso chi guarda). Il default è luce dall'alto a sinistra. `z` deve essere positivo (luce dal lato di chi guarda): un valore non valido viene scartato. |
-| `getSvgWidth`          | `(size) => number`                    | larghezza intrinseca         | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, intrinsicWidth, intrinsicHeight }`. Equivale alla regola CSS sulla larghezza dell'svg nella versione DOM.                                    |
+| `fitRatio`             | `number` 0..1                         | `0.8`                        | Quota massima dello spazio del componente occupata dal disegno, sia in larghezza sia in altezza (vedi _Dimensioni del disegno_).                                                                                   |
+| `maxWidth`             | `number` > 0                          | `1980`                       | Larghezza massima del disegno in px. Limite assoluto: vale anche per un `getSvgWidth` personalizzato.                                                                                                              |
+| `getSvgWidth`          | `(size) => number`                    | `fitWidth`                   | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, availableWidth, availableHeight, intrinsicWidth, intrinsicHeight, fitWidth }`. Serve solo per una regola diversa da quella di default.       |
 | `unsupportedMessage`   | `string`                              | `'WebGPU is not supported…'` | Messaggio mostrato dal componente se l'inizializzazione fallisce.                                                                                                                                                  |
 | `perspective`          | `number` > 0                          | `700`                        | Equivalente di `perspective` CSS, in px.                                                                                                                                                                           |
 | `drag`                 | `boolean`                             | `false`                      | Orbit trascinando invece che seguendo il mouse.                                                                                                                                                                    |
@@ -119,6 +121,16 @@ mantengono la posa corrente invece di ripartire da fermi.
 
 Quando il componente esce dallo schermo smette di disegnare (`IntersectionObserver`). Se nel frattempo qualcosa è
 cambiato, ridisegna appena torna visibile.
+
+Dimensioni del disegno: il canvas occupa tutto il componente (le rotazioni e l'estrusione possono uscire dai bordi del
+disegno). Il disegno viene scalato mantenendo le proporzioni del `viewBox` alla larghezza più grande per cui larghezza
+e altezza restano entro `fitRatio` dello spazio del componente, e comunque non oltre `maxWidth`:
+
+```
+fitWidth = min(availableWidth * fitRatio, availableHeight * fitRatio * viewBoxWidth / viewBoxHeight, maxWidth)
+```
+
+Viene ricalcolato al resize e quando cambiano `fitRatio` o `maxWidth`.
 
 Risoluzione: il canvas usa il `devicePixelRatio` fino a 2 e non supera i pixel di un 4K (3840×2160); oltre, la
 densità viene ridotta per contenere la memoria dell'antialiasing.

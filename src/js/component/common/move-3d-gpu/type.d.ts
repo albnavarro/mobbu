@@ -184,8 +184,17 @@ export interface Move3DGPUChildren {
 export interface Move3DGPUSvgSize {
     viewportWidth: number;
     viewportHeight: number;
+    /**
+     * Component (canvas) size in css px.
+     */
+    availableWidth: number;
+    availableHeight: number;
     intrinsicWidth: number;
     intrinsicHeight: number;
+    /**
+     * Largest width that keeps the drawing within `fitRatio` of the available size on both axes, capped by `maxWidth`.
+     */
+    fitWidth: number;
 }
 
 export interface Move3DGPUType {
@@ -202,6 +211,8 @@ export interface Move3DGPUType {
         ambient: number;
         lightDirection: [number, number, number];
         getSvgWidth: (arg0: Move3DGPUSvgSize) => number;
+        fitRatio: number;
+        maxWidth: number;
         unsupportedMessage: string;
         drag: boolean;
         centerToViewoport: boolean;
