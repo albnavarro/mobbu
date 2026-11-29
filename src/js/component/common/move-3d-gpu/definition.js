@@ -1,5 +1,11 @@
 import { MobJs } from '@mobJs';
-import { DEFAULT_GROUND_COLOR, DEFAULT_SKY_COLOR } from './gpu/materials';
+import {
+    DEFAULT_AMBIENT,
+    DEFAULT_ENVIRONMENT_INTENSITY,
+    DEFAULT_GROUND_COLOR,
+    DEFAULT_LIGHT_DIRECTION,
+    DEFAULT_SKY_COLOR,
+} from './gpu/materials';
 import { Move3DGPUFunction } from './move-3d-gpu';
 
 /**
@@ -38,6 +44,10 @@ export const Move3DGPU = MobJs.createComponent(
                 __value: { mode: 'none' },
                 __type: 'any',
             },
+            shadow: {
+                __value: { enabled: false },
+                __type: 'any',
+            },
             skyColor: {
                 __value: DEFAULT_SKY_COLOR,
                 __type: 'any',
@@ -47,7 +57,7 @@ export const Move3DGPU = MobJs.createComponent(
                 __type: 'any',
             },
             environmentIntensity: {
-                __value: 1,
+                __value: DEFAULT_ENVIRONMENT_INTENSITY,
                 __type: Number,
                 __validate: (value) => {
                     return value >= 0;
@@ -55,7 +65,7 @@ export const Move3DGPU = MobJs.createComponent(
                 __strict: true,
             },
             ambient: {
-                __value: 0.45,
+                __value: DEFAULT_AMBIENT,
                 __type: Number,
                 __validate: (value) => {
                     return value >= 0 && value <= 1;
@@ -63,7 +73,7 @@ export const Move3DGPU = MobJs.createComponent(
                 __strict: true,
             },
             lightDirection: {
-                __value: [-0.4, -0.6, 1],
+                __value: DEFAULT_LIGHT_DIRECTION,
                 __type: Array,
 
                 /**

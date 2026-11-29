@@ -10,6 +10,7 @@ import { Move3DGpuVariants } from '@pagesComponent/svg/move-3d-gpu-variants/defi
 import { mob_01_gpu_schema } from './data';
 import { mob_01_gpu_wireframe_schema } from './data-wireframe';
 import { mob_01_gpu_mixed_schema } from './data-mixed';
+import { mob_01_gpu_shadow_variant } from './data-shadow';
 
 export const mob01Gpu = async () => {
     const { data: bg } = await loadTextContent({
@@ -110,6 +111,7 @@ export const mob01Gpu = async () => {
                                 label: 'Colored + Wireframe',
                                 shape: mob_01_gpu_mixed_schema,
                             },
+                            mob_01_gpu_shadow_variant,
                         ],
                     })
                 ),

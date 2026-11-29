@@ -13,8 +13,16 @@
  * - `material.surface.w` (opacity) < 1: the node is drawn by the transparent pipelines (see `shadeTransparent`).
  * - `material.extra.x` (iridescence) > 0: thin film tint on reflections (see `getIridescence`).
  *
+ * Shadows (`uniforms.shadow.x` > 0): a depth map rendered from the light (`shadowVertexMain`, orthographic
+ * `lightViewProjection`) is sampled with a comparison sampler on a small disk (`getShadowVisibility`). The visibility
+ * scales only the direct light (diffuse + highlight): ambient and environment reflections stay, a shadow never turns
+ * a surface black.
+ *
  * Wireframe: every segment is one instance expanded to a screen space quad (`lineVertexMain`), width in css px, color
  * and opacity from `material.line` / `material.extra.y`.
+ *
+ * Intersection lines (`material.flags.x` = 1): the solids also write their node id (`fragmentMainWithId`), then a full
+ * screen pass (`intersectionFragmentMain`) draws a line where two nodes meet on screen at the same depth.
  */
 export const MOVE_3D_GPU_SHADER = /* wgsl */ `
 const PI = 3.14159265;
@@ -27,22 +35,35 @@ struct Uniforms {
     // Environment reflected by specular materials (rgb, can exceed 1).
     skyColor: vec4f,
     groundColor: vec4f,
-    // Canvas size in device pixels, device pixel ratio, unused.
+    // Canvas size in device pixels, device pixel ratio, shadow samples per pixel (4 or 16).
     viewport: vec4f,
+    // World (css px) -> light clip space, depth 0 = closest to the light.
+    lightViewProjection: mat4x4f,
+    // strength (0 = no shadows), disk radius (uv), depth bias (light depth units), normal offset (css px)
+    shadow: vec4f,
+    // Intersection lines: camera near plane (css px), depth scale k (see cssPerspective in mat4.js), depth tolerance
+    // (css px), max search distance (device px).
+    intersection: vec4f,
 };
 
 struct Material {
     // roughness, metalness, specular, opacity
     surface: vec4f,
-    // iridescence, wireframe line opacity, unused, unused
+    // iridescence, wireframe line opacity, cast shadow 0 / 1, receive shadow 0 / 1
     extra: vec4f,
     // wireframe line color rgb, line width (css px)
     line: vec4f,
+    // intersection lines 0 / 1, unused, unused, unused
+    flags: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var<storage, read> models: array<mat4x4f>;
 @group(0) @binding(2) var<storage, read> materials: array<Material>;
+
+// Main pass only: the shadow pass renders into this texture.
+@group(1) @binding(0) var shadowMap: texture_depth_2d;
+@group(1) @binding(1) var shadowSampler: sampler_comparison;
 
 struct VertexOutput {
     @builtin(position) position: vec4f,
@@ -77,6 +98,82 @@ fn vertexMain(
     return output;
 }
 
+// ---------- shadows ----------
+
+// Depth only pass from the light. Nodes that do not cast shadows are moved outside the clip volume.
+@vertex
+fn shadowVertexMain(
+    @location(0) position: vec3f,
+    @location(3) nodeIndex: f32,
+) -> @builtin(position) vec4f {
+    let node = u32(nodeIndex + 0.5);
+    if (materials[node].extra.z < 0.5) {
+        return vec4f(0.0, 0.0, -2.0, 1.0);
+    }
+
+    let world = models[node] * vec4f(position.xy * uniforms.params.x, position.z, 1.0);
+    return uniforms.lightViewProjection * world;
+}
+
+const SHADOW_TAPS = 16u;
+const SHARP_SHADOW_TAPS = 4.5;
+const GOLDEN_ANGLE = 2.39996323;
+
+/**
+ * 1 = fully lit, 1 - strength = fully shadowed.
+ *
+ * - Normal offset: the lookup moves off the surface by about a texel, so a surface does not shadow itself where the
+ *   map is coarser than the geometry (walls almost parallel to the light).
+ * - Soft edges: Vogel disk of SHADOW_TAPS samples, rotated per pixel (interleaved gradient noise), no banding.
+ * - Sharp edges (viewport.w = 4, radius about a texel): 4 samples on a fixed 2x2 pattern, each one bilinear (the
+ *   comparison sampler is linear). Same look of the disk at that radius, a quarter of the lookups and no noise.
+ * - Surfaces facing away from the light get no direct light anyway: no lookup (also no noise from the disk there).
+ * - A receiver beyond the far end of the map (not a caster, e.g. glass) is clamped inside it: shadowed where a caster
+ *   is above it, lit elsewhere.
+ */
+fn getShadowVisibility(
+    worldPosition: vec3f,
+    normal: vec3f,
+    light: vec3f,
+    nodeIndex: u32,
+    fragCoord: vec2f,
+) -> f32 {
+    let strength = uniforms.shadow.x;
+    if (strength <= 0.0 || materials[nodeIndex].extra.w < 0.5 || dot(normal, light) <= 0.0) {
+        return 1.0;
+    }
+
+    let clip = uniforms.lightViewProjection * vec4f(worldPosition + normal * uniforms.shadow.w, 1.0);
+    let uv = clip.xy * vec2f(0.5, -0.5) + 0.5;
+    if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
+        return 1.0;
+    }
+
+    let reference = min(clip.z - uniforms.shadow.z, 0.99999);
+    let radius = uniforms.shadow.y;
+
+    if (uniforms.viewport.w < SHARP_SHADOW_TAPS) {
+        let halfStep = radius * 0.5;
+        let sharp = textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(-halfStep, -halfStep), reference)
+            + textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(halfStep, -halfStep), reference)
+            + textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(-halfStep, halfStep), reference)
+            + textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(halfStep, halfStep), reference);
+        return mix(1.0, sharp * 0.25, strength);
+    }
+
+    let rotation = TAU * fract(52.9829189 * fract(dot(fragCoord, vec2f(0.06711056, 0.00583715))));
+
+    var lit = 0.0;
+    for (var tap = 0u; tap < SHADOW_TAPS; tap++) {
+        let tapRadius = sqrt((f32(tap) + 0.5) / f32(SHADOW_TAPS)) * radius;
+        let angle = f32(tap) * GOLDEN_ANGLE + rotation;
+        let sampleUv = uv + vec2f(cos(angle), sin(angle)) * tapRadius;
+        lit += textureSampleCompareLevel(shadowMap, shadowSampler, sampleUv, reference);
+    }
+
+    return mix(1.0, lit / f32(SHADOW_TAPS), strength);
+}
+
 // ---------- lighting ----------
 
 fn environment(direction: vec3f, roughness: f32) -> vec3f {
@@ -88,16 +185,16 @@ fn environment(direction: vec3f, roughness: f32) -> vec3f {
     return mix(sharp, blurred, roughness * roughness);
 }
 
-fn getDiffuseShade(normal: vec3f, light: vec3f) -> f32 {
+fn getDiffuseShade(normal: vec3f, light: vec3f, visibility: f32) -> f32 {
     // Normalized on the front face: a matte face looking at the viewer keeps the svg fill color.
     let ambient = uniforms.params.y;
-    let diffuse = max(dot(normal, light), 0.0);
+    let diffuse = max(dot(normal, light), 0.0) * visibility;
     let frontDiffuse = max(light.z, 0.001);
     return (ambient + (1.0 - ambient) * diffuse) / (ambient + (1.0 - ambient) * frontDiffuse);
 }
 
-// GGX highlight + environment reflection (Schlick fresnel with roughness).
-fn getSpecular(normal: vec3f, view: vec3f, light: vec3f, f0: vec3f, roughness: f32) -> vec3f {
+// GGX highlight (scaled by the shadow visibility) + environment reflection (Schlick fresnel with roughness).
+fn getSpecular(normal: vec3f, view: vec3f, light: vec3f, f0: vec3f, roughness: f32, visibility: f32) -> vec3f {
     let halfVector = normalize(light + view);
     let nDotL = max(dot(normal, light), 0.0);
     let nDotV = max(dot(normal, view), 0.001);
@@ -117,7 +214,7 @@ fn getSpecular(normal: vec3f, view: vec3f, light: vec3f, f0: vec3f, roughness: f
     let environmentFresnel = f0 + (max(vec3f(1.0 - roughness), f0) - f0) * pow(1.0 - nDotV, 5.0);
     let reflection = environmentFresnel * environment(reflected, roughness) * uniforms.params.z;
 
-    return highlight + reflection;
+    return highlight * visibility + reflection;
 }
 
 /**
@@ -146,8 +243,7 @@ fn getView(input: VertexOutput) -> vec3f {
     return normalize(vec3f(0.0, 0.0, uniforms.params.w) - input.worldPosition);
 }
 
-@fragment
-fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
+fn shadeOpaque(input: VertexOutput) -> vec4f {
     let material = materials[input.nodeIndex];
     let roughness = clamp(material.surface.x, 0.04, 1.0);
     let metalness = material.surface.y;
@@ -156,23 +252,52 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     let normal = getWorldNormal(input);
     let light = normalize(uniforms.lightDirection.xyz);
     let base = input.color;
+    let visibility = getShadowVisibility(input.worldPosition, normal, light, input.nodeIndex, input.position.xy);
 
-    var color = base * getDiffuseShade(normal, light) * (1.0 - metalness);
+    var color = base * getDiffuseShade(normal, light, visibility) * (1.0 - metalness);
 
     if (specularWeight > 0.0) {
         let view = getView(input);
         let f0 = mix(vec3f(0.04), base, metalness);
         let tint = getIridescence(input.localPosition, max(dot(normal, view), 0.0), material.extra.x);
-        color += specularWeight * tint * getSpecular(normal, view, light, f0, roughness);
+        color += specularWeight * tint * getSpecular(normal, view, light, f0, roughness, visibility);
     }
 
     return vec4f(clamp(color, vec3f(0.0), vec3f(1.0)), 1.0);
+}
+
+@fragment
+fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
+    return shadeOpaque(input);
 }
 
 // Solids of 'hidden' wireframe nodes: only depth is written (color write mask 0), no shading needed.
 @fragment
 fn fragmentDepthOnly() -> @location(0) vec4f {
     return vec4f(0.0);
+}
+
+// Same two passes when intersection lines are on: the node id goes to a second target.
+struct SolidOutput {
+    @location(0) color: vec4f,
+    // Node index + 1, 0 = background.
+    @location(1) nodeId: u32,
+};
+
+@fragment
+fn fragmentMainWithId(input: VertexOutput) -> SolidOutput {
+    var output: SolidOutput;
+    output.color = shadeOpaque(input);
+    output.nodeId = input.nodeIndex + 1u;
+    return output;
+}
+
+@fragment
+fn fragmentDepthOnlyWithId(input: VertexOutput) -> SolidOutput {
+    var output: SolidOutput;
+    output.color = vec4f(0.0);
+    output.nodeId = input.nodeIndex + 1u;
+    return output;
 }
 
 /**
@@ -203,6 +328,7 @@ fn shadeTransparent(input: VertexOutput, isFrontPass: bool) -> vec4f {
     let light = normalize(uniforms.lightDirection.xyz);
     let base = input.color;
     let nDotV = max(dot(normal, view), 0.001);
+    let visibility = getShadowVisibility(input.worldPosition, normal, light, input.nodeIndex, input.position.xy);
 
     let f0 = mix(vec3f(0.04), base, metalness);
     let edge = pow(1.0 - nDotV, 5.0);
@@ -212,13 +338,13 @@ fn shadeTransparent(input: VertexOutput, isFrontPass: bool) -> vec4f {
 
     // Iridescence also colors the body at grazing angles, so the film reads even away from reflections.
     let bodyColor = mix(base, base * tint, iridescence * edge);
-    let body = bodyColor * getDiffuseShade(normal, light) * (1.0 - metalness) * bodyAlpha;
+    let body = bodyColor * getDiffuseShade(normal, light, visibility) * (1.0 - metalness) * bodyAlpha;
 
     var specular = vec3f(0.0);
     if (specularWeight > 0.0) {
         // Inner surfaces reflect less (light already crossed the front face).
         let innerFactor = select(0.35, 1.0, isFrontPass);
-        specular = specularWeight * innerFactor * tint * getSpecular(normal, view, light, f0, roughness);
+        specular = specularWeight * innerFactor * tint * getSpecular(normal, view, light, f0, roughness, visibility);
     }
 
     let color = clamp(body + specular, vec3f(0.0), vec3f(1.0));
@@ -311,6 +437,145 @@ fn lineVertexMain(
 fn lineFragmentMain(input: LineOutput) -> @location(0) vec4f {
     let material = materials[input.nodeIndex];
     let alpha = material.extra.y;
+    return vec4f(material.line.rgb * alpha, alpha);
+}
+
+// ---------- intersection lines ----------
+
+// Written by the opaque / hidden solids, read here (multisampled: one value per sample, as the color target).
+@group(0) @binding(3) var nodeIds: texture_multisampled_2d<u32>;
+@group(0) @binding(4) var sceneDepth: texture_depth_multisampled_2d;
+
+// SAMPLE_COUNT in renderer.js.
+const INTERSECTION_SAMPLES = 4;
+
+// Min difference of depth slope (css px of depth per css px on screen, ~1 degree) between the two surfaces: parallel
+// surfaces that touch (a layer lying on another one, same plane) only meet along an outline, already drawn by the
+// wireframe.
+const MIN_CROSSING_SLOPE = 0.02;
+
+// One triangle covering the screen.
+@vertex
+fn fullscreenVertexMain(@builtin(vertex_index) vertexIndex: u32) -> @builtin(position) vec4f {
+    let corner = vec2f(f32((vertexIndex << 1u) & 2u), f32(vertexIndex & 2u));
+    return vec4f(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+
+fn clampPixel(pixel: vec2i) -> vec2i {
+    return clamp(pixel, vec2i(0), vec2i(textureDimensions(nodeIds)) - 1);
+}
+
+fn getNodeId(pixel: vec2i, sampleIndex: i32) -> u32 {
+    return textureLoad(nodeIds, clampPixel(pixel), sampleIndex).r;
+}
+
+// Distance from the camera plane (css px): inverse of cssPerspective, depth = k * (1 - near / distance).
+fn getDistance(pixel: vec2i, sampleIndex: i32) -> f32 {
+    let depth = textureLoad(sceneDepth, clampPixel(pixel), sampleIndex);
+    return uniforms.intersection.x / max(1.0 - depth / uniforms.intersection.y, 1e-6);
+}
+
+/**
+ * Line between two neighbour pixels of different nodes? Returns (node that draws the line, node of other), x = 0: no
+ * line.
+ *
+ * Each visible surface is continued one step across the boundary, along its own depth slope (from the pixel on the
+ * other side, flat when that pixel belongs to another node). The two solids cut through each other when each one,
+ * continued, ends up behind the surface visible there. Where one solid simply covers the other (gap in depth) the
+ * one in front, continued, would still be in front: no line. Parallel surfaces (no crossing angle) are skipped too,
+ * see MIN_CROSSING_SLOPE.
+ */
+fn getCrossing(pixel: vec2i, other: vec2i, sampleIndex: i32, idHere: u32) -> vec2u {
+    let idThere = getNodeId(other, sampleIndex);
+    if (idThere == 0u || idThere == idHere) {
+        return vec2u(0u);
+    }
+
+    let drawsHere = materials[idHere - 1u].flags.x > 0.5;
+    let drawsThere = materials[idThere - 1u].flags.x > 0.5;
+    if (!drawsHere && !drawsThere) {
+        return vec2u(0u);
+    }
+
+    let offset = other - pixel;
+    let here = getDistance(pixel, sampleIndex);
+    let there = getDistance(other, sampleIndex);
+    let behind = pixel - offset;
+    let beyond = other + offset;
+    let hereSlope = select(0.0, here - getDistance(behind, sampleIndex), getNodeId(behind, sampleIndex) == idHere);
+    let thereSlope = select(0.0, there - getDistance(beyond, sampleIndex), getNodeId(beyond, sampleIndex) == idThere);
+
+    // Slopes along the same direction: hereSlope = +slope of the first surface, thereSlope = -slope of the second.
+    // Measured over one step (1..reach device px): scaled to css px, so the angle does not depend on the pixel ratio
+    // or on the search distance.
+    let stepLength = f32(max(abs(offset.x), abs(offset.y))) / uniforms.viewport.z;
+    if (abs(hereSlope + thereSlope) < MIN_CROSSING_SLOPE * stepLength) {
+        return vec2u(0u);
+    }
+
+    let tolerance = uniforms.intersection.z;
+    let isHereBehindThere = here + hereSlope >= there - tolerance;
+    let isThereBehindHere = there + thereSlope >= here - tolerance;
+    if (!isHereBehindThere || !isThereBehindHere) {
+        return vec2u(0u);
+    }
+
+    // Both draw: the lower id, so the color does not change along the line.
+    let lineNode = select(select(idThere, idHere, drawsHere), min(idHere, idThere), drawsHere && drawsThere);
+    return vec2u(lineNode, idThere);
+}
+
+/**
+ * Every pixel within half the line width from a crossing is covered, sample by sample (antialiasing from the 4
+ * samples). Lines thinner than ~1.5 device px are drawn on one side of the boundary only (the node with the higher
+ * id), otherwise both sides would make them 2px.
+ */
+@fragment
+fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let pixel = vec2i(position.xy);
+    let reach = i32(uniforms.intersection.w);
+
+    var directions = array<vec2i, 4>(vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1));
+    var covered = 0.0;
+    var lineNode = 0u;
+
+    for (var sampleIndex = 0; sampleIndex < INTERSECTION_SAMPLES; sampleIndex++) {
+        let idHere = getNodeId(pixel, sampleIndex);
+        if (idHere == 0u) {
+            continue;
+        }
+
+        var isCovered = false;
+        for (var distance = 1; distance <= reach && !isCovered; distance++) {
+            for (var direction = 0; direction < 4 && !isCovered; direction++) {
+                let crossing = getCrossing(pixel, pixel + directions[direction] * distance, sampleIndex, idHere);
+                if (crossing.x == 0u) {
+                    continue;
+                }
+
+                let halfWidth = materials[crossing.x - 1u].line.w * uniforms.viewport.z * 0.5;
+                let isThin = halfWidth < 0.75;
+                let isInside = f32(distance) <= max(1.0, round(halfWidth));
+                if (isInside && (!isThin || idHere > crossing.y)) {
+                    isCovered = true;
+                    if (lineNode == 0u) {
+                        lineNode = crossing.x;
+                    }
+                }
+            }
+        }
+
+        if (isCovered) {
+            covered += 1.0;
+        }
+    }
+
+    if (lineNode == 0u) {
+        discard;
+    }
+
+    let material = materials[lineNode - 1u];
+    let alpha = material.extra.y * covered / f32(INTERSECTION_SAMPLES);
     return vec4f(material.line.rgb * alpha, alpha);
 }
 `;

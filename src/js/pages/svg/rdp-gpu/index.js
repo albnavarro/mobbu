@@ -10,6 +10,7 @@ import { Move3DGpuVariants } from '@pagesComponent/svg/move-3d-gpu-variants/defi
 import { rdp_gpu_schema } from './data';
 import { rdp_gpu_wireframe_schema } from './data-wireframe';
 import { rdp_gpu_mixed_schema } from './data-mixed';
+import { rdp_gpu_shadow_variant } from './data-shadow';
 
 /**
  * Same size used by `.l-rdp-01 svg` in the dom version.
@@ -122,6 +123,7 @@ export const rdpGpu = async () => {
                                 label: 'Colored + Wireframe',
                                 shape: rdp_gpu_mixed_schema,
                             },
+                            rdp_gpu_shadow_variant,
                         ],
                     })
                 ),

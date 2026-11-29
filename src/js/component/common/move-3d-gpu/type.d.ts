@@ -81,6 +81,51 @@ export interface Move3DGPUWireframe {
      * concave corners alike. Lower ⇒ wider corners get an edge too.
      */
     cornerAngle?: number;
+
+    /**
+     * Default false, `overlay` / `hidden` only: line where the solid cuts through another solid (e.g. a rotating layer
+     * that sinks into the one behind it). Same color, width and opacity of the other lines. Computed on screen from
+     * the depth of the visible surfaces: only the visible part of the cut, glass excluded.
+     */
+    intersections?: boolean;
+}
+
+/**
+ * Shadows cast by the solids on each other (shadow map from the light direction). Off by default.
+ */
+export interface Move3DGPUShadow {
+    /**
+     * Default false.
+     */
+    enabled?: boolean;
+
+    /**
+     * 0..1, default 0.6: how much of the direct light a shadow removes (1 = only ambient left).
+     */
+    strength?: number;
+
+    /**
+     * Blur radius of the shadow edges in css px, default 2 (0 = hardest the map allows).
+     */
+    softness?: number;
+
+    /**
+     * Css px, default 1: a surface closer than this to the occluder (along the light) is not shadowed. Hides shadow
+     * acne and the shadows between shapes of the same layer (paint order steps).
+     */
+    bias?: number;
+
+    /**
+     * Css px, default no limit: solids deeper than this are fitted in the shadow map only up to this depth (from
+     * their front face). Very deep extrusions (e.g. `extrude: 2000`) widen the area the map has to cover: with a limit
+     * the shadows are sharper, the part of the solid beyond it casts no shadow.
+     */
+    fitDepth?: number;
+
+    /**
+     * Shadow map size in texels (256..4096, default 2048): the map covers the casters, bigger ⇒ sharper.
+     */
+    mapSize?: number;
 }
 
 export interface Move3DGPUNodeProps {
@@ -103,6 +148,17 @@ export interface Move3DGPUNodeProps {
      * Fallback to the component `wireframe` prop.
      */
     wireframe?: Move3DGPUWireframe;
+
+    /**
+     * Only with the component `shadow` enabled. Default: true for opaque visible solids, false for transparent
+     * materials and `hidden` / `xray` wireframe.
+     */
+    castShadow?: boolean;
+
+    /**
+     * Only with the component `shadow` enabled. Default true.
+     */
+    receiveShadow?: boolean;
 
     depth?: number;
     initialDepth?: number;
@@ -139,6 +195,7 @@ export interface Move3DGPUType {
         extrude: number;
         material: Move3DGPUMaterial;
         wireframe: Move3DGPUWireframe;
+        shadow: Move3DGPUShadow;
         environmentIntensity: number;
         skyColor: Move3DGPUColor;
         groundColor: Move3DGPUColor;

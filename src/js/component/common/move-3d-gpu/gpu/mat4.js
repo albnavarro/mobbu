@@ -127,6 +127,22 @@ export const rotationY = (degrees, out = new Float32Array(16)) => {
 };
 
 /**
+ * Depth range of `cssPerspective`: depth buffer value = k * (1 - near / distance), distance from the camera plane in
+ * css px. Shared with the shader (intersection lines read the depth buffer back as distances).
+ *
+ * A far near plane keeps depth precision high around z = 0 (where the scene lives): with perspective 1000 the
+ * resolution at z = 0 is ~0.0003px. Geometry closer than `near` to the camera is clipped.
+ *
+ * @param {number} perspective - Css px.
+ * @returns {{ near: number; k: number }}
+ */
+export const getCssPerspectiveDepth = (perspective) => {
+    const near = perspective * 0.25;
+    const far = perspective + 5000;
+    return { near, k: far / (far - near) };
+};
+
+/**
  * Projection equivalent to css `perspective: <perspective>px` with perspective-origin at the viewport center: a point
  * at z = 0 keeps its css px size, a point at z moves as `scale = perspective / (perspective - z)`.
  *
@@ -143,13 +159,7 @@ export const cssPerspective = ({
     perspective,
     out = new Float32Array(16),
 }) => {
-    /**
-     * A far near plane keeps depth precision high around z = 0 (where the scene lives): with perspective 1000 the
-     * resolution at z = 0 is ~0.0003px. Geometry closer than `near` to the camera is clipped.
-     */
-    const near = perspective * 0.25;
-    const far = perspective + 5000;
-    const k = far / (far - near);
+    const { near, k } = getCssPerspectiveDepth(perspective);
 
     out.fill(0);
     out[0] = (2 * perspective) / width;

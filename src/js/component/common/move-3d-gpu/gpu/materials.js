@@ -3,14 +3,15 @@ import { parseColor } from './svg-to-shapes';
 /**
  * Material presets and per node material buffer.
  *
- * Buffer layout (12 x float32 per node, matches `Material` in shader.js):
+ * Buffer layout (16 x float32 per node, matches `Material` in shader.js):
  *
  * - Surface = (roughness, metalness, specular, opacity)
- * - Extra = (iridescence, wireframe line opacity, 0, 0)
+ * - Extra = (iridescence, wireframe line opacity, cast shadow 0 / 1, receive shadow 0 / 1)
  * - Line = (wireframe color rgb, wireframe line width in css px)
+ * - Flags = (intersection lines 0 / 1, 0, 0, 0)
  */
 
-const FLOATS_PER_MATERIAL = 12;
+const FLOATS_PER_MATERIAL = 16;
 export const MATERIAL_STRIDE = FLOATS_PER_MATERIAL * 4;
 
 /**
@@ -26,6 +27,7 @@ export const MATERIAL_STRIDE = FLOATS_PER_MATERIAL * 4;
  * @property {[number, number, number]} color
  * @property {number} opacity
  * @property {number} cornerAngle - Degrees, min turn of the outline that gets a vertical edge.
+ * @property {boolean} intersections - Lines where the solid cuts through other solids (`overlay` / `hidden` only).
  */
 
 const WIREFRAME_MODES = new Set(['none', 'overlay', 'hidden', 'xray']);
@@ -47,6 +49,17 @@ export const DEFAULT_SKY_COLOR = [1.2, 1.2, 1.25];
 @type {[number, number, number]}
 */
 export const DEFAULT_GROUND_COLOR = [0.3, 0.28, 0.26];
+
+/**
+ * Light defaults (component props): also the fallback of components that override the light per variant.
+ */
+export const DEFAULT_AMBIENT = 0.45;
+export const DEFAULT_ENVIRONMENT_INTENSITY = 1;
+
+/**
+@type {[number, number, number]}
+*/
+export const DEFAULT_LIGHT_DIRECTION = [-0.4, -0.6, 1];
 
 /**
  * @typedef {object} ResolvedMaterial
@@ -123,8 +136,14 @@ export const resolveMaterial = (material) => {
 };
 
 /**
- * @param {{ material: ResolvedMaterial; wireframe: ResolvedWireframe }[]} items - One entry per node, in node index
- *   order.
+ * @param {{
+ *     material: ResolvedMaterial;
+ *     wireframe: ResolvedWireframe;
+ *     castShadow: boolean;
+ *     receiveShadow: boolean;
+ * }[]} items
+ *   - One entry per node, in node index order.
+ *
  * @returns {Float32Array}
  */
 export const buildMaterialBuffer = (items) => {
@@ -132,7 +151,10 @@ export const buildMaterialBuffer = (items) => {
         Math.max(1, items.length) * FLOATS_PER_MATERIAL
     );
 
-    for (const [index, { material, wireframe }] of items.entries()) {
+    for (const [
+        index,
+        { material, wireframe, castShadow, receiveShadow },
+    ] of items.entries()) {
         data.set(
             [
                 material.roughness,
@@ -141,10 +163,14 @@ export const buildMaterialBuffer = (items) => {
                 material.opacity,
                 material.iridescence,
                 wireframe.opacity,
-                0,
-                0,
+                castShadow ? 1 : 0,
+                receiveShadow ? 1 : 0,
                 ...wireframe.color,
                 wireframe.width,
+                wireframe.intersections ? 1 : 0,
+                0,
+                0,
+                0,
             ],
             index * FLOATS_PER_MATERIAL
         );
@@ -184,10 +210,12 @@ export const resolveWireframe = (wireframe) => {
     if (!WIREFRAME_MODES.has(mode))
         console.warn(`Move3DGPU: unknown wireframe mode "${mode}"`);
 
+    const resolvedMode = WIREFRAME_MODES.has(mode)
+        ? /** @type {WireframeMode} */ (mode)
+        : 'none';
+
     return {
-        mode: WIREFRAME_MODES.has(mode)
-            ? /** @type {WireframeMode} */ (mode)
-            : 'none',
+        mode: resolvedMode,
         edges: wireframe?.edges === 'front' ? 'front' : 'all',
         rings: Math.max(0, Math.floor(wireframe?.rings ?? 0)),
         width: Math.max(0.5, wireframe?.width ?? 1),
@@ -200,5 +228,44 @@ export const resolveWireframe = (wireframe) => {
             180,
             Math.max(1, wireframe?.cornerAngle ?? DEFAULT_CORNER_ANGLE)
         ),
+        // Screen space lines between visible solids: `xray` has no solid, `none` no lines.
+        intersections:
+            wireframe?.intersections === true &&
+            (resolvedMode === 'overlay' || resolvedMode === 'hidden'),
+    };
+};
+
+/**
+ * @typedef {object} ResolvedShadow
+ * @property {boolean} enabled
+ * @property {number} strength - 0..1.
+ * @property {number} softness - Css px.
+ * @property {number} bias - Css px.
+ * @property {number} mapSize - Texels.
+ * @property {number} fitDepth - Css px, Infinity = no limit.
+ */
+
+const MIN_SHADOW_MAP_SIZE = 256;
+const MAX_SHADOW_MAP_SIZE = 4096;
+
+/**
+ * @param {import('../type').Move3DGPUShadow | undefined} shadow
+ * @returns {ResolvedShadow}
+ */
+export const resolveShadow = (shadow) => {
+    const mapSize = Math.round(Number(shadow?.mapSize ?? 2048)) || 2048;
+    const fitDepth = Number(shadow?.fitDepth ?? Infinity);
+
+    return {
+        enabled: shadow?.enabled === true,
+        // `|| 0`: a value that is not a number turns the shadows off instead of reaching the shader as NaN.
+        strength: clamp01(Number(shadow?.strength ?? 0.6) || 0),
+        softness: Math.max(0, Number(shadow?.softness ?? 2) || 0),
+        bias: Math.max(0, Number(shadow?.bias ?? 1) || 0),
+        mapSize: Math.min(
+            MAX_SHADOW_MAP_SIZE,
+            Math.max(MIN_SHADOW_MAP_SIZE, mapSize)
+        ),
+        fitDepth: fitDepth > 0 ? fitDepth : Infinity,
     };
 };

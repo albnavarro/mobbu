@@ -9,10 +9,12 @@ import {
     DEFAULT_GROUND_COLOR,
     DEFAULT_SKY_COLOR,
     resolveColor,
+    resolveShadow,
 } from './gpu/materials';
 import {
     buildSceneMesh,
     computeModels,
+    computeShadowProjection,
     flattenShape,
     getNodeTarget,
     sortTransparentNodes,
@@ -110,6 +112,34 @@ export const Move3DGPUFunction = ({
     let transparentNodes = [];
 
     /**
+    @type {import('./utils').ShadowCaster[]}
+    */
+    let shadowCasters = [];
+
+    /**
+    @type {import('./gpu/materials').ResolvedShadow}
+    */
+    let shadow = resolveShadow({});
+
+    /**
+     * Reused every frame, `shadowParams.lightViewProjection` points to it.
+     */
+    const lightViewProjection = new Float32Array(16);
+
+    /**
+    @type {import('./gpu/renderer').Move3DGpuShadowParams}
+    */
+    const shadowParams = {
+        lightViewProjection,
+        mapSize: shadow.mapSize,
+        strength: 0,
+        radius: 0,
+        bias: 0,
+        normalOffset: 0,
+        taps: 16,
+    };
+
+    /**
     @type {any[]}
     */
     let nodeLerps = [];
@@ -148,6 +178,41 @@ export const Move3DGPUFunction = ({
 
     let spring = MobTween.createSpring({ data: { delta: 0, ax: 0, ay: 0 } });
 
+    /**
+     * Light projection fitted on the casters of this frame, null when shadows are off or nothing casts.
+     *
+     * @returns {import('./gpu/renderer').Move3DGpuShadowParams | null}
+     */
+    const getShadowParams = () => {
+        if (!shadow.enabled || shadow.strength <= 0) return null;
+
+        const projection = computeShadowProjection({
+            casters: shadowCasters,
+            models,
+            scale: svgScale,
+            lightDirection: proxi.lightDirection,
+            mapSize: shadow.mapSize,
+            fitDepth: shadow.fitDepth,
+            out: lightViewProjection,
+        });
+
+        if (!projection) return null;
+
+        const { size, depthRange } = projection;
+        const texel = size / shadow.mapSize;
+
+        shadowParams.mapSize = shadow.mapSize;
+        shadowParams.strength = shadow.strength;
+        // At least a texel: the disk always blends neighbour texels (no stair steps).
+        shadowParams.radius = Math.max(shadow.softness, texel) / size;
+        shadowParams.bias = shadow.bias / depthRange;
+        shadowParams.normalOffset = texel * 1.5;
+        // Sharp edges (radius within a texel or so): 4 samples are enough, see `getShadowVisibility`.
+        shadowParams.taps = shadow.softness <= texel * 1.5 ? 4 : 16;
+
+        return shadowParams;
+    };
+
     const draw = () => {
         isRenderScheduled = false;
         if (isDestroyed || !renderer || width === 0 || height === 0) return;
@@ -180,6 +245,7 @@ export const Move3DGPUFunction = ({
             }),
             skyColor,
             groundColor,
+            shadow: getShadowParams(),
         });
     };
 
@@ -283,11 +349,16 @@ export const Move3DGPUFunction = ({
             }
         }
 
-        const { transparentNodes: transparent, ...mesh } = buildSceneMesh({
+        const {
+            transparentNodes: transparent,
+            shadowCasters: casters,
+            ...mesh
+        } = buildSceneMesh({
             nodes,
             parsedSvg,
         });
         transparentNodes = transparent;
+        shadowCasters = casters;
 
         renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
 
@@ -548,6 +619,14 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.ambient, requestRender);
         watch(() => proxi.lightDirection, requestRender);
 
+        const updateShadow = () => {
+            shadow = resolveShadow(proxi.shadow);
+            requestRender();
+        };
+
+        updateShadow();
+        watch(() => proxi.shadow, updateShadow);
+
         /**
          * Environment colors: resolved here (css strings go through canvas parsing), not every frame.
          */
@@ -657,6 +736,7 @@ export const Move3DGPUFunction = ({
             parsedSvgSource = null;
             nodes = [];
             transparentNodes = [];
+            shadowCasters = [];
             models = new Float32Array(0);
             // @ts-ignore
             spring = null;

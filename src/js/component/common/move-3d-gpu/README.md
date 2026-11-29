@@ -93,6 +93,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `extrude`              | `number`                              | `20`                         | Spessore di default dei solidi, in px.                                                                                                                                                                             |
 | `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                                                    |
 | `wireframe`            | `Move3DGPUWireframe`                  | `{ mode: 'none' }`           | Wireframe di default (vedi §7).                                                                                                                                                                                    |
+| `shadow`               | `Move3DGPUShadow`                     | `{ enabled: false }`         | Ombre portate tra i solidi (vedi §8).                                                                                                                                                                              |
 | `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                                        |
 | `skyColor`             | `[r, g, b]` \| colore CSS             | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1.                |
 | `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                                    |
@@ -110,7 +111,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                  |
 
 Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`) ricostruiscono la scena quando cambiano. Le prop visive
-(`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`) ridisegnano soltanto.
+(`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`, `shadow`) ridisegnano soltanto.
 
 L'SVG viene letto e triangolato solo quando cambia `svg`: cambiare `shape`, `material` o `wireframe` (es. una variante
 dello schema) ricrea solo i solidi. Se la nuova `shape` ha la stessa struttura ad albero della precedente, i nodi
@@ -165,6 +166,8 @@ Tutte opzionali.
 | `extrude`             | `number`                   | prop `extrude`   | Spessore in px. `0` ⇒ lastra piatta (solo faccia frontale).                                                        |
 | `material`            | `Move3DGPUMaterial`        | prop `material`  | Vedi §6.                                                                                                           |
 | `wireframe`           | `Move3DGPUWireframe`       | prop `wireframe` | Vedi §7.                                                                                                           |
+| `castShadow`          | `boolean`                  | vedi §8          | Il nodo proietta ombra (solo con `shadow.enabled`).                                                                |
+| `receiveShadow`       | `boolean`                  | `true`           | Il nodo riceve ombra (solo con `shadow.enabled`).                                                                  |
 | `depth`               | `number`                   | `0`              | Spostamento in Z durante l'orbit (vedi §5). Negativo ⇒ va indietro.                                                |
 | `initialDepth`        | `number`                   | `0`              | Z statica di partenza, in px.                                                                                      |
 | `rotate`              | `'x' \| 'y' \| 'xy' \| ''` | `'x'`            | Asse della rotazione durante l'orbit (vedi §5).                                                                    |
@@ -275,15 +278,16 @@ fitto). Ogni curva stretta riceve un solo spigolo, nel punto più acuto. Gli **a
 faccia frontale, a distanza regolare lungo lo spessore: il contorno ripetuto dentro il solido, che rende leggibile la
 profondità.
 
-| Chiave        | Default     | Descrizione                                                                                                                                                                                                                       |
-| ------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mode`        | `'none'`    | Vedi sotto.                                                                                                                                                                                                                       |
-| `edges`       | `'all'`     | `'all'`: contorno frontale, posteriore, spigoli verticali e anelli. `'front'`: solo il contorno frontale.                                                                                                                         |
-| `rings`       | `0`         | Numero di tagli tra fronte e retro, ignorato con `edges: 'front'` (`rings: 3` ⇒ tagli a 1/4, 2/4, 3/4 dello spessore).                                                                                                            |
-| `width`       | `1`         | Spessore in px CSS (minimo 0.5), indipendente dalla densità di pixel dello schermo.                                                                                                                                               |
-| `color`       | `'#ffffff'` | `[r, g, b]` o colore CSS.                                                                                                                                                                                                         |
-| `opacity`     | `1`         | Opacità delle linee.                                                                                                                                                                                                              |
-| `cornerAngle` | `40`        | Gradi (1..180): rotazione minima del contorno che riceve uno spigolo verticale. Più basso ⇒ spigoli anche sugli angoli più aperti (es. `20` ⇒ angoli interni fino a 160°). Troppo basso e le curve ampie si riempiono di spigoli. |
+| Chiave          | Default     | Descrizione                                                                                                                                                                                                                       |
+| --------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`          | `'none'`    | Vedi sotto.                                                                                                                                                                                                                       |
+| `edges`         | `'all'`     | `'all'`: contorno frontale, posteriore, spigoli verticali e anelli. `'front'`: solo il contorno frontale.                                                                                                                         |
+| `rings`         | `0`         | Numero di tagli tra fronte e retro, ignorato con `edges: 'front'` (`rings: 3` ⇒ tagli a 1/4, 2/4, 3/4 dello spessore).                                                                                                            |
+| `width`         | `1`         | Spessore in px CSS (minimo 0.5), indipendente dalla densità di pixel dello schermo.                                                                                                                                               |
+| `color`         | `'#ffffff'` | `[r, g, b]` o colore CSS.                                                                                                                                                                                                         |
+| `opacity`       | `1`         | Opacità delle linee.                                                                                                                                                                                                              |
+| `cornerAngle`   | `40`        | Gradi (1..180): rotazione minima del contorno che riceve uno spigolo verticale. Più basso ⇒ spigoli anche sugli angoli più aperti (es. `20` ⇒ angoli interni fino a 160°). Troppo basso e le curve ampie si riempiono di spigoli. |
+| `intersections` | `false`     | Solo `overlay` / `hidden`: linea dove il solido entra in un altro solido (es. un layer che ruotando affonda in quello dietro). Vedi sotto.                                                                                        |
 
 | `mode`      | Solido                                 | Linee                                                  |
 | ----------- | -------------------------------------- | ------------------------------------------------------ |
@@ -321,6 +325,18 @@ profondità.
   anche a 1 px davanti nasconde le linee. Sulle pareti viste di taglio la spinta cresce con l'inclinazione e copre lo
   spessore della linea, che quindi non si assottiglia ruotando. Linee molto spesse (oltre ~4 px di schermo per lato) su
   pareti quasi di taglio possono assottigliarsi un po'.
+- **Linee d'intersezione** (`intersections: true`): calcolate sullo schermo, non sulla geometria. I solidi scrivono
+  anche l'id del nodo per pixel, poi un passaggio a tutto schermo disegna una linea dove due nodi si incontrano alla
+  stessa profondità con un angolo tra le superfici. Dove un nodo copre l'altro (distanza in profondità) o dove due
+  superfici parallele si toccano (es. un layer appoggiato su un altro: lì c'è già il contorno) non disegna nulla.
+    - Stesso colore, spessore e opacità del wireframe del nodo. Basta che uno dei due nodi la abbia attiva; se ce
+      l'hanno entrambi vale quello con indice minore.
+    - Solo la parte visibile del taglio. Il vetro non partecipa (non scrive profondità), `xray` nemmeno (nessun
+      solido).
+    - Antialiasing dai 4 campioni del multisampling: a densità 1 le linee sottili sono un po' meno nitide di quelle
+      del wireframe.
+    - Costo solo se almeno un nodo opaco o `hidden` la attiva: una texture in più (id per campione, +8 byte per
+      pixel del canvas), il render diviso in tre passaggi (solidi, linee a tutto schermo, vetro e wireframe).
 - Su solidi sottili conviene un numero basso di anelli: con `extrude: 100` e `rings: 20` le linee distano 5 px e si
   confondono.
 - Costo: un segmento per lato del contorno per ogni livello (fronte, retro, anelli). Su contorni molto curvi e con molti
@@ -328,7 +344,53 @@ profondità.
 
 ---
 
-## 8. Esempio completo
+## 8. Ombre
+
+```js
+shadow: { enabled: true, strength: 0.6, softness: 2, bias: 1, mapSize: 2048 }
+```
+
+Ombre portate dei solidi gli uni sugli altri, dalla luce di `lightDirection`. La luce è fissa rispetto a chi guarda,
+mentre la scena ruota: durante l'orbit le ombre scivolano sui layer dietro. Disattivate di default.
+
+| Chiave     | Default | Descrizione                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`  | `false` | Attiva le ombre.                                                                                                                                                                                                                                                                                                                                                                         |
+| `strength` | `0.6`   | 0..1: quanta luce diretta toglie l'ombra. Con `1` resta solo la luce `ambient`: l'ombra non diventa mai nera, la sua intensità massima dipende da `ambient`.                                                                                                                                                                                                                             |
+| `softness` | `2`     | Raggio di sfocatura del bordo in px CSS. `0` ⇒ il bordo più netto consentito dalla risoluzione della mappa.                                                                                                                                                                                                                                                                              |
+| `bias`     | `1`     | Px CSS: una superficie più vicina di così a chi le fa ombra (lungo la luce) non viene ombreggiata. Evita l'"acne" e le ombre tra forme dello stesso layer (sfalsate di 0.02 px).                                                                                                                                                                                                         |
+| `mapSize`  | `2048`  | Lato della shadow map in texel (256..4096). La mappa copre i solidi che proiettano: più grande ⇒ ombre più definite, più memoria (2048 ≈ 16 MB).                                                                                                                                                                                                                                         |
+| `fitDepth` | —       | Px CSS, senza limite di default. I solidi più profondi di così entrano nella mappa solo fino a questa profondità (dalla faccia frontale). Le estrusioni molto profonde (es. `extrude: 2000`) allargano l'area coperta dalla mappa: con un limite le ombre sono più definite, ma la parte del solido oltre il limite non proietta e sulle sue pareti l'ombra finisce con un taglio netto. |
+
+Per nodo (`castShadow` / `receiveShadow`):
+
+- Proiettano ombra di default i solidi opachi visibili. Il **vetro** (opacità < 1) e i solidi `hidden` / `xray` del
+  wireframe no. Con `castShadow: true` un nodo di vetro proietta un'ombra piena, uno `hidden` diventa uno schermo
+  invisibile che fa ombra.
+- Ricevono tutti di default, vetro compreso. Le linee del wireframe non ricevono.
+- **Variante con ombre di uno schema**: `withLayerProps` (da `@commonComponent/move-3d-gpu/utils`) copia lo schema e
+  applica props per layer (`castShadow`, `receiveShadow`, `material`, ...) senza duplicarlo. Esempio con luce e ombre
+  in un solo file: `src/js/pages/svg/rdp-gpu/data-shadow.js`.
+
+Come funziona:
+
+- **Shadow map**: un passaggio di sola profondità dal punto di vista della luce (proiezione ortografica), prima del
+  render normale. Un'unica draw call: i nodi che non proiettano vengono scartati nel vertex shader.
+- La mappa viene adattata a ogni frame ai solidi che proiettano. La dimensione cambia a scatti di 64 px e il centro si
+  sposta di texel interi, così i bordi non tremolano durante l'orbit.
+- Il bordo morbido viene da 16 campioni su un disco ruotato per pixel. Con `softness` entro un texel e mezzo (bordo
+  netto) bastano 4 campioni su uno schema fisso: stesso risultato, un quarto delle letture.
+- L'ombra toglie solo la luce diretta (diffusa e riflesso speculare). Riflessi d'ambiente e `ambient` restano: le
+  superfici di metallo e plastica in ombra continuano a riflettere l'ambiente.
+- Con la luce dal lato di chi guarda (`z > 0`) l'ombra cade **dietro** a chi la proietta, spostata in x/y secondo
+  `lightDirection`. Una luce più radente (es. `[-1, -1, 0.6]`) allunga le ombre.
+- Spenta (`enabled: false` o `strength: 0`) non costa nulla: nessun passaggio dalla luce e nessun campionamento, la
+  mappa viene liberata.
+- Non c'è un piano che riceve l'ombra dietro la composizione: sullo sfondo HTML non cade nulla.
+
+---
+
+## 9. Esempio completo
 
 ```js
 /**
@@ -379,7 +441,7 @@ export const schema = [
 
 ---
 
-## 9. Problemi comuni
+## 10. Problemi comuni
 
 | Sintomo                         | Causa / soluzione                                                                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -389,3 +451,4 @@ export const schema = [
 | Sfarfallio tra due nodi         | Due nodi con la stessa Z sovrapposti: distanziali con `initialDepth` o `depth`. Le forme dello **stesso** layer sono già separate in automatico, nell'ordine del documento. |
 | Un figlio "entra" nel padre     | `extrude` del figlio maggiore della distanza in Z dal padre (vedi §5).                                                                                                      |
 | Messaggio WebGPU non supportato | Browser senza WebGPU o senza adapter disponibili.                                                                                                                           |
+| Ombra staccata o assente        | `shadow.bias` troppo alto per due solidi molto vicini: abbassalo. Puntini scuri sulle superfici (acne): alzalo.                                                             |

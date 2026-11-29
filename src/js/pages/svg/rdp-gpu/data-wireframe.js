@@ -12,6 +12,8 @@ export const rdp_gpu_wireframe_schema = withWireframe({
         width: 1,
         color: '#000000',
         cornerAngle: 20,
+        // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
+        intersections: true,
     },
     byLayer: {
         letter_d: { rings: 5 },

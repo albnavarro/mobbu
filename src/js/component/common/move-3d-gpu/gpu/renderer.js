@@ -1,9 +1,29 @@
 import { LINE_STRIDE, VERTEX_STRIDE } from './extrude';
+import { getCssPerspectiveDepth } from './mat4';
 import { MATERIAL_STRIDE } from './materials';
 import { MOVE_3D_GPU_SHADER } from './shader';
 
+/**
+ * Also INTERSECTION_SAMPLES in shader.js.
+ */
 const SAMPLE_COUNT = 4;
 const DEPTH_FORMAT = 'depth32float';
+
+/**
+ * Node id target of the intersection lines (node index + 1, 0 = background): up to 65535 nodes.
+ */
+const NODE_ID_FORMAT = 'r16uint';
+
+/**
+ * Intersection lines: two visible surfaces closer than this (css px, along the view) at a node boundary count as
+ * touching. Below the 1px gap of layers stacked with `initialDepth`, above the depth buffer precision.
+ */
+const INTERSECTION_TOLERANCE = 0.05;
+
+/**
+ * Max search distance of the intersection pass (device px): lines up to ~8 device px wide.
+ */
+const MAX_INTERSECTION_REACH = 4;
 
 /**
  * Depth bias of the solids that write depth (opaque, `hidden` wireframe): wireframe lines lie exactly on the surfaces
@@ -23,10 +43,22 @@ const SOLID_DEPTH_BIAS = {
 };
 
 /**
- * Uniform block: mat4 (64) + light vec4 (16) + params vec4 (16) + sky vec4 (16) + ground vec4 (16) + viewport vec4
- * (16).
+ * Shadow pass (depth from the light): walls of the extruded solids are almost parallel to a frontal light, their depth
+ * changes fast across a texel. The slope term pushes them back by about a texel, clamped to a few px on a typical depth
+ * range (the clamp is in light depth units, 0..1). The constant part of the bias is in the shader (`shadow.z`, css px
+ * from the component).
  */
-const UNIFORM_SIZE = 144;
+const SHADOW_DEPTH_BIAS = {
+    depthBias: 0,
+    depthBiasSlopeScale: 1.5,
+    depthBiasClamp: 0.002,
+};
+
+/**
+ * Uniform block: mat4 (64) + light vec4 (16) + params vec4 (16) + sky vec4 (16) + ground vec4 (16) + viewport vec4
+ * (16) + light view projection mat4 (64) + shadow vec4 (16) + intersection vec4 (16).
+ */
+const UNIFORM_SIZE = 240;
 
 /**
  * WebGPU flag constants (spec values), local copies: the globals are not typed in the TS dom lib.
@@ -37,6 +69,7 @@ const BUFFER_USAGE_COPY_DST = 0x8;
 const BUFFER_USAGE_VERTEX = 0x20;
 const BUFFER_USAGE_UNIFORM = 0x40;
 const BUFFER_USAGE_STORAGE = 0x80;
+const TEXTURE_USAGE_TEXTURE_BINDING = 0x04;
 const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
 
 /**
@@ -51,7 +84,9 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     lines: Float32Array;
  *     testedLineCount: number;
  *     xrayLineCount: number;
- * }) => void} setMesh
+ *     intersectionLineWidth: number;
+ * }) => void} setMesh - `intersectionLineWidth` (css px, 0 = off): widest intersection line, the pass runs only when
+ *   it is above 0.
  * @property {(width: number, height: number, pixelRatio: number) => void} resize
  * @property {(arg0: {
  *     viewProjection: Float32Array;
@@ -64,8 +99,20 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     transparentDraws: readonly { first: number; count: number }[];
  *     skyColor: [number, number, number];
  *     groundColor: [number, number, number];
- * }) => void} render - `transparentDraws` must be sorted back to front.
+ *     shadow: Move3DGpuShadowParams | null;
+ * }) => void} render - `transparentDraws` must be sorted back to front. `shadow` null: no shadow pass.
  * @property {() => void} destroy
+ */
+
+/**
+ * @typedef {object} Move3DGpuShadowParams
+ * @property {Float32Array} lightViewProjection - World (css px) -> light clip space.
+ * @property {number} mapSize - Texels.
+ * @property {number} strength - 0..1.
+ * @property {number} radius - Sampling disk radius, uv units.
+ * @property {number} bias - Light depth units.
+ * @property {number} normalOffset - Css px.
+ * @property {number} taps - Samples per pixel: 4 (sharp, fixed 2x2 pattern) or 16 (soft, rotated disk).
  */
 
 /**
@@ -78,6 +125,10 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  * @property {GPURenderPipeline} transparentFront
  * @property {GPURenderPipeline} testedLine
  * @property {GPURenderPipeline} xrayLine
+ * @property {GPURenderPipeline} shadow
+ * @property {GPURenderPipeline} opaqueWithId
+ * @property {GPURenderPipeline} depthOnlyWithId
+ * @property {GPURenderPipeline} intersection
  */
 
 /**
@@ -186,8 +237,62 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
         ],
     });
 
+    /**
+     * Group 1, main pass only: the shadow pass writes the same texture, it can not be bound while it is an attachment.
+     */
+    const shadowBindGroupLayout = device.createBindGroupLayout({
+        entries: [
+            {
+                binding: 0,
+                visibility: SHADER_STAGE_FRAGMENT,
+                texture: { sampleType: 'depth' },
+            },
+            {
+                binding: 1,
+                visibility: SHADER_STAGE_FRAGMENT,
+                sampler: { type: 'comparison' },
+            },
+        ],
+    });
+
     const pipelineLayout = device.createPipelineLayout({
+        bindGroupLayouts: [bindGroupLayout, shadowBindGroupLayout],
+    });
+
+    const shadowPipelineLayout = device.createPipelineLayout({
         bindGroupLayouts: [bindGroupLayout],
+    });
+
+    /**
+     * Intersection pass: node ids + depth of the solids, read back (multisampled).
+     */
+    const intersectionBindGroupLayout = device.createBindGroupLayout({
+        entries: [
+            {
+                binding: 0,
+                visibility: SHADER_STAGE_FRAGMENT,
+                buffer: { type: 'uniform' },
+            },
+            {
+                binding: 2,
+                visibility: SHADER_STAGE_FRAGMENT,
+                buffer: { type: 'read-only-storage' },
+            },
+            {
+                binding: 3,
+                visibility: SHADER_STAGE_FRAGMENT,
+                texture: { sampleType: 'uint', multisampled: true },
+            },
+            {
+                binding: 4,
+                visibility: SHADER_STAGE_FRAGMENT,
+                texture: { sampleType: 'depth', multisampled: true },
+            },
+        ],
+    });
+
+    const intersectionPipelineLayout = device.createPipelineLayout({
+        bindGroupLayouts: [intersectionBindGroupLayout],
     });
 
     /**
@@ -364,6 +469,104 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
     });
 
     /**
+     * Same solids of `opaque` / `depthOnly`, plus the node id target: used only when intersection lines are on.
+     */
+    const opaqueWithIdPipeline = device.createRenderPipelineAsync({
+        layout: pipelineLayout,
+        vertex: vertexState,
+        fragment: {
+            module: shaderModule,
+            entryPoint: 'fragmentMainWithId',
+            targets: [{ format }, { format: NODE_ID_FORMAT }],
+        },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: {
+            format: DEPTH_FORMAT,
+            depthWriteEnabled: true,
+            depthCompare: 'less',
+            ...SOLID_DEPTH_BIAS,
+        },
+        multisample: { count: SAMPLE_COUNT },
+    });
+
+    const depthOnlyWithIdPipeline = device.createRenderPipelineAsync({
+        layout: pipelineLayout,
+        vertex: vertexState,
+        fragment: {
+            module: shaderModule,
+            entryPoint: 'fragmentDepthOnlyWithId',
+            targets: [{ format, writeMask: 0 }, { format: NODE_ID_FORMAT }],
+        },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: {
+            format: DEPTH_FORMAT,
+            depthWriteEnabled: true,
+            depthCompare: 'less',
+            ...SOLID_DEPTH_BIAS,
+        },
+        multisample: { count: SAMPLE_COUNT },
+    });
+
+    /**
+     * Full screen triangle, premultiplied alpha over the solids. No depth attachment: the pass only samples the depth
+     * (the lines come from the depth itself).
+     */
+    const intersectionPipeline = device.createRenderPipelineAsync({
+        layout: intersectionPipelineLayout,
+        vertex: { module: shaderModule, entryPoint: 'fullscreenVertexMain' },
+        fragment: {
+            module: shaderModule,
+            entryPoint: 'intersectionFragmentMain',
+            targets: [
+                {
+                    format,
+                    blend: {
+                        color: {
+                            srcFactor: 'one',
+                            dstFactor: 'one-minus-src-alpha',
+                            operation: 'add',
+                        },
+                        alpha: {
+                            srcFactor: 'one',
+                            dstFactor: 'one-minus-src-alpha',
+                            operation: 'add',
+                        },
+                    },
+                },
+            ],
+        },
+        primitive: { topology: 'triangle-list' },
+        multisample: { count: SAMPLE_COUNT },
+    });
+
+    /**
+     * Depth from the light: position + node index only, no fragment stage, no multisampling.
+     */
+    const shadowPipeline = device.createRenderPipelineAsync({
+        layout: shadowPipelineLayout,
+        vertex: {
+            module: shaderModule,
+            entryPoint: 'shadowVertexMain',
+            buffers: [
+                {
+                    arrayStride: VERTEX_STRIDE,
+                    attributes: [
+                        { shaderLocation: 0, offset: 0, format: 'float32x3' },
+                        { shaderLocation: 3, offset: 36, format: 'float32' },
+                    ],
+                },
+            ],
+        },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: {
+            format: DEPTH_FORMAT,
+            depthWriteEnabled: true,
+            depthCompare: 'less',
+            ...SHADOW_DEPTH_BIAS,
+        },
+    });
+
+    /**
     @type {Move3DGpuPipelines}
     */
     let pipelines;
@@ -376,6 +579,10 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             transparentFront,
             testedLine,
             xrayLine,
+            shadow,
+            opaqueWithId,
+            depthOnlyWithId,
+            intersection,
         ] = await Promise.all([
             opaquePipeline,
             depthOnlyPipeline,
@@ -383,6 +590,10 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             createTransparentPipeline('fragmentTransparentFront'),
             createLinePipeline(true),
             createLinePipeline(false),
+            shadowPipeline,
+            opaqueWithIdPipeline,
+            depthOnlyWithIdPipeline,
+            intersectionPipeline,
         ]);
 
         pipelines = {
@@ -392,6 +603,10 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             transparentFront,
             testedLine,
             xrayLine,
+            shadow,
+            opaqueWithId,
+            depthOnlyWithId,
+            intersection,
         };
     } catch (error) {
         // Shader / pipeline not accepted by this implementation, or device lost meanwhile.
@@ -455,9 +670,88 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
     let depthView = null;
 
     /**
+     * Intersection lines only: created on the first frame that needs it, released by resize and when no node draws
+     * intersections any more.
+     *
+     * @type {GPUTexture | null}
+     */
+    let nodeIdTexture = null;
+
+    /**
+    @type {GPUTextureView | null}
+    */
+    let nodeIdView = null;
+
+    /**
+     * Depends on node id / depth textures and on the material buffer: rebuilt when one of them changes.
+     *
+     * @type {GPUBindGroup | null}
+     */
+    let intersectionBindGroup = null;
+
+    /**
+     * Css px, 0 = no intersection lines (see setMesh).
+     */
+    let intersectionLineWidth = 0;
+
+    /**
     @type {GPUBuffer | null}
     */
     let lineBuffer = null;
+
+    /**
+     * `reference <= stored` ⇒ lit: where the map is cleared (depth 1) nothing casts.
+     */
+    const shadowSampler = device.createSampler({
+        compare: 'less-equal',
+        magFilter: 'linear',
+        minFilter: 'linear',
+        addressModeU: 'clamp-to-edge',
+        addressModeV: 'clamp-to-edge',
+    });
+
+    /**
+     * 1x1 until shadows are enabled: group 1 must always be bound (zero initialized, never sampled with strength 0).
+     *
+     * @type {GPUTexture}
+     */
+    let shadowTexture;
+
+    /**
+    @type {GPUTextureView}
+    */
+    let shadowView;
+
+    /**
+    @type {GPUBindGroup}
+    */
+    let shadowBindGroup;
+
+    /**
+     * @param {number} size
+     */
+    const createShadowTexture = (size) => {
+        shadowTexture?.destroy();
+
+        shadowTexture = device.createTexture({
+            size: [size, size],
+            format: DEPTH_FORMAT,
+            usage:
+                TEXTURE_USAGE_RENDER_ATTACHMENT | TEXTURE_USAGE_TEXTURE_BINDING,
+        });
+
+        shadowView = shadowTexture.createView();
+
+        shadowBindGroup = device.createBindGroup({
+            layout: shadowBindGroupLayout,
+            entries: [
+                { binding: 0, resource: shadowView },
+                { binding: 1, resource: shadowSampler },
+            ],
+        });
+    };
+
+    createShadowTexture(1);
 
     let vertexCount = 0;
     let opaqueVertexCount = 0;
@@ -494,6 +788,8 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
         if (materials.byteLength > 0)
             device.queue.writeBuffer(materialBuffer, 0, materials);
 
+        intersectionBindGroup = null;
+
         bindGroup = device.createBindGroup({
             layout: bindGroupLayout,
             entries: [
@@ -517,8 +813,53 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
         uniformBuffer.destroy();
         colorTexture?.destroy();
         depthTexture?.destroy();
+        nodeIdTexture?.destroy();
+        shadowTexture.destroy();
         context.unconfigure();
         device.destroy();
+    };
+
+    const releaseNodeIds = () => {
+        nodeIdTexture?.destroy();
+        nodeIdTexture = null;
+        nodeIdView = null;
+        intersectionBindGroup = null;
+    };
+
+    /**
+     * Node id texture (same size and samples of the color target) and the bind group of the intersection pass.
+     *
+     * @returns {GPUBindGroup | null}
+     */
+    const getIntersectionBindGroup = () => {
+        if (!colorTexture || !depthView || !materialBuffer) return null;
+
+        if (!nodeIdTexture) {
+            nodeIdTexture = device.createTexture({
+                size: [colorTexture.width, colorTexture.height],
+                sampleCount: SAMPLE_COUNT,
+                format: NODE_ID_FORMAT,
+                usage:
+                    TEXTURE_USAGE_RENDER_ATTACHMENT |
+                    TEXTURE_USAGE_TEXTURE_BINDING,
+            });
+            nodeIdView = nodeIdTexture.createView();
+            intersectionBindGroup = null;
+        }
+
+        if (!intersectionBindGroup && nodeIdView) {
+            intersectionBindGroup = device.createBindGroup({
+                layout: intersectionBindGroupLayout,
+                entries: [
+                    { binding: 0, resource: { buffer: uniformBuffer } },
+                    { binding: 2, resource: { buffer: materialBuffer } },
+                    { binding: 3, resource: nodeIdView },
+                    { binding: 4, resource: depthView },
+                ],
+            });
+        }
+
+        return intersectionBindGroup;
     };
 
     /**
@@ -542,8 +883,12 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             lines,
             testedLineCount: testedLines,
             xrayLineCount: xrayLines,
+            intersectionLineWidth: intersectionWidth,
         }) => {
             if (isDestroyed) return;
+
+            intersectionLineWidth = intersectionWidth;
+            if (intersectionLineWidth <= 0) releaseNodeIds();
 
             opaqueVertexCount = opaqueCount;
             hiddenRange = hidden;
@@ -601,6 +946,7 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
 
             colorTexture?.destroy();
             depthTexture?.destroy();
+            releaseNodeIds();
 
             colorTexture = device.createTexture({
                 size: [pixelWidth, pixelHeight],
@@ -613,7 +959,10 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
                 size: [pixelWidth, pixelHeight],
                 sampleCount: SAMPLE_COUNT,
                 format: DEPTH_FORMAT,
-                usage: TEXTURE_USAGE_RENDER_ATTACHMENT,
+                // Read back by the intersection pass.
+                usage:
+                    TEXTURE_USAGE_RENDER_ATTACHMENT |
+                    TEXTURE_USAGE_TEXTURE_BINDING,
             });
 
             colorView = colorTexture.createView();
@@ -631,6 +980,7 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             transparentDraws,
             skyColor,
             groundColor,
+            shadow,
         }) => {
             if (
                 isDestroyed ||
@@ -659,6 +1009,43 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             uniformData[32] = viewport[0];
             uniformData[33] = viewport[1];
             uniformData[34] = viewport[2];
+
+            const hasShadowPass =
+                shadow !== null &&
+                shadow.strength > 0 &&
+                vertexBuffer !== null &&
+                vertexCount > 0;
+
+            if (hasShadowPass) {
+                const mapSize = Math.min(maxTextureSize, shadow.mapSize);
+                if (shadowTexture.width !== mapSize)
+                    createShadowTexture(mapSize);
+
+                uniformData.set(shadow.lightViewProjection, 36);
+                uniformData[52] = shadow.strength;
+                uniformData[53] = shadow.radius;
+                uniformData[54] = shadow.bias;
+                uniformData[55] = shadow.normalOffset;
+                uniformData[35] = shadow.taps;
+            } else {
+                uniformData[52] = 0;
+
+                // Shadows turned off: release the map.
+                if (shadowTexture.width !== 1) createShadowTexture(1);
+            }
+
+            const { near, k } = getCssPerspectiveDepth(perspective);
+            uniformData[56] = near;
+            uniformData[57] = k;
+            uniformData[58] = INTERSECTION_TOLERANCE;
+            uniformData[59] = Math.min(
+                MAX_INTERSECTION_REACH,
+                Math.max(
+                    1,
+                    Math.round((intersectionLineWidth * viewport[2]) / 2)
+                )
+            );
+
             device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
             if (models.byteLength <= modelBuffer.size) {
@@ -666,57 +1053,101 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             }
 
             const encoder = device.createCommandEncoder();
-            const pass = encoder.beginRenderPass({
-                colorAttachments: [
-                    {
-                        view: colorView,
-                        resolveTarget: context.getCurrentTexture().createView(),
-                        clearValue: { r: 0, g: 0, b: 0, a: 0 },
-                        loadOp: 'clear',
-                        storeOp: 'discard',
-                    },
-                ],
-                depthStencilAttachment: {
-                    view: depthView,
-                    depthClearValue: 1,
-                    depthLoadOp: 'clear',
-                    depthStoreOp: 'discard',
-                },
-            });
 
-            if (vertexBuffer && vertexCount > 0) {
+            /**
+             * Shadow map first: every solid in one draw, nodes that do not cast are discarded in the vertex shader.
+             */
+            if (hasShadowPass && vertexBuffer) {
+                const shadowPass = encoder.beginRenderPass({
+                    colorAttachments: [],
+                    depthStencilAttachment: {
+                        view: shadowView,
+                        depthClearValue: 1,
+                        depthLoadOp: 'clear',
+                        depthStoreOp: 'store',
+                    },
+                });
+
+                shadowPass.setPipeline(pipelines.shadow);
+                shadowPass.setBindGroup(0, bindGroup);
+                shadowPass.setVertexBuffer(0, vertexBuffer);
+                shadowPass.draw(vertexCount);
+                shadowPass.end();
+            }
+
+            const canvasView = context.getCurrentTexture().createView();
+            const hasSolids = vertexBuffer !== null && vertexCount > 0;
+
+            /**
+             * Intersection lines need the node ids and the depth of the solids before transparent nodes and lines:
+             * the frame is split in three passes (solids, intersection lines, glass + wireframe; color and depth stored in
+             * between). Without them, one pass as before.
+             */
+            const intersectionGroup =
+                hasSolids && intersectionLineWidth > 0
+                    ? getIntersectionBindGroup()
+                    : null;
+            const isSplit = intersectionGroup !== null && nodeIdView !== null;
+
+            /**
+             * @param {GPURenderPassEncoder} pass
+             */
+            const drawSolids = (pass) => {
+                if (!vertexBuffer || !hasSolids) return;
+
                 pass.setBindGroup(0, bindGroup);
+                pass.setBindGroup(1, shadowBindGroup);
                 pass.setVertexBuffer(0, vertexBuffer);
 
                 /**
                  * `hidden` wireframe solids first: depth only, they hide everything behind them (solids, glass, lines).
                  */
                 if (hiddenRange.count > 0) {
-                    pass.setPipeline(pipelines.depthOnly);
+                    pass.setPipeline(
+                        isSplit
+                            ? pipelines.depthOnlyWithId
+                            : pipelines.depthOnly
+                    );
                     pass.draw(hiddenRange.count, 1, hiddenRange.first);
                 }
 
-                if (opaqueVertexCount > 0) {
-                    pass.setPipeline(pipelines.opaque);
-                    pass.draw(opaqueVertexCount);
-                }
+                if (opaqueVertexCount === 0) return;
+
+                pass.setPipeline(
+                    isSplit ? pipelines.opaqueWithId : pipelines.opaque
+                );
+                pass.draw(opaqueVertexCount);
+            };
+
+            /**
+             * Transparent nodes, then wireframe.
+             *
+             * @param {GPURenderPassEncoder} pass
+             */
+            const drawOverlays = (pass) => {
+                pass.setBindGroup(0, bindGroup);
+                pass.setBindGroup(1, shadowBindGroup);
 
                 /**
                  * Transparent nodes back to front, each one inner surfaces first, then outer surfaces.
                  */
-                for (const { first, count } of transparentDraws) {
-                    pass.setPipeline(pipelines.transparentBack);
-                    pass.draw(count, 1, first);
-                    pass.setPipeline(pipelines.transparentFront);
-                    pass.draw(count, 1, first);
-                }
-            }
+                if (vertexBuffer && hasSolids) {
+                    pass.setVertexBuffer(0, vertexBuffer);
 
-            /**
-             * Wireframe last: always crisp, also over glass.
-             */
-            if (lineBuffer && testedLineCount + xrayLineCount > 0) {
-                pass.setBindGroup(0, bindGroup);
+                    for (const { first, count } of transparentDraws) {
+                        pass.setPipeline(pipelines.transparentBack);
+                        pass.draw(count, 1, first);
+                        pass.setPipeline(pipelines.transparentFront);
+                        pass.draw(count, 1, first);
+                    }
+                }
+
+                /**
+                 * Wireframe last: always crisp, also over glass.
+                 */
+                if (!lineBuffer || testedLineCount + xrayLineCount === 0)
+                    return;
+
                 pass.setVertexBuffer(0, lineBuffer);
 
                 if (testedLineCount > 0) {
@@ -724,13 +1155,105 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
                     pass.draw(6, testedLineCount, 0, 0);
                 }
 
-                if (xrayLineCount > 0) {
-                    pass.setPipeline(pipelines.xrayLine);
-                    pass.draw(6, xrayLineCount, 0, testedLineCount);
-                }
+                if (xrayLineCount === 0) return;
+
+                pass.setPipeline(pipelines.xrayLine);
+                pass.draw(6, xrayLineCount, 0, testedLineCount);
+            };
+
+            if (!isSplit || !intersectionGroup || !nodeIdView) {
+                const pass = encoder.beginRenderPass({
+                    colorAttachments: [
+                        {
+                            view: colorView,
+                            resolveTarget: canvasView,
+                            clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                            loadOp: 'clear',
+                            storeOp: 'discard',
+                        },
+                    ],
+                    depthStencilAttachment: {
+                        view: depthView,
+                        depthClearValue: 1,
+                        depthLoadOp: 'clear',
+                        depthStoreOp: 'discard',
+                    },
+                });
+
+                drawSolids(pass);
+                drawOverlays(pass);
+                pass.end();
+                device.queue.submit([encoder.finish()]);
+                return;
             }
 
-            pass.end();
+            const solidPass = encoder.beginRenderPass({
+                colorAttachments: [
+                    {
+                        view: colorView,
+                        clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                        loadOp: 'clear',
+                        storeOp: 'store',
+                    },
+                    {
+                        view: nodeIdView,
+                        clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                        loadOp: 'clear',
+                        storeOp: 'store',
+                    },
+                ],
+                depthStencilAttachment: {
+                    view: depthView,
+                    depthClearValue: 1,
+                    depthLoadOp: 'clear',
+                    depthStoreOp: 'store',
+                },
+            });
+
+            drawSolids(solidPass);
+            solidPass.end();
+
+            /**
+             * Intersection lines in a pass of their own, without depth attachment: the depth is only sampled. (A
+             * single pass with a read only depth attachment, sampled and tested at once, is valid WebGPU but Safari
+             * does not test the depth there: `hidden` solids stopped hiding the lines.)
+             */
+            const intersectionPass = encoder.beginRenderPass({
+                colorAttachments: [
+                    {
+                        view: colorView,
+                        loadOp: 'load',
+                        storeOp: 'store',
+                    },
+                ],
+            });
+
+            intersectionPass.setPipeline(pipelines.intersection);
+            intersectionPass.setBindGroup(0, intersectionGroup);
+            intersectionPass.draw(3);
+            intersectionPass.end();
+
+            /**
+             * Glass and wireframe, tested against the depth of the solids as in the single pass path.
+             */
+            const overlayPass = encoder.beginRenderPass({
+                colorAttachments: [
+                    {
+                        view: colorView,
+                        resolveTarget: canvasView,
+                        loadOp: 'load',
+                        storeOp: 'discard',
+                    },
+                ],
+                depthStencilAttachment: {
+                    view: depthView,
+                    depthLoadOp: 'load',
+                    depthStoreOp: 'discard',
+                },
+            });
+
+            drawOverlays(overlayPass);
+            overlayPass.end();
             device.queue.submit([encoder.finish()]);
         },
 

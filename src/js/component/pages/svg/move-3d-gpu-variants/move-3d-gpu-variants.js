@@ -13,6 +13,11 @@
 import { htmlObject, MobJs } from '@mobJs';
 import { Move3DGPU } from '@commonComponent/move-3d-gpu/definition';
 import { DetailOffcanvas } from '@commonComponent/detail-off-canvas/definition';
+import {
+    DEFAULT_AMBIENT,
+    DEFAULT_ENVIRONMENT_INTENSITY,
+    DEFAULT_LIGHT_DIRECTION,
+} from '@commonComponent/move-3d-gpu/gpu/materials';
 
 /**
  * One button per variant, the active one highlighted.
@@ -69,6 +74,18 @@ export const Move3DGpuVariantsFunction = ({
 }) => {
     const proxi = getSelfProxi();
 
+    /**
+     * Props bound per variant: kept out of the static props (one source per prop), the values here are the fallback.
+     */
+    const {
+        shadow: baseShadow = { enabled: false },
+        ambient: baseAmbient = DEFAULT_AMBIENT,
+        lightDirection: baseLightDirection = DEFAULT_LIGHT_DIRECTION,
+        environmentIntensity:
+            baseEnvironmentIntensity = DEFAULT_ENVIRONMENT_INTENSITY,
+        ...staticProps
+    } = proxi.move3dProps;
+
     return htmlObject({
         content: [
             {
@@ -80,18 +97,29 @@ export const Move3DGpuVariantsFunction = ({
                 modules: [
                     MobJs.staticProps(
                         /** @type {Partial<Move3DGPUType['props']>} */ (
-                            proxi.move3dProps
+                            staticProps
                         )
                     ),
                     bindProps(
                         /**
                         @returns {ReturnBindProps<Move3DGPUType>}
                         */
-                        () => ({
-                            shape:
-                                proxi.variants[proxi.activeVariant]?.shape ??
-                                [],
-                        })
+                        () => {
+                            const variant = proxi.variants[proxi.activeVariant];
+
+                            const light = variant?.light ?? {};
+
+                            return {
+                                shape: variant?.shape ?? [],
+                                shadow: variant?.shadow ?? baseShadow,
+                                ambient: light.ambient ?? baseAmbient,
+                                lightDirection:
+                                    light.lightDirection ?? baseLightDirection,
+                                environmentIntensity:
+                                    light.environmentIntensity ??
+                                    baseEnvironmentIntensity,
+                            };
+                        }
                     ),
                 ],
             },

@@ -32,13 +32,21 @@ const SCRATCH_MATRIX_B = new Float32Array(16);
  * @property {Required<
  *     Omit<
  *         import('./type').Move3DGPUNodeProps,
- *         'layer' | 'extrude' | 'id' | 'material' | 'wireframe'
+ *         | 'layer'
+ *         | 'extrude'
+ *         | 'id'
+ *         | 'material'
+ *         | 'wireframe'
+ *         | 'castShadow'
+ *         | 'receiveShadow'
  *     >
  * > & {
  *     layer: string;
  *     extrude: number;
  *     material: import('./gpu/materials').ResolvedMaterial;
  *     wireframe: import('./gpu/materials').ResolvedWireframe;
+ *     castShadow: boolean;
+ *     receiveShadow: boolean;
  * }} props
  * @property {{ depth: number; rotateX: number; rotateY: number }} values - Current animated values.
  * @property {{ x: number; y: number }} pivot - Centered svg units.
@@ -52,6 +60,33 @@ const SCRATCH_MATRIX_B = new Float32Array(16);
  * @property {{ x: number; y: number; z: number }} center - Local center (x / y centered svg units, z px), used to sort.
  * @property {number} worldZ - Z of the center in world space, updated every frame by `sortTransparentNodes`.
  */
+
+/**
+ * @typedef {object} ShadowCaster
+ * @property {number} nodeIndex
+ * @property {number} minX - Centered svg units.
+ * @property {number} minY
+ * @property {number} maxX
+ * @property {number} maxY
+ * @property {number} minZ - Px (back cap).
+ * @property {number} maxZ - Px (front cap + paint order steps).
+ */
+
+/**
+ * Copy of a schema with per layer node props merged on top (e.g. `castShadow: false` on a layer, a different
+ * material): every other prop comes unchanged from `shape`, a variant needs no copy of the schema.
+ *
+ * @param {object} params
+ * @param {import('./type').Move3DGPUChildren[]} params.shape
+ * @param {Record<string, import('./type').Move3DGPUNodeProps>} params.propsByLayer
+ * @returns {import('./type').Move3DGPUChildren[]}
+ */
+export const withLayerProps = ({ shape, propsByLayer }) => {
+    return shape.map(({ props, children }) => ({
+        props: props.layer ? { ...props, ...propsByLayer[props.layer] } : props,
+        children: withLayerProps({ shape: children ?? [], propsByLayer }),
+    }));
+};
 
 /**
  * Copy of a schema with a wireframe on every node that has a layer: `wireframe` is shared, `byLayer` merges per layer
@@ -112,6 +147,21 @@ export const flattenShape = ({ shape, extrude, material, wireframe }) => {
     const visit = (items, parent) => {
         for (const { props, children } of items) {
             const index = nodes.length;
+            const resolvedMaterial = resolveMaterial(
+                props.material ?? material
+            );
+            const resolvedWireframe = resolveWireframe(
+                props.wireframe ?? wireframe
+            );
+
+            /**
+             * Default caster: a visible opaque solid (glass lets the light through, `hidden` / `xray` solids are not
+             * drawn).
+             */
+            const isVisibleOpaque =
+                resolvedMaterial.opacity >= 1 &&
+                (resolvedWireframe.mode === 'none' ||
+                    resolvedWireframe.mode === 'overlay');
 
             nodes.push({
                 index,
@@ -119,8 +169,10 @@ export const flattenShape = ({ shape, extrude, material, wireframe }) => {
                 props: {
                     layer: props.layer ?? '',
                     extrude: props.extrude ?? extrude,
-                    material: resolveMaterial(props.material ?? material),
-                    wireframe: resolveWireframe(props.wireframe ?? wireframe),
+                    material: resolvedMaterial,
+                    wireframe: resolvedWireframe,
+                    castShadow: props.castShadow ?? isVisibleOpaque,
+                    receiveShadow: props.receiveShadow ?? true,
                     depth: props.depth ?? 0,
                     initialDepth: props.initialDepth ?? 0,
                     rotate: props.rotate ?? 'x',
@@ -183,13 +235,16 @@ const getAnchor = (bounds, anchorPoint) => {
  *     opaqueVertexCount: number;
  *     hiddenRange: { first: number; count: number };
  *     transparentNodes: TransparentNodeRange[];
+ *     shadowCasters: ShadowCaster[];
  *     materials: Float32Array;
  *     lines: Float32Array;
  *     testedLineCount: number;
  *     xrayLineCount: number;
+ *     intersectionLineWidth: number;
  * }}
  *   Solids in contiguous groups: opaque, `hidden` wireframe (depth only), transparent (opacity < 1, one range per
- *   node). `xray` wireframe nodes have no solid (lines and bounds only).
+ *   node). `xray` wireframe nodes have no solid (lines and bounds only). `intersectionLineWidth`: widest line (css px)
+ *   of the solids that draw intersection lines, 0 = none (opaque and `hidden` solids only: glass writes no depth).
  */
 export const buildSceneMesh = ({ nodes, parsedSvg }) => {
     const { viewBox, layers } = parsedSvg;
@@ -278,6 +333,8 @@ export const buildSceneMesh = ({ nodes, parsedSvg }) => {
         nodes.map(({ props }) => ({
             material: props.material,
             wireframe: props.wireframe,
+            castShadow: props.castShadow,
+            receiveShadow: props.receiveShadow,
         }))
     );
 
@@ -288,11 +345,37 @@ export const buildSceneMesh = ({ nodes, parsedSvg }) => {
     let opaqueVertexCount = 0;
     const hiddenRange = { first: 0, count: 0 };
 
+    /**
+    @type {ShadowCaster[]}
+    */
+    const shadowCasters = [];
+    let intersectionLineWidth = 0;
+
     for (const { nodeIndex } of items) {
         const range = ranges.get(nodeIndex);
         if (!range || range.count === 0) continue;
 
+        const { props } = nodes[nodeIndex];
+        const ownBounds = bounds.get(nodeIndex);
+
+        if (ownBounds && props.castShadow && Number.isFinite(ownBounds.minX)) {
+            shadowCasters.push({
+                nodeIndex,
+                ...ownBounds,
+                minZ: -props.extrude,
+                // Front cap at z = 0, shapes pushed forward by the paint order (a fraction of px each).
+                maxZ: 1,
+            });
+        }
+
         const group = getGroup(nodeIndex);
+
+        if ((group === 0 || group === 1) && props.wireframe.intersections) {
+            intersectionLineWidth = Math.max(
+                intersectionLineWidth,
+                props.wireframe.width
+            );
+        }
 
         if (group === 0) {
             opaqueVertexCount = range.first + range.count;
@@ -327,10 +410,12 @@ export const buildSceneMesh = ({ nodes, parsedSvg }) => {
         opaqueVertexCount,
         hiddenRange,
         transparentNodes,
+        shadowCasters,
         materials,
         lines,
         testedLineCount,
         xrayLineCount,
+        intersectionLineWidth,
     };
 };
 
@@ -480,4 +565,154 @@ export const sortTransparentNodes = ({ transparentNodes, models, scale }) => {
     }
 
     return transparentNodes;
+};
+
+/**
+ * Shadow map: fit margin (css px) around the casters, and the step the map size is rounded up to. Fitted every frame,
+ * the map would move by fractions of a texel as the scene rotates and the shadow edges would shimmer: the size changes
+ * only by whole steps, the center moves by whole texels.
+ */
+const SHADOW_FIT_MARGIN = 16;
+const SHADOW_SIZE_STEP = 64;
+
+/**
+ * Result of `computeShadowProjection`, reused (synchronous, read right after the call): a frame allocates nothing.
+ */
+const SHADOW_PROJECTION = { size: 0, depthRange: 0 };
+
+/**
+ * Orthographic light projection fitted on the casters of the current frame (world space, css px).
+ *
+ * Light space: `right` / `up` span the map, `forward` is the light direction (toward the light). Depth 0 = closest to
+ * the light.
+ *
+ * @param {object} params
+ * @param {ShadowCaster[]} params.casters
+ * @param {Float32Array} params.models - Current world matrices (16 floats per node).
+ * @param {number} params.scale - Svg units -> px.
+ * @param {[number, number, number]} params.lightDirection - Toward the light, not normalized.
+ * @param {number} params.mapSize - Texels.
+ * @param {number} params.fitDepth - Css px: casters are fitted only up to this depth from their front face (Infinity
+ *   = whole solid). What is beyond falls outside the map: it casts no shadow.
+ * @param {Float32Array} params.out - Light view projection.
+ * @returns {{ size: number; depthRange: number } | null} Map side and depth range in css px (shared object, valid
+ *   until the next call), null without casters.
+ */
+export const computeShadowProjection = ({
+    casters,
+    models,
+    scale,
+    lightDirection,
+    mapSize,
+    fitDepth,
+    out,
+}) => {
+    if (casters.length === 0) return null;
+
+    const [lx, ly, lz] = lightDirection;
+    const lightLength = Math.hypot(lx, ly, lz) || 1;
+    const fx = lx / lightLength;
+    const fy = ly / lightLength;
+    const fz = lz / lightLength;
+
+    // right = normalize(reference x forward), reference = y axis (x axis when the light is almost vertical).
+    const isVertical = Math.abs(fy) > 0.99;
+    const refX = isVertical ? 1 : 0;
+    const refY = isVertical ? 0 : 1;
+    let rx = refY * fz;
+    let ry = -refX * fz;
+    let rz = refX * fy - refY * fx;
+    const rightLength = Math.hypot(rx, ry, rz) || 1;
+    rx /= rightLength;
+    ry /= rightLength;
+    rz /= rightLength;
+
+    // up = forward x right
+    const ux = fy * rz - fz * ry;
+    const uy = fz * rx - fx * rz;
+    const uz = fx * ry - fy * rx;
+
+    let minA = Infinity;
+    let maxA = -Infinity;
+    let minB = Infinity;
+    let maxB = -Infinity;
+    let minD = Infinity;
+    let maxD = -Infinity;
+
+    for (const caster of casters) {
+        const offset = caster.nodeIndex * 16;
+
+        for (let corner = 0; corner < 8; corner++) {
+            const x = (corner & 1 ? caster.maxX : caster.minX) * scale;
+            const y = (corner & 2 ? caster.maxY : caster.minY) * scale;
+            const z =
+                corner & 4 ? caster.maxZ : Math.max(caster.minZ, -fitDepth);
+
+            const wx =
+                models[offset] * x +
+                models[offset + 4] * y +
+                models[offset + 8] * z +
+                models[offset + 12];
+            const wy =
+                models[offset + 1] * x +
+                models[offset + 5] * y +
+                models[offset + 9] * z +
+                models[offset + 13];
+            const wz =
+                models[offset + 2] * x +
+                models[offset + 6] * y +
+                models[offset + 10] * z +
+                models[offset + 14];
+
+            const a = rx * wx + ry * wy + rz * wz;
+            const b = ux * wx + uy * wy + uz * wz;
+            const d = fx * wx + fy * wy + fz * wz;
+
+            minA = Math.min(minA, a);
+            maxA = Math.max(maxA, a);
+            minB = Math.min(minB, b);
+            maxB = Math.max(maxB, b);
+            minD = Math.min(minD, d);
+            maxD = Math.max(maxD, d);
+        }
+    }
+
+    if (!Number.isFinite(minA)) return null;
+
+    const size =
+        Math.ceil(
+            (Math.max(maxA - minA, maxB - minB) + SHADOW_FIT_MARGIN * 2) /
+                SHADOW_SIZE_STEP
+        ) * SHADOW_SIZE_STEP;
+    const texel = size / mapSize;
+    const centerA = Math.round((minA + maxA) / 2 / texel) * texel;
+    const centerB = Math.round((minB + maxB) / 2 / texel) * texel;
+    const near = maxD + SHADOW_FIT_MARGIN;
+    const depthRange = near - minD + SHADOW_FIT_MARGIN;
+
+    const sx = 2 / size;
+    const sz = 1 / depthRange;
+
+    // clip.x = (a - centerA) * sx, clip.y = (b - centerB) * sx, clip.z = (near - d) * sz.
+    out[0] = rx * sx;
+    out[4] = ry * sx;
+    out[8] = rz * sx;
+    out[12] = -centerA * sx;
+    out[1] = ux * sx;
+    out[5] = uy * sx;
+    out[9] = uz * sx;
+    out[13] = -centerB * sx;
+    out[2] = -fx * sz;
+    out[6] = -fy * sz;
+    out[10] = -fz * sz;
+    out[14] = near * sz;
+    out[3] = 0;
+    out[7] = 0;
+    out[11] = 0;
+    out[15] = 1;
+
+    SHADOW_PROJECTION.size = size;
+    SHADOW_PROJECTION.depthRange = depthRange;
+
+    return SHADOW_PROJECTION;
 };
