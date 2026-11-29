@@ -97,7 +97,7 @@ export const lettering01 = async () => {
                 component: H1Standalone,
                 modules: MobJs.staticProps(
                     /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                        text: 'Svg animation: Mob01 <span>( Human version )</span>',
+                        text: 'Svg animation: Mob01',
                     })
                 ),
             },

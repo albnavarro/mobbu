@@ -8,7 +8,7 @@ import { rdp_gpu_schema } from './data';
 export const rdp_gpu_wireframe_schema = withWireframe({
     shape: rdp_gpu_schema,
     wireframe: {
-        mode: 'overlay',
+        mode: 'hidden',
         width: 1,
         color: '#000000',
         cornerAngle: 20,

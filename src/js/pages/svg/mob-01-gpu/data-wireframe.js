@@ -9,7 +9,7 @@ import { mob_01_gpu_schema } from './data';
 export const mob_01_gpu_wireframe_schema = withWireframe({
     shape: mob_01_gpu_schema,
     wireframe: {
-        mode: 'overlay',
+        mode: 'hidden',
         width: 1,
         color: '#000000',
         cornerAngle: 20,
@@ -17,10 +17,10 @@ export const mob_01_gpu_wireframe_schema = withWireframe({
     byLayer: {
         U0_block: { rings: 2 },
     },
-    propsByLayer: {
-        O_block: { material: 'plastic' },
-        M2_block: { material: 'plastic' },
-        B1_block: { material: 'plastic' },
-        B3_block: { material: 'plastic' },
-    },
+    // propsByLayer: {
+    //     O_block: { material: 'plastic' },
+    //     M2_block: { material: 'plastic' },
+    //     B1_block: { material: 'plastic' },
+    //     B3_block: { material: 'plastic' },
+    // },
 });

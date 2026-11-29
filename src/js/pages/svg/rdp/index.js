@@ -83,7 +83,7 @@ export const rdp = async () => {
                 component: H1Standalone,
                 modules: MobJs.staticProps(
                     /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                        text: 'Svg animation: RDP01 <span>( Human version )</span>',
+                        text: 'Svg animation: RDP01',
                     })
                 ),
             },

@@ -9,6 +9,7 @@ import { loadTextContent } from '@utils/utils';
 import { Move3DGpuVariants } from '@pagesComponent/svg/move-3d-gpu-variants/definition';
 import { rdp_gpu_schema } from './data';
 import { rdp_gpu_wireframe_schema } from './data-wireframe';
+import { rdp_gpu_mixed_schema } from './data-mixed';
 
 /**
  * Same size used by `.l-rdp-01 svg` in the dom version.
@@ -51,7 +52,7 @@ export const rdpGpu = async () => {
         component: H1Standalone,
         modules: MobJs.staticProps(
             /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                text: 'WebGPU animation: RDP01 <span>( LLM version from svg )</span>',
+                text: 'WebGPU animation: RDP01',
             })
         ),
     };
@@ -114,8 +115,12 @@ export const rdpGpu = async () => {
                         variants: [
                             { label: 'Colored', shape: rdp_gpu_schema },
                             {
-                                label: 'Colored + wireframe',
+                                label: 'Wireframe',
                                 shape: rdp_gpu_wireframe_schema,
+                            },
+                            {
+                                label: 'Colored + Wireframe',
+                                shape: rdp_gpu_mixed_schema,
                             },
                         ],
                     })

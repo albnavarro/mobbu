@@ -9,6 +9,7 @@ import { loadTextContent } from '@utils/utils';
 import { Move3DGpuVariants } from '@pagesComponent/svg/move-3d-gpu-variants/definition';
 import { mob_01_gpu_schema } from './data';
 import { mob_01_gpu_wireframe_schema } from './data-wireframe';
+import { mob_01_gpu_mixed_schema } from './data-mixed';
 
 export const mob01Gpu = async () => {
     const { data: bg } = await loadTextContent({
@@ -40,7 +41,7 @@ export const mob01Gpu = async () => {
         component: H1Standalone,
         modules: MobJs.staticProps(
             /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                text: 'WebGPU animation: MOB01 <span>( LLM version from svg )</span>',
+                text: 'WebGPU animation: MOB01',
             })
         ),
     };
@@ -102,8 +103,12 @@ export const mob01Gpu = async () => {
                         variants: [
                             { label: 'Colored', shape: mob_01_gpu_schema },
                             {
-                                label: 'Colored + wireframe',
+                                label: 'Wireframe',
                                 shape: mob_01_gpu_wireframe_schema,
+                            },
+                            {
+                                label: 'Colored + Wireframe',
+                                shape: mob_01_gpu_mixed_schema,
                             },
                         ],
                     })
