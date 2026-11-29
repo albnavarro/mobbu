@@ -296,20 +296,8 @@ profondità.
 | `'hidden'`  | invisibile (scrive solo la profondità) | solo quelle visibili: disegno tecnico a linee nascoste |
 | `'xray'`    | non disegnato                          | tutte, comprese quelle posteriori e gli anelli interni |
 
-- **Variante wireframe di uno schema**: `withWireframe` (da `@commonComponent/move-3d-gpu/utils`) copia lo schema e
-  aggiunge `wireframe` a ogni nodo con `layer`, con eventuali override per layer (`byLayer`). `propsByLayer` cambia
-  altre props del nodo solo nella variante (es. il materiale). Tutto il resto resta definito solo nello schema
-  originale:
-
-    ```js
-    export const schemaWireframe = withWireframe({
-        shape: schema,
-        wireframe: { mode: 'overlay', color: '#000000', cornerAngle: 20 },
-        byLayer: { letter_d: { rings: 5 } },
-        propsByLayer: { letter_o: { material: 'plastic' } },
-    });
-    ```
-
+- **Variante wireframe di uno schema** e **override per layer**: vedi
+  [Varianti e override per layer](#varianti-e-override-per-layer-withwireframe) qui sotto.
 - Con `hidden` e `xray` il materiale del nodo viene ignorato.
 - Il **vetro** non nasconde le linee (non scrive la profondità): con `overlay` su un nodo `glass` si vedono anche il
   contorno posteriore e gli spigoli dietro, come in `xray`. Per il solo contorno usa `edges: 'front'`.
@@ -341,6 +329,98 @@ profondità.
   confondono.
 - Costo: un segmento per lato del contorno per ogni livello (fronte, retro, anelli). Su contorni molto curvi e con molti
   anelli si arriva a decine di migliaia di segmenti, comunque disegnati in due draw call.
+
+### Varianti e override per layer (`withWireframe`)
+
+La prop `wireframe` del componente è solo il **default** dei nodi che non ne hanno uno: ogni nodo può avere il suo
+`wireframe` (`props.wireframe ?? wireframe`), risolto e disegnato per nodo. Per non duplicare lo schema,
+`withWireframe` (da `@commonComponent/move-3d-gpu/utils`) ne crea una **variante**: copia l'albero e, su ogni nodo con
+`layer`, applica gli override. Profondità, rotazioni e materiali restano definiti solo nello schema originale.
+
+| Parametro      | Descrizione                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `shape`        | Schema originale (non viene modificato).                                                                       |
+| `wireframe`    | Wireframe condiviso, assegnato a ogni nodo con `layer`.                                                        |
+| `byLayer`      | `{ [layer]: Move3DGPUWireframe }`: chiavi del wireframe sovrascritte solo su quel layer (es. `rings`, `mode`). |
+| `propsByLayer` | `{ [layer]: props }`: **altre** props del nodo sovrascritte solo nella variante (materiale, spessore, ombre…). |
+
+Risultato per ogni nodo con `layer`:
+
+```js
+props: {
+    ...props,                                              // dallo schema originale
+    ...propsByLayer[props.layer],                          // override delle props del nodo
+    wireframe: { ...wireframe, ...byLayer[props.layer] },  // override del wireframe
+}
+```
+
+Regole:
+
+- **`byLayer` agisce solo sul wireframe**, `propsByLayer` su tutto il resto. Un `wireframe` dentro `propsByLayer` viene
+  ignorato (sovrascritto subito dopo): gli override del wireframe vanno in `byLayer`.
+- Il merge è **superficiale**: `byLayer` fonde le chiavi del wireframe una per una, ma un `material` in `propsByLayer`
+  sostituisce per intero quello dello schema (preset compreso: scrivi `{ preset: 'metal', roughness: 0.1 }`, non solo
+  `{ roughness: 0.1 }`, altrimenti il preset torna `matte`).
+- Un eventuale `wireframe` già presente nelle props dello schema originale viene **sostituito**, non fuso: il merge
+  parte sempre dal `wireframe` condiviso.
+- I nodi **senza `layer`** (gruppi) restano invariati; i loro figli vengono comunque visitati.
+- Il colore dei solidi viene sempre dal fill dell'SVG: il materiale non ha un `color`.
+
+Esempi:
+
+```js
+import { withWireframe } from '@commonComponent/move-3d-gpu/utils';
+import { schema } from './data';
+
+// Disegno tecnico: linee nascoste, più anelli sul solido più spesso.
+export const schemaWireframe = withWireframe({
+    shape: schema,
+    wireframe: {
+        mode: 'hidden',
+        width: 1,
+        color: '#000000',
+        cornerAngle: 20,
+        intersections: true,
+    },
+    byLayer: {
+        letter_d: { rings: 5 },
+        letter_r: { rings: 1 },
+    },
+});
+
+// Mix di modalità: un layer evidenziato, uno in trasparenza, uno senza linee.
+export const schemaMixed = withWireframe({
+    shape: schema,
+    wireframe: { mode: 'overlay', color: '#000000', opacity: 0.6 },
+    byLayer: {
+        letter_d: { color: '#ff3300', width: 2, opacity: 1 },
+        letter_o: { mode: 'xray', rings: 3 },
+        letter_p: { mode: 'none' },
+    },
+});
+
+// Override anche delle altre props, solo nella variante.
+export const schemaGlass = withWireframe({
+    shape: schema,
+    wireframe: { mode: 'overlay', edges: 'front', color: '#ffffff' },
+    propsByLayer: {
+        letter_d: {
+            material: { preset: 'glass', opacity: 0.3 },
+            castShadow: false,
+        },
+        letter_r: { extrude: 40, range: 40, rotate: 'y' },
+    },
+});
+```
+
+Note:
+
+- `intersections` funziona solo con `overlay` / `hidden`: su un layer passato a `xray` o `none` via `byLayer` viene
+  disattivato.
+- Le linee d'intersezione sono un unico passaggio a tutto schermo, dimensionato sul **massimo** `width` tra i nodi
+  che le attivano: un layer con linee spesse aumenta il costo del passaggio per tutti.
+- Cambiare schema a runtime con lo stesso albero (es. da `schema` a `schemaWireframe`) mantiene la posa corrente dei
+  nodi: le varianti di `withWireframe` sono pensate per questo.
 
 ---
 
