@@ -14,7 +14,7 @@ export const mob_01_gpu_schema = [
                 props: {
                     layer: 'U0_block',
                     material: 'plastic',
-                    depth: -800,
+                    depth: -1200,
                     anchorPoint: 'center',
                     animate: true,
                     extrude: 500,
