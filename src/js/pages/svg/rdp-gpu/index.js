@@ -12,17 +12,6 @@ import { rdp_gpu_wireframe_schema } from './data-wireframe';
 import { rdp_gpu_mixed_schema } from './data-mixed';
 import { rdp_gpu_shadow_variant } from './data-shadow';
 
-/**
- * Same size used by `.l-rdp-01 svg` in the dom version.
- *
- * @param {import('@commonComponent/move-3d-gpu/type').Move3DGPUSvgSize} size
- * @returns {number}
- */
-const getRdpSvgWidth = ({ viewportWidth, viewportHeight }) => {
-    const base = viewportWidth / viewportHeight >= 3 / 2 ? 1400 : 1240;
-    return (1098 * viewportWidth) / base;
-};
-
 export const rdpGpu = async () => {
     const { data: bg } = await loadTextContent({
         source: './asset/svg/lettering-mob.svg?v=1.3',
@@ -104,7 +93,6 @@ export const rdpGpu = async () => {
                         move3dProps: {
                             svg,
                             extrude: 20,
-                            getSvgWidth: getRdpSvgWidth,
                             xDepth: 100,
                             yDepth: 30,
                             factor: 20,
