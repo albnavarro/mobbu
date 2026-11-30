@@ -11,6 +11,10 @@ import { rdp_gpu_schema } from './data';
 import { rdp_gpu_wireframe_schema } from './data-wireframe';
 import { rdp_gpu_mixed_schema } from './data-mixed';
 import { rdp_gpu_shadow_variant } from './data-shadow';
+import {
+    rdp_gpu_bevel_variant,
+    rdp_gpu_bevel_wireframe_variant,
+} from './data-bevel';
 
 export const rdpGpu = async () => {
     const { data: bg } = await loadTextContent({
@@ -112,6 +116,8 @@ export const rdpGpu = async () => {
                                 shape: rdp_gpu_mixed_schema,
                             },
                             rdp_gpu_shadow_variant,
+                            rdp_gpu_bevel_variant,
+                            rdp_gpu_bevel_wireframe_variant,
                         ],
                     })
                 ),

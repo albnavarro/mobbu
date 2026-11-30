@@ -11,6 +11,10 @@ import { mob_01_gpu_schema } from './data';
 import { mob_01_gpu_wireframe_schema } from './data-wireframe';
 import { mob_01_gpu_mixed_schema } from './data-mixed';
 import { mob_01_gpu_shadow_variant } from './data-shadow';
+import {
+    mob_01_gpu_bevel_variant,
+    mob_01_gpu_bevel_wireframe_variant,
+} from './data-bevel';
 
 export const mob01Gpu = async () => {
     const { data: bg } = await loadTextContent({
@@ -112,6 +116,8 @@ export const mob01Gpu = async () => {
                                 shape: mob_01_gpu_mixed_schema,
                             },
                             mob_01_gpu_shadow_variant,
+                            mob_01_gpu_bevel_variant,
+                            mob_01_gpu_bevel_wireframe_variant,
                         ],
                     })
                 ),

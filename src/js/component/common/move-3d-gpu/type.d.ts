@@ -91,6 +91,42 @@ export interface Move3DGPUWireframe {
 }
 
 /**
+ * Bevel of the edges between the walls and the caps. The profile is a quarter circle split in `segments` flat faces:
+ * 1 = 45° cut, 2 = faces at 22.5° / 67.5°, 3 = 15° / 45° / 75°...
+ *
+ * The radius is the width on the face where the shape allows it: where the shape is thinner the bevel narrows
+ * gradually (and widens again after) keeping the same depth, so it gets steeper instead of vanishing. A thin part that
+ * leaves the body at a sharp concave corner has its own bevel: the body keeps the full radius up to the corner. Corners keep
+ * the full radius: the faces of the two sides meet on the bisector, short edges and tight curves are absorbed. The
+ * depth of the profile is limited to half of `extrude` (`side: 'all'`) or to `extrude` (one side): beyond that a larger
+ * radius keeps growing on the face and the profile gets flatter.
+ */
+export interface Move3DGPUBevel {
+    /**
+     * Faces of the profile, 0 = no bevel (default), max 8.
+     */
+    segments?: number;
+
+    /**
+     * Max size of the bevel in css px (same unit of `extrude`), default 0.
+     */
+    radius?: number;
+
+    /**
+     * - `all`: front and back edges (default)
+     * - `front`: front edges only
+     * - `back`: back edges only
+     */
+    side?: 'all' | 'front' | 'back';
+
+    /**
+     * - `flat`: every face its own normal, crisp facets (default)
+     * - `smooth`: normals blended across the profile, the light flows from the wall to the cap
+     */
+    shading?: 'flat' | 'smooth';
+}
+
+/**
  * Shadows cast by the solids on each other (shadow map from the light direction). Off by default.
  */
 export interface Move3DGPUShadow {
@@ -150,6 +186,11 @@ export interface Move3DGPUNodeProps {
     wireframe?: Move3DGPUWireframe;
 
     /**
+     * Fallback to the component `bevel` prop.
+     */
+    bevel?: Move3DGPUBevel;
+
+    /**
      * Only with the component `shadow` enabled. Default: true for opaque visible solids, false for transparent
      * materials and `hidden` / `xray` wireframe.
      */
@@ -204,6 +245,7 @@ export interface Move3DGPUType {
         extrude: number;
         material: Move3DGPUMaterial;
         wireframe: Move3DGPUWireframe;
+        bevel: Move3DGPUBevel;
         shadow: Move3DGPUShadow;
         environmentIntensity: number;
         skyColor: Move3DGPUColor;

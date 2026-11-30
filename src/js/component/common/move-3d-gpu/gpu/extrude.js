@@ -8,6 +8,14 @@
  * - Front cap lies on z = 0 facing the viewer (+z, css convention), back cap on z = -extrude.
  */
 
+import { computeGroupBevel } from './bevel';
+import {
+    getCapPoints,
+    getProfileLevels,
+    getProfileNormal,
+} from './bevel-profile';
+import { triangulateRingGroup } from './triangulate';
+
 const FLOATS_PER_VERTEX = 10;
 export const VERTEX_STRIDE = FLOATS_PER_VERTEX * 4;
 
@@ -25,11 +33,17 @@ export const LINE_STRIDE = FLOATS_PER_LINE * 4;
 const PAINT_ORDER_STEP = 0.02;
 
 /**
+ * Px: below this the wall between two bevels has no height (not drawn).
+ */
+const WALL_EPSILON = 1e-4;
+
+/**
  * @typedef {object} MeshItem
  * @property {number} nodeIndex
  * @property {number} extrude - Px.
  * @property {import('./svg-to-shapes').SvgShape[]} shapes
  * @property {import('./materials').ResolvedWireframe} wireframe
+ * @property {import('./materials').ResolvedBevel} bevel
  * @property {boolean} hasSolid - False: no vertices (bounds and wireframe lines only).
  */
 
@@ -62,6 +76,11 @@ const SMOOTH_ANGLE_COS = Math.cos((40 * Math.PI) / 180);
  * many small steps count as corners, broad curves do not.
  */
 const CORNER_WINDOW_SEGMENTS = 4;
+
+/**
+ * Edges shorter than this fraction of the flattening resolution are float noise (see `getWallRing`).
+ */
+const MIN_EDGE_FRACTION = 1e-3;
 
 /**
  * One flag per vertex: true where a wireframe vertical edge goes.
@@ -182,16 +201,22 @@ const getCornerFlags = (x, y, window, cornerAngle) => {
 /**
  * Centered ring without zero length edges, with per edge start / end normals.
  *
+ * Points closer than `minLength` to the previous one are dropped, the closing point too: svg paths often end a hair
+ * away from their start (float noise before `z`), that micro edge has a random direction (a wrong normal, a spurious
+ * wireframe corner, a broken bevel offset).
+ *
  * @param {number[]} points
  * @param {{ x: number; y: number }} center
+ * @param {number} minLength - Svg units.
  * @returns {{
  *     x: number[];
  *     y: number[];
+ *     edgeNormals: [number, number][];
  *     startNormals: [number, number][];
  *     endNormals: [number, number][];
  * }}
  */
-const getWallRing = (points, center) => {
+const getWallRing = (points, center, minLength) => {
     /**
     @type {number[]}
     */
@@ -206,12 +231,19 @@ const getWallRing = (points, center) => {
         const px = points[index] - center.x;
         const py = points[index + 1] - center.y;
         const last = x.length - 1;
-        if (last >= 0 && x[last] === px && y[last] === py) continue;
+        if (last >= 0 && Math.hypot(px - x[last], py - y[last]) <= minLength)
+            continue;
         x.push(px);
         y.push(py);
     }
 
-    if (x.length > 1 && x[0] === x.at(-1) && y[0] === y.at(-1)) {
+    while (
+        x.length > 1 &&
+        Math.hypot(
+            x[0] - /** @type {number} */ (x.at(-1)),
+            y[0] - /** @type {number} */ (y.at(-1))
+        ) <= minLength
+    ) {
         x.pop();
         y.pop();
     }
@@ -257,6 +289,7 @@ const getWallRing = (points, center) => {
     return {
         x,
         y,
+        edgeNormals,
         startNormals: edgeNormals.map(
             (normal, index) => vertexNormals[index] ?? normal
         ),
@@ -267,10 +300,43 @@ const getWallRing = (points, center) => {
 };
 
 /**
+ * @typedef {ReturnType<typeof getWallRing>} WallRing
+ */
+
+/**
+ * Rings of a shape grouped by outer ring (an outer is followed by its holes): the bevel and the caps of a group are
+ * computed together, a hole bounds the inset of its outer.
+ *
+ * @param {import('./triangulate').TriangulatedShape['rings']} rings
+ * @param {{ x: number; y: number }} center
+ * @param {number} minEdgeLength
+ * @returns {{ rings: WallRing[]; hasOuter: boolean }[]}
+ */
+const getRingGroups = (rings, center, minEdgeLength) => {
+    /**
+    @type {{ rings: WallRing[]; hasOuter: boolean }[]}
+    */
+    const groups = [];
+
+    for (const { points, isHole } of rings) {
+        const ring = getWallRing(points, center, minEdgeLength);
+        if (!isHole || groups.length === 0)
+            groups.push({ rings: [], hasOuter: !isHole && ring.x.length >= 3 });
+
+        if (ring.x.length >= 3) groups.at(-1)?.rings.push(ring);
+    }
+
+    return groups;
+};
+
+const ORIGIN = { x: 0, y: 0 };
+
+/**
  * @param {object} params
  * @param {MeshItem[]} params.items
  * @param {{ x: number; y: number }} params.center - Svg user space point mapped to the origin.
  * @param {number} params.segmentLength - Curve flattening resolution (svg units), sizes the wireframe corner detection.
+ * @param {number} params.svgScale - Svg units -> css px, converts the bevel radius (px) to svg units.
  * @returns {{
  *     vertices: Float32Array;
  *     vertexCount: number;
@@ -283,8 +349,9 @@ const getWallRing = (points, center) => {
  *   Ranges: contiguous vertices of every node (items are emitted in order). Lines: depth tested segments first
  *   (`overlay` / `hidden`), then `xray` segments.
  */
-export const buildMesh = ({ items, center, segmentLength }) => {
+export const buildMesh = ({ items, center, segmentLength, svgScale }) => {
     const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
+    const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
 
     /**
     @type {number[]}
@@ -355,7 +422,127 @@ export const buildMesh = ({ items, center, segmentLength }) => {
         target.push(ax, ay, az + offset, bx, by, bz + offset, nodeIndex);
     };
 
-    for (const { nodeIndex, extrude, shapes, wireframe, hasSolid } of items) {
+    /**
+     * Flat cap: front (z = 0, facing the viewer) or back.
+     *
+     * @param {object} params
+     * @param {number[]} params.positions
+     * @param {number[]} params.indices
+     * @param {{ x: number; y: number }} params.origin - Subtracted from the positions.
+     * @param {number} params.z
+     * @param {1 | -1} params.side - 1 front, -1 back.
+     * @param {[number, number, number]} params.color
+     * @param {number} params.nodeIndex
+     */
+    const pushCap = ({
+        positions,
+        indices,
+        origin,
+        z,
+        side,
+        color,
+        nodeIndex,
+    }) => {
+        for (const index of indices) {
+            pushVertex(
+                positions[index * 2] - origin.x,
+                positions[index * 2 + 1] - origin.y,
+                z,
+                0,
+                0,
+                side,
+                color,
+                nodeIndex
+            );
+        }
+    };
+
+    /**
+     * Band between two levels of a ring: a bevel face or the wall. Normals: smoothed along the outline
+     * (`startNormals` / `endNormals`: curves look round under specular light, corners sharper than `SMOOTH_ANGLE` keep
+     * their crisp edge), tilted across it by the profile of the bevel (walls: horizontal).
+     *
+     * @param {object} params
+     * @param {WallRing} params.ring
+     * @param {import('./bevel-profile').RingLevel} params.from
+     * @param {import('./bevel-profile').RingLevel} params.to
+     * @param {number} params.side - 1 front, -1 back.
+     * @param {boolean} params.isFlat
+     * @param {boolean} params.isWall
+     * @param {number} params.bevelDepth - Px.
+     * @param {[number, number, number]} params.color
+     * @param {number} params.nodeIndex
+     */
+    const pushBand = ({
+        ring,
+        from,
+        to,
+        side,
+        isFlat,
+        isWall,
+        bevelDepth,
+        color,
+        nodeIndex,
+    }) => {
+        const count = ring.x.length;
+
+        /**
+         * Vertex of the band: `vertex` of the ring on `level`, with the normal of the edge that starts (`isEnd` false)
+         * or ends there.
+         *
+         * @param {number} vertex
+         * @param {import('./bevel-profile').RingLevel} level
+         * @param {boolean} isEnd
+         * @param {[number, number]} outlineNormal
+         * @returns {number[]} Position, normal.
+         */
+        const getVertex = (vertex, level, isEnd, [nx, ny]) => {
+            const position = [level.x[vertex], level.y[vertex], level.z];
+            if (isWall) return [...position, nx, ny, 0];
+
+            const [horizontal, vertical] = getProfileNormal({
+                fromTheta: from.theta,
+                toTheta: to.theta,
+                theta: level.theta,
+                isFlat,
+                width: isEnd
+                    ? (from.widthIn[vertex] + to.widthIn[vertex]) / 2
+                    : (from.widthOut[vertex] + to.widthOut[vertex]) / 2,
+                height: bevelDepth,
+            });
+
+            return [
+                ...position,
+                nx * horizontal,
+                ny * horizontal,
+                side * vertical,
+            ];
+        };
+
+        for (let index = 0; index < count; index++) {
+            const next = (index + 1) % count;
+            const startNormal = ring.startNormals[index];
+            const endNormal = ring.endNormals[index];
+
+            // a / b: start / end of the edge on `from`, c / d: on `to`.
+            const a = getVertex(index, from, false, startNormal);
+            const b = getVertex(next, from, true, endNormal);
+            const c = getVertex(next, to, true, endNormal);
+            const d = getVertex(index, to, false, startNormal);
+
+            for (const [x, y, z, nx, ny, nz] of [a, b, c, a, c, d])
+                pushVertex(x, y, z, nx, ny, nz, color, nodeIndex);
+        }
+    };
+
+    for (const {
+        nodeIndex,
+        extrude,
+        shapes,
+        wireframe,
+        bevel,
+        hasSolid,
+    } of items) {
         const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
         bounds.set(nodeIndex, nodeBounds);
 
@@ -365,21 +552,90 @@ export const buildMesh = ({ items, center, segmentLength }) => {
         /**
          * Wireframe: outline at the front, at the back and at every cut (rings), vertical edges on sharp corners only
          * (smooth curves would turn into a dense comb). `edges: 'front'` and flat nodes keep only the front outline.
+         * With a bevel: the outline of the (smaller) caps, one copy on every edge between two bevel faces, the cuts
+         * only along the wall, vertical edges that follow the profile.
          */
         const lineTarget = wireframe.mode === 'xray' ? xrayLines : testedLines;
         const hasDepthEdges = wireframe.edges !== 'front' && depth > 0;
+        const hasLines = wireframe.mode !== 'none';
+        const cornerAngle = (wireframe.cornerAngle * Math.PI) / 180;
 
         /**
-         * Z of every outline copy: front, cuts, back.
+         * Bevel: radius px -> svg units (width on the face). Depth: the radius, never deeper than the solid (half of it
+         * when both sides are beveled), the same on the whole layer: a larger radius keeps growing on the face and gets
+         * flatter, a thin part of the shape gets a narrower, steeper bevel.
          */
-        const levels = [0];
-        if (hasDepthEdges) {
-            for (let ring = 1; ring <= wireframe.rings; ring++) {
-                levels.push((-depth * ring) / (wireframe.rings + 1));
-            }
+        const hasFrontBevel = bevel.side !== 'back';
+        const hasBackBevel = bevel.side !== 'front';
+        const bevelRadius =
+            bevel.segments > 0 && svgScale > 0 && depth > 0
+                ? bevel.radius / svgScale
+                : 0;
+        const bevelDepth = Math.min(
+            bevel.radius,
+            hasFrontBevel && hasBackBevel ? depth / 2 : depth
+        );
+        const isFlat = bevel.shading === 'flat';
 
-            levels.push(-depth);
-        }
+        /**
+         * Outline of a level and of the cuts.
+         *
+         * @param {WallRing} ring
+         * @param {{ x: number[]; y: number[]; z: number }[]} levels
+         */
+        const pushOutlines = (ring, levels) => {
+            const count = ring.x.length;
+
+            for (const { x, y, z } of levels) {
+                for (let index = 0; index < count; index++) {
+                    const next = (index + 1) % count;
+                    pushLine(
+                        lineTarget,
+                        x[index],
+                        y[index],
+                        z,
+                        x[next],
+                        y[next],
+                        z,
+                        nodeIndex
+                    );
+                }
+            }
+        };
+
+        /**
+         * Vertical edges on the corners of the ring: from the front cap to the back cap through every level.
+         *
+         * @param {WallRing} ring
+         * @param {import('./bevel-profile').RingLevel[]} path
+         */
+        const pushCornerEdges = (ring, path) => {
+            const corners = getCornerFlags(
+                ring.x,
+                ring.y,
+                cornerWindow,
+                cornerAngle
+            );
+
+            for (const [index, isCorner] of corners.entries()) {
+                if (isCorner !== true) continue;
+
+                for (let step = 1; step < path.length; step++) {
+                    const a = path[step - 1];
+                    const b = path[step];
+                    pushLine(
+                        lineTarget,
+                        a.x[index],
+                        a.y[index],
+                        a.z,
+                        b.x[index],
+                        b.y[index],
+                        b.z,
+                        nodeIndex
+                    );
+                }
+            }
+        };
 
         for (const { color, geometry } of shapes) {
             paintOrder++;
@@ -397,119 +653,183 @@ export const buildMesh = ({ items, center, segmentLength }) => {
                 nodeBounds.maxY = Math.max(nodeBounds.maxY, y);
             }
 
+            if (!hasSolid && !hasLines) continue;
+            const hasWalls = hasSolid && depth > 0;
+
             /**
-             * Front cap.
+             * Levels of every ring: front profile (cap -> wall) and back profile (wall -> cap).
              */
-            if (hasSolid) {
-                for (const index of indices) {
-                    pushVertex(
-                        positions[index * 2] - center.x,
-                        positions[index * 2 + 1] - center.y,
-                        0,
-                        0,
-                        0,
-                        1,
-                        color,
-                        nodeIndex
+            const groups = getRingGroups(rings, center, minEdgeLength).map(
+                (group) => {
+                    const groupBevel =
+                        bevelRadius > 0 && group.hasOuter
+                            ? computeGroupBevel({
+                                  rings: group.rings,
+                                  radius: bevelRadius,
+                              })
+                            : null;
+
+                    return {
+                        ...group,
+                        hasBevel: groupBevel !== null,
+                        profiles: group.rings.map((ring, ringIndex) => {
+                            const inset = groupBevel?.insets[ringIndex] ?? null;
+                            const profile = {
+                                ring,
+                                segments: bevel.segments,
+                                depth,
+                                svgScale,
+                                bevelDepth,
+                            };
+
+                            return {
+                                ring,
+                                front: getProfileLevels({
+                                    ...profile,
+                                    inset: hasFrontBevel ? inset : null,
+                                    side: 1,
+                                }),
+                                back: getProfileLevels({
+                                    ...profile,
+                                    inset: hasBackBevel ? inset : null,
+                                    side: -1,
+                                }),
+                            };
+                        }),
+                    };
+                }
+            );
+
+            const hasBevel = groups.some((group) => group.hasBevel);
+
+            /**
+             * Caps: the svg triangulation, or the outlines of the beveled caps triangulated again.
+             */
+            if (hasSolid && !hasBevel) {
+                const cap = { positions, indices, origin: center };
+                pushCap({ ...cap, z: 0, side: 1, color, nodeIndex });
+                if (depth > 0)
+                    pushCap({ ...cap, z: -depth, side: -1, color, nodeIndex });
+            }
+
+            if (hasSolid && hasBevel) {
+                for (const group of groups) {
+                    if (!group.hasOuter) continue;
+
+                    const front = triangulateRingGroup(
+                        group.profiles.map(({ front }) =>
+                            getCapPoints(front[0])
+                        )
                     );
+
+                    // Same outline on both caps unless only one side is beveled.
+                    const isSameCap =
+                        !group.hasBevel || hasFrontBevel === hasBackBevel;
+                    const back = isSameCap
+                        ? front
+                        : triangulateRingGroup(
+                              group.profiles.map(({ back }) =>
+                                  getCapPoints(
+                                      /** @type {import('./bevel-profile').RingLevel} */ (
+                                          back.at(-1)
+                                      )
+                                  )
+                              )
+                          );
+
+                    pushCap({
+                        ...front,
+                        origin: ORIGIN,
+                        z: 0,
+                        side: 1,
+                        color,
+                        nodeIndex,
+                    });
+
+                    if (depth === 0) continue;
+
+                    pushCap({
+                        ...back,
+                        origin: ORIGIN,
+                        z: -depth,
+                        side: -1,
+                        color,
+                        nodeIndex,
+                    });
                 }
             }
 
-            if (wireframe.mode !== 'none') {
-                for (const { points } of rings) {
-                    const ring = getWallRing(points, center);
-                    const count = ring.x.length;
-                    if (count < 3) continue;
+            for (const { profiles } of groups) {
+                for (const { ring, front, back } of profiles) {
+                    /**
+                     * Wall between the two profiles: none when the bevels take the whole depth, the two levels would
+                     * overlap.
+                     */
+                    const top =
+                        /** @type {import('./bevel-profile').RingLevel} */ (
+                            front.at(-1)
+                        );
+                    const bottom = back[0];
+                    const hasWallHeight = top.z - bottom.z > WALL_EPSILON;
+                    const backLevels = hasWallHeight ? back : back.slice(1);
 
-                    const corners = hasDepthEdges
-                        ? getCornerFlags(
-                              ring.x,
-                              ring.y,
-                              cornerWindow,
-                              (wireframe.cornerAngle * Math.PI) / 180
-                          )
-                        : [];
+                    if (hasLines && !hasDepthEdges)
+                        pushOutlines(ring, [front[0]]);
 
-                    for (let index = 0; index < count; index++) {
-                        const next = (index + 1) % count;
-                        const ax = ring.x[index];
-                        const ay = ring.y[index];
-                        const bx = ring.x[next];
-                        const by = ring.y[next];
+                    if (hasLines && hasDepthEdges) {
+                        // Cuts: along the wall only.
+                        const cuts = hasWallHeight
+                            ? Array.from(
+                                  { length: wireframe.rings },
+                                  (_, cut) => ({
+                                      x: ring.x,
+                                      y: ring.y,
+                                      z:
+                                          top.z +
+                                          (bottom.z - top.z) *
+                                              ((cut + 1) /
+                                                  (wireframe.rings + 1)),
+                                  })
+                              )
+                            : [];
 
-                        for (const z of levels) {
-                            pushLine(
-                                lineTarget,
-                                ax,
-                                ay,
-                                z,
-                                bx,
-                                by,
-                                z,
-                                nodeIndex
-                            );
-                        }
+                        pushOutlines(ring, [...front, ...cuts, ...backLevels]);
+                        pushCornerEdges(ring, [...front, ...backLevels]);
+                    }
 
-                        if (corners[index] === true) {
-                            pushLine(
-                                lineTarget,
-                                ax,
-                                ay,
-                                0,
-                                ax,
-                                ay,
-                                -depth,
-                                nodeIndex
-                            );
+                    if (!hasWalls) continue;
+
+                    /**
+                     * Bevel faces, then the wall. Rings are oriented (outer positive area, holes negative), so
+                     * (dy, -dx) is always the outward normal of the solid.
+                     */
+                    const band = { ring, isFlat, bevelDepth, color, nodeIndex };
+                    const sides = [
+                        { levels: front, side: 1 },
+                        { levels: back, side: -1 },
+                    ];
+
+                    for (const { levels, side } of sides) {
+                        for (let step = 1; step < levels.length; step++) {
+                            pushBand({
+                                ...band,
+                                from: levels[step - 1],
+                                to: levels[step],
+                                side,
+                                isWall: false,
+                            });
                         }
                     }
-                }
-            }
 
-            if (depth === 0 || !hasSolid) continue;
+                    if (!hasWallHeight) continue;
 
-            /**
-             * Back cap.
-             */
-            for (const index of indices) {
-                pushVertex(
-                    positions[index * 2] - center.x,
-                    positions[index * 2 + 1] - center.y,
-                    -depth,
-                    0,
-                    0,
-                    -1,
-                    color,
-                    nodeIndex
-                );
-            }
-
-            /**
-             * Side walls: rings are oriented (outer positive area, holes negative), so (dy, -dx) is always the outward
-             * normal of the solid. Normals are smoothed between adjacent edges below `SMOOTH_ANGLE` (curves look round
-             * under specular light), sharper corners keep their crisp edge.
-             */
-            for (const { points } of rings) {
-                const ring = getWallRing(points, center);
-                const count = ring.x.length;
-                if (count < 3) continue;
-
-                for (let index = 0; index < count; index++) {
-                    const next = (index + 1) % count;
-                    const ax = ring.x[index];
-                    const ay = ring.y[index];
-                    const bx = ring.x[next];
-                    const by = ring.y[next];
-                    const [anx, any] = ring.startNormals[index];
-                    const [bnx, bny] = ring.endNormals[index];
-
-                    pushVertex(ax, ay, 0, anx, any, 0, color, nodeIndex);
-                    pushVertex(bx, by, 0, bnx, bny, 0, color, nodeIndex);
-                    pushVertex(bx, by, -depth, bnx, bny, 0, color, nodeIndex);
-
-                    pushVertex(ax, ay, 0, anx, any, 0, color, nodeIndex);
-                    pushVertex(bx, by, -depth, bnx, bny, 0, color, nodeIndex);
-                    pushVertex(ax, ay, -depth, anx, any, 0, color, nodeIndex);
+                    pushBand({
+                        ...band,
+                        from: top,
+                        to: bottom,
+                        side: 1,
+                        isWall: true,
+                    });
                 }
             }
         }

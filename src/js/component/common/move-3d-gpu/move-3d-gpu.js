@@ -80,6 +80,18 @@ export const Move3DGPUFunction = ({
     let sceneAx = 0;
     let sceneAy = 0;
     let svgScale = 1;
+
+    /**
+     * Scale the uploaded mesh was built with, 0 = no mesh for the current scene. A beveled scene converts the radius
+     * (px) to svg units: its mesh is built again when the scale changes.
+     */
+    let meshScale = 0;
+    let hasBevel = false;
+
+    /**
+     * Relative scale change that rebuilds a beveled mesh.
+     */
+    const BEVEL_REBUILD_THRESHOLD = 0.005;
     let isRenderScheduled = false;
     let isDestroyed = false;
     let rendererRestores = 0;
@@ -308,6 +320,9 @@ export const Move3DGPUFunction = ({
         // `maxWidth` is a hard cap, a custom `getSvgWidth` included.
         svgScale = Math.min(svgWidth, maxWidth) / viewBox.width;
 
+        if (renderer && nodes.length > 0 && svgScale > 0 && isMeshStale())
+            uploadMesh();
+
         const pixelCount = Math.max(1, width * height);
         const pixelRatio = Math.min(
             window.devicePixelRatio || 1,
@@ -317,6 +332,38 @@ export const Move3DGPUFunction = ({
 
         renderer?.resize(width, height, pixelRatio);
 
+        requestRender();
+    };
+
+    /**
+     * @returns {boolean}
+     */
+    const isMeshStale = () =>
+        meshScale === 0 ||
+        (hasBevel &&
+            Math.abs(svgScale - meshScale) >
+                meshScale * BEVEL_REBUILD_THRESHOLD);
+
+    /**
+     * Geometry only (vertices, lines, materials, pivots): node tweens are untouched.
+     */
+    const uploadMesh = () => {
+        if (!parsedSvg) return;
+
+        const {
+            transparentNodes: transparent,
+            shadowCasters: casters,
+            ...mesh
+        } = buildSceneMesh({
+            nodes,
+            parsedSvg,
+            svgScale,
+        });
+        transparentNodes = transparent;
+        shadowCasters = casters;
+        meshScale = svgScale;
+
+        renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
         requestRender();
     };
 
@@ -345,6 +392,7 @@ export const Move3DGPUFunction = ({
             extrude: proxi.extrude,
             material: proxi.material,
             wireframe: proxi.wireframe,
+            bevel: proxi.bevel,
         });
         models = new Float32Array(Math.max(1, nodes.length) * 16);
 
@@ -365,18 +413,15 @@ export const Move3DGPUFunction = ({
             }
         }
 
-        const {
-            transparentNodes: transparent,
-            shadowCasters: casters,
-            ...mesh
-        } = buildSceneMesh({
-            nodes,
-            parsedSvg,
-        });
-        transparentNodes = transparent;
-        shadowCasters = casters;
-
-        renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
+        /**
+         * A beveled scene waits for `updateSize` (always called right after): the scale may change with a new svg, the
+         * mesh would be built twice.
+         */
+        hasBevel = nodes.some(
+            ({ props }) => props.bevel.segments > 0 && props.bevel.radius > 0
+        );
+        meshScale = 0;
+        if (!hasBevel) uploadMesh();
 
         nodeLerps = nodes.map((node) => {
             const lerp = MobTween.createLerp({
@@ -630,6 +675,7 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.extrude, rebuildScene);
         watch(() => proxi.material, rebuildScene);
         watch(() => proxi.wireframe, rebuildScene);
+        watch(() => proxi.bevel, rebuildScene);
         watch(
             () => proxi.fitRatio,
             () => updateSize(element)

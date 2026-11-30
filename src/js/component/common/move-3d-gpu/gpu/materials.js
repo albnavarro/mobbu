@@ -236,6 +236,35 @@ export const resolveWireframe = (wireframe) => {
 };
 
 /**
+ * @typedef {object} ResolvedBevel
+ * @property {number} segments - Faces of the profile, 0 = no bevel.
+ * @property {number} radius - Px, max inset (reduced locally where the shape is thinner).
+ * @property {'all' | 'front' | 'back'} side
+ * @property {'flat' | 'smooth'} shading
+ */
+
+const MAX_BEVEL_SEGMENTS = 8;
+
+/**
+ * @param {import('../type').Move3DGPUBevel | undefined} bevel
+ * @returns {ResolvedBevel}
+ */
+export const resolveBevel = (bevel) => {
+    const segments = Math.floor(Number(bevel?.segments ?? 0) || 0);
+    const radius = Number(bevel?.radius ?? 0) || 0;
+    const side = bevel?.side ?? 'all';
+    if (!['all', 'front', 'back'].includes(side))
+        console.warn(`Move3DGPU: unknown bevel side "${side}"`);
+
+    return {
+        segments: Math.min(MAX_BEVEL_SEGMENTS, Math.max(0, segments)),
+        radius: Math.max(0, radius),
+        side: side === 'front' || side === 'back' ? side : 'all',
+        shading: bevel?.shading === 'smooth' ? 'smooth' : 'flat',
+    };
+};
+
+/**
  * @typedef {object} ResolvedShadow
  * @property {boolean} enabled
  * @property {number} strength - 0..1.

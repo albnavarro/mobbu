@@ -44,6 +44,10 @@ export const Move3DGPU = MobJs.createComponent(
                 __value: { mode: 'none' },
                 __type: 'any',
             },
+            bevel: {
+                __value: { segments: 0 },
+                __type: 'any',
+            },
             shadow: {
                 __value: { enabled: false },
                 __type: 'any',

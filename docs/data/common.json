@@ -584,19 +584,31 @@
             "children": null
         },
         {
-            "label": "rdp 01",
+            "label": "rdp 01 svg",
             "url": "rdp-01",
             "scrollToSection": "svg",
             "children": null
         },
         {
-            "label": "mob 01",
+            "label": "rdp 01 WebGPU",
+            "url": "rdp-01-gpu",
+            "scrollToSection": "svg",
+            "children": null
+        },
+        {
+            "label": "mob 01 svg",
             "url": "mob-01",
             "scrollToSection": "svg",
             "children": null
         },
         {
-            "label": "mob 02",
+            "label": "mob 01 WebGPU",
+            "url": "mob-01-gpu",
+            "scrollToSection": "svg",
+            "children": null
+        },
+        {
+            "label": "mob 02 svg",
             "url": "mob-02",
             "scrollToSection": "svg",
             "children": null

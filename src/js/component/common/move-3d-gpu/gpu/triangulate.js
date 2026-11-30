@@ -872,6 +872,31 @@ export const triangulateContours = (contours, fillRule) => {
 };
 
 /**
+ * Triangulate an already classified group: outer ring first, then its holes (e.g. the inset caps of a bevel).
+ *
+ * @param {number[][]} rings - Flat coordinates of every ring.
+ * @returns {{ positions: number[]; indices: number[] }}
+ */
+export const triangulateRingGroup = (rings) => {
+    /**
+    @type {number[]}
+    */
+    const positions = [];
+
+    /**
+    @type {number[]}
+    */
+    const holeStarts = [];
+
+    for (const [index, points] of rings.entries()) {
+        if (index > 0) holeStarts.push(positions.length / 2);
+        positions.push(...points);
+    }
+
+    return { positions, indices: earcut(positions, holeStarts) };
+};
+
+/**
  * @param {number[]} points
  * @returns {number[]}
  */

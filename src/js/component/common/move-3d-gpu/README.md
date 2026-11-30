@@ -94,6 +94,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                                                    |
 | `wireframe`            | `Move3DGPUWireframe`                  | `{ mode: 'none' }`           | Wireframe di default (vedi §7).                                                                                                                                                                                    |
 | `shadow`               | `Move3DGPUShadow`                     | `{ enabled: false }`         | Ombre portate tra i solidi (vedi §8).                                                                                                                                                                              |
+| `bevel`                | `Move3DGPUBevel`                      | `{ segments: 0 }`            | Bevel di default degli spigoli (vedi §9).                                                                                                                                                                          |
 | `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                                        |
 | `skyColor`             | `[r, g, b]` \| colore CSS             | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1.                |
 | `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                                    |
@@ -112,7 +113,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                                 |
 | `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                  |
 
-Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`) ricostruiscono la scena quando cambiano. Le prop visive
+Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`) ricostruiscono la scena quando cambiano. Le prop visive
 (`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`, `shadow`) ridisegnano soltanto.
 
 L'SVG viene letto e triangolato solo quando cambia `svg`: cambiare `shape`, `material` o `wireframe` (es. una variante
@@ -178,6 +179,7 @@ Tutte opzionali.
 | `extrude`             | `number`                   | prop `extrude`   | Spessore in px. `0` ⇒ lastra piatta (solo faccia frontale).                                                        |
 | `material`            | `Move3DGPUMaterial`        | prop `material`  | Vedi §6.                                                                                                           |
 | `wireframe`           | `Move3DGPUWireframe`       | prop `wireframe` | Vedi §7.                                                                                                           |
+| `bevel`               | `Move3DGPUBevel`           | prop `bevel`     | Vedi §9.                                                                                                           |
 | `castShadow`          | `boolean`                  | vedi §8          | Il nodo proietta ombra (solo con `shadow.enabled`).                                                                |
 | `receiveShadow`       | `boolean`                  | `true`           | Il nodo riceve ombra (solo con `shadow.enabled`).                                                                  |
 | `depth`               | `number`                   | `0`              | Spostamento in Z durante l'orbit (vedi §5). Negativo ⇒ va indietro.                                                |
@@ -482,7 +484,83 @@ Come funziona:
 
 ---
 
-## 9. Esempio completo
+## 9. Bevel
+
+```js
+bevel: { segments: 3, radius: 6, side: 'all', shading: 'flat' }
+```
+
+Smussa lo spigolo tra le pareti e le facce frontale / posteriore. Il profilo è un quarto di cerchio di raggio `radius`
+diviso in `segments` facce piane:
+
+```
+segments: 1        segments: 2          segments: 3
+cap ____           cap ____             cap ___
+        \                  \_                 \_    15°
+         \  45°              \  22.5°           \   45°
+          | parete            |  67.5°            \  75°
+          |                   |                    |
+```
+
+Con un numero dispari di facce c'è sempre una faccia centrale a 45°: `1` è un taglio netto in linea con il modulo, valori
+alti avvicinano un arco (caso estremo, max `8`).
+
+| Chiave     | Default | Descrizione                                                                                                                                             |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `segments` | `0`     | Facce del profilo, `0` ⇒ niente bevel.                                                                                                                  |
+| `radius`   | `0`     | Px, come `extrude`: larghezza **massima** del bevel sulla faccia (si riduce da solo, vedi sotto).                                                       |
+| `side`     | `'all'` | `'all'`: davanti e dietro. `'front'`: solo davanti. `'back'`: solo dietro.                                                                              |
+| `shading`  | `flat`  | `'flat'`: ogni faccia ha la sua normale, facce nette. `'smooth'`: normali sfumate lungo il profilo, la luce passa dalla parete alla faccia senza salti. |
+
+Parti sottili: dove la forma è più stretta di quanto serve al raggio (un'asta sottile, una punta) il bevel si stringe
+sulla faccia, con gradualità, ma mantiene la **stessa profondità**: diventa più ripido invece di sparire, e lo spigolo
+tra bevel e parete resta alla stessa quota su tutto il contorno. Una forma troppo piccola per qualunque bevel resta
+senza.
+
+Attacchi: dove una parte sottile si stacca dal corpo con un angolo concavo (almeno 30°, anche quasi parallela al bordo),
+i due lati dell'angolo sono bevel indipendenti. Il corpo tiene il suo raggio fino all'angolo, la parte sottile ha il suo
+bevel più stretto, e i due si incontrano con una giunzione secca, come una cornice con i lati di larghezza diversa. Vale
+anche per un piccolo raccordo (un nodo curvo di Inkscape, più corto di due volte il raggio) quando i suoi due lati hanno
+spessori diversi: viene trattato come un unico angolo. Se i due lati sono simili il raccordo è una curva del disegno e
+resta una curva. Dove invece la forma si assottiglia lungo una curva ampia il bevel si stringe con gradualità.
+
+Angoli: il raggio resta pieno anche negli angoli. Il contorno ridotto è un vero offset: le facce dei due lati si
+incontrano sulla bisettrice (come gli angoli di una cornice), i tratti corti e le curve più strette del raggio
+vengono assorbiti e diventano un angolo vivo.
+
+Profondità: è `radius`, uguale su tutto il layer, ma non va oltre metà di `extrude` (`side: 'all'`) o `extrude` (un
+lato solo). Se `radius` supera questo limite il bevel continua ad allargarsi sulla faccia e diventa più piatto: es.
+`extrude: 20`, `radius: 30` ⇒ profilo largo 30 px e profondo 10 px.
+
+Wireframe con bevel: il contorno frontale / posteriore segue la faccia ridotta, una linea su ogni spigolo tra due facce
+del bevel (nessuna ripetuta), i `rings` vengono distribuiti solo sulla parte dritta della parete, gli spigoli verticali
+seguono il profilo.
+
+- **Variante con bevel di uno schema**: `withBevel` (da `@commonComponent/move-3d-gpu/utils`) applica lo stesso bevel a
+  tutti i layer, `byLayer` lo cambia per layer (es. `{ letter_d: { segments: 0 } }` per toglierlo). Esempio:
+  `src/js/pages/svg/rdp-gpu/data-bevel.js`.
+- **Costo**: ogni faccia del profilo aggiunge una fascia di triangoli lungo tutto il contorno (con `segments: 3` circa
+  3.6× i vertici della scena senza bevel). Il raggio è in px mentre il disegno è in unità svg: la geometria di una scena
+  con bevel viene ricostruita quando cambia la scala del disegno (resize oltre lo 0.5%), le scene senza bevel no.
+
+### Dove sta il codice del bevel
+
+| File                     | Cosa fa                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `gpu/bevel.js`           | Raggio di ogni vertice: misura dello spessore, transizione graduale, validazione. Contiene le costanti di taratura. |
+| `gpu/bevel-junctions.js` | Riconosce gli attacchi (angoli concavi netti e piccoli raccordi).                                                   |
+| `gpu/bevel-offset.js`    | Contorno ridotto da un raggio per vertice (i lati consumati collassano).                                            |
+| `gpu/bevel-profile.js`   | Livelli del profilo tra faccia e parete, normali delle facce.                                                       |
+| `gpu/bevel-segments.js`  | Utilità geometriche: griglia di segmenti, raggi, incroci.                                                           |
+| `gpu/extrude.js`         | `buildMesh`: usa i file sopra per emettere cap, fasce del bevel, pareti e linee del wireframe.                      |
+
+Le soglie (quanta parte dello spessore prende il bevel, angolo minimo di un attacco, lunghezza massima di un raccordo,
+rapporto tra i lati di un raccordo...) sono costanti commentate in testa a `bevel.js` e `bevel-junctions.js`.
+Il perché delle scelte, gli approcci già scartati e come verificare una modifica sono in `BEVEL.md`.
+
+---
+
+## 10. Esempio completo
 
 ```js
 /**
@@ -533,7 +611,7 @@ export const schema = [
 
 ---
 
-## 10. Problemi comuni
+## 11. Problemi comuni
 
 | Sintomo                         | Causa / soluzione                                                                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

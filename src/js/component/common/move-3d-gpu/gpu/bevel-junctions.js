@@ -1,0 +1,133 @@
+/**
+ * Junctions: the concave corners where a part leaves the body of a shape. The two sides of a junction get independent
+ * bevel insets that meet with a clean miter, so the body keeps its full bevel up to the corner.
+ */
+
+/**
+ * Concave corners that turn at least this much (radians) are junctions. A small fillet (a curved svg node: a few
+ * flattening steps that turn this much together) counts as one junction.
+ */
+const SPLIT_ANGLE = (30 * Math.PI) / 180;
+
+/**
+ * Above this turn (the outline goes back on itself) a junction makes no sense.
+ */
+const MAX_SPLIT_ANGLE = (179 * Math.PI) / 180;
+
+/**
+ * Fillet junction: consecutive concave vertices turning at least this much each (radians), along at most
+ * `FILLET_LENGTH` times the radius. Longer concave curves are shapes, not junctions: the bevel follows them gradually.
+ */
+const FILLET_MIN_TURN = (1 * Math.PI) / 180;
+const FILLET_LENGTH = 2;
+
+/**
+ * From vertex `start` to vertex `end`: the same vertex for a sharp corner, the vertices of a small fillet otherwise.
+ * The inset of the side before it (`dIn[start]`) and of the side after it (`dOut[end]`) are independent. A fillet is
+ * absorbed by the offset: the two sides meet as at a sharp corner.
+ *
+ * @typedef {object} Junction
+ * @property {number} start
+ * @property {number} end
+ * @property {boolean} isActive - False: dissolved by the validation (its vertices behave as any other).
+ */
+
+/**
+ * Active junction of a vertex, null outside junctions.
+ *
+ * @param {import('./bevel').RingInset} inset
+ * @param {number} vertex
+ * @returns {Junction | null}
+ */
+export const getJunction = ({ junctions, junctionOf }, vertex) => {
+    const junction = junctions[junctionOf[vertex]];
+    return junction?.isActive ? junction : null;
+};
+
+/**
+ * Concave junctions of a ring: sharp corners (one vertex) and small fillets (a run of vertices).
+ *
+ * @param {import('./bevel').BevelInputRing} ring
+ * @param {number} radius
+ * @returns {Junction[]}
+ */
+export const findJunctions = ({ x, y, edgeNormals }, radius) => {
+    const count = x.length;
+
+    /**
+     * Turn (radians) at every vertex, negative when convex.
+     */
+    const turns = x.map((_, index) => {
+        const before = (index - 1 + count) % count;
+        const next = (index + 1) % count;
+        const [pnx, pny] = edgeNormals[before];
+        const [cnx, cny] = edgeNormals[index];
+        const turn = Math.atan2(
+            Math.abs(pnx * cny - pny * cnx),
+            pnx * cnx + pny * cny
+        );
+
+        // Concave: the next edge goes along the outward normal of the previous one.
+        const isConcave =
+            (x[next] - x[index]) * pnx + (y[next] - y[index]) * pny > 0;
+        return isConcave ? turn : -turn;
+    });
+
+    /**
+     * @param {number} index
+     * @returns {boolean}
+     */
+    const isFilletStep = (index) =>
+        turns[index] >= FILLET_MIN_TURN && turns[index] < SPLIT_ANGLE;
+
+    /**
+    @type {Junction[]}
+    */
+    const junctions = [];
+
+    // Start the scan outside a fillet run (a ring that is a single run has no junction).
+    let first = 0;
+    while (first < count && isFilletStep(first)) first++;
+    if (first === count) return junctions;
+
+    const maxLength = radius * FILLET_LENGTH;
+    let step = 0;
+
+    while (step < count) {
+        const index = (first + step) % count;
+
+        if (turns[index] >= SPLIT_ANGLE && turns[index] <= MAX_SPLIT_ANGLE) {
+            junctions.push({ start: index, end: index, isActive: true });
+            step++;
+            continue;
+        }
+
+        if (!isFilletStep(index)) {
+            step++;
+            continue;
+        }
+
+        // Fillet run: consecutive small concave turns within the max length.
+        let end = index;
+        let total = turns[index];
+        let length = 0;
+        let size = 1;
+        while (step + size < count) {
+            const next = (end + 1) % count;
+            if (!isFilletStep(next)) break;
+            const edge = Math.hypot(x[next] - x[end], y[next] - y[end]);
+            if (length + edge > maxLength) break;
+            length += edge;
+            total += turns[next];
+            end = next;
+            size++;
+        }
+
+        if (total >= SPLIT_ANGLE && total <= MAX_SPLIT_ANGLE)
+            junctions.push({ start: index, end, isActive: true });
+
+        step += size;
+    }
+
+    return junctions;
+};
