@@ -6,6 +6,13 @@ e perché non funzionava.
 
 Stato: il risultato è buono su mob-01 e rdp, non perfetto al 100%. I casi aperti sono elencati in fondo.
 
+**Mappa del codice.** `gpu/bevel.js` contiene solo il flusso (`computeGroupBevel`: misura → transizione → validazione)
+e i tipi. Ogni passo ha il suo modulo (`bevel-measure.js`, `bevel-slope.js`, `bevel-validate.js`); i **trick**, cioè
+le correzioni nate da un caso preciso, sono moduli a parte chiamati con una riga dal flusso e marcati `// Trick:`
+(`bevel-remeasure.js`, `bevel-cut.js`, `bevel-flat-sides.js`, `bevel-cleanup.js`). In testa a ogni trick: problema,
+caso guida, rimedio, come toglierlo. La tabella completa dei file è nel `README.md` (§9). Il refactor in moduli è stato
+verificato con l'impronta della geometria (§8): identica.
+
 ---
 
 ## 1. L'obiettivo (dalla richiesta originale)
@@ -15,8 +22,12 @@ poligoni, artefatti con il materiale ed estremità non raccordate. Da lì le sce
 
 - **Profilo a facce piane**: quarto di cerchio diviso in `segments` facce uguali (1 = 45°, 3 = 15°/45°/75°). Facce
   nette di default (`shading: 'flat'`), `smooth` per chi vuole il raccordo morbido in luce.
-- **`radius` in px**, come `extrude`. Il disegno invece è in unità svg: la mesh di una scena con bevel va ricostruita
-  quando cambia la scala (resize oltre lo 0.5%, vedi `move-3d-gpu.js`). Le scene senza bevel non sono toccate.
+- **`radius` proporzionale al disegno**: px con il disegno a `maxWidth`, quindi una misura fissa in unità svg
+  (`radius / bevelScale`, `bevelScale = maxWidth / viewBox.width`). Prima era in px a schermo, come `extrude`: il raggio
+  in unità svg cambiava col resize e con lui le scelte dell'algoritmo (vedi §5, dipendenza dalla scala). Ora il
+  contorno ridotto è lo stesso a ogni dimensione ed è in cache (`bevel-mesh.js`, per forma e raggio). Profondità e normali
+  restano in px (la profondità è il raggio a schermo, limitata da `extrude`): la mesh si ricostruisce ancora al resize
+  oltre lo 0.5%, ma senza ricalcolare il bevel.
 - **Spento di default**, attivabile globalmente o per layer (il `bevel` di un nodo **sostituisce** quello globale, non
   si unisce: per le varianti usare `withBevel`, che unisce `byLayer` al bevel condiviso).
 
@@ -58,10 +69,18 @@ Utili per non ripercorrerli.
    tornava a propagarsi sul corpo. Ora: prima si riduce il lato stretto, poi quello largo, e si annulla solo se sono
    trascurabili entrambi. Servono più tentativi locali (`LOCAL_FIX_ITERATIONS = 20`; con 6 alcune forme perdevano il
    bevel).
+7. **Punta di un attacco troppo lontana ⇒ scalare entrambi i lati** (`getCornerScale`, sostituito). Riduceva il bevel
+   dei due lati per accorciare la punta: in fondo a una tacca stretta i lati restavano quasi senza bevel, e il primo
+   segmento del lato (ridotto) contro il vertice dopo (pieno) diventava una copia inclinata. Ora la punta si **taglia**
+   (§5) e i lati tengono il loro raggio.
+8. **Propagare il raggio di un attacco lungo il suo lato** (con `SLOPE`). Toglieva le pieghe solo in parte (188 → 156
+   incroci tra livelli) e, insieme alla riduzione della punta, stringeva le pareti delle tacche. Sostituito dal tratto
+   piatto (§5).
 
 ## 4. Perché certe costanti hanno quel valore
 
-In testa a `gpu/bevel.js` e `gpu/bevel-junctions.js`. Valori tarati su mob-01 e rdp:
+In testa al modulo del passo o del trick che le usa (`bevel-measure.js`, `bevel-slope.js`, `bevel-cut.js`,
+`bevel-flat-sides.js`, `bevel-validate.js`, `bevel-junctions.js`). Valori tarati su mob-01 e rdp:
 
 - `THICKNESS_FRACTION = 0.4`: due bevel affacciati lasciano il 20% di faccia piana in mezzo.
 - `SLOPE = 0.5`: la transizione graduale. Più ripida aiuta poco: su `B2_block` la riduzione veniva per il 90% dallo
@@ -69,8 +88,12 @@ In testa a `gpu/bevel.js` e `gpu/bevel-junctions.js`. Valori tarati su mob-01 e 
 - `SIDE_SAMPLES = [0.1, 0.5]`: lo spessore di un lato d'attacco si misura da punti **lungo il lato**, non dal vertice.
   Dal vertice il raggio scivolava oltre l'estremità del lato opposto (due parallelogrammi sfalsati, il ponte di
   `B2_block`) e trovava uno spessore enorme.
-- `CORNER_FRACTION = 0.5`: profondità massima del punto d'angolo di un attacco netto. Con 0.4 il corpo veniva ridotto
-  nei tagli stretti, con 0.9 il punto d'angolo incrociava il bevel del lato opposto.
+- `CORNER_FRACTION = 0.5`: profondità massima del punto d'angolo di un attacco netto, rispetto alla distanza dal lato
+  opposto: oltre si taglia. Con 0.4 il corpo veniva ridotto nei tagli stretti, con 0.9 il punto d'angolo incrociava il
+  bevel del lato opposto (valori tarati quando la punta veniva scalata, confermati con il taglio).
+- `MITER_LIMIT = 1.5` (× il raggio più grande dei due lati): oltre questa distanza la punta si taglia. Sopra √2: un
+  angolo retto con lati uguali tiene la sua punta (anche la T di §8).
+- `FLAT_SIDE_LENGTH = 1` (× raggio): tratto a raggio costante su ogni lato di un attacco.
 - `FILLET_LENGTH = 2` (× raggio): un raccordo più corto di così è un attacco, più lungo è una forma.
 - `FILLET_SIDE_RATIO = 0.75`: sotto questo rapporto tra i lati un raccordo è un attacco, sopra resta una curva.
 - `MIN_EDGE_FRACTION = 1e-3` (in `extrude.js`, × `segmentLength`): Inkscape chiude spesso un path con l'ultimo punto
@@ -90,6 +113,46 @@ Se non è valido si riduce **solo dove si rompe** (vedi §3.6 per gli attacchi),
 Gli attacchi **non propagano** il proprio raggio ai vertici vicini: un attacco ridotto dalla validazione non trascina
 giù il corpo.
 
+**Attacco sciolto ⇒ si rimisura da capo senza di lui** (trick `bevel-remeasure.js`). Prima la validazione continuava sui raggi
+già dimezzati: un attacco che alla fine veniva sciolto lasciava i dimezzamenti fatti mentre esisteva, sui suoi lati e
+sul contorno di fronte alla sua punta (anche quello "colpevole" dell'incrocio). Risultato: bevel a gradini su un
+contorno che senza l'attacco era valido. Caso guida: `letter_p_fill` (rdp) con `radius: 20` a viewport ~1400px, la
+curva stretta della pancia della P presa come raccordo-attacco, punta dentro il ponte verso il bordo esterno. Se
+nessun attacco viene sciolto il risultato è identico a prima (nessun costo in più).
+
+**Dipendenza dalla scala (risolta).** Con `radius` in px a schermo le soglie dell'algoritmo (`FILLET_LENGTH`, portata
+dei raggi, `cellSize`, multipli del raggio in unità svg) cambiavano col resize: un raccordo diventava attacco (o smetteva
+di esserlo) di colpo, il salto visibile intorno a una certa larghezza (rdp, viewport ~2340–2440px). Ora il raggio è
+proporzionale al disegno (§1): il raggio in unità svg non cambia, niente salti.
+
+**Facce ripiegate: tratto piatto e taglio della punta** (caso guida: il centro di `letter_r_fill`). Ogni segmento si
+sposta con il raggio dei suoi due estremi: se sono diversi la copia è inclinata, e l'inclinazione cresce con la frazione
+del profilo. Lungo una curva non conta (le copie vicine si incontrano accanto al vertice), ma la punta di un attacco
+prolunga i lati molto oltre i loro segmenti: le copie dei livelli si aprono a ventaglio e si incrociano, le facce del
+bevel si ripiegano. Due rimedi:
+
+- **Tratto piatto** (trick `bevel-flat-sides.js`, nel passo di transizione e dopo ogni riduzione): su ogni lato di un attacco, per `FLAT_SIDE_LENGTH` ×
+  raggio, il raggio è costante (il minimo del tratto, lato dell'attacco compreso; se il tratto arriva a un altro
+  attacco anche il suo lato). Copie parallele: i livelli scalano dalla punta e restano annidati.
+- **Taglio della punta** (trick `bevel-cut.js`: `measureCuts`, `cutRing`): se la punta di un attacco netto va oltre `MITER_LIMIT` × il
+  raggio più grande o oltre `CORNER_FRACTION` della distanza dal lato opposto, il vertice viene sdoppiato e il
+  segmento di lunghezza zero tra le due copie (normale contraria alla direzione della punta, raggio = il limite) taglia
+  la punta. È l'offset esistente a fare il resto: se la punta è più corta del taglio il segmento viene consumato e torna
+  l'angolo vivo. La mesh usa il contorno sdoppiato (`GroupBevel.rings`, `getBevelWallRing` in `bevel-mesh.js`): la faccia
+  del taglio è una banda del bevel come le altre, gli spigoli verticali del wireframe vengono dal contorno originale
+  (su entrambe le copie).
+
+Solo gli attacchi netti vengono tagliati: un raccordo assorbito ha la punta nell'intersezione dei suoi lati, non su un
+vertice.
+
+**Pulizia opzionale del contorno** (`bevel.cleanup`, trick `bevel-cleanup.js`). Prima del bevel unisce i micro-segmenti
+(più corti di `MAX_LENGTH_FRACTION = 0.2` × raggio **e** di `MAX_NEIGHBOUR_FRACTION = 0.25` × entrambi i vicini: i passi
+di una curva hanno vicini simili e non vengono toccati) nell'angolo che tagliano (intersezione dei due lati vicini, o il
+punto medio se quasi paralleli). È il punto 1 della preparazione dei path proposta dall'utente. Misurato su rdp e mob-01:
+8–31 segmenti uniti, spostamento massimo 0.035 unità svg con raggio 6 e 0.33 con raggio 20; dopo il tratto piatto e il
+taglio l'effetto sulle metriche è piccolo (qualche attacco in meno, incroci già a 0). Spenta di default. Il punto 2
+(arrotondare gli angoli concavi) è in §6, "Prossimi passi".
+
 ## 6. Limiti noti
 
 - **Ponti più stretti di circa 2 × raggio** tra due parti (es. due tagli che si fronteggiano, `letter_r_fill`): i bevel
@@ -100,6 +163,24 @@ giù il corpo.
   gradualità.
 - **Geometria**: con `segments: 3` circa 3.6× i vertici della scena senza bevel; costruzione della mesh ~200–250 ms in
   Node (solo al resize). Se pesa, il passo successivo è un index buffer nel renderer.
+- **Costo della rimisura** (solo calcolo del bevel, Node): rdp `radius: 6` 48 → 53 ms; rdp `radius: 20` 122 → 256 ms
+  (più attacchi sciolti, più passate). Solo alla prima costruzione: al resize il bevel viene dalla cache (rdp con
+  `radius: 20`, mesh intera: ~475 ms la prima volta, ~110 ms ai resize).
+
+### Prossimi passi
+
+- **Preparazione dei path, punto 2: micro-libreria dedicata, senza dipendenze** (scelta dell'utente: niente Clipper2
+  o altre librerie). Obiettivo: arrotondare gli angoli concavi con un raccordo di raggio `s` (frazione del raggio del
+  bevel) e chiudere le fessure più strette di `2s`, prima del bevel, come opzione per layer (es. `bevel.prepare`). È una
+  chiusura morfologica: offset verso l'esterno di `s`, poi verso l'interno di `s`. Cosa deve saper fare la libreria (e
+  che l'offset del bevel, `bevel-offset.js`, non fa):
+    - offset con **angoli arrotondati** (archi suddivisi come le curve dell'SVG, `segmentLength`);
+    - **unione** delle parti che si sovrappongono dopo l'offset verso l'esterno (un contorno che si autointerseca va
+      ricostruito: punti d'incrocio, scelta dei pezzi esterni);
+    - **cambi di topologia**: fessure che si chiudono, buchi che spariscono o si fondono con il contorno esterno;
+    - output in anelli orientati (esterno positivo, buchi negativi) da ritriangolare con `triangulateRingGroup`.
+      Da sapere: aggiunge materiale solo negli angoli rientranti; dove due layer si incastrano può sporgere di poco. I
+      ponti sottili (§6) non si risolvono così: servirebbe togliere materiale (apertura), cioè cambiare il disegno.
 
 ## 7. Consigli per chi disegna l'SVG
 
@@ -116,16 +197,23 @@ Senza browser, in Node (vedi anche la memoria `move-3d-gpu-headless-render`):
    `buildMesh` + `resolveBevel` / `resolveWireframe`, `DOMParser` da linkedom, poi l'hash (sha1) di `vertices` e
    `lines` per più configurazioni (raggi, `side`, `shading`, wireframe, `extrude`, scale diverse) su
    `docs/asset/svg/lettering_mob_no_shadow.svg` e `rdp_no_shadow.svg`. Un riordino del codice deve dare un'impronta
-   **identica**. È così che è stato verificato il refactor in più file.
+   **identica**. È così che sono stati verificati il refactor in più file e quello in passi e trick. Da quel refactor
+   il wireframe non emette più le linee di lunghezza zero (lati consumati, tagli sulla parete): l'impronta delle linee
+   di una scena con bevel è cambiata lì, quella dei vertici no.
 2. **Controlli su tutte le forme**: ogni gruppo deve avere il bevel (`computeGroupBevel` non `null`) e nessun vertice
-   del contorno ridotto (`getInsetRing` a frazione 1) deve uscire dalla forma originale.
-3. **Casi sintetici** che hanno guidato le scelte:
+   del contorno ridotto (`getInsetRing` a frazione 1) deve uscire dalla forma originale. Usare `rings` del risultato
+   (il contorno con i tagli), non quelli in ingresso.
+3. **Livelli annidati**: i contorni ai livelli del profilo (frazioni `1 - cos θ`, la parete a frazione 0) non devono
+   incrociarsi tra loro (incroci tra segmenti di livelli diversi, anche tra anelli diversi del gruppo). Oggi: 0 su
+   tutte le forme di rdp e mob-01 con raggio 6 e 20 (prima del tratto piatto e dei tagli: 188 e 114). Un incrocio è una
+   faccia del bevel ripiegata, visibile come artefatto.
+4. **Casi sintetici** che hanno guidato le scelte:
     - quadrato 100×100 con micro-smussi da 1 e con angoli arrotondati r=3, raggio 6: il contorno ridotto deve stare a
       6.000 da tutti i lati (angoli a raggio pieno);
     - T: corpo 100×60 con un braccio largo 4 (`[0,0, 40,0, 40,-40, 44,-40, 44,0, 100,0, 100,60, 0,60]`), raggio 6:
       corpo 6.00 fino all'attacco, braccio 1.60, giunzione in (41.6, 6) e (42.4, 6);
     - lo stesso T con raccordi curvi (r=1, 8 passi) agli attacchi: stesso risultato del T con angoli netti.
-4. **Render headless** in PNG per l'occhio, ingrandendo una zona: per uno zoom scalare **anche** `radius` ed `extrude`
+5. **Render headless** in PNG per l'occhio, ingrandendo una zona: per uno zoom scalare **anche** `radius` ed `extrude`
    con la larghezza del disegno, altrimenti il bevel (in px) diventa minuscolo.
 
 Layer utili come banco di prova: `B2_block` e `sign` (mob-01), `letter_r_fill`, `letter_r`, `letter_p` (rdp).

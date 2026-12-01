@@ -259,8 +259,10 @@ const getAnchor = (bounds, anchorPoint) => {
  * @param {object} params
  * @param {Move3DGpuNode[]} params.nodes
  * @param {import('./gpu/svg-to-shapes').ParsedSvg} params.parsedSvg
- * @param {number} params.svgScale - Svg units -> css px: the bevel radius (px) is converted with it, a beveled scene is
- *   built again when the scale changes.
+ * @param {number} params.svgScale - Svg units -> css px: bevel depth and normals are in px, a beveled scene is built
+ *   again when the scale changes.
+ * @param {number} params.bevelScale - Svg units -> css px with the drawing at `maxWidth`: the bevel radius is given at
+ *   this scale (proportional to the drawing).
  * @returns {{
  *     vertices: Float32Array;
  *     vertexCount: number;
@@ -278,7 +280,7 @@ const getAnchor = (bounds, anchorPoint) => {
  *   node). `xray` wireframe nodes have no solid (lines and bounds only). `intersectionLineWidth`: widest line (css px)
  *   of the solids that draw intersection lines, 0 = none (opaque and `hidden` solids only: glass writes no depth).
  */
-export const buildSceneMesh = ({ nodes, parsedSvg, svgScale }) => {
+export const buildSceneMesh = ({ nodes, parsedSvg, svgScale, bevelScale }) => {
     const { viewBox, layers } = parsedSvg;
 
     /**
@@ -333,6 +335,7 @@ export const buildSceneMesh = ({ nodes, parsedSvg, svgScale }) => {
         items,
         segmentLength: parsedSvg.segmentLength,
         svgScale,
+        bevelScale,
         center: {
             x: viewBox.x + viewBox.width / 2,
             y: viewBox.y + viewBox.height / 2,

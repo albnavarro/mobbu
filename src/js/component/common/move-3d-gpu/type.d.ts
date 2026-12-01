@@ -108,7 +108,8 @@ export interface Move3DGPUBevel {
     segments?: number;
 
     /**
-     * Max size of the bevel in css px (same unit of `extrude`), default 0.
+     * Max size of the bevel in css px with the drawing at `maxWidth`, default 0. Proportional to the drawing: smaller
+     * on a smaller drawing (width and depth), the same bevel outline at every screen size.
      */
     radius?: number;
 
@@ -124,6 +125,13 @@ export interface Move3DGPUBevel {
      * - `smooth`: normals blended across the profile, the light flows from the wall to the cap
      */
     shading?: 'flat' | 'smooth';
+
+    /**
+     * Default false. True: before the bevel, the micro edges of the outline (much shorter than the radius and than their
+     * neighbours: tiny chamfers, double nodes, hairs between two corners) are merged into the corner they cut off.
+     * Changes the outline of the layer (walls included) by a fraction of the radius, only there.
+     */
+    cleanup?: boolean;
 }
 
 /**

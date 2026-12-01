@@ -36712,6 +36712,195 @@
     });
   };
 
+  // src/js/component/common/move-3d-gpu/gpu/bevel-cleanup.js
+  var MAX_LENGTH_FRACTION = 0.2;
+  var MAX_NEIGHBOUR_FRACTION = 0.25;
+  var MAX_CORNER_DISTANCE = 2;
+  var getLength = (x, y, index) => {
+    const next = (index + 1) % x.length;
+    return Math.hypot(x[next] - x[index], y[next] - y[index]);
+  };
+  var isMicroEdge = (x, y, index, maxLength) => {
+    const count = x.length;
+    const length = getLength(x, y, index);
+    if (length >= maxLength) return false;
+    const before = getLength(x, y, (index - 1 + count) % count);
+    const after = getLength(x, y, (index + 1) % count);
+    return length < MAX_NEIGHBOUR_FRACTION * Math.min(before, after);
+  };
+  var mergeEdge = (x, y, index) => {
+    const count = x.length;
+    const before = (index - 1 + count) % count;
+    const next = (index + 1) % count;
+    const after = (index + 2) % count;
+    const ax = x[index] - x[before];
+    const ay = y[index] - y[before];
+    const bx = x[after] - x[next];
+    const by = y[after] - y[next];
+    const midX = (x[index] + x[next]) / 2;
+    const midY = (y[index] + y[next]) / 2;
+    const length = getLength(x, y, index);
+    let mergedX = midX;
+    let mergedY = midY;
+    const cross = ax * by - ay * bx;
+    if (Math.abs(cross) > 1e-12) {
+      const t = ((x[next] - x[index]) * by - (y[next] - y[index]) * bx) / cross;
+      const cornerX = x[index] + t * ax;
+      const cornerY = y[index] + t * ay;
+      if (Math.hypot(cornerX - midX, cornerY - midY) <= MAX_CORNER_DISTANCE * length) {
+        mergedX = cornerX;
+        mergedY = cornerY;
+      }
+    }
+    x[index] = mergedX;
+    y[index] = mergedY;
+    x.splice(next, 1);
+    y.splice(next, 1);
+  };
+  var cleanupOutline = (points, radius) => {
+    const maxLength = radius * MAX_LENGTH_FRACTION;
+    const x = [];
+    const y = [];
+    for (let index = 0; index < points.length; index += 2) {
+      x.push(points[index]);
+      y.push(points[index + 1]);
+    }
+    let isChanged = false;
+    while (x.length > 3) {
+      let shortest = -1;
+      let shortestLength = Infinity;
+      for (let index = 0; index < x.length; index++) {
+        if (!isMicroEdge(x, y, index, maxLength)) continue;
+        const length = getLength(x, y, index);
+        if (length >= shortestLength) continue;
+        shortest = index;
+        shortestLength = length;
+      }
+      if (shortest < 0) break;
+      mergeEdge(x, y, shortest);
+      isChanged = true;
+    }
+    return isChanged ? x.flatMap((value, index) => [value, y[index]]) : points;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-cut.js
+  var CORNER_FRACTION = 0.5;
+  var MITER_LIMIT = 1.5;
+  var getCornerCut = ({ castRay, item, ring, vertex, insetIn, insetOut }) => {
+    const { x, y, edgeNormals } = item;
+    const count = x.length;
+    const before = (vertex - 1 + count) % count;
+    const after = (vertex + 1) % count;
+    const [pnx, pny] = edgeNormals[before];
+    const [cnx, cny] = edgeNormals[vertex];
+    const ex = x[after] - x[vertex];
+    const ey = y[after] - y[vertex];
+    const px = x[vertex] - x[before];
+    const py = y[vertex] - y[before];
+    const cross = px * ey - py * ex;
+    if (Math.abs(cross) <= 1e-12) return null;
+    const ax = x[vertex] - pnx * insetIn;
+    const ay = y[vertex] - pny * insetIn;
+    const bx = x[vertex] - cnx * insetOut;
+    const by = y[vertex] - cny * insetOut;
+    const t = ((bx - ax) * ey - (by - ay) * ex) / cross;
+    const cornerX = ax + t * px - x[vertex];
+    const cornerY = ay + t * py - y[vertex];
+    const excursion = Math.hypot(cornerX, cornerY);
+    if (excursion === 0) return null;
+    const ux = cornerX / excursion;
+    const uy = cornerY / excursion;
+    const limit = Math.min(
+      MITER_LIMIT * Math.max(insetIn, insetOut),
+      CORNER_FRACTION * castRay(
+        ring,
+        vertex,
+        x[vertex],
+        y[vertex],
+        ux,
+        uy,
+        excursion / CORNER_FRACTION
+      )
+    );
+    return excursion > limit ? { nx: -ux, ny: -uy, distance: limit } : null;
+  };
+  var measureCuts = ({ item, ring, inset, castRay }) => {
+    for (const junction of inset.junctions) {
+      const { start, end } = junction;
+      junction.cut = start === end ? getCornerCut({
+        castRay,
+        item,
+        ring,
+        vertex: start,
+        insetIn: inset.dIn[start],
+        insetOut: inset.dOut[end]
+      }) : null;
+    }
+  };
+  var cutRing = (item, inset) => {
+    const { x, y, edgeNormals } = item;
+    const count = x.length;
+    const cutOf = new Map(
+      inset.junctions.filter(({ isActive: isActive3, cut }) => isActive3 && cut).map((junction) => [junction.start, junction])
+    );
+    if (cutOf.size === 0) return { ring: item, inset };
+    const total = count + cutOf.size;
+    const outX = [];
+    const outY = [];
+    const outNormals = [];
+    const source = new Int32Array(total);
+    const edgeSource = new Int32Array(total);
+    const newIndex = new Int32Array(count);
+    const dIn = new Float64Array(total);
+    const dOut = new Float64Array(total);
+    for (let vertex = 0; vertex < count; vertex++) {
+      newIndex[vertex] = outX.length;
+      const cut = cutOf.get(vertex)?.cut;
+      if (cut) {
+        const index2 = outX.length;
+        outX.push(x[vertex], x[vertex]);
+        outY.push(y[vertex], y[vertex]);
+        outNormals.push([cut.nx, cut.ny], edgeNormals[vertex]);
+        source[index2] = vertex;
+        source[index2 + 1] = vertex;
+        edgeSource[index2] = -1;
+        edgeSource[index2 + 1] = vertex;
+        dIn[index2] = inset.dIn[vertex];
+        dOut[index2] = cut.distance;
+        dIn[index2 + 1] = cut.distance;
+        dOut[index2 + 1] = inset.dOut[vertex];
+        continue;
+      }
+      const index = outX.length;
+      outX.push(x[vertex]);
+      outY.push(y[vertex]);
+      outNormals.push(edgeNormals[vertex]);
+      source[index] = vertex;
+      edgeSource[index] = vertex;
+      dIn[index] = inset.dIn[vertex];
+      dOut[index] = inset.dOut[vertex];
+    }
+    const junctionOf = new Int32Array(total).fill(-1);
+    const junctions = inset.junctions.map((junction, junctionIndex) => {
+      const start = newIndex[junction.start];
+      const end = newIndex[junction.end] + (cutOf.has(junction.end) ? 1 : 0);
+      for (let vertex = start; ; vertex = (vertex + 1) % total) {
+        junctionOf[vertex] = junctionIndex;
+        if (vertex === end) break;
+      }
+      return {
+        ...junction,
+        start,
+        end,
+        isCut: cutOf.get(junction.start) === junction
+      };
+    });
+    return {
+      ring: { x: outX, y: outY, edgeNormals: outNormals, source, edgeSource },
+      inset: { dIn, dOut, junctions, junctionOf }
+    };
+  };
+
   // src/js/component/common/move-3d-gpu/gpu/bevel-junctions.js
   var SPLIT_ANGLE = 30 * Math.PI / 180;
   var MAX_SPLIT_ANGLE = 179 * Math.PI / 180;
@@ -36774,99 +36963,49 @@
     return junctions;
   };
 
-  // src/js/component/common/move-3d-gpu/gpu/bevel-offset.js
-  var COLLAPSE_EPSILON = 1e-7;
-  var PARALLEL_EPSILON = 1e-9;
-  var getInsetRing = ({ x, y, edgeNormals }, { dIn, dOut, junctions }, fraction) => {
+  // src/js/component/common/move-3d-gpu/gpu/bevel-flat-sides.js
+  var FLAT_SIDE_LENGTH = 1;
+  var flattenJunctionSides = ({ x, y }, inset, radius) => {
+    const { dIn, dOut } = inset;
     const count = x.length;
-    const px = new Float64Array(count);
-    const py = new Float64Array(count);
-    const qx = new Float64Array(count);
-    const qy = new Float64Array(count);
-    const ex = new Float64Array(count);
-    const ey = new Float64Array(count);
-    for (let index = 0; index < count; index++) {
-      const next = (index + 1) % count;
-      const [nx, ny] = edgeNormals[index];
-      px[index] = x[index] - nx * dOut[index] * fraction;
-      py[index] = y[index] - ny * dOut[index] * fraction;
-      qx[index] = x[next] - nx * dIn[next] * fraction;
-      qy[index] = y[next] - ny * dIn[next] * fraction;
-      const dx = qx[index] - px[index] || x[next] - x[index];
-      const dy = qy[index] - py[index] || y[next] - y[index];
-      const length = Math.hypot(dx, dy) || 1;
-      ex[index] = dx / length;
-      ey[index] = dy / length;
-    }
-    const previous = new Int32Array(count);
-    const following = new Int32Array(count);
-    const removedEdges = new Uint8Array(count);
-    const sx = new Float64Array(count);
-    const sy = new Float64Array(count);
-    const updateStart = (a, b) => {
-      const cross = ex[a] * ey[b] - ey[a] * ex[b];
-      if (Math.abs(cross) < PARALLEL_EPSILON) {
-        sx[b] = (qx[a] + px[b]) / 2;
-        sy[b] = (qy[a] + py[b]) / 2;
-        return;
+    const maxLength = radius * FLAT_SIDE_LENGTH;
+    for (const junction of inset.junctions) {
+      if (!junction.isActive) continue;
+      for (const isIn of [true, false]) {
+        const step = isIn ? count - 1 : 1;
+        const vertices = [];
+        let facing = -1;
+        let travelled = 0;
+        let vertex = isIn ? junction.start : junction.end;
+        while (travelled < maxLength && vertices.length < count) {
+          const next = (vertex + step) % count;
+          const other = getJunction(inset, next);
+          if (other) {
+            if (next === (isIn ? other.end : other.start))
+              facing = next;
+            break;
+          }
+          travelled += Math.hypot(
+            x[next] - x[vertex],
+            y[next] - y[vertex]
+          );
+          vertices.push(next);
+          vertex = next;
+        }
+        const sides = isIn ? dOut : dIn;
+        let value = isIn ? dIn[junction.start] : dOut[junction.end];
+        for (const index of vertices)
+          value = Math.min(value, dIn[index], dOut[index]);
+        if (facing >= 0) value = Math.min(value, sides[facing]);
+        if (isIn) dIn[junction.start] = value;
+        else dOut[junction.end] = value;
+        if (facing >= 0) sides[facing] = value;
+        for (const index of vertices) {
+          dIn[index] = value;
+          dOut[index] = value;
+        }
       }
-      const t = ((px[b] - px[a]) * ey[b] - (py[b] - py[a]) * ex[b]) / cross;
-      sx[b] = px[a] + t * ex[a];
-      sy[b] = py[a] + t * ey[a];
-    };
-    const getLength = (edge) => {
-      const next = following[edge];
-      return (sx[next] - sx[edge]) * ex[edge] + (sy[next] - sy[edge]) * ey[edge];
-    };
-    for (const { start, end, isActive: isActive3 } of junctions) {
-      if (!isActive3 || start === end) continue;
-      for (let edge = start; edge !== end; edge = (edge + 1) % count)
-        removedEdges[edge] = 1;
     }
-    const activeEdges = Array.from(
-      { length: count },
-      (_, index) => index
-    ).filter((edge) => removedEdges[edge] === 0);
-    let activeCount = activeEdges.length;
-    if (activeCount < 3) return null;
-    for (const [position2, edge] of activeEdges.entries()) {
-      previous[edge] = activeEdges.at(position2 - 1) ?? edge;
-      following[edge] = activeEdges[(position2 + 1) % activeCount];
-    }
-    for (const edge of activeEdges) updateStart(previous[edge], edge);
-    const stack = activeEdges.filter((edge) => getLength(edge) <= COLLAPSE_EPSILON).toSorted((a, b) => getLength(b) - getLength(a));
-    while (stack.length > 0) {
-      const edge = (
-        /** @type {number} */
-        stack.pop()
-      );
-      if (removedEdges[edge] === 1 || getLength(edge) > COLLAPSE_EPSILON)
-        continue;
-      if (activeCount <= 3) return null;
-      removedEdges[edge] = 1;
-      activeCount--;
-      const before = previous[edge];
-      const after = following[edge];
-      following[before] = after;
-      previous[after] = before;
-      updateStart(before, after);
-      stack.push(after, before);
-    }
-    const firstActive = removedEdges.indexOf(0);
-    const outX = Array.from({ length: count }, () => 0);
-    const outY = Array.from({ length: count }, () => 0);
-    const outIn = Array.from({ length: count }, () => 0);
-    const outOut = Array.from({ length: count }, () => 0);
-    let current = firstActive;
-    for (let step = 0; step < count; step++) {
-      const index = (firstActive - step + count) % count;
-      if (removedEdges[index] === 0) current = index;
-      outX[index] = sx[current];
-      outY[index] = sy[current];
-      outIn[index] = dIn[(previous[current] + 1) % count];
-      outOut[index] = dOut[current];
-    }
-    return { x: outX, y: outY, dIn: outIn, dOut: outOut };
   };
 
   // src/js/component/common/move-3d-gpu/gpu/bevel-segments.js
@@ -36988,15 +37127,10 @@
     return crossings;
   };
 
-  // src/js/component/common/move-3d-gpu/gpu/bevel.js
+  // src/js/component/common/move-3d-gpu/gpu/bevel-measure.js
   var THICKNESS_FRACTION = 0.4;
-  var SLOPE = 0.5;
   var SIDE_SAMPLES = [0.1, 0.5];
   var FILLET_SIDE_RATIO = 0.75;
-  var CORNER_FRACTION = 0.5;
-  var LOCAL_FIX_ITERATIONS = 20;
-  var GLOBAL_FIX_ITERATIONS = 4;
-  var MIN_RADIUS_FRACTION = 0.02;
   var MIN_MITER_DENOMINATOR = 0.02;
   var getMiters = ({ x, edgeNormals }) => {
     const count = x.length;
@@ -37014,6 +37148,130 @@
     }
     return { mx, my };
   };
+  var createRayCaster = (rings, query) => (ring, index, ox, oy, ux, uy, reach) => {
+    const count = rings[ring].x.length;
+    const before = (index - 1 + count) % count;
+    const tx = ox + ux * reach;
+    const ty = oy + uy * reach;
+    let hit = Infinity;
+    query(
+      Math.min(ox, tx),
+      Math.min(oy, ty),
+      Math.max(ox, tx),
+      Math.max(oy, ty),
+      (segment) => {
+        if (segment.ring === ring && (segment.index === index || segment.index === before)) {
+          return;
+        }
+        hit = Math.min(hit, raySegment(ox, oy, ux, uy, segment));
+      }
+    );
+    return hit;
+  };
+  var getSideInset = ({
+    castRay,
+    item,
+    ring,
+    vertex,
+    edge,
+    toward,
+    radius
+  }) => {
+    const { x, y, edgeNormals } = item;
+    const [nx, ny] = edgeNormals[edge];
+    const reach = radius / THICKNESS_FRACTION;
+    let thickness = Infinity;
+    for (const fraction of SIDE_SAMPLES) {
+      const ox = x[vertex] + (x[toward] - x[vertex]) * fraction;
+      const oy = y[vertex] + (y[toward] - y[vertex]) * fraction;
+      thickness = Math.min(
+        thickness,
+        castRay(ring, vertex, ox, oy, -nx, -ny, reach)
+      );
+    }
+    return Math.min(radius, THICKNESS_FRACTION * thickness);
+  };
+  var measureRing = ({ item, ring, radius, castRay, dissolved }) => {
+    const { x, y } = item;
+    const { mx, my } = getMiters(item);
+    const count = x.length;
+    const dIn = new Float64Array(count);
+    const dOut = new Float64Array(count);
+    for (let index = 0; index < count; index++) {
+      const length = Math.hypot(mx[index], my[index]);
+      if (length === 0) continue;
+      const value = Math.min(
+        radius,
+        THICKNESS_FRACTION * castRay(
+          ring,
+          index,
+          x[index],
+          y[index],
+          mx[index] / length,
+          my[index] / length,
+          length * radius / THICKNESS_FRACTION
+        ) / length
+      );
+      dIn[index] = value;
+      dOut[index] = value;
+    }
+    const junctions = [];
+    const junctionOf = new Int32Array(count).fill(-1);
+    for (const junction of findJunctions(item, radius)) {
+      const { start, end } = junction;
+      const key = `${start}:${end}`;
+      if (dissolved.has(key)) continue;
+      const isFillet = start !== end;
+      const before = (start - 1 + count) % count;
+      const after = (end + 1) % count;
+      const side = { castRay, item, ring, radius };
+      const insetIn = getSideInset({
+        ...side,
+        vertex: start,
+        edge: before,
+        toward: before
+      });
+      const insetOut = getSideInset({
+        ...side,
+        vertex: end,
+        edge: end,
+        toward: after
+      });
+      if (isFillet && Math.min(insetIn, insetOut) > Math.max(insetIn, insetOut) * FILLET_SIDE_RATIO)
+        continue;
+      for (let vertex = start; ; vertex = (vertex + 1) % count) {
+        junctionOf[vertex] = junctions.length;
+        if (vertex === end) break;
+      }
+      junction.key = key;
+      junctions.push(junction);
+      dIn[start] = insetIn;
+      dOut[end] = insetOut;
+    }
+    return { dIn, dOut, junctions, junctionOf };
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-remeasure.js
+  var MAX_REMEASURES = 8;
+  var remeasureWithoutDissolved = (ringCount, attempt) => {
+    const dissolved = Array.from({ length: ringCount }, () => /* @__PURE__ */ new Set());
+    for (let pass = 0; ; pass++) {
+      const { result, insets } = attempt(dissolved);
+      if (pass === MAX_REMEASURES) return result;
+      let hasDissolved = false;
+      for (const [ring, { junctions }] of insets.entries()) {
+        for (const { key, isActive: isActive3 } of junctions) {
+          if (isActive3 || key === void 0) continue;
+          dissolved[ring].add(key);
+          hasDissolved = true;
+        }
+      }
+      if (!hasDissolved) return result;
+    }
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-slope.js
+  var SLOPE = 0.5;
   var clampSlope = ({ x, y }, inset) => {
     const { dIn, dOut } = inset;
     const count = x.length;
@@ -37059,147 +37317,122 @@
       join(index);
     }
   };
-  var createRayCaster = (rings, query) => (ring, index, ox, oy, ux, uy, reach) => {
-    const count = rings[ring].x.length;
-    const before = (index - 1 + count) % count;
-    const tx = ox + ux * reach;
-    const ty = oy + uy * reach;
-    let hit = Infinity;
-    query(
-      Math.min(ox, tx),
-      Math.min(oy, ty),
-      Math.max(ox, tx),
-      Math.max(oy, ty),
-      (segment) => {
-        if (segment.ring === ring && (segment.index === index || segment.index === before)) {
-          return;
-        }
-        hit = Math.min(hit, raySegment(ox, oy, ux, uy, segment));
-      }
-    );
-    return hit;
-  };
-  var getSideInset = ({
-    castRay,
-    item,
-    ring,
-    vertex,
-    edge,
-    toward,
-    radius
-  }) => {
-    const { x, y, edgeNormals } = item;
-    const [nx, ny] = edgeNormals[edge];
-    const reach = radius / THICKNESS_FRACTION;
-    let thickness = Infinity;
-    for (const fraction of SIDE_SAMPLES) {
-      const ox = x[vertex] + (x[toward] - x[vertex]) * fraction;
-      const oy = y[vertex] + (y[toward] - y[vertex]) * fraction;
-      thickness = Math.min(
-        thickness,
-        castRay(ring, vertex, ox, oy, -nx, -ny, reach)
-      );
-    }
-    return Math.min(radius, THICKNESS_FRACTION * thickness);
-  };
-  var getCornerScale = ({ castRay, item, ring, vertex, insetIn, insetOut }) => {
-    const { x, y, edgeNormals } = item;
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-offset.js
+  var COLLAPSE_EPSILON = 1e-7;
+  var PARALLEL_EPSILON = 1e-9;
+  var getInsetRing = ({ x, y, edgeNormals }, { dIn, dOut, junctions }, fraction) => {
     const count = x.length;
-    const before = (vertex - 1 + count) % count;
-    const after = (vertex + 1) % count;
-    const [pnx, pny] = edgeNormals[before];
-    const [cnx, cny] = edgeNormals[vertex];
-    const ex = x[after] - x[vertex];
-    const ey = y[after] - y[vertex];
-    const px = x[vertex] - x[before];
-    const py = y[vertex] - y[before];
-    const cross = px * ey - py * ex;
-    if (Math.abs(cross) <= 1e-12) return 1;
-    const ax = x[vertex] - pnx * insetIn;
-    const ay = y[vertex] - pny * insetIn;
-    const bx = x[vertex] - cnx * insetOut;
-    const by = y[vertex] - cny * insetOut;
-    const t = ((bx - ax) * ey - (by - ay) * ex) / cross;
-    const cornerX = ax + t * px - x[vertex];
-    const cornerY = ay + t * py - y[vertex];
-    const excursion = Math.hypot(cornerX, cornerY);
-    if (excursion === 0) return 1;
-    const limit = CORNER_FRACTION * castRay(
-      ring,
-      vertex,
-      x[vertex],
-      y[vertex],
-      cornerX / excursion,
-      cornerY / excursion,
-      excursion / CORNER_FRACTION
-    );
-    return excursion > limit ? limit / excursion : 1;
-  };
-  var measureRing = ({ item, ring, radius, castRay }) => {
-    const { x, y } = item;
-    const { mx, my } = getMiters(item);
-    const count = x.length;
-    const dIn = new Float64Array(count);
-    const dOut = new Float64Array(count);
+    const px = new Float64Array(count);
+    const py = new Float64Array(count);
+    const qx = new Float64Array(count);
+    const qy = new Float64Array(count);
+    const ex = new Float64Array(count);
+    const ey = new Float64Array(count);
     for (let index = 0; index < count; index++) {
-      const length = Math.hypot(mx[index], my[index]);
-      if (length === 0) continue;
-      const value = Math.min(
-        radius,
-        THICKNESS_FRACTION * castRay(
-          ring,
-          index,
-          x[index],
-          y[index],
-          mx[index] / length,
-          my[index] / length,
-          length * radius / THICKNESS_FRACTION
-        ) / length
-      );
-      dIn[index] = value;
-      dOut[index] = value;
-    }
-    const junctions = [];
-    const junctionOf = new Int32Array(count).fill(-1);
-    for (const junction of findJunctions(item, radius)) {
-      const { start, end } = junction;
-      const isFillet = start !== end;
-      const before = (start - 1 + count) % count;
-      const after = (end + 1) % count;
-      const side = { castRay, item, ring, radius };
-      const insetIn = getSideInset({
-        ...side,
-        vertex: start,
-        edge: before,
-        toward: before
-      });
-      const insetOut = getSideInset({
-        ...side,
-        vertex: end,
-        edge: end,
-        toward: after
-      });
-      if (isFillet && Math.min(insetIn, insetOut) > Math.max(insetIn, insetOut) * FILLET_SIDE_RATIO)
-        continue;
-      for (let vertex = start; ; vertex = (vertex + 1) % count) {
-        junctionOf[vertex] = junctions.length;
-        if (vertex === end) break;
+      const next = (index + 1) % count;
+      const [nx, ny] = edgeNormals[index];
+      px[index] = x[index] - nx * dOut[index] * fraction;
+      py[index] = y[index] - ny * dOut[index] * fraction;
+      qx[index] = x[next] - nx * dIn[next] * fraction;
+      qy[index] = y[next] - ny * dIn[next] * fraction;
+      let dx = qx[index] - px[index];
+      let dy = qy[index] - py[index];
+      if (dx === 0 && dy === 0) {
+        dx = x[next] - x[index];
+        dy = y[next] - y[index];
       }
-      junctions.push(junction);
-      const scale = isFillet ? 1 : getCornerScale({
-        castRay,
-        item,
-        ring,
-        vertex: start,
-        insetIn,
-        insetOut
-      });
-      dIn[start] = insetIn * scale;
-      dOut[end] = insetOut * scale;
+      const length = Math.hypot(dx, dy);
+      ex[index] = length > 0 ? dx / length : -ny;
+      ey[index] = length > 0 ? dy / length : nx;
     }
-    const inset = { dIn, dOut, junctions, junctionOf };
-    clampSlope(item, inset);
-    return inset;
+    const previous = new Int32Array(count);
+    const following = new Int32Array(count);
+    const removedEdges = new Uint8Array(count);
+    const sx = new Float64Array(count);
+    const sy = new Float64Array(count);
+    const updateStart = (a, b) => {
+      const cross = ex[a] * ey[b] - ey[a] * ex[b];
+      if (Math.abs(cross) < PARALLEL_EPSILON) {
+        sx[b] = (qx[a] + px[b]) / 2;
+        sy[b] = (qy[a] + py[b]) / 2;
+        return;
+      }
+      const t = ((px[b] - px[a]) * ey[b] - (py[b] - py[a]) * ex[b]) / cross;
+      sx[b] = px[a] + t * ex[a];
+      sy[b] = py[a] + t * ey[a];
+    };
+    const getLength2 = (edge) => {
+      const next = following[edge];
+      return (sx[next] - sx[edge]) * ex[edge] + (sy[next] - sy[edge]) * ey[edge];
+    };
+    for (const { start, end, isActive: isActive3, isCut } of junctions) {
+      if (!isActive3 || isCut || start === end) continue;
+      for (let edge = start; edge !== end; edge = (edge + 1) % count)
+        removedEdges[edge] = 1;
+    }
+    const activeEdges = Array.from(
+      { length: count },
+      (_, index) => index
+    ).filter((edge) => removedEdges[edge] === 0);
+    let activeCount = activeEdges.length;
+    if (activeCount < 3) return null;
+    for (const [position2, edge] of activeEdges.entries()) {
+      previous[edge] = activeEdges.at(position2 - 1) ?? edge;
+      following[edge] = activeEdges[(position2 + 1) % activeCount];
+    }
+    for (const edge of activeEdges) updateStart(previous[edge], edge);
+    const stack = activeEdges.filter((edge) => getLength2(edge) <= COLLAPSE_EPSILON).toSorted((a, b) => getLength2(b) - getLength2(a));
+    while (stack.length > 0) {
+      const edge = (
+        /** @type {number} */
+        stack.pop()
+      );
+      if (removedEdges[edge] === 1 || getLength2(edge) > COLLAPSE_EPSILON)
+        continue;
+      if (activeCount <= 3) return null;
+      removedEdges[edge] = 1;
+      activeCount--;
+      const before = previous[edge];
+      const after = following[edge];
+      following[before] = after;
+      previous[after] = before;
+      updateStart(before, after);
+      stack.push(after, before);
+    }
+    const firstActive = removedEdges.indexOf(0);
+    const outX = Array.from({ length: count }, () => 0);
+    const outY = Array.from({ length: count }, () => 0);
+    const outIn = Array.from({ length: count }, () => 0);
+    const outOut = Array.from({ length: count }, () => 0);
+    let current = firstActive;
+    for (let step = 0; step < count; step++) {
+      const index = (firstActive - step + count) % count;
+      if (removedEdges[index] === 0) current = index;
+      outX[index] = sx[current];
+      outY[index] = sy[current];
+      outIn[index] = dIn[(previous[current] + 1) % count];
+      outOut[index] = dOut[current];
+    }
+    return { x: outX, y: outY, dIn: outIn, dOut: outOut };
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-validate.js
+  var LOCAL_FIX_ITERATIONS = 20;
+  var GLOBAL_FIX_ITERATIONS = 4;
+  var MIN_RADIUS_FRACTION = 0.02;
+  var getOriginalOutline = (rings, cellSize) => {
+    const crossings = getCrossings(rings, cellSize);
+    return {
+      query: createSegmentGrid(getSegments(rings), cellSize),
+      crossingKeys: new Set(crossings.map(({ key }) => key)),
+      crossingSegments: new Set(
+        crossings.flatMap(({ a, b }) => [
+          `${a.ring}:${a.index}`,
+          `${b.ring}:${b.index}`
+        ])
+      )
+    };
   };
   var getInvalidVertices = (rings, insets, cellSize, original) => {
     const insetRings = [];
@@ -37296,40 +37529,114 @@
       }
     }
   };
-  var computeGroupBevel = ({ rings, radius }) => {
-    if (rings.length === 0 || !(radius > 0)) return null;
-    const cellSize = radius / THICKNESS_FRACTION;
-    const query = createSegmentGrid(getSegments(rings), cellSize);
-    const castRay = createRayCaster(rings, query);
-    const insets = rings.map(
-      (item, ring) => measureRing({ item, ring, radius, castRay })
-    );
-    const crossings = getCrossings(rings, cellSize);
-    const original = {
-      query,
-      crossingKeys: new Set(crossings.map(({ key }) => key)),
-      crossingSegments: new Set(
-        crossings.flatMap(({ a, b }) => [
-          `${a.ring}:${a.index}`,
-          `${b.ring}:${b.index}`
-        ])
-      )
-    };
+  var validateInsets = ({
+    rings,
+    insets,
+    radius,
+    cellSize,
+    original,
+    smooth
+  }) => {
     for (let attempt = 0; attempt < LOCAL_FIX_ITERATIONS + GLOBAL_FIX_ITERATIONS; attempt++) {
       const invalid = getInvalidVertices(rings, insets, cellSize, original);
       if (invalid?.length === 0) {
         const max = Math.max(
           ...insets.map(({ dIn, dOut }) => Math.max(...dIn, ...dOut))
         );
-        return max >= radius * MIN_RADIUS_FRACTION ? { insets } : null;
+        return max >= radius * MIN_RADIUS_FRACTION;
       }
       if (invalid && attempt < LOCAL_FIX_ITERATIONS)
         shrinkInvalid(invalid, insets, radius);
       else shrinkAll(insets);
-      for (const [ring, item] of rings.entries())
-        clampSlope(item, insets[ring]);
+      for (const [ring, item] of rings.entries()) smooth(item, insets[ring]);
     }
-    return null;
+    return false;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel.js
+  var computeGroupBevel = ({ rings, radius }) => {
+    if (rings.length === 0 || !(radius > 0)) return null;
+    const cellSize = radius / THICKNESS_FRACTION;
+    const castRay = createRayCaster(
+      rings,
+      createSegmentGrid(getSegments(rings), cellSize)
+    );
+    const uncut = getOriginalOutline(rings, cellSize);
+    const smooth = (item, inset) => {
+      flattenJunctionSides(item, inset, radius);
+      clampSlope(item, inset);
+    };
+    return remeasureWithoutDissolved(rings.length, (dissolved) => {
+      const cuts = rings.map((item, ring) => {
+        const inset = measureRing({
+          item,
+          ring,
+          radius,
+          castRay,
+          dissolved: dissolved[ring]
+        });
+        measureCuts({ item, ring, inset, castRay });
+        smooth(item, inset);
+        return cutRing(item, inset);
+      });
+      const cutRings = cuts.map(({ ring }) => ring);
+      const insets = cuts.map(({ inset }) => inset);
+      const hasCuts = cutRings.some((ring, index) => ring !== rings[index]);
+      const isValid = validateInsets({
+        rings: cutRings,
+        insets,
+        radius,
+        cellSize,
+        original: hasCuts ? getOriginalOutline(cutRings, cellSize) : uncut,
+        smooth
+      });
+      return {
+        result: isValid ? { rings: cutRings, insets } : null,
+        insets
+      };
+    });
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-mesh.js
+  var bevelCache = /* @__PURE__ */ new WeakMap();
+  var getGroupBevel = ({
+    geometry,
+    groupIndex,
+    rings,
+    radius,
+    isCleanup
+  }) => {
+    let byKey = bevelCache.get(geometry);
+    if (!byKey) {
+      byKey = /* @__PURE__ */ new Map();
+      bevelCache.set(geometry, byKey);
+    }
+    const key = `${radius}:${isCleanup}`;
+    let bevels = byKey.get(key);
+    if (!bevels) {
+      bevels = [];
+      byKey.set(key, bevels);
+    }
+    if (bevels[groupIndex] === void 0)
+      bevels[groupIndex] = computeGroupBevel({ rings, radius });
+    return bevels[groupIndex];
+  };
+  var getBevelWallRing = (ring, bevelRing) => {
+    const { source, edgeSource } = bevelRing;
+    if (!source || !edgeSource) return ring;
+    return {
+      x: bevelRing.x,
+      y: bevelRing.y,
+      edgeNormals: bevelRing.edgeNormals,
+      startNormals: bevelRing.edgeNormals.map(
+        (normal, edge) => edgeSource[edge] >= 0 ? ring.startNormals[edgeSource[edge]] : normal
+      ),
+      endNormals: bevelRing.edgeNormals.map(
+        (normal, edge) => edgeSource[edge] >= 0 ? ring.endNormals[edgeSource[edge]] : normal
+      ),
+      source,
+      original: ring
+    };
   };
 
   // src/js/component/common/move-3d-gpu/gpu/bevel-profile.js
@@ -37970,10 +38277,15 @@
       )
     };
   };
-  var getRingGroups = (rings, center, minEdgeLength) => {
+  var getRingGroups = (rings, center, minEdgeLength, cleanupRadius = 0) => {
     const groups = [];
     for (const { points, isHole } of rings) {
-      const ring = getWallRing(points, center, minEdgeLength);
+      const ring = getWallRing(
+        // Trick: ./bevel-cleanup.js
+        cleanupRadius > 0 ? cleanupOutline(points, cleanupRadius) : points,
+        center,
+        minEdgeLength
+      );
       if (!isHole || groups.length === 0)
         groups.push({ rings: [], hasOuter: !isHole && ring.x.length >= 3 });
       if (ring.x.length >= 3) groups.at(-1)?.rings.push(ring);
@@ -37981,7 +38293,13 @@
     return groups;
   };
   var ORIGIN = { x: 0, y: 0 };
-  var buildMesh = ({ items, center, segmentLength, svgScale }) => {
+  var buildMesh = ({
+    items,
+    center,
+    segmentLength,
+    svgScale,
+    bevelScale
+  }) => {
     const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
     const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
     const data = [];
@@ -38090,9 +38408,9 @@
       const cornerAngle = wireframe.cornerAngle * Math.PI / 180;
       const hasFrontBevel = bevel3.side !== "back";
       const hasBackBevel = bevel3.side !== "front";
-      const bevelRadius = bevel3.segments > 0 && svgScale > 0 && depth > 0 ? bevel3.radius / svgScale : 0;
+      const bevelRadius = bevel3.segments > 0 && bevelScale > 0 && svgScale > 0 && depth > 0 ? bevel3.radius / bevelScale : 0;
       const bevelDepth = Math.min(
-        bevel3.radius,
+        bevelRadius * svgScale,
         hasFrontBevel && hasBackBevel ? depth / 2 : depth
       );
       const isFlat = bevel3.shading === "flat";
@@ -38101,6 +38419,7 @@
         for (const { x, y, z } of levels) {
           for (let index = 0; index < count; index++) {
             const next = (index + 1) % count;
+            if (x[index] === x[next] && y[index] === y[next]) continue;
             pushLine(
               lineTarget,
               x[index],
@@ -38115,12 +38434,14 @@
         }
       };
       const pushCornerEdges = (ring, path) => {
-        const corners = getCornerFlags(
-          ring.x,
-          ring.y,
+        const { source, original = ring } = ring;
+        const originalCorners = getCornerFlags(
+          original.x,
+          original.y,
           cornerWindow,
           cornerAngle
         );
+        const corners = source ? Array.from(source, (vertex) => originalCorners[vertex]) : originalCorners;
         for (const [index, isCorner] of corners.entries()) {
           if (isCorner !== true) continue;
           for (let step = 1; step < path.length; step++) {
@@ -38152,41 +38473,51 @@
         }
         if (!hasSolid && !hasLines) continue;
         const hasWalls = hasSolid && depth > 0;
-        const groups = getRingGroups(rings, center, minEdgeLength).map(
-          (group) => {
-            const groupBevel = bevelRadius > 0 && group.hasOuter ? computeGroupBevel({
-              rings: group.rings,
-              radius: bevelRadius
-            }) : null;
-            return {
-              ...group,
-              hasBevel: groupBevel !== null,
-              profiles: group.rings.map((ring, ringIndex) => {
-                const inset = groupBevel?.insets[ringIndex] ?? null;
-                const profile = {
-                  ring,
-                  segments: bevel3.segments,
-                  depth,
-                  svgScale,
-                  bevelDepth
-                };
-                return {
-                  ring,
-                  front: getProfileLevels({
-                    ...profile,
-                    inset: hasFrontBevel ? inset : null,
-                    side: 1
-                  }),
-                  back: getProfileLevels({
-                    ...profile,
-                    inset: hasBackBevel ? inset : null,
-                    side: -1
-                  })
-                };
-              })
-            };
-          }
-        );
+        const groups = getRingGroups(
+          rings,
+          center,
+          minEdgeLength,
+          bevel3.cleanup ? bevelRadius : 0
+        ).map((group, groupIndex) => {
+          const groupBevel = bevelRadius > 0 && group.hasOuter ? getGroupBevel({
+            geometry,
+            groupIndex,
+            rings: group.rings,
+            radius: bevelRadius,
+            isCleanup: bevel3.cleanup
+          }) : null;
+          return {
+            ...group,
+            hasBevel: groupBevel !== null,
+            profiles: group.rings.map((wallRing, ringIndex) => {
+              const inset = groupBevel?.insets[ringIndex] ?? null;
+              const ring = groupBevel ? getBevelWallRing(
+                wallRing,
+                groupBevel.rings[ringIndex]
+              ) : wallRing;
+              const profile = {
+                ring,
+                segments: bevel3.segments,
+                depth,
+                svgScale,
+                bevelDepth
+              };
+              return {
+                ring,
+                front: getProfileLevels({
+                  ...profile,
+                  inset: hasFrontBevel ? inset : null,
+                  side: 1
+                }),
+                back: getProfileLevels({
+                  ...profile,
+                  inset: hasBackBevel ? inset : null,
+                  side: -1
+                })
+              };
+            })
+          };
+        });
         const hasBevel = groups.some((group) => group.hasBevel);
         if (hasSolid && !hasBevel) {
           const cap = { positions, indices, origin: center };
@@ -39251,7 +39582,8 @@
       segments: Math.min(MAX_BEVEL_SEGMENTS, Math.max(0, segments)),
       radius: Math.max(0, radius),
       side: side === "front" || side === "back" ? side : "all",
-      shading: bevel3?.shading === "smooth" ? "smooth" : "flat"
+      shading: bevel3?.shading === "smooth" ? "smooth" : "flat",
+      cleanup: bevel3?.cleanup === true
     };
   };
   var MIN_SHADOW_MAP_SIZE = 256;
@@ -40754,7 +41086,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     })();
     return { x, y };
   };
-  var buildSceneMesh = ({ nodes, parsedSvg, svgScale }) => {
+  var buildSceneMesh = ({ nodes, parsedSvg, svgScale, bevelScale }) => {
     const { viewBox, layers } = parsedSvg;
     const items = [];
     for (const node of nodes) {
@@ -40793,6 +41125,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       items,
       segmentLength: parsedSvg.segmentLength,
       svgScale,
+      bevelScale,
       center: {
         x: viewBox.x + viewBox.width / 2,
         y: viewBox.y + viewBox.height / 2
@@ -41094,6 +41427,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     let sceneAy = 0;
     let svgScale = 1;
     let meshScale = 0;
+    let meshBevelScale = 0;
     let hasBevel = false;
     const BEVEL_REBUILD_THRESHOLD = 5e-3;
     let isRenderScheduled = false;
@@ -41223,9 +41557,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       renderer?.resize(width, height, pixelRatio);
       requestRender();
     };
-    const isMeshStale = () => meshScale === 0 || hasBevel && Math.abs(svgScale - meshScale) > meshScale * BEVEL_REBUILD_THRESHOLD;
+    const isMeshStale = () => meshScale === 0 || hasBevel && (Math.abs(svgScale - meshScale) > meshScale * BEVEL_REBUILD_THRESHOLD || getBevelScale() !== meshBevelScale);
+    const getBevelScale = () => parsedSvg ? Math.max(0, proxi.maxWidth) / parsedSvg.viewBox.width : 0;
     const uploadMesh = () => {
       if (!parsedSvg) return;
+      const bevelScale = getBevelScale();
       const {
         transparentNodes: transparent,
         shadowCasters: casters,
@@ -41233,11 +41569,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       } = buildSceneMesh({
         nodes,
         parsedSvg,
-        svgScale
+        svgScale,
+        bevelScale
       });
       transparentNodes = transparent;
       shadowCasters = casters;
       meshScale = svgScale;
+      meshBevelScale = bevelScale;
       renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
       requestRender();
     };
@@ -42068,9 +42406,10 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
      */
     segments: 3,
     /**
-     * Px (come `extrude`): raggio massimo, si riduce da solo dove la forma è più sottile.
+     * Px con il disegno a `maxWidth` (scala con il disegno): raggio massimo, si riduce da solo dove la forma è più
+     * sottile.
      */
-    radius: 6,
+    radius: 20,
     /**
      * `all` | `front` | `back`.
      */
@@ -42078,7 +42417,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     /**
      * `flat`: facce nette. `smooth`: luce sfumata da parete a cap.
      */
-    shading: "flat"
+    shading: "flat",
+    /**
+     * `true`: unisce i micro-segmenti del contorno prima del bevel (micro-smussi, nodi doppi). Cambia il contorno di una
+     * frazione del raggio, solo lì.
+     */
+    cleanup: true
   };
   var byLayer = {};
   var rdp_gpu_bevel_variant = {
@@ -42565,7 +42909,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
      */
     segments: 3,
     /**
-     * Px (come `extrude`): raggio massimo, si riduce da solo dove la forma è più sottile.
+     * Px con il disegno a `maxWidth` (scala con il disegno): raggio massimo, si riduce da solo dove la forma è più
+     * sottile.
      */
     radius: 6,
     /**
@@ -42575,7 +42920,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     /**
      * `flat`: facce nette. `smooth`: luce sfumata da parete a cap.
      */
-    shading: "flat"
+    shading: "flat",
+    /**
+     * `true`: unisce i micro-segmenti del contorno prima del bevel (micro-smussi, nodi doppi). Cambia il contorno di una
+     * frazione del raggio, solo lì.
+     */
+    cleanup: false
   };
   var byLayer2 = {};
   var mob_01_gpu_bevel_variant = {

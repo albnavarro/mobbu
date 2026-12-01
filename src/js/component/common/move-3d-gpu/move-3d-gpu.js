@@ -82,10 +82,11 @@ export const Move3DGPUFunction = ({
     let svgScale = 1;
 
     /**
-     * Scale the uploaded mesh was built with, 0 = no mesh for the current scene. A beveled scene converts the radius
-     * (px) to svg units: its mesh is built again when the scale changes.
+     * Scale the uploaded mesh was built with, 0 = no mesh for the current scene. A beveled scene has depth and normals
+     * of the bevel in px: its mesh is built again when the scale changes (the bevel outline is cached, see `gpu/bevel-mesh.js`).
      */
     let meshScale = 0;
+    let meshBevelScale = 0;
     let hasBevel = false;
 
     /**
@@ -341,8 +342,18 @@ export const Move3DGPUFunction = ({
     const isMeshStale = () =>
         meshScale === 0 ||
         (hasBevel &&
-            Math.abs(svgScale - meshScale) >
-                meshScale * BEVEL_REBUILD_THRESHOLD);
+            (Math.abs(svgScale - meshScale) >
+                meshScale * BEVEL_REBUILD_THRESHOLD ||
+                getBevelScale() !== meshBevelScale));
+
+    /**
+     * Svg units -> css px with the drawing at `maxWidth`: the bevel radius is given at this scale, the bevel is
+     * proportional to the drawing.
+     *
+     * @returns {number}
+     */
+    const getBevelScale = () =>
+        parsedSvg ? Math.max(0, proxi.maxWidth) / parsedSvg.viewBox.width : 0;
 
     /**
      * Geometry only (vertices, lines, materials, pivots): node tweens are untouched.
@@ -350,6 +361,7 @@ export const Move3DGPUFunction = ({
     const uploadMesh = () => {
         if (!parsedSvg) return;
 
+        const bevelScale = getBevelScale();
         const {
             transparentNodes: transparent,
             shadowCasters: casters,
@@ -358,10 +370,12 @@ export const Move3DGPUFunction = ({
             nodes,
             parsedSvg,
             svgScale,
+            bevelScale,
         });
         transparentNodes = transparent;
         shadowCasters = casters;
         meshScale = svgScale;
+        meshBevelScale = bevelScale;
 
         renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
         requestRender();

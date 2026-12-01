@@ -19,7 +19,8 @@ const bevel = {
     segments: 3,
 
     /**
-     * Px (come `extrude`): raggio massimo, si riduce da solo dove la forma è più sottile.
+     * Px con il disegno a `maxWidth` (scala con il disegno): raggio massimo, si riduce da solo dove la forma è più
+     * sottile.
      */
     radius: 6,
 
@@ -32,6 +33,12 @@ const bevel = {
      * `flat`: facce nette. `smooth`: luce sfumata da parete a cap.
      */
     shading: 'flat',
+
+    /**
+     * `true`: unisce i micro-segmenti del contorno prima del bevel (micro-smussi, nodi doppi). Cambia il contorno di una
+     * frazione del raggio, solo lì.
+     */
+    cleanup: false,
 };
 
 /**

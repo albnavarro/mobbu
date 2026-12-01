@@ -238,9 +238,10 @@ export const resolveWireframe = (wireframe) => {
 /**
  * @typedef {object} ResolvedBevel
  * @property {number} segments - Faces of the profile, 0 = no bevel.
- * @property {number} radius - Px, max inset (reduced locally where the shape is thinner).
+ * @property {number} radius - Px with the drawing at `maxWidth`, max inset (reduced locally where the shape is thinner).
  * @property {'all' | 'front' | 'back'} side
  * @property {'flat' | 'smooth'} shading
+ * @property {boolean} cleanup - Micro edges of the outline merged before the bevel (`./bevel-cleanup.js`).
  */
 
 const MAX_BEVEL_SEGMENTS = 8;
@@ -261,6 +262,7 @@ export const resolveBevel = (bevel) => {
         radius: Math.max(0, radius),
         side: side === 'front' || side === 'back' ? side : 'all',
         shading: bevel?.shading === 'smooth' ? 'smooth' : 'flat',
+        cleanup: bevel?.cleanup === true,
     };
 };
 

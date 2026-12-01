@@ -59,12 +59,16 @@ export const getInsetRing = (
         qx[index] = x[next] - nx * dIn[next] * fraction;
         qy[index] = y[next] - ny * dIn[next] * fraction;
 
-        // Direction of the original edge when the copy degenerates.
-        const dx = qx[index] - px[index] || x[next] - x[index];
-        const dy = qy[index] - py[index] || y[next] - y[index];
-        const length = Math.hypot(dx, dy) || 1;
-        ex[index] = dx / length;
-        ey[index] = dy / length;
+        // Direction of the copy; of the original edge when the copy degenerates; of the normal for a cut (zero length).
+        let dx = qx[index] - px[index];
+        let dy = qy[index] - py[index];
+        if (dx === 0 && dy === 0) {
+            dx = x[next] - x[index];
+            dy = y[next] - y[index];
+        }
+        const length = Math.hypot(dx, dy);
+        ex[index] = length > 0 ? dx / length : -ny;
+        ey[index] = length > 0 ? dy / length : nx;
     }
 
     /**
@@ -108,10 +112,11 @@ export const getInsetRing = (
     };
 
     /**
-     * Fillet junctions behave as a sharp corner: their own edges are absorbed, the sides before and after them meet.
+     * Fillet junctions behave as a sharp corner: their own edges are absorbed, the sides before and after them meet. A
+     * cut junction keeps its edge (the cut).
      */
-    for (const { start, end, isActive } of junctions) {
-        if (!isActive || start === end) continue;
+    for (const { start, end, isActive, isCut } of junctions) {
+        if (!isActive || isCut || start === end) continue;
         for (let edge = start; edge !== end; edge = (edge + 1) % count)
             removedEdges[edge] = 1;
     }
