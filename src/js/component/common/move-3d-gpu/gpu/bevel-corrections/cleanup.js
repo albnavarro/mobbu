@@ -1,5 +1,5 @@
 /**
- * TRICK: cleanup of the svg outline (optional, `bevel.cleanup`).
+ * CORRECTION: cleanup of the svg outline (optional, `bevel.corrections.cleanup`).
  *
  * - Problem: a micro edge (short compared with the bevel radius and with both its neighbours: a tiny chamfer or a
  *   double node left by Inkscape at a corner, a hair between two sharp corners) is a side of its own for the bevel: two
@@ -8,7 +8,7 @@
  * - Fix: the micro edge is merged into the corner it cuts off, before the bevel. It changes the outline of the layer
  *   (walls included) by a fraction of the radius, only there. The steps of a flattened curve are about as long as their
  *   neighbours: never touched.
- * - Off: `bevel.cleanup: false` (default); the call is in `getRingGroups` (`./extrude.js`).
+ * - Off: `bevel.corrections.cleanup: false` (default); the call is in `getRingGroups` (`../extrude.js`).
  * - See `BEVEL.md` §5.
  */
 

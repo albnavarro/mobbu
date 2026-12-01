@@ -1,7 +1,7 @@
-import { getJunction } from './bevel-junctions';
+import { getJunction } from '../bevel-junctions';
 
 /**
- * TRICK: flat junction sides.
+ * CORRECTION: flat junction sides.
  *
  * - Problem: an edge with different insets at its two ends is shifted as a tilted copy, and the tilt grows with the
  *   profile fraction. Along a curve it does not matter (consecutive copies meet next to the vertex), but the corner
@@ -9,8 +9,8 @@ import { getJunction } from './bevel-junctions';
  *   folded over each other.
  * - Case: `letter_r_fill` (rdp), centre of the R, `radius: 20`.
  * - Fix: every side of a junction gets a constant inset along its first stretch. Parallel copies scale with the
- *   fraction, the levels stay nested (level crossings on rdp and mob-01: 188 → 0 together with the cut, `./bevel-cut.js`).
- * - Off: drop its call in `computeGroupBevel` (`./bevel.js`).
+ *   fraction, the levels stay nested (level crossings on rdp and mob-01: 188 → 0 together with the cut, `./cut.js`).
+ * - Off: `bevel.corrections.flatSides: false` (`computeGroupBevel`, `../bevel.js`).
  * - See `BEVEL.md` §5.
  */
 
@@ -25,7 +25,7 @@ const FLAT_SIDE_LENGTH = 1;
  * edge between two junctions).
  *
  * @param {{ x: number[]; y: number[] }} ring
- * @param {import('./bevel').RingInset} inset - Changed in place.
+ * @param {import('../bevel').RingInset} inset - Changed in place.
  * @param {number} radius
  */
 export const flattenJunctionSides = ({ x, y }, inset, radius) => {

@@ -127,6 +127,36 @@ export interface Move3DGPUBevel {
     shading?: 'flat' | 'smooth';
 
     /**
+     * Fixes of the bevel for specific failures, tuned on the current drawings (`gpu/bevel-corrections/`, `BEVEL.md` §5).
+     * `true` / `false`: all on / off. An object: the named ones on / off, the others keep their default. Off: the base
+     * flow alone, useful to debug a correction or to compare with another outline preparation.
+     */
+    corrections?: boolean | Move3DGPUBevelCorrections;
+}
+
+/**
+ * `cut` and `flatSides` work together: with only one of them the levels of the profile can cross again (folded bevel
+ * faces).
+ */
+export interface Move3DGPUBevelCorrections {
+    /**
+     * Default true. The group is measured again without the junctions the validation dissolved: no staircase of shrunk
+     * insets left by a junction that no longer exists.
+     */
+    remeasure?: boolean;
+
+    /**
+     * Default true. The corner point of a sharp junction that goes too far (narrow notch, thin part) is cut.
+     */
+    cut?: boolean;
+
+    /**
+     * Default true. Constant inset along the first stretch (1 × radius) of every junction side: the levels of the
+     * profile stay nested.
+     */
+    flatSides?: boolean;
+
+    /**
      * Default false. True: before the bevel, the micro edges of the outline (much shorter than the radius and than their
      * neighbours: tiny chamfers, double nodes, hairs between two corners) are merged into the corner they cut off.
      * Changes the outline of the layer (walls included) by a fraction of the radius, only there.

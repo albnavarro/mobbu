@@ -8,7 +8,7 @@
  * - Front cap lies on z = 0 facing the viewer (+z, css convention), back cap on z = -extrude.
  */
 
-import { cleanupOutline } from './bevel-cleanup';
+import { cleanupOutline } from './bevel-corrections/cleanup';
 import { getBevelWallRing, getGroupBevel } from './bevel-mesh';
 import {
     getCapPoints,
@@ -313,7 +313,7 @@ const getWallRing = (points, center, minLength) => {
  * @param {import('./triangulate').TriangulatedShape['rings']} rings
  * @param {{ x: number; y: number }} center
  * @param {number} minEdgeLength
- * @param {number} [cleanupRadius] - Bevel radius (svg units) of `bevel.cleanup`, 0 = the outline as drawn.
+ * @param {number} [cleanupRadius] - Bevel radius (svg units) of `bevel.corrections.cleanup`, 0 = the outline as drawn.
  * @returns {{ rings: WallRing[]; hasOuter: boolean }[]}
  */
 const getRingGroups = (rings, center, minEdgeLength, cleanupRadius = 0) => {
@@ -324,7 +324,7 @@ const getRingGroups = (rings, center, minEdgeLength, cleanupRadius = 0) => {
 
     for (const { points, isHole } of rings) {
         const ring = getWallRing(
-            // Trick: ./bevel-cleanup.js
+            // Correction: ./bevel-corrections/cleanup.js
             cleanupRadius > 0 ? cleanupOutline(points, cleanupRadius) : points,
             center,
             minEdgeLength
@@ -688,7 +688,7 @@ export const buildMesh = ({
                 rings,
                 center,
                 minEdgeLength,
-                bevel.cleanup ? bevelRadius : 0
+                bevel.corrections.cleanup ? bevelRadius : 0
             ).map((group, groupIndex) => {
                 const groupBevel =
                     bevelRadius > 0 && group.hasOuter
@@ -697,7 +697,7 @@ export const buildMesh = ({
                               groupIndex,
                               rings: group.rings,
                               radius: bevelRadius,
-                              isCleanup: bevel.cleanup,
+                              corrections: bevel.corrections,
                           })
                         : null;
 

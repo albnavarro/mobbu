@@ -1,5 +1,5 @@
 /**
- * TRICK: cut of the junction corner points.
+ * CORRECTION: cut of the junction corner points.
  *
  * - Problem: the corner point of a sharp junction (the meeting point of its two shifted sides) goes far away when the
  *   turn is tight or the two insets are very different: deep into the opposite side at the end of a narrow notch, a
@@ -9,7 +9,8 @@
  * - Fix: beyond a limit the point is cut. The corner vertex is doubled; the zero length edge between the two copies
  *   (normal against the corner direction, inset = the limit) is the cut. The offset does the rest: a corner point closer
  *   than the cut consumes it and the full miter comes back. The mesh is built on the split ring (`GroupBevel.rings`).
- * - Off: drop `measureCuts` in `computeGroupBevel` (`./bevel.js`): no cut, `cutRing` returns the ring as it is.
+ * - Off: `bevel.corrections.cut: false` (`computeGroupBevel`, `../bevel.js`, skips `measureCuts`: `cutRing` returns the
+ *   ring as it is).
  * - See `BEVEL.md` §5.
  */
 
@@ -32,13 +33,13 @@ const MITER_LIMIT = 1.5;
  * larger inset.
  *
  * @param {object} params
- * @param {import('./bevel').RayCaster} params.castRay
- * @param {import('./bevel').BevelInputRing} params.item
+ * @param {import('../bevel').RayCaster} params.castRay
+ * @param {import('../bevel').BevelInputRing} params.item
  * @param {number} params.ring
  * @param {number} params.vertex
  * @param {number} params.insetIn - Inset of the edge that ends at the corner.
  * @param {number} params.insetOut - Inset of the edge that starts there.
- * @returns {import('./bevel-junctions').JunctionCut | null}
+ * @returns {import('../bevel-junctions').JunctionCut | null}
  */
 const getCornerCut = ({ castRay, item, ring, vertex, insetIn, insetOut }) => {
     const { x, y, edgeNormals } = item;
@@ -89,10 +90,10 @@ const getCornerCut = ({ castRay, item, ring, vertex, insetIn, insetOut }) => {
  * after `measureRing`, before the slope changes them.
  *
  * @param {object} params
- * @param {import('./bevel').BevelInputRing} params.item
+ * @param {import('../bevel').BevelInputRing} params.item
  * @param {number} params.ring
- * @param {import('./bevel').RingInset} params.inset
- * @param {import('./bevel').RayCaster} params.castRay
+ * @param {import('../bevel').RingInset} params.inset
+ * @param {import('../bevel').RayCaster} params.castRay
  */
 export const measureCuts = ({ item, ring, inset, castRay }) => {
     for (const junction of inset.junctions) {
@@ -116,9 +117,9 @@ export const measureCuts = ({ item, ring, inset, castRay }) => {
  * the side before (`dIn`), the second one the inset of the side after (`dOut`), the edge between them is shifted by the
  * cut distance.
  *
- * @param {import('./bevel').BevelInputRing} item
- * @param {import('./bevel').RingInset} inset
- * @returns {{ ring: import('./bevel').BevelRing; inset: import('./bevel').RingInset }} The input itself without cuts.
+ * @param {import('../bevel').BevelInputRing} item
+ * @param {import('../bevel').RingInset} inset
+ * @returns {{ ring: import('../bevel').BevelRing; inset: import('../bevel').RingInset }} The input itself without cuts.
  */
 export const cutRing = (item, inset) => {
     const { x, y, edgeNormals } = item;

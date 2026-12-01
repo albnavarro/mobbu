@@ -241,8 +241,48 @@ export const resolveWireframe = (wireframe) => {
  * @property {number} radius - Px with the drawing at `maxWidth`, max inset (reduced locally where the shape is thinner).
  * @property {'all' | 'front' | 'back'} side
  * @property {'flat' | 'smooth'} shading
- * @property {boolean} cleanup - Micro edges of the outline merged before the bevel (`./bevel-cleanup.js`).
+ * @property {import('./bevel').BevelCorrections} corrections - Every flag resolved: `true` / `false` turn all of them on / off, an
+ *   object turns on / off the ones it names (the others keep their default).
  */
+
+/**
+ * Default of every correction (`./bevel-corrections/`): the corrections of the flow on, the outline cleanup off.
+ *
+ * @type {import('./bevel').BevelCorrections}
+ */
+const DEFAULT_BEVEL_CORRECTIONS = {
+    remeasure: true,
+    cut: true,
+    flatSides: true,
+    cleanup: false,
+};
+
+/**
+ * @param {import('../type').Move3DGPUBevel['corrections']} corrections
+ * @returns {import('./bevel').BevelCorrections}
+ */
+const resolveBevelCorrections = (corrections) => {
+    if (typeof corrections === 'boolean')
+        return {
+            remeasure: corrections,
+            cut: corrections,
+            flatSides: corrections,
+            cleanup: corrections,
+        };
+
+    /**
+    @type {import('./bevel').BevelCorrections}
+    */
+    const resolved = { ...DEFAULT_BEVEL_CORRECTIONS };
+    for (const key of /** @type {(keyof import('./bevel').BevelCorrections)[]} */ (
+        Object.keys(DEFAULT_BEVEL_CORRECTIONS)
+    )) {
+        const value = corrections?.[key];
+        if (typeof value === 'boolean') resolved[key] = value;
+    }
+
+    return resolved;
+};
 
 const MAX_BEVEL_SEGMENTS = 8;
 
@@ -262,7 +302,7 @@ export const resolveBevel = (bevel) => {
         radius: Math.max(0, radius),
         side: side === 'front' || side === 'back' ? side : 'all',
         shading: bevel?.shading === 'smooth' ? 'smooth' : 'flat',
-        cleanup: bevel?.cleanup === true,
+        corrections: resolveBevelCorrections(bevel?.corrections),
     };
 };
 

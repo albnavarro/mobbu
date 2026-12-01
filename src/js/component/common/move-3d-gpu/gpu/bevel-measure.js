@@ -136,7 +136,7 @@ const getSideInset = ({
  * @param {number} params.radius
  * @param {import('./bevel').RayCaster} params.castRay
  * @param {Set<string>} params.dissolved - `start:end` of the junctions dissolved by an earlier validation: not junctions
- *   (`./bevel-remeasure.js`).
+ *   (`./bevel-corrections/remeasure.js`).
  * @returns {import('./bevel').RingInset}
  */
 export const measureRing = ({ item, ring, radius, castRay, dissolved }) => {

@@ -1,13 +1,13 @@
-import { cutRing, measureCuts } from './bevel-cut';
-import { flattenJunctionSides } from './bevel-flat-sides';
 import {
     createRayCaster,
     measureRing,
     THICKNESS_FRACTION,
 } from './bevel-measure';
-import { remeasureWithoutDissolved } from './bevel-remeasure';
 import { createSegmentGrid, getSegments } from './bevel-segments';
 import { clampSlope } from './bevel-slope';
+import { cutRing, measureCuts } from './bevel-corrections/cut';
+import { flattenJunctionSides } from './bevel-corrections/flat-sides';
+import { remeasureWithoutDissolved } from './bevel-corrections/remeasure';
 import { getOriginalOutline, validateInsets } from './bevel-validate';
 
 /**
@@ -22,14 +22,28 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
  * 3. Validate (`./bevel-validate.js`): the inset outline (`./bevel-offset.js`) must not cross itself or leave the shape,
  *    the insets shrink where it does.
  *
- * Tricks: fixes for specific failures of the base flow, each in its own module with problem, case, fix and how to turn
- * it off (`BEVEL.md` §5):
+ * Corrections (`./bevel-corrections/`): fixes for specific failures of the base flow, tuned on the current drawings, each in its
+ * own module with problem, case, fix and how to turn it off (`BEVEL.md` §5). Every correction has its flag in `bevel.corrections`
+ * (`BevelCorrections`): off, the base flow alone.
  *
- * - `./bevel-remeasure.js`: measure again without the junctions the validation dissolved.
- * - `./bevel-cut.js`: cut the corner point of a junction that goes too far.
- * - `./bevel-flat-sides.js`: constant inset along the first stretch of every junction side.
- * - `./bevel-cleanup.js` (before the flow, on the svg outline: `bevel.cleanup`, `getRingGroups` in `./extrude.js`):
- *   micro edges merged.
+ * - `remeasure.js` (on by default): measure again without the junctions the validation dissolved.
+ * - `cut.js` (on by default): cut the corner point of a junction that goes too far.
+ * - `flat-sides.js` (on by default): constant inset along the first stretch of every junction side.
+ * - `cleanup.js` (off by default; before the flow, on the svg outline: `getRingGroups` in `./extrude.js`): micro edges
+ *   merged.
+ *
+ * `cut` and `flatSides` work together: with only one of them the levels of the profile can cross again (folded bevel
+ * faces). The validation still keeps the inset outline inside the shape.
+ */
+
+/**
+ * Corrections of the bevel (`./bevel-corrections/`), resolved from `bevel.corrections` (`resolveBevel` in `./materials.js`).
+ *
+ * @typedef {object} BevelCorrections
+ * @property {boolean} remeasure - `./bevel-corrections/remeasure.js`.
+ * @property {boolean} cut - `./bevel-corrections/cut.js`.
+ * @property {boolean} flatSides - `./bevel-corrections/flat-sides.js`.
+ * @property {boolean} cleanup - `./bevel-corrections/cleanup.js`, applied to the outline before the flow (`./extrude.js`).
  */
 
 /**
@@ -40,7 +54,7 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
  */
 
 /**
- * A ring with its cut junctions split (`./bevel-cut.js`): every cut corner vertex appears twice, the zero length edge
+ * A ring with its cut junctions split (`./bevel-corrections/cut.js`): every cut corner vertex appears twice, the zero length edge
  * between the two copies is the cut (its normal is the normal of the cut). Without cuts the input ring itself (no maps).
  *
  * @typedef {BevelInputRing & { source?: Int32Array; edgeSource?: Int32Array }} BevelRing
@@ -84,9 +98,10 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
  * @param {object} params
  * @param {BevelInputRing[]} params.rings - Outer ring first, then its holes (outer positive area, holes negative).
  * @param {number} params.radius - Requested inset (svg units).
+ * @param {BevelCorrections} params.corrections
  * @returns {GroupBevel | null} Null when the shape is too small for any bevel.
  */
-export const computeGroupBevel = ({ rings, radius }) => {
+export const computeGroupBevel = ({ rings, radius, corrections }) => {
     if (rings.length === 0 || !(radius > 0)) return null;
 
     const cellSize = radius / THICKNESS_FRACTION;
@@ -107,12 +122,16 @@ export const computeGroupBevel = ({ rings, radius }) => {
      * @param {RingInset} inset
      */
     const smooth = (item, inset) => {
-        flattenJunctionSides(item, inset, radius); // Trick: ./bevel-flat-sides.js
+        if (corrections.flatSides) flattenJunctionSides(item, inset, radius); // Correction: ./bevel-corrections/flat-sides.js
         clampSlope(item, inset);
     };
 
-    // Trick: ./bevel-remeasure.js
-    return remeasureWithoutDissolved(rings.length, (dissolved) => {
+    /**
+     * One full bevel of the group without the junctions in `dissolved`.
+     *
+     * @param {Set<string>[]} dissolved
+     */
+    const attempt = (dissolved) => {
         const cuts = rings.map((item, ring) => {
             const inset = measureRing({
                 item,
@@ -121,9 +140,9 @@ export const computeGroupBevel = ({ rings, radius }) => {
                 castRay,
                 dissolved: dissolved[ring],
             });
-            measureCuts({ item, ring, inset, castRay }); // Trick: ./bevel-cut.js
+            if (corrections.cut) measureCuts({ item, ring, inset, castRay }); // Correction: ./bevel-corrections/cut.js
             smooth(item, inset);
-            return cutRing(item, inset); // Trick: ./bevel-cut.js
+            return cutRing(item, inset); // Correction: ./bevel-corrections/cut.js (the ring as it is without cuts)
         });
 
         const cutRings = cuts.map(({ ring }) => ring);
@@ -143,5 +162,10 @@ export const computeGroupBevel = ({ rings, radius }) => {
             result: isValid ? { rings: cutRings, insets } : null,
             insets,
         };
-    });
+    };
+
+    // Correction: ./bevel-corrections/remeasure.js (off: one attempt, nothing dissolved)
+    return corrections.remeasure
+        ? remeasureWithoutDissolved(rings.length, attempt)
+        : attempt(rings.map(() => new Set())).result;
 };

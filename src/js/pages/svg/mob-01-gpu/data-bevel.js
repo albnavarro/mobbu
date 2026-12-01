@@ -35,10 +35,12 @@ const bevel = {
     shading: 'flat',
 
     /**
-     * `true`: unisce i micro-segmenti del contorno prima del bevel (micro-smussi, nodi doppi). Cambia il contorno di una
-     * frazione del raggio, solo lì.
+     * Correzioni del bevel (`gpu/bevel-corrections/`): `true` / `false` tutte accese / spente, oppure per nome (le altre al
+     * default).
+     * `cleanup: true` unisce i micro-segmenti del contorno prima del bevel (micro-smussi, nodi doppi): cambia il contorno
+     * di una frazione del raggio, solo lì. `remeasure`, `cut`, `flatSides` sono accese di default.
      */
-    cleanup: false,
+    corrections: { cleanup: false },
 };
 
 /**

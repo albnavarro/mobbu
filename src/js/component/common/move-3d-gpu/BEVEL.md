@@ -7,9 +7,10 @@ e perché non funzionava.
 Stato: il risultato è buono su mob-01 e rdp, non perfetto al 100%. I casi aperti sono elencati in fondo.
 
 **Mappa del codice.** `gpu/bevel.js` contiene solo il flusso (`computeGroupBevel`: misura → transizione → validazione)
-e i tipi. Ogni passo ha il suo modulo (`bevel-measure.js`, `bevel-slope.js`, `bevel-validate.js`); i **trick**, cioè
-le correzioni nate da un caso preciso, sono moduli a parte chiamati con una riga dal flusso e marcati `// Trick:`
-(`bevel-remeasure.js`, `bevel-cut.js`, `bevel-flat-sides.js`, `bevel-cleanup.js`). In testa a ogni trick: problema,
+e i tipi. Ogni passo ha il suo modulo (`bevel-measure.js`, `bevel-slope.js`, `bevel-validate.js`); le **correzioni**,
+cioè le modifiche nate da un caso preciso, sono moduli a parte chiamati con una riga dal flusso e marcati `// Correction:`
+in `gpu/bevel-corrections/` (`remeasure.js`, `cut.js`, `flat-sides.js`, `cleanup.js`), ognuno acceso o spento da una chiave di
+`bevel.corrections` (default: accese, tranne `cleanup`). In testa a ogni correzione: problema,
 caso guida, rimedio, come toglierlo. La tabella completa dei file è nel `README.md` (§9). Il refactor in moduli è stato
 verificato con l'impronta della geometria (§8): identica.
 
@@ -79,8 +80,8 @@ Utili per non ripercorrerli.
 
 ## 4. Perché certe costanti hanno quel valore
 
-In testa al modulo del passo o del trick che le usa (`bevel-measure.js`, `bevel-slope.js`, `bevel-cut.js`,
-`bevel-flat-sides.js`, `bevel-validate.js`, `bevel-junctions.js`). Valori tarati su mob-01 e rdp:
+In testa al modulo del passo o della correzione che le usa (`bevel-measure.js`, `bevel-slope.js`, `bevel-corrections/cut.js`,
+`bevel-corrections/flat-sides.js`, `bevel-validate.js`, `bevel-junctions.js`). Valori tarati su mob-01 e rdp:
 
 - `THICKNESS_FRACTION = 0.4`: due bevel affacciati lasciano il 20% di faccia piana in mezzo.
 - `SLOPE = 0.5`: la transizione graduale. Più ripida aiuta poco: su `B2_block` la riduzione veniva per il 90% dallo
@@ -113,7 +114,7 @@ Se non è valido si riduce **solo dove si rompe** (vedi §3.6 per gli attacchi),
 Gli attacchi **non propagano** il proprio raggio ai vertici vicini: un attacco ridotto dalla validazione non trascina
 giù il corpo.
 
-**Attacco sciolto ⇒ si rimisura da capo senza di lui** (trick `bevel-remeasure.js`). Prima la validazione continuava sui raggi
+**Attacco sciolto ⇒ si rimisura da capo senza di lui** (correzione `bevel-corrections/remeasure.js`, `corrections.remeasure`). Prima la validazione continuava sui raggi
 già dimezzati: un attacco che alla fine veniva sciolto lasciava i dimezzamenti fatti mentre esisteva, sui suoi lati e
 sul contorno di fronte alla sua punta (anche quello "colpevole" dell'incrocio). Risultato: bevel a gradini su un
 contorno che senza l'attacco era valido. Caso guida: `letter_p_fill` (rdp) con `radius: 20` a viewport ~1400px, la
@@ -131,10 +132,10 @@ del profilo. Lungo una curva non conta (le copie vicine si incontrano accanto al
 prolunga i lati molto oltre i loro segmenti: le copie dei livelli si aprono a ventaglio e si incrociano, le facce del
 bevel si ripiegano. Due rimedi:
 
-- **Tratto piatto** (trick `bevel-flat-sides.js`, nel passo di transizione e dopo ogni riduzione): su ogni lato di un attacco, per `FLAT_SIDE_LENGTH` ×
+- **Tratto piatto** (correzione `bevel-corrections/flat-sides.js`, `corrections.flatSides`, nel passo di transizione e dopo ogni riduzione): su ogni lato di un attacco, per `FLAT_SIDE_LENGTH` ×
   raggio, il raggio è costante (il minimo del tratto, lato dell'attacco compreso; se il tratto arriva a un altro
   attacco anche il suo lato). Copie parallele: i livelli scalano dalla punta e restano annidati.
-- **Taglio della punta** (trick `bevel-cut.js`: `measureCuts`, `cutRing`): se la punta di un attacco netto va oltre `MITER_LIMIT` × il
+- **Taglio della punta** (correzione `bevel-corrections/cut.js`, `corrections.cut`: `measureCuts`, `cutRing`): se la punta di un attacco netto va oltre `MITER_LIMIT` × il
   raggio più grande o oltre `CORNER_FRACTION` della distanza dal lato opposto, il vertice viene sdoppiato e il
   segmento di lunghezza zero tra le due copie (normale contraria alla direzione della punta, raggio = il limite) taglia
   la punta. È l'offset esistente a fare il resto: se la punta è più corta del taglio il segmento viene consumato e torna
@@ -145,7 +146,7 @@ bevel si ripiegano. Due rimedi:
 Solo gli attacchi netti vengono tagliati: un raccordo assorbito ha la punta nell'intersezione dei suoi lati, non su un
 vertice.
 
-**Pulizia opzionale del contorno** (`bevel.cleanup`, trick `bevel-cleanup.js`). Prima del bevel unisce i micro-segmenti
+**Pulizia opzionale del contorno** (`bevel.corrections.cleanup`, correzione `bevel-corrections/cleanup.js`). Prima del bevel unisce i micro-segmenti
 (più corti di `MAX_LENGTH_FRACTION = 0.2` × raggio **e** di `MAX_NEIGHBOUR_FRACTION = 0.25` × entrambi i vicini: i passi
 di una curva hanno vicini simili e non vengono toccati) nell'angolo che tagliano (intersezione dei due lati vicini, o il
 punto medio se quasi paralleli). È il punto 1 della preparazione dei path proposta dall'utente. Misurato su rdp e mob-01:
@@ -197,7 +198,7 @@ Senza browser, in Node (vedi anche la memoria `move-3d-gpu-headless-render`):
    `buildMesh` + `resolveBevel` / `resolveWireframe`, `DOMParser` da linkedom, poi l'hash (sha1) di `vertices` e
    `lines` per più configurazioni (raggi, `side`, `shading`, wireframe, `extrude`, scale diverse) su
    `docs/asset/svg/lettering_mob_no_shadow.svg` e `rdp_no_shadow.svg`. Un riordino del codice deve dare un'impronta
-   **identica**. È così che sono stati verificati il refactor in più file e quello in passi e trick. Da quel refactor
+   **identica**. È così che sono stati verificati il refactor in più file e quello in passi e correzioni. Da quel refactor
    il wireframe non emette più le linee di lunghezza zero (lati consumati, tagli sulla parete): l'impronta delle linee
    di una scena con bevel è cambiata lì, quella dei vertici no.
 2. **Controlli su tutte le forme**: ogni gruppo deve avere il bevel (`computeGroupBevel` non `null`) e nessun vertice

@@ -31,7 +31,7 @@ const FILLET_LENGTH = 2;
  * @property {number} end
  * @property {boolean} isActive - False: dissolved by the validation (its vertices behave as any other).
  * @property {boolean} [isCut] - Sharp junction whose corner point is cut: `start` and `end` are the two copies of the
- *   corner vertex, the edge between them (zero length on the wall) is the cut, never absorbed (see `./bevel-cut.js`).
+ *   corner vertex, the edge between them (zero length on the wall) is the cut, never absorbed (see `./bevel-corrections/cut.js`).
  * @property {string} [key] - `start:end` on the outline before the cuts (identity across new measures).
  * @property {JunctionCut | null} [cut] - Measured cut of the corner point (sharp junctions), null = full miter.
  */
