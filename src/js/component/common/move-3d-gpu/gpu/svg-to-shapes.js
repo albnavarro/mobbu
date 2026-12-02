@@ -4,6 +4,7 @@ import {
     polygonToContours,
     rectToContours,
 } from './path-parser';
+import { hasCrossings, normalizeRings } from './polygon/index';
 import { triangulateContours } from './triangulate';
 
 /**
@@ -466,15 +467,52 @@ const getElementStyle = (element, inherited) => {
 };
 
 /**
+ * Edges shorter than this fraction of the flattening resolution are float noise (`MIN_EDGE_FRACTION`, `./extrude.js`).
+ */
+const NOISE_FRACTION = 1e-3;
+
+/**
+ * Contours of a shape ready for the triangulation. Normalization (`prepare.normalize`, `../PREPARE.md`): self crossing
+ * paths and overlapping subpaths rebuilt as the outline of the area the fill rule fills, before the triangulation
+ * (afterwards outer rings and holes are already decided by a probe point, unreliable on a broken path). `'auto'`
+ * touches only the shapes that cross themselves.
+ *
+ * @param {number[][]} contours
+ * @param {'nonzero' | 'evenodd'} fillRule
+ * @param {false | 'auto' | true} normalize
+ * @param {number} segmentLength
+ * @returns {import('./triangulate').TriangulatedShape}
+ */
+const getGeometry = (contours, fillRule, normalize, segmentLength) => {
+    const isNormalized =
+        normalize === true ||
+        (normalize === 'auto' &&
+            hasCrossings(contours, segmentLength * NOISE_FRACTION));
+
+    return isNormalized
+        ? triangulateContours(normalizeRings(contours, fillRule), 'nonzero')
+        : triangulateContours(contours, fillRule);
+};
+
+/**
  * @param {object} params
  * @param {Element} params.element
  * @param {Matrix2D} params.matrix
  * @param {InheritedStyle} params.style
  * @param {number} params.segmentLength
+ * @param {false | 'auto' | true} params.normalize
  * @param {Document} params.doc
  * @param {SvgShape[]} params.shapes
  */
-const walk = ({ element, matrix, style, segmentLength, doc, shapes }) => {
+const walk = ({
+    element,
+    matrix,
+    style,
+    segmentLength,
+    normalize,
+    doc,
+    shapes,
+}) => {
     const tagName = element.tagName.toLowerCase();
     if (SKIPPED_TAGS.has(tagName) || element.getAttribute('type') === 'delete')
         return;
@@ -494,6 +532,7 @@ const walk = ({ element, matrix, style, segmentLength, doc, shapes }) => {
                 matrix: currentMatrix,
                 style: currentStyle,
                 segmentLength,
+                normalize,
                 doc,
                 shapes,
             });
@@ -524,7 +563,12 @@ const walk = ({ element, matrix, style, segmentLength, doc, shapes }) => {
         return result;
     });
 
-    const geometry = triangulateContours(transformed, currentStyle.fillRule);
+    const geometry = getGeometry(
+        transformed,
+        currentStyle.fillRule,
+        normalize,
+        segmentLength
+    );
     if (geometry.indices.length === 0) return;
 
     shapes.push({ color, geometry });
@@ -572,9 +616,14 @@ const getAncestorsContext = (layer, root) => {
  * @param {object} params
  * @param {string} params.svg - Svg markup.
  * @param {number} [params.segmentsPerWidth] - Curve resolution: target segments along the viewBox width.
+ * @param {false | 'auto' | true} [params.normalize] - Self crossing paths rebuilt (`prepare.normalize`), default false.
  * @returns {ParsedSvg}
  */
-export const parseSvgLayers = ({ svg, segmentsPerWidth = 600 }) => {
+export const parseSvgLayers = ({
+    svg,
+    segmentsPerWidth = 600,
+    normalize = false,
+}) => {
     const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
     const root = doc.documentElement;
 
@@ -624,6 +673,7 @@ export const parseSvgLayers = ({ svg, segmentsPerWidth = 600 }) => {
             matrix: context.matrix,
             style: context.style,
             segmentLength,
+            normalize,
             doc,
             shapes,
         });

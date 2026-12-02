@@ -135,11 +135,20 @@ const getSideInset = ({
  * @param {number} params.ring
  * @param {number} params.radius
  * @param {import('./bevel').RayCaster} params.castRay
+ * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`): its arcs are not
+ *   junctions.
  * @param {Set<string>} params.dissolved - `start:end` of the junctions dissolved by an earlier validation: not junctions
  *   (`./bevel-corrections/remeasure.js`).
  * @returns {import('./bevel').RingInset}
  */
-export const measureRing = ({ item, ring, radius, castRay, dissolved }) => {
+export const measureRing = ({
+    item,
+    ring,
+    radius,
+    castRay,
+    close = 0,
+    dissolved,
+}) => {
     const { x, y } = item;
     const { mx, my } = getMiters(item);
     const count = x.length;
@@ -182,7 +191,7 @@ export const measureRing = ({ item, ring, radius, castRay, dissolved }) => {
     const junctions = [];
     const junctionOf = new Int32Array(count).fill(-1);
 
-    for (const junction of findJunctions(item, radius)) {
+    for (const junction of findJunctions(item, radius, close)) {
         const { start, end } = junction;
         const key = `${start}:${end}`;
         if (dissolved.has(key)) continue;

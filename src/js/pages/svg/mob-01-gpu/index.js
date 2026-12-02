@@ -14,6 +14,9 @@ import { mob_01_gpu_shadow_variant } from './data-shadow';
 import {
     mob_01_gpu_bevel_variant,
     mob_01_gpu_bevel_wireframe_variant,
+    mob_01_gpu_bevel_wireframe_prepare_variant,
+    mob_01_gpu_bevel_mixed_variant,
+    mob_01_gpu_bevel_mixed_prepare_variant,
 } from './data-bevel';
 
 export const mob01Gpu = async () => {
@@ -106,18 +109,21 @@ export const mob01Gpu = async () => {
                             perspective: 1000,
                         },
                         variants: [
-                            { label: 'Colored', shape: mob_01_gpu_schema },
+                            { label: 'Color', shape: mob_01_gpu_schema },
                             {
-                                label: 'Wireframe',
+                                label: 'Wire',
                                 shape: mob_01_gpu_wireframe_schema,
                             },
                             {
-                                label: 'Colored + Wireframe',
+                                label: 'Color/Wire',
                                 shape: mob_01_gpu_mixed_schema,
                             },
                             mob_01_gpu_shadow_variant,
                             mob_01_gpu_bevel_variant,
                             mob_01_gpu_bevel_wireframe_variant,
+                            mob_01_gpu_bevel_wireframe_prepare_variant,
+                            mob_01_gpu_bevel_mixed_variant,
+                            mob_01_gpu_bevel_mixed_prepare_variant,
                         ],
                     })
                 ),

@@ -170,18 +170,18 @@ taglio l'effetto sulle metriche è piccolo (qualche attacco in meno, incroci gi�
 
 ### Prossimi passi
 
-- **Preparazione dei path, punto 2: micro-libreria dedicata, senza dipendenze** (scelta dell'utente: niente Clipper2
-  o altre librerie). Obiettivo: arrotondare gli angoli concavi con un raccordo di raggio `s` (frazione del raggio del
-  bevel) e chiudere le fessure più strette di `2s`, prima del bevel, come opzione per layer (es. `bevel.prepare`). È una
-  chiusura morfologica: offset verso l'esterno di `s`, poi verso l'interno di `s`. Cosa deve saper fare la libreria (e
-  che l'offset del bevel, `bevel-offset.js`, non fa):
-    - offset con **angoli arrotondati** (archi suddivisi come le curve dell'SVG, `segmentLength`);
-    - **unione** delle parti che si sovrappongono dopo l'offset verso l'esterno (un contorno che si autointerseca va
-      ricostruito: punti d'incrocio, scelta dei pezzi esterni);
-    - **cambi di topologia**: fessure che si chiudono, buchi che spariscono o si fondono con il contorno esterno;
-    - output in anelli orientati (esterno positivo, buchi negativi) da ritriangolare con `triangulateRingGroup`.
-      Da sapere: aggiunge materiale solo negli angoli rientranti; dove due layer si incastrano può sporgere di poco. I
-      ponti sottili (§6) non si risolvono così: servirebbe togliere materiale (apertura), cioè cambiare il disegno.
+- **Preparazione dei path, punto 2: fatta** (micro-libreria `gpu/polygon/`, senza dipendenze). È un passo
+  **indipendente dal bevel**, prima di esso, con la sua prop `prepare: { normalize, close, open }`, spenta di default:
+    - **normalizzazione**: ricostruisce i path che si autointersecano secondo la `fillRule`;
+    - **chiusura**: arrotonda gli angoli concavi con un raccordo di raggio `s` e chiude le fessure più strette di `2s`;
+    - **apertura**: toglie le parti e i ponti più sottili di `2s` (i ponti sottili di questa sezione) e arrotonda gli
+      angoli convessi.
+
+    Il bevel riceve la geometria preparata. L'unico legame: gli archi della chiusura non sono attacchi
+    (`findJunctions`, `CLOSE_ARC_RATIO`): con `close` attivo gli attacchi di mob-01 e rdp scendono a 0. Uso: README §10.
+    Scelte, verifica e limiti: **`PREPARE.md`** §7.
+
+- **Ancora aperto**: spostare `bevel.corrections.cleanup` in `prepare` (`PREPARE.md` §3).
 
 ## 7. Consigli per chi disegna l'SVG
 

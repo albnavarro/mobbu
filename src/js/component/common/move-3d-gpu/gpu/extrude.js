@@ -15,6 +15,7 @@ import {
     getProfileLevels,
     getProfileNormal,
 } from './bevel-profile';
+import { getPreparedGeometry } from './prepare';
 import { triangulateRingGroup } from './triangulate';
 
 const FLOATS_PER_VERTEX = 10;
@@ -45,6 +46,7 @@ const WALL_EPSILON = 1e-4;
  * @property {import('./svg-to-shapes').SvgShape[]} shapes
  * @property {import('./materials').ResolvedWireframe} wireframe
  * @property {import('./materials').ResolvedBevel} bevel
+ * @property {import('./materials').ResolvedPrepare} prepare
  * @property {boolean} hasSolid - False: no vertices (bounds and wireframe lines only).
  */
 
@@ -346,8 +348,8 @@ const ORIGIN = { x: 0, y: 0 };
  * @param {{ x: number; y: number }} params.center - Svg user space point mapped to the origin.
  * @param {number} params.segmentLength - Curve flattening resolution (svg units), sizes the wireframe corner detection.
  * @param {number} params.svgScale - Svg units -> css px on screen.
- * @param {number} params.bevelScale - Svg units -> css px at which the bevel radius is given (drawing at `maxWidth`): the
- *   bevel is proportional to the drawing, `radius` is its size at the max width.
+ * @param {number} params.drawingScale - Svg units -> css px with the drawing at `maxWidth`: the scale of the sizes that
+ *   are proportional to the drawing (`bevel.radius`, `prepare.open` / `prepare.close`), given at the max width.
  * @returns {{
  *     vertices: Float32Array;
  *     vertexCount: number;
@@ -365,7 +367,7 @@ export const buildMesh = ({
     center,
     segmentLength,
     svgScale,
-    bevelScale,
+    drawingScale,
 }) => {
     const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
     const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
@@ -558,6 +560,7 @@ export const buildMesh = ({
         shapes,
         wireframe,
         bevel,
+        prepare,
         hasSolid,
     } of items) {
         const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
@@ -586,8 +589,8 @@ export const buildMesh = ({
         const hasFrontBevel = bevel.side !== 'back';
         const hasBackBevel = bevel.side !== 'front';
         const bevelRadius =
-            bevel.segments > 0 && bevelScale > 0 && svgScale > 0 && depth > 0
-                ? bevel.radius / bevelScale
+            bevel.segments > 0 && drawingScale > 0 && svgScale > 0 && depth > 0
+                ? bevel.radius / drawingScale
                 : 0;
         const bevelDepth = Math.min(
             bevelRadius * svgScale,
@@ -662,9 +665,28 @@ export const buildMesh = ({
             }
         };
 
-        for (const { color, geometry } of shapes) {
+        /**
+         * Preparation of the outline (px with the drawing at `maxWidth`, like the bevel radius): svg units, the same
+         * shape at every screen size.
+         */
+        const prepareScale = drawingScale > 0 ? 1 / drawingScale : 0;
+        const open = prepare.open * prepareScale;
+        const close = prepare.close * prepareScale;
+
+        for (const shape of shapes) {
             paintOrder++;
+            const { color } = shape;
+            const geometry = getPreparedGeometry({
+                geometry: shape.geometry,
+                open,
+                close,
+                arcLength: segmentLength,
+                minLength: minEdgeLength,
+            });
             const { positions, indices, rings } = geometry;
+
+            // Removed by the opening.
+            if (indices.length === 0) continue;
 
             /**
              * Bounds (centered svg units).
@@ -698,6 +720,7 @@ export const buildMesh = ({
                               rings: group.rings,
                               radius: bevelRadius,
                               corrections: bevel.corrections,
+                              close,
                           })
                         : null;
 

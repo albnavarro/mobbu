@@ -1,10 +1,11 @@
-import { withBevel } from '@commonComponent/move-3d-gpu/utils';
+import { withBevel, withPrepare } from '@commonComponent/move-3d-gpu/utils';
 import { mob_01_gpu_schema } from './data';
 import { mob_01_gpu_wireframe_schema } from './data-wireframe';
+import { mob_01_gpu_mixed_schema } from './data-mixed';
 
 /**
  * Varianti "Bevel": tutti i valori del bevel in un posto solo. Albero, profondità e materiali arrivano da `./data.js`,
- * il wireframe da `./data-wireframe.js`.
+ * il wireframe da `./data-wireframe.js` e `./data-mixed.js`.
  *
  * Doc completa: `src/js/component/common/move-3d-gpu/README.md` §9 (bevel).
  */
@@ -54,7 +55,7 @@ const byLayer = {};
  * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
  */
 export const mob_01_gpu_bevel_variant = {
-    label: 'Colored + Bevel',
+    label: 'Color/Bevel/Correction',
     shape: withBevel({ shape: mob_01_gpu_schema, bevel, byLayer }),
 };
 
@@ -62,6 +63,50 @@ export const mob_01_gpu_bevel_variant = {
  * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
  */
 export const mob_01_gpu_bevel_wireframe_variant = {
-    label: 'Wireframe + Bevel',
+    label: 'Wire/Bevel/Correction',
     shape: withBevel({ shape: mob_01_gpu_wireframe_schema, bevel, byLayer }),
+};
+
+/**
+ * Test della preparazione: wireframe + bevel con `prepare` attivo e tutte le correzioni del bevel spente, da confrontare
+ * con "Wire/Bevel/Correction" (senza `prepare`, con le correzioni). Gli archi della chiusura sostituiscono gli attacchi.
+ * `prepare.close` in px a `maxWidth`, come `radius`: stessa misura per raccordo e bevel.
+ *
+ * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
+ */
+export const mob_01_gpu_bevel_wireframe_prepare_variant = {
+    label: 'Wire/Bevel/Prepare',
+    shape: withPrepare({
+        shape: withBevel({
+            shape: mob_01_gpu_wireframe_schema,
+            bevel: { ...bevel, corrections: false },
+            byLayer,
+        }),
+        prepare: { close: 6, open: 0 },
+    }),
+};
+
+/**
+ * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
+ */
+export const mob_01_gpu_bevel_mixed_variant = {
+    label: 'Color/Bevel/Wire/Correction',
+    shape: withBevel({ shape: mob_01_gpu_mixed_schema, bevel, byLayer }),
+};
+
+/**
+ * Come "Color/Bevel/Wire/Correction", ma con `prepare` attivo e le correzioni del bevel spente.
+ *
+ * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
+ */
+export const mob_01_gpu_bevel_mixed_prepare_variant = {
+    label: 'Color/Bevel/Wire/Prepare',
+    shape: withPrepare({
+        shape: withBevel({
+            shape: mob_01_gpu_mixed_schema,
+            bevel: { ...bevel, corrections: false },
+            byLayer,
+        }),
+        prepare: { close: 6, open: 0 },
+    }),
 };

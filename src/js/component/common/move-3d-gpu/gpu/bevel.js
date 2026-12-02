@@ -99,9 +99,16 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
  * @param {BevelInputRing[]} params.rings - Outer ring first, then its holes (outer positive area, holes negative).
  * @param {number} params.radius - Requested inset (svg units).
  * @param {BevelCorrections} params.corrections
+ * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`, `./prepare.js`):
+ *   its arcs are never junctions (`./bevel-junctions.js`).
  * @returns {GroupBevel | null} Null when the shape is too small for any bevel.
  */
-export const computeGroupBevel = ({ rings, radius, corrections }) => {
+export const computeGroupBevel = ({
+    rings,
+    radius,
+    corrections,
+    close = 0,
+}) => {
     if (rings.length === 0 || !(radius > 0)) return null;
 
     const cellSize = radius / THICKNESS_FRACTION;
@@ -138,6 +145,7 @@ export const computeGroupBevel = ({ rings, radius, corrections }) => {
                 ring,
                 radius,
                 castRay,
+                close,
                 dissolved: dissolved[ring],
             });
             if (corrections.cut) measureCuts({ item, ring, inset, castRay }); // Correction: ./bevel-corrections/cut.js

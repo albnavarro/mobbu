@@ -36788,11 +36788,12 @@
   var MAX_SPLIT_ANGLE = 179 * Math.PI / 180;
   var FILLET_MIN_TURN = 1 * Math.PI / 180;
   var FILLET_LENGTH = 2;
+  var CLOSE_ARC_RATIO = 0.9;
   var getJunction = ({ junctions, junctionOf }, vertex) => {
     const junction = junctions[junctionOf[vertex]];
     return junction?.isActive ? junction : null;
   };
-  var findJunctions = ({ x, y, edgeNormals }, radius) => {
+  var findJunctions = ({ x, y, edgeNormals }, radius, close = 0) => {
     const count = x.length;
     const turns = x.map((_, index) => {
       const before = (index - 1 + count) % count;
@@ -36838,7 +36839,9 @@
         end = next;
         size++;
       }
-      if (total >= SPLIT_ANGLE && total <= MAX_SPLIT_ANGLE)
+      const inner = total - (turns[index] + turns[end]) / 2;
+      const isCloseArc = close > 0 && inner > 0 && length / inner >= CLOSE_ARC_RATIO * close;
+      if (!isCloseArc && total >= SPLIT_ANGLE && total <= MAX_SPLIT_ANGLE)
         junctions.push({ start: index, end, isActive: true });
       step += size;
     }
@@ -37028,7 +37031,14 @@
     }
     return Math.min(radius, THICKNESS_FRACTION * thickness);
   };
-  var measureRing = ({ item, ring, radius, castRay, dissolved }) => {
+  var measureRing = ({
+    item,
+    ring,
+    radius,
+    castRay,
+    close = 0,
+    dissolved
+  }) => {
     const { x, y } = item;
     const { mx, my } = getMiters(item);
     const count = x.length;
@@ -37054,7 +37064,7 @@
     }
     const junctions = [];
     const junctionOf = new Int32Array(count).fill(-1);
-    for (const junction of findJunctions(item, radius)) {
+    for (const junction of findJunctions(item, radius, close)) {
       const { start, end } = junction;
       const key = `${start}:${end}`;
       if (dissolved.has(key)) continue;
@@ -37554,7 +37564,12 @@
   };
 
   // src/js/component/common/move-3d-gpu/gpu/bevel.js
-  var computeGroupBevel = ({ rings, radius, corrections }) => {
+  var computeGroupBevel = ({
+    rings,
+    radius,
+    corrections,
+    close = 0
+  }) => {
     if (rings.length === 0 || !(radius > 0)) return null;
     const cellSize = radius / THICKNESS_FRACTION;
     const castRay = createRayCaster(
@@ -37573,6 +37588,7 @@
           ring,
           radius,
           castRay,
+          close,
           dissolved: dissolved[ring]
         });
         if (corrections.cut) measureCuts({ item, ring, inset, castRay });
@@ -37605,21 +37621,27 @@
     groupIndex,
     rings,
     radius,
-    corrections
+    corrections,
+    close = 0
   }) => {
     let byKey = bevelCache.get(geometry);
     if (!byKey) {
       byKey = /* @__PURE__ */ new Map();
       bevelCache.set(geometry, byKey);
     }
-    const key = `${radius}:${corrections.remeasure}:${corrections.cut}:${corrections.flatSides}:${corrections.cleanup}`;
+    const key = `${radius}:${close}:${corrections.remeasure}:${corrections.cut}:${corrections.flatSides}:${corrections.cleanup}`;
     let bevels = byKey.get(key);
     if (!bevels) {
       bevels = [];
       byKey.set(key, bevels);
     }
     if (bevels[groupIndex] === void 0)
-      bevels[groupIndex] = computeGroupBevel({ rings, radius, corrections });
+      bevels[groupIndex] = computeGroupBevel({
+        rings,
+        radius,
+        corrections,
+        close
+      });
     return bevels[groupIndex];
   };
   var getBevelWallRing = (ring, bevelRing) => {
@@ -37707,6 +37729,766 @@
     const length = Math.hypot(horizontal, vertical);
     return length > 0 ? [horizontal / length, vertical / length] : [1, 0];
   };
+
+  // src/js/component/common/move-3d-gpu/gpu/polygon/offset.js
+  var MAX_ARC_STEP = 10 * Math.PI / 180;
+  var REVERSAL_COS = -0.999;
+  var offsetRings = (rings, delta, arcLength) => {
+    const maxStep = Math.min(
+      MAX_ARC_STEP,
+      arcLength > 0 ? arcLength / Math.abs(delta) : MAX_ARC_STEP
+    );
+    return rings.map((points) => {
+      const count = points.length / 2;
+      const normals = new Float64Array(count * 2);
+      const lengths = new Float64Array(count);
+      for (let index = 0; index < count; index++) {
+        const next = (index + 1) % count;
+        const dx = points[next * 2] - points[index * 2];
+        const dy = points[next * 2 + 1] - points[index * 2 + 1];
+        const length = Math.hypot(dx, dy) || 1;
+        normals[index * 2] = dy / length;
+        normals[index * 2 + 1] = -dx / length;
+        lengths[index] = length;
+      }
+      const result = [];
+      const push = (x, y) => {
+        const rx = Math.round(x);
+        const ry = Math.round(y);
+        const last = result.length - 2;
+        if (last >= 0 && result[last] === rx && result[last + 1] === ry)
+          return;
+        result.push(rx, ry);
+      };
+      for (let index = 0; index < count; index++) {
+        const previous = (index - 1 + count) % count;
+        const px = points[index * 2];
+        const py = points[index * 2 + 1];
+        const n1x = normals[previous * 2];
+        const n1y = normals[previous * 2 + 1];
+        const n2x = normals[index * 2];
+        const n2y = normals[index * 2 + 1];
+        const cos = n1x * n2x + n1y * n2y;
+        const sin = n1x * n2y - n1y * n2x;
+        if (sin * delta < 0 && cos > REVERSAL_COS) {
+          const overhang = Math.abs(delta) * Math.abs(sin) / (1 + cos);
+          const miter = delta / (1 + cos);
+          const hasMiter = overhang <= Math.min(lengths[previous], lengths[index]);
+          const mx = px + (n1x + n2x) * miter;
+          const my = py + (n1y + n2y) * miter;
+          if (hasMiter) push(mx, my);
+          push(px + n1x * delta, py + n1y * delta);
+          push(px, py);
+          push(px + n2x * delta, py + n2y * delta);
+          if (hasMiter) push(mx, my);
+          continue;
+        }
+        const sweep = cos <= REVERSAL_COS ? Math.PI * Math.sign(delta) : Math.atan2(sin, cos);
+        const steps = Math.max(1, Math.ceil(Math.abs(sweep) / maxStep));
+        const step = sweep / steps;
+        const radius = delta / Math.cos(step / 2);
+        for (let arc = 1; arc <= steps; arc++) {
+          const angle = (arc - 0.5) * step;
+          const c = Math.cos(angle);
+          const s = Math.sin(angle);
+          push(
+            px + (n1x * c - n1y * s) * radius,
+            py + (n1x * s + n1y * c) * radius
+          );
+        }
+      }
+      return result;
+    });
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/polygon/quantize.js
+  var GRID_BITS = 23;
+  var createGrid2 = (rings, margin = 0) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const points of rings) {
+      for (let index = 0; index < points.length; index += 2) {
+        minX = Math.min(minX, points[index]);
+        maxX = Math.max(maxX, points[index]);
+        minY = Math.min(minY, points[index + 1]);
+        maxY = Math.max(maxY, points[index + 1]);
+      }
+    }
+    if (!Number.isFinite(minX)) return { cx: 0, cy: 0, scale: 1 };
+    const half = Math.max(maxX - minX, maxY - minY) / 2 + Math.max(0, margin) * 1.1;
+    return {
+      cx: (minX + maxX) / 2,
+      cy: (minY + maxY) / 2,
+      scale: half > 0 ? 2 ** Math.floor(Math.log2(2 ** GRID_BITS / half)) : 1
+    };
+  };
+  var toGrid = ({ cx, cy, scale }, points) => {
+    const result = [];
+    for (let index = 0; index < points.length; index += 2) {
+      const x = Math.round((points[index] - cx) * scale);
+      const y = Math.round((points[index + 1] - cy) * scale);
+      const last = result.length - 2;
+      if (last >= 0 && result[last] === x && result[last + 1] === y) continue;
+      result.push(x, y);
+    }
+    while (result.length > 2 && result[0] === result.at(-2) && result[1] === result.at(-1))
+      result.length -= 2;
+    return result;
+  };
+  var fromGrid = ({ cx, cy, scale }, points) => points.map((value, index) => value / scale + (index % 2 === 0 ? cx : cy));
+  var getDoubleArea = (points) => {
+    let sum = 0;
+    const length = points.length;
+    for (let index = 0; index < length; index += 2) {
+      const next = (index + 2) % length;
+      sum += points[index] * points[next + 1] - points[next] * points[index + 1];
+    }
+    return sum;
+  };
+  var dropShortEdges = (points, minLength) => {
+    const result = [];
+    for (let index = 0; index < points.length; index += 2) {
+      const last = result.length - 2;
+      if (last >= 0 && Math.hypot(
+        points[index] - result[last],
+        points[index + 1] - result[last + 1]
+      ) <= minLength)
+        continue;
+      result.push(points[index], points[index + 1]);
+    }
+    while (result.length > 2 && Math.hypot(
+      result[0] - /** @type {number} */
+      result.at(-2),
+      result[1] - /** @type {number} */
+      result.at(-1)
+    ) <= minLength)
+      result.length -= 2;
+    return result;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/polygon/simplify.js
+  var getSegmentDistance = (px, py, ax, ay, bx, by) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared > 0 ? Math.min(
+      1,
+      Math.max(0, ((px - ax) * dx + (py - ay) * dy) / lengthSquared)
+    ) : 0;
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  };
+  var simplifyRing = (points, protectedFlags, tolerance) => {
+    let x = [];
+    let y = [];
+    let keep = [];
+    for (let index = 0; index < points.length; index += 2) {
+      x.push(points[index]);
+      y.push(points[index + 1]);
+      keep.push(protectedFlags[index / 2] === 1);
+    }
+    let isChanged = true;
+    while (isChanged && x.length >= 3) {
+      isChanged = false;
+      const nextX = [];
+      const nextY = [];
+      const nextKeep = [];
+      const count = x.length;
+      for (let index = 0; index < count; index++) {
+        const previousX = nextX.length > 0 ? nextX.at(-1) : x.at(-1);
+        const previousY = nextY.length > 0 ? nextY.at(-1) : y.at(-1);
+        const next = (index + 1) % count;
+        const isDuplicate = x[index] === previousX && y[index] === previousY;
+        const isSpike = x[next] === previousX && y[next] === previousY;
+        const isRedundant = isSpike || keep[index] === false && getSegmentDistance(
+          x[index],
+          y[index],
+          /** @type {number} */
+          previousX,
+          /** @type {number} */
+          previousY,
+          x[next],
+          y[next]
+        ) <= tolerance;
+        if (isDuplicate || isRedundant) {
+          if (isDuplicate && keep[index] === true && nextKeep.length > 0)
+            nextKeep[nextKeep.length - 1] = true;
+          isChanged = true;
+          continue;
+        }
+        nextX.push(x[index]);
+        nextY.push(y[index]);
+        nextKeep.push(keep[index]);
+      }
+      x = nextX;
+      y = nextY;
+      keep = nextKeep;
+    }
+    if (x.length < 3) return null;
+    const result = x.flatMap((value, index) => [value, y[index]]);
+    return getDoubleArea(result) === 0 ? null : result;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/polygon/crossings.js
+  var MAX_CELLS = 1024;
+  var CELL_SEGMENTS = 2;
+  var orient2 = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  var isStrictlyInside = ({ ax, ay, bx, by }, px, py) => (px - ax) * (bx - ax) + (py - ay) * (by - ay) > 0 && (px - bx) * (ax - bx) + (py - by) * (ay - by) > 0;
+  var getContacts = (s, t) => {
+    const o1 = orient2(s.ax, s.ay, s.bx, s.by, t.ax, t.ay);
+    const o2 = orient2(s.ax, s.ay, s.bx, s.by, t.bx, t.by);
+    const onS = [];
+    const onT = [];
+    if (o1 === 0 && o2 === 0) {
+      if (isStrictlyInside(s, t.ax, t.ay)) onS.push(t.ax, t.ay);
+      if (isStrictlyInside(s, t.bx, t.by)) onS.push(t.bx, t.by);
+      if (isStrictlyInside(t, s.ax, s.ay)) onT.push(s.ax, s.ay);
+      if (isStrictlyInside(t, s.bx, s.by)) onT.push(s.bx, s.by);
+      return onS.length > 0 || onT.length > 0 ? { onS, onT, isCollinear: true } : null;
+    }
+    const o3 = orient2(t.ax, t.ay, t.bx, t.by, s.ax, s.ay);
+    const o4 = orient2(t.ax, t.ay, t.bx, t.by, s.bx, s.by);
+    if (o1 * o2 < 0 && o3 * o4 < 0) {
+      const dx = s.bx - s.ax;
+      const dy = s.by - s.ay;
+      const ratio = o3 / (o3 - o4);
+      const px = Math.round(s.ax + dx * ratio);
+      const py = Math.round(s.ay + dy * ratio);
+      onS.push(px, py);
+      onT.push(px, py);
+      return { onS, onT, isCollinear: false };
+    }
+    if (o1 === 0 && isStrictlyInside(s, t.ax, t.ay)) onS.push(t.ax, t.ay);
+    if (o2 === 0 && isStrictlyInside(s, t.bx, t.by)) onS.push(t.bx, t.by);
+    if (o3 === 0 && isStrictlyInside(t, s.ax, s.ay)) onT.push(s.ax, s.ay);
+    if (o4 === 0 && isStrictlyInside(t, s.bx, s.by)) onT.push(s.bx, s.by);
+    return onS.length > 0 || onT.length > 0 ? { onS, onT, isCollinear: false } : null;
+  };
+  var hasSharedEnd = (s, t) => s.ax === t.ax && s.ay === t.ay || s.ax === t.bx && s.ay === t.by || s.bx === t.ax && s.by === t.ay || s.bx === t.bx && s.by === t.by;
+  var createCells = (segments) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let totalLength = 0;
+    for (const { ax, ay, bx, by } of segments) {
+      minX = Math.min(minX, ax, bx);
+      minY = Math.min(minY, ay, by);
+      maxX = Math.max(maxX, ax, bx);
+      maxY = Math.max(maxY, ay, by);
+      totalLength += Math.abs(bx - ax) + Math.abs(by - ay);
+    }
+    const cellSize = Math.max(
+      1,
+      totalLength / Math.max(1, segments.length) * CELL_SEGMENTS,
+      (maxX - minX) / MAX_CELLS,
+      (maxY - minY) / MAX_CELLS
+    );
+    const columns = Math.floor((maxX - minX) / cellSize) + 1;
+    return {
+      cellSize,
+      columns,
+      minX,
+      minY,
+      getRange: (x0, y0, x1, y1) => [
+        Math.floor((x0 - minX) / cellSize),
+        Math.floor((y0 - minY) / cellSize),
+        Math.floor((x1 - minX) / cellSize),
+        Math.floor((y1 - minY) / cellSize)
+      ]
+    };
+  };
+  var forEachCandidatePair = (segments, callback2) => {
+    const count = segments.length;
+    if (count < 2) return;
+    const { columns, getRange } = createCells(segments);
+    const ranges = new Int32Array(count * 4);
+    const cells = /* @__PURE__ */ new Map();
+    for (const [index, { ax, ay, bx, by }] of segments.entries()) {
+      const range = getRange(
+        Math.min(ax, bx),
+        Math.min(ay, by),
+        Math.max(ax, bx),
+        Math.max(ay, by)
+      );
+      ranges.set(range, index * 4);
+      for (let y = range[1]; y <= range[3]; y++) {
+        for (let x = range[0]; x <= range[2]; x++) {
+          const key = y * columns + x;
+          const cell = cells.get(key);
+          if (cell) cell.push(index);
+          else cells.set(key, [index]);
+        }
+      }
+    }
+    for (const [key, cell] of cells) {
+      const cx = key % columns;
+      const cy = Math.floor(key / columns);
+      for (let a = 0; a < cell.length; a++) {
+        const i = cell[a];
+        const s = segments[i];
+        for (let b = a + 1; b < cell.length; b++) {
+          const j = cell[b];
+          if (Math.max(ranges[i * 4], ranges[j * 4]) !== cx || Math.max(ranges[i * 4 + 1], ranges[j * 4 + 1]) !== cy)
+            continue;
+          const t = segments[j];
+          if (Math.max(s.ax, s.bx) < Math.min(t.ax, t.bx) || Math.max(t.ax, t.bx) < Math.min(s.ax, s.bx) || Math.max(s.ay, s.by) < Math.min(t.ay, t.by) || Math.max(t.ay, t.by) < Math.min(s.ay, s.by))
+            continue;
+          if (callback2(Math.min(i, j), Math.max(i, j)) === true) return;
+        }
+      }
+    }
+  };
+  var isThroughPixel = ({ ax, ay, bx, by }, hx, hy) => {
+    const x0 = 2 * hx - 1;
+    const y0 = 2 * hy - 1;
+    const x1 = 2 * hx + 1;
+    const y1 = 2 * hy + 1;
+    const sx = 2 * ax;
+    const sy = 2 * ay;
+    const ex = 2 * bx;
+    const ey = 2 * by;
+    if (Math.max(sx, ex) < x0 || Math.min(sx, ex) > x1 || Math.max(sy, ey) < y0 || Math.min(sy, ey) > y1)
+      return false;
+    let isLeft = false;
+    let isRight = false;
+    let isOnBottomLeft = false;
+    for (const [cx, cy] of [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1]
+    ]) {
+      const side = orient2(sx, sy, ex, ey, cx, cy);
+      if (side > 0) isLeft = true;
+      if (side < 0) isRight = true;
+      if (side === 0 && cx === x0 && cy === y0) isOnBottomLeft = true;
+    }
+    return isLeft && isRight || isOnBottomLeft;
+  };
+  var getPointKey = (x, y) => (x + 2 ** 25) * 2 ** 26 + (y + 2 ** 25);
+  var getHotPixelSplits = (segments, contacts) => {
+    const { columns, getRange } = createCells(segments);
+    const dirty = /* @__PURE__ */ new Set();
+    for (let index = 0; index < contacts.length; index += 2) {
+      const [x, y] = getRange(
+        contacts[index],
+        contacts[index + 1],
+        contacts[index],
+        contacts[index + 1]
+      );
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++)
+          dirty.add((y + dy) * columns + x + dx);
+    }
+    const cells = /* @__PURE__ */ new Map();
+    const seen = /* @__PURE__ */ new Set();
+    const addPixel = (x, y) => {
+      const key = getPointKey(x, y);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const [x0, y0, x1, y1] = getRange(x - 0.5, y - 0.5, x + 0.5, y + 0.5);
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const cell = cy * columns + cx;
+          if (!dirty.has(cell)) continue;
+          const list = cells.get(cell);
+          if (list) list.push(x, y);
+          else cells.set(cell, [x, y]);
+        }
+      }
+    };
+    for (let index = 0; index < contacts.length; index += 2)
+      addPixel(contacts[index], contacts[index + 1]);
+    for (const { ax, ay } of segments) addPixel(ax, ay);
+    const splits = /* @__PURE__ */ new Map();
+    for (const [index, segment] of segments.entries()) {
+      const { ax, ay, bx, by } = segment;
+      const [x0, y0, x1, y1] = getRange(
+        Math.min(ax, bx),
+        Math.min(ay, by),
+        Math.max(ax, bx),
+        Math.max(ay, by)
+      );
+      const found = [];
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const pixels = cells.get(y * columns + x);
+          if (!pixels) continue;
+          for (let pixel = 0; pixel < pixels.length; pixel += 2) {
+            const hx = pixels[pixel];
+            const hy = pixels[pixel + 1];
+            if (hx === ax && hy === ay || hx === bx && hy === by)
+              continue;
+            if (isThroughPixel(segment, hx, hy)) found.push(hx, hy);
+          }
+        }
+      }
+      if (found.length > 0) splits.set(index, found);
+    }
+    return splits;
+  };
+  var getRingSegments = (rings) => {
+    const segments = [];
+    for (const [ring, points] of rings.entries()) {
+      const count = points.length / 2;
+      if (count < 3) continue;
+      for (let index = 0; index < count; index++) {
+        const next = (index + 1) % count;
+        const segment = {
+          ax: points[index * 2],
+          ay: points[index * 2 + 1],
+          bx: points[next * 2],
+          by: points[next * 2 + 1],
+          ring,
+          index
+        };
+        if (segment.ax !== segment.bx || segment.ay !== segment.by)
+          segments.push(segment);
+      }
+    }
+    return segments;
+  };
+  var hasCrossings = (rings, minLength = 0) => {
+    const cleaned = rings.map((points) => dropShortEdges(points, minLength));
+    const grid = createGrid2(cleaned);
+    const segments = getRingSegments(
+      cleaned.map((points) => toGrid(grid, points))
+    );
+    const ringSizes = /* @__PURE__ */ new Map();
+    for (const { ring, index } of segments)
+      ringSizes.set(ring, Math.max(ringSizes.get(ring) ?? 0, index + 1));
+    let isCrossing2 = false;
+    forEachCandidatePair(segments, (i, j) => {
+      const s = segments[i];
+      const t = segments[j];
+      const size = ringSizes.get(s.ring);
+      const isNeighbour = s.ring === t.ring && (Math.abs(s.index - t.index) === 1 || Math.abs(s.index - t.index) === size - 1);
+      const contacts = getContacts(s, t);
+      isCrossing2 = isNeighbour ? contacts?.isCollinear === true : contacts !== null || hasSharedEnd(s, t);
+      return isCrossing2;
+    });
+    return isCrossing2;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/polygon/union.js
+  var MAX_PASSES = 10;
+  var EDGES_PER_STRIP = 8;
+  var MAX_STRIPS = 4096;
+  var isFilled = (winding, fillRule) => {
+    if (fillRule === "evenodd") return Math.abs(winding) % 2 === 1;
+    if (fillRule === "positive") return winding > 0;
+    return winding !== 0;
+  };
+  var createSegment = (ax, ay, bx, by) => ({
+    ax,
+    ay,
+    bx,
+    by,
+    ring: -1,
+    index: -1
+  });
+  var splitSegments = (input) => {
+    let segments = input;
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      const points = [];
+      forEachCandidatePair(segments, (i, j) => {
+        const contacts = getContacts(segments[i], segments[j]);
+        if (contacts) points.push(...contacts.onS, ...contacts.onT);
+      });
+      if (points.length === 0) break;
+      const splits = getHotPixelSplits(segments, points);
+      if (splits.size === 0) break;
+      const next = [];
+      for (const [index, segment] of segments.entries()) {
+        const points2 = splits.get(index);
+        if (!points2) {
+          next.push(segment);
+          continue;
+        }
+        const { ax, ay, bx, by } = segment;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const stops = [];
+        for (let point = 0; point < points2.length; point += 2) {
+          const x = points2[point];
+          const y = points2[point + 1];
+          stops.push({ x, y, t: (x - ax) * dx + (y - ay) * dy });
+        }
+        stops.sort((a, b) => a.t - b.t);
+        let fromX = ax;
+        let fromY = ay;
+        for (const { x, y } of [...stops, { x: bx, y: by }]) {
+          if (x === fromX && y === fromY) continue;
+          next.push(createSegment(fromX, fromY, x, y));
+          fromX = x;
+          fromY = y;
+        }
+      }
+      segments = next;
+    }
+    return segments;
+  };
+  var mergeEdges = (segments) => {
+    const edges = /* @__PURE__ */ new Map();
+    for (const { ax, ay, bx, by } of segments) {
+      const isForward = ax < bx || ax === bx && ay < by;
+      const edge = isForward ? { ax, ay, bx, by, w: 1 } : { ax: bx, ay: by, bx: ax, by: ay, w: -1 };
+      const key = `${edge.ax},${edge.ay},${edge.bx},${edge.by}`;
+      const current = edges.get(key);
+      if (current) current.w += edge.w;
+      else edges.set(key, edge);
+    }
+    return edges.values().filter(({ w }) => w !== 0).toArray();
+  };
+  var createStrips = (edges, axis) => {
+    const from = axis === "x" ? "ax" : "ay";
+    const to = axis === "x" ? "bx" : "by";
+    let min = Infinity;
+    let max = -Infinity;
+    for (const edge of edges) {
+      min = Math.min(min, edge[from], edge[to]);
+      max = Math.max(max, edge[from], edge[to]);
+    }
+    const count = Math.max(
+      1,
+      Math.min(MAX_STRIPS, Math.ceil(edges.length / EDGES_PER_STRIP))
+    );
+    const size = (max - min) / count || 1;
+    const strips = Array.from({ length: count }, () => []);
+    const getStrip = (value) => Math.min(count - 1, Math.max(0, Math.floor((value - min) / size)));
+    for (const edge of edges) {
+      if (edge[from] === edge[to]) continue;
+      const first = getStrip(Math.min(edge[from], edge[to]));
+      const last = getStrip(Math.max(edge[from], edge[to]));
+      for (let strip = first; strip <= last; strip++)
+        strips[strip].push(edge);
+    }
+    return (value) => strips[getStrip(value)];
+  };
+  var getSideWindings = (edge, byY, byX) => {
+    const mx2 = edge.ax + edge.bx;
+    const my2 = edge.ay + edge.by;
+    let sum = 0;
+    if (edge.ay !== edge.by) {
+      const candidates2 = byY(my2 / 2);
+      for (const other of candidates2) {
+        if (other === edge || 2 * other.ay > my2 === 2 * other.by > my2)
+          continue;
+        const dy = other.by - other.ay;
+        const side = (2 * other.ax - mx2) * dy + (my2 - 2 * other.ay) * (other.bx - other.ax);
+        if (side * dy > 0) sum += dy > 0 ? other.w : -other.w;
+      }
+      return edge.by > edge.ay ? { left: sum + edge.w, right: sum } : { left: sum, right: sum - edge.w };
+    }
+    const candidates = byX(mx2 / 2);
+    for (const other of candidates) {
+      if (other === edge || 2 * other.ax > mx2 === 2 * other.bx > mx2)
+        continue;
+      const dx = other.bx - other.ax;
+      const side = (2 * other.ay - my2) * dx + (mx2 - 2 * other.ax) * (other.by - other.ay);
+      if (side * dx > 0) sum += dx < 0 ? other.w : -other.w;
+    }
+    return edge.bx > edge.ax ? { left: sum, right: sum - edge.w } : { left: sum + edge.w, right: sum };
+  };
+  var getTurnClass = (rx, ry, ox, oy) => {
+    const cross = rx * oy - ry * ox;
+    if (cross < 0) return 0;
+    if (cross > 0) return 2;
+    return rx * ox + ry * oy < 0 ? 1 : 3;
+  };
+  var splitWalk = (walk2) => {
+    const loops = [];
+    const stack = [];
+    const positions = /* @__PURE__ */ new Map();
+    for (const node of walk2) {
+      const position2 = positions.get(node);
+      if (position2 !== void 0) {
+        const loop = stack.splice(position2);
+        for (const item of loop) positions.delete(item);
+        loops.push(loop);
+      }
+      positions.set(node, stack.length);
+      stack.push(node);
+    }
+    if (stack.length > 0) loops.push(stack);
+    return loops.filter((loop) => loop.length >= 3);
+  };
+  var traceBoundary = (edges, fillRule) => {
+    const byY = createStrips(edges, "y");
+    const byX = createStrips(edges, "x");
+    const nodeIds = /* @__PURE__ */ new Map();
+    const nodeXY = [];
+    const getNode = (x, y) => {
+      const key = `${x},${y}`;
+      let id = nodeIds.get(key);
+      if (id === void 0) {
+        id = nodeXY.length / 2;
+        nodeIds.set(key, id);
+        nodeXY.push(x, y);
+      }
+      return id;
+    };
+    const directed = [];
+    const outgoing = /* @__PURE__ */ new Map();
+    for (const edge of edges) {
+      const { left, right } = getSideWindings(edge, byY, byX);
+      const isLeftFilled = isFilled(left, fillRule);
+      if (isLeftFilled === isFilled(right, fillRule)) continue;
+      const a = getNode(edge.ax, edge.ay);
+      const b = getNode(edge.bx, edge.by);
+      const [from, to] = isLeftFilled ? [a, b] : [b, a];
+      const id = directed.length / 2;
+      directed.push(from, to);
+      const list = outgoing.get(from);
+      if (list) list.push(id);
+      else outgoing.set(from, [id]);
+    }
+    const count = directed.length / 2;
+    const usedFlags = new Uint8Array(count);
+    const rings = [];
+    for (let start = 0; start < count; start++) {
+      if (usedFlags[start] === 1) continue;
+      usedFlags[start] = 1;
+      const startNode = directed[start * 2];
+      const walk2 = [startNode];
+      let current = start;
+      for (let step = 0; step < count; step++) {
+        const from = directed[current * 2];
+        const node = directed[current * 2 + 1];
+        const rx = nodeXY[from * 2] - nodeXY[node * 2];
+        const ry = nodeXY[from * 2 + 1] - nodeXY[node * 2 + 1];
+        let best = -1;
+        let bestClass = 4;
+        let bestX = 0;
+        let bestY = 0;
+        const candidates = outgoing.get(node) ?? [];
+        for (const candidate of candidates) {
+          if (candidate !== start && usedFlags[candidate] === 1) continue;
+          const to = directed[candidate * 2 + 1];
+          const ox = nodeXY[to * 2] - nodeXY[node * 2];
+          const oy = nodeXY[to * 2 + 1] - nodeXY[node * 2 + 1];
+          const turnClass = getTurnClass(rx, ry, ox, oy);
+          const isBetter = turnClass < bestClass || turnClass === bestClass && (turnClass === 0 || turnClass === 2) && // The best so far is further clockwise.
+          ox * bestY < oy * bestX;
+          if (!isBetter) continue;
+          best = candidate;
+          bestClass = turnClass;
+          bestX = ox;
+          bestY = oy;
+        }
+        if (best === -1 || best === start) break;
+        usedFlags[best] = 1;
+        walk2.push(node);
+        current = best;
+      }
+      for (const loop of splitWalk(walk2)) {
+        const points = loop.flatMap((node) => [
+          nodeXY[node * 2],
+          nodeXY[node * 2 + 1]
+        ]);
+        if (getDoubleArea(points) !== 0) rings.push(points);
+      }
+    }
+    return rings;
+  };
+  var unionRings = (rings, fillRule) => {
+    const segments = splitSegments(getRingSegments(rings));
+    return traceBoundary(mergeEdges(segments), fillRule);
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/polygon/index.js
+  var SNAP_GRID_UNITS = 64;
+  var SNAP_OFFSET_FRACTION = 0.01;
+  var SIMPLIFY_GRID_UNITS = 2;
+  var createSnapper = (rings, distance) => {
+    const cells = /* @__PURE__ */ new Map();
+    for (const points of rings) {
+      for (let index = 0; index < points.length; index += 2) {
+        const key = `${Math.floor(points[index] / distance)},${Math.floor(points[index + 1] / distance)}`;
+        const cell = cells.get(key);
+        if (cell) cell.push(points[index], points[index + 1]);
+        else cells.set(key, [points[index], points[index + 1]]);
+      }
+    }
+    return (x, y) => {
+      const cx = Math.floor(x / distance);
+      const cy = Math.floor(y / distance);
+      let best = null;
+      let bestDistance = distance;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const cell = cells.get(`${cx + dx},${cy + dy}`) ?? [];
+          for (let index = 0; index < cell.length; index += 2) {
+            const d = Math.hypot(cell[index] - x, cell[index + 1] - y);
+            if (d > bestDistance) continue;
+            bestDistance = d;
+            best = [cell[index], cell[index + 1]];
+          }
+        }
+      }
+      return best;
+    };
+  };
+  var finish = ({ rings, grid, originals, snapDistance }) => {
+    const snap = createSnapper(originals, snapDistance);
+    const result = [];
+    for (const ring of rings) {
+      const points = fromGrid(grid, ring);
+      const protectedFlags = new Uint8Array(points.length / 2);
+      for (let index = 0; index < points.length; index += 2) {
+        const original = snap(points[index], points[index + 1]);
+        if (!original) continue;
+        points[index] = original[0];
+        points[index + 1] = original[1];
+        protectedFlags[index / 2] = 1;
+      }
+      const simplified = simplifyRing(
+        points,
+        protectedFlags,
+        SIMPLIFY_GRID_UNITS / grid.scale
+      );
+      if (simplified) result.push(simplified);
+    }
+    return result;
+  };
+  var normalizeRings = (rings, fillRule) => {
+    const grid = createGrid2(rings);
+    return finish({
+      rings: unionRings(
+        rings.map((points) => toGrid(grid, points)),
+        fillRule
+      ),
+      grid,
+      originals: rings,
+      snapDistance: SNAP_GRID_UNITS / grid.scale
+    });
+  };
+  var offsetTwice = (rings, first, second, { arcLength, minLength = 0 }) => {
+    const size = Math.abs(first);
+    const grid = createGrid2(rings, size);
+    let current = rings.map(
+      (points) => toGrid(grid, dropShortEdges(points, minLength))
+    );
+    for (const delta of [first, second]) {
+      current = unionRings(
+        offsetRings(current, delta * grid.scale, arcLength * grid.scale),
+        "positive"
+      );
+    }
+    return finish({
+      rings: current,
+      grid,
+      originals: rings,
+      snapDistance: Math.max(
+        SNAP_GRID_UNITS / grid.scale,
+        size * SNAP_OFFSET_FRACTION
+      )
+    });
+  };
+  var closeRings = (rings, s, options) => s > 0 ? offsetTwice(rings, s, -s, options) : rings;
+  var openRings = (rings, s, options) => s > 0 ? offsetTwice(rings, -s, s, options) : rings;
 
   // src/js/component/common/move-3d-gpu/gpu/triangulate.js
   var createNode = (i, x, y) => {
@@ -38049,7 +38831,7 @@
   };
   var triangulateContours = (contours, fillRule) => {
     const items = contours.map((points) => ({ points, area: getSignedArea(points) })).filter(({ area: area2 }) => Math.abs(area2) > 1e-9);
-    const isFilled = (winding, crossings) => {
+    const isFilled2 = (winding, crossings) => {
       return fillRule === "evenodd" ? crossings % 2 === 1 : winding !== 0;
     };
     const classified = items.map((item, index) => {
@@ -38065,11 +38847,11 @@
         windingOutside += Math.sign(other.area);
       }
       const crossingsOutside = containers.length;
-      const isInsideFilled = isFilled(
+      const isInsideFilled = isFilled2(
         windingOutside + ownSign,
         crossingsOutside + 1
       );
-      const isOutsideFilled = isFilled(windingOutside, crossingsOutside);
+      const isOutsideFilled = isFilled2(windingOutside, crossingsOutside);
       const type = isInsideFilled === isOutsideFilled ? "none" : isInsideFilled ? "outer" : "hole";
       return { ...item, containers, type };
     });
@@ -38137,6 +38919,34 @@
       result.push(points[index], points[index + 1]);
     }
     return result;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/prepare.js
+  var preparedCache = /* @__PURE__ */ new WeakMap();
+  var getPreparedGeometry = ({
+    geometry,
+    open,
+    close,
+    arcLength,
+    minLength
+  }) => {
+    if (!(open > 0) && !(close > 0)) return geometry;
+    let byKey = preparedCache.get(geometry);
+    if (!byKey) {
+      byKey = /* @__PURE__ */ new Map();
+      preparedCache.set(geometry, byKey);
+    }
+    const key = `${open}:${close}`;
+    const cached = byKey.get(key);
+    if (cached) return cached;
+    const options = { arcLength, minLength };
+    const rings = geometry.rings.map(({ points }) => points);
+    const prepared = triangulateContours(
+      closeRings(openRings(rings, open, options), close, options),
+      "nonzero"
+    );
+    byKey.set(key, prepared);
+    return prepared;
   };
 
   // src/js/component/common/move-3d-gpu/gpu/extrude.js
@@ -38299,7 +39109,7 @@
     center,
     segmentLength,
     svgScale,
-    bevelScale
+    drawingScale
   }) => {
     const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
     const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
@@ -38397,6 +39207,7 @@
       shapes,
       wireframe,
       bevel: bevel3,
+      prepare: prepare2,
       hasSolid
     } of items) {
       const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
@@ -38409,7 +39220,7 @@
       const cornerAngle = wireframe.cornerAngle * Math.PI / 180;
       const hasFrontBevel = bevel3.side !== "back";
       const hasBackBevel = bevel3.side !== "front";
-      const bevelRadius = bevel3.segments > 0 && bevelScale > 0 && svgScale > 0 && depth > 0 ? bevel3.radius / bevelScale : 0;
+      const bevelRadius = bevel3.segments > 0 && drawingScale > 0 && svgScale > 0 && depth > 0 ? bevel3.radius / drawingScale : 0;
       const bevelDepth = Math.min(
         bevelRadius * svgScale,
         hasFrontBevel && hasBackBevel ? depth / 2 : depth
@@ -38461,9 +39272,21 @@
           }
         }
       };
-      for (const { color, geometry } of shapes) {
+      const prepareScale = drawingScale > 0 ? 1 / drawingScale : 0;
+      const open = prepare2.open * prepareScale;
+      const close = prepare2.close * prepareScale;
+      for (const shape of shapes) {
         paintOrder++;
+        const { color } = shape;
+        const geometry = getPreparedGeometry({
+          geometry: shape.geometry,
+          open,
+          close,
+          arcLength: segmentLength,
+          minLength: minEdgeLength
+        });
         const { positions, indices, rings } = geometry;
+        if (indices.length === 0) continue;
         for (let index = 0; index < positions.length; index += 2) {
           const x = positions[index] - center.x;
           const y = positions[index + 1] - center.y;
@@ -38485,7 +39308,8 @@
             groupIndex,
             rings: group.rings,
             radius: bevelRadius,
-            corrections: bevel3.corrections
+            corrections: bevel3.corrections,
+            close
           }) : null;
           return {
             ...group,
@@ -39350,7 +40174,20 @@
       fillRule: fillRule === "evenodd" || fillRule === "nonzero" ? fillRule : inherited.fillRule
     };
   };
-  var walk = ({ element, matrix, style, segmentLength, doc, shapes }) => {
+  var NOISE_FRACTION = 1e-3;
+  var getGeometry = (contours, fillRule, normalize, segmentLength) => {
+    const isNormalized = normalize === true || normalize === "auto" && hasCrossings(contours, segmentLength * NOISE_FRACTION);
+    return isNormalized ? triangulateContours(normalizeRings(contours, fillRule), "nonzero") : triangulateContours(contours, fillRule);
+  };
+  var walk = ({
+    element,
+    matrix,
+    style,
+    segmentLength,
+    normalize,
+    doc,
+    shapes
+  }) => {
     const tagName = element.tagName.toLowerCase();
     if (SKIPPED_TAGS.has(tagName) || element.getAttribute("type") === "delete")
       return;
@@ -39367,6 +40204,7 @@
           matrix: currentMatrix,
           style: currentStyle,
           segmentLength,
+          normalize,
           doc,
           shapes
         });
@@ -39388,7 +40226,12 @@
       }
       return result;
     });
-    const geometry = triangulateContours(transformed, currentStyle.fillRule);
+    const geometry = getGeometry(
+      transformed,
+      currentStyle.fillRule,
+      normalize,
+      segmentLength
+    );
     if (geometry.indices.length === 0) return;
     shapes.push({ color, geometry });
   };
@@ -39411,7 +40254,11 @@
     }
     return style ? { matrix, style } : null;
   };
-  var parseSvgLayers = ({ svg, segmentsPerWidth = 600 }) => {
+  var parseSvgLayers = ({
+    svg,
+    segmentsPerWidth = 600,
+    normalize = false
+  }) => {
     const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
     const root2 = doc.documentElement;
     const viewBoxValues = (root2.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number).filter((value) => !Number.isNaN(value));
@@ -39441,6 +40288,7 @@
         matrix: context.matrix,
         style: context.style,
         segmentLength,
+        normalize,
         doc,
         shapes
       });
@@ -39611,6 +40459,16 @@
       shading: bevel3?.shading === "smooth" ? "smooth" : "flat",
       corrections: resolveBevelCorrections(bevel3?.corrections)
     };
+  };
+  var resolvePrepare = (prepare2) => ({
+    close: Math.max(0, Number(prepare2?.close ?? 0) || 0),
+    open: Math.max(0, Number(prepare2?.open ?? 0) || 0)
+  });
+  var resolveNormalize = (normalize) => {
+    if (normalize === void 0 || normalize === false) return false;
+    if (normalize === true || normalize === "auto") return normalize;
+    console.warn(`Move3DGPU: unknown prepare.normalize "${normalize}"`);
+    return false;
   };
   var MIN_SHADOW_MAP_SIZE = 256;
   var MAX_SHADOW_MAP_SIZE = 4096;
@@ -41047,12 +41905,19 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       children: withBevel({ shape: children ?? [], bevel: bevel3, byLayer: byLayer3 })
     }));
   };
+  var withPrepare = ({ shape, prepare: prepare2, byLayer: byLayer3 = {} }) => {
+    return shape.map(({ props, children }) => ({
+      props: props.layer ? { ...props, prepare: { ...prepare2, ...byLayer3[props.layer] } } : props,
+      children: withPrepare({ shape: children ?? [], prepare: prepare2, byLayer: byLayer3 })
+    }));
+  };
   var flattenShape = ({
     shape,
     extrude,
     material,
     wireframe,
-    bevel: bevel3 = {}
+    bevel: bevel3 = {},
+    prepare: prepare2 = {}
   }) => {
     const nodes = [];
     const visit = (items, parent) => {
@@ -41074,6 +41939,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             material: resolvedMaterial,
             wireframe: resolvedWireframe,
             bevel: resolveBevel(props.bevel ?? bevel3),
+            prepare: resolvePrepare(props.prepare ?? prepare2),
             castShadow: props.castShadow ?? isVisibleOpaque,
             receiveShadow: props.receiveShadow ?? true,
             depth: props.depth ?? 0,
@@ -41112,7 +41978,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     })();
     return { x, y };
   };
-  var buildSceneMesh = ({ nodes, parsedSvg, svgScale, bevelScale }) => {
+  var buildSceneMesh = ({
+    nodes,
+    parsedSvg,
+    svgScale,
+    drawingScale
+  }) => {
     const { viewBox, layers } = parsedSvg;
     const items = [];
     for (const node of nodes) {
@@ -41128,6 +41999,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         shapes,
         wireframe: node.props.wireframe,
         bevel: node.props.bevel,
+        prepare: node.props.prepare,
         // `xray` shows lines only: its solid is never drawn, only its bounds are needed.
         hasSolid: node.props.wireframe.mode !== "xray"
       });
@@ -41151,7 +42023,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       items,
       segmentLength: parsedSvg.segmentLength,
       svgScale,
-      bevelScale,
+      drawingScale,
       center: {
         x: viewBox.x + viewBox.width / 2,
         y: viewBox.y + viewBox.height / 2
@@ -41453,8 +42325,9 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     let sceneAy = 0;
     let svgScale = 1;
     let meshScale = 0;
-    let meshBevelScale = 0;
+    let meshDrawingScale = 0;
     let hasBevel = false;
+    let hasPrepare = false;
     const BEVEL_REBUILD_THRESHOLD = 5e-3;
     let isRenderScheduled = false;
     let isDestroyed = false;
@@ -41484,6 +42357,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     let renderer = null;
     let parsedSvg = null;
     let parsedSvgSource = null;
+    let parsedSvgNormalize = false;
     const viewProjection = new Float32Array(16);
     let spring = tween_exports.createSpring({ data: { delta: 0, ax: 0, ay: 0 } });
     const getShadowParams = () => {
@@ -41583,11 +42457,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       renderer?.resize(width, height, pixelRatio);
       requestRender();
     };
-    const isMeshStale = () => meshScale === 0 || hasBevel && (Math.abs(svgScale - meshScale) > meshScale * BEVEL_REBUILD_THRESHOLD || getBevelScale() !== meshBevelScale);
-    const getBevelScale = () => parsedSvg ? Math.max(0, proxi.maxWidth) / parsedSvg.viewBox.width : 0;
+    const isMeshStale = () => meshScale === 0 || hasBevel && Math.abs(svgScale - meshScale) > meshScale * BEVEL_REBUILD_THRESHOLD || (hasBevel || hasPrepare) && getDrawingScale() !== meshDrawingScale;
+    const getDrawingScale = () => parsedSvg ? Math.max(0, proxi.maxWidth) / parsedSvg.viewBox.width : 0;
     const uploadMesh = () => {
       if (!parsedSvg) return;
-      const bevelScale = getBevelScale();
+      const drawingScale = getDrawingScale();
       const {
         transparentNodes: transparent,
         shadowCasters: casters,
@@ -41596,12 +42470,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         nodes,
         parsedSvg,
         svgScale,
-        bevelScale
+        drawingScale
       });
       transparentNodes = transparent;
       shadowCasters = casters;
       meshScale = svgScale;
-      meshBevelScale = bevelScale;
+      meshDrawingScale = drawingScale;
       renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
       requestRender();
     };
@@ -41615,16 +42489,19 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       const previousNodes = nodes;
       destroyNodes();
       const svg = proxi.svg;
-      if (!parsedSvg || parsedSvgSource !== svg) {
-        parsedSvg = parseSvgLayers({ svg });
+      const normalize = resolveNormalize(proxi.prepare?.normalize);
+      if (!parsedSvg || parsedSvgSource !== svg || parsedSvgNormalize !== normalize) {
+        parsedSvg = parseSvgLayers({ svg, normalize });
         parsedSvgSource = svg;
+        parsedSvgNormalize = normalize;
       }
       nodes = flattenShape({
         shape: proxi.shape,
         extrude: proxi.extrude,
         material: proxi.material,
         wireframe: proxi.wireframe,
-        bevel: proxi.bevel
+        bevel: proxi.bevel,
+        prepare: proxi.prepare
       });
       models = new Float32Array(Math.max(1, nodes.length) * 16);
       const hasSameTree = previousNodes.length === nodes.length && nodes.every(
@@ -41638,6 +42515,9 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       }
       hasBevel = nodes.some(
         ({ props }) => props.bevel.segments > 0 && props.bevel.radius > 0
+      );
+      hasPrepare = nodes.some(
+        ({ props }) => props.prepare.close > 0 || props.prepare.open > 0
       );
       meshScale = 0;
       if (!hasBevel) uploadMesh();
@@ -41808,6 +42688,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       watch(() => proxi.material, rebuildScene);
       watch(() => proxi.wireframe, rebuildScene);
       watch(() => proxi.bevel, rebuildScene);
+      watch(() => proxi.prepare, rebuildScene);
       watch(
         () => proxi.fitRatio,
         () => updateSize(element)
@@ -41968,6 +42849,10 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         },
         bevel: {
           __value: { segments: 0 },
+          __type: "any"
+        },
+        prepare: {
+          __value: {},
           __type: "any"
         },
         shadow: {
@@ -42419,7 +43304,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     // letter_r: { material: 'metal' },
   };
   var rdp_gpu_shadow_variant = {
-    label: "Colored + Shadow",
+    label: "Color/Shadow",
     shape: withLayerProps({ shape: rdp_gpu_schema, propsByLayer }),
     shadow,
     light
@@ -42453,13 +43338,57 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     corrections: { cleanup: true }
   };
   var byLayer = {};
+  var prepare = {
+    /**
+     * Chiusura: angoli concavi arrotondati con raggio `close`, fessure e buchi più stretti di `2 × close` riempiti. Gli
+     * archi non diventano attacchi del bevel. Es. `close: 6` con `radius: 6`: raccordo e bevel della stessa misura.
+     */
+    close: 0,
+    /**
+     * Apertura: angoli convessi arrotondati, parti e ponti più sottili di `2 × open` tolti (una forma può spezzarsi o
+     * sparire). Cambia il disegno: meglio sceglierla layer per layer in `prepareByLayer`.
+     */
+    open: 0
+  };
+  var prepareByLayer = {};
+  var withBevelAndPrepare = (shape) => withPrepare({
+    shape: withBevel({ shape, bevel, byLayer }),
+    prepare,
+    byLayer: prepareByLayer
+  });
   var rdp_gpu_bevel_variant = {
-    label: "Colored + Bevel",
-    shape: withBevel({ shape: rdp_gpu_schema, bevel, byLayer })
+    label: "Color/Bevel/Correction",
+    shape: withBevelAndPrepare(rdp_gpu_schema)
   };
   var rdp_gpu_bevel_wireframe_variant = {
-    label: "Wireframe + Bevel",
-    shape: withBevel({ shape: rdp_gpu_wireframe_schema, bevel, byLayer })
+    label: "Wire/Bevel/Correction",
+    shape: withBevelAndPrepare(rdp_gpu_wireframe_schema)
+  };
+  var rdp_gpu_bevel_wireframe_prepare_variant = {
+    label: "Wire/Bevel/Prepare",
+    shape: withPrepare({
+      shape: withBevel({
+        shape: rdp_gpu_wireframe_schema,
+        bevel: { ...bevel, corrections: false },
+        byLayer
+      }),
+      prepare: { close: 6, open: 0 }
+    })
+  };
+  var rdp_gpu_bevel_mixed_variant = {
+    label: "Color/Bevel/Wire/Correction",
+    shape: withBevelAndPrepare(rdp_gpu_mixed_schema)
+  };
+  var rdp_gpu_bevel_mixed_prepare_variant = {
+    label: "Color/Bevel/Wire/Prepare",
+    shape: withPrepare({
+      shape: withBevel({
+        shape: rdp_gpu_mixed_schema,
+        bevel: { ...bevel, corrections: false },
+        byLayer
+      }),
+      prepare: { close: 6, open: 0 }
+    })
   };
 
   // src/js/pages/svg/rdp-gpu/index.js
@@ -42551,18 +43480,21 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
                 perspective: 1e3
               },
               variants: [
-                { label: "Colored", shape: rdp_gpu_schema },
+                { label: "Color", shape: rdp_gpu_schema },
                 {
-                  label: "Wireframe",
+                  label: "Wire",
                   shape: rdp_gpu_wireframe_schema
                 },
                 {
-                  label: "Colored + Wireframe",
+                  label: "Color/Wire",
                   shape: rdp_gpu_mixed_schema
                 },
                 rdp_gpu_shadow_variant,
                 rdp_gpu_bevel_variant,
-                rdp_gpu_bevel_wireframe_variant
+                rdp_gpu_bevel_wireframe_variant,
+                rdp_gpu_bevel_wireframe_prepare_variant,
+                rdp_gpu_bevel_mixed_variant,
+                rdp_gpu_bevel_mixed_prepare_variant
               ]
             }
           )
@@ -42924,7 +43856,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     M2_block: { material: { preset: "glass", roughness: 0.3 } }
   };
   var mob_01_gpu_shadow_variant = {
-    label: "Colored + Shadow",
+    label: "Color/Shadow",
     shape: withLayerProps({ shape: mob_01_gpu_schema, propsByLayer: propsByLayer2 }),
     shadow: shadow2,
     light: light2
@@ -42959,12 +43891,38 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   };
   var byLayer2 = {};
   var mob_01_gpu_bevel_variant = {
-    label: "Colored + Bevel",
+    label: "Color/Bevel/Correction",
     shape: withBevel({ shape: mob_01_gpu_schema, bevel: bevel2, byLayer: byLayer2 })
   };
   var mob_01_gpu_bevel_wireframe_variant = {
-    label: "Wireframe + Bevel",
+    label: "Wire/Bevel/Correction",
     shape: withBevel({ shape: mob_01_gpu_wireframe_schema, bevel: bevel2, byLayer: byLayer2 })
+  };
+  var mob_01_gpu_bevel_wireframe_prepare_variant = {
+    label: "Wire/Bevel/Prepare",
+    shape: withPrepare({
+      shape: withBevel({
+        shape: mob_01_gpu_wireframe_schema,
+        bevel: { ...bevel2, corrections: false },
+        byLayer: byLayer2
+      }),
+      prepare: { close: 6, open: 0 }
+    })
+  };
+  var mob_01_gpu_bevel_mixed_variant = {
+    label: "Color/Bevel/Wire/Correction",
+    shape: withBevel({ shape: mob_01_gpu_mixed_schema, bevel: bevel2, byLayer: byLayer2 })
+  };
+  var mob_01_gpu_bevel_mixed_prepare_variant = {
+    label: "Color/Bevel/Wire/Prepare",
+    shape: withPrepare({
+      shape: withBevel({
+        shape: mob_01_gpu_mixed_schema,
+        bevel: { ...bevel2, corrections: false },
+        byLayer: byLayer2
+      }),
+      prepare: { close: 6, open: 0 }
+    })
   };
 
   // src/js/pages/svg/mob-01-gpu/index.js
@@ -43056,18 +44014,21 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
                 perspective: 1e3
               },
               variants: [
-                { label: "Colored", shape: mob_01_gpu_schema },
+                { label: "Color", shape: mob_01_gpu_schema },
                 {
-                  label: "Wireframe",
+                  label: "Wire",
                   shape: mob_01_gpu_wireframe_schema
                 },
                 {
-                  label: "Colored + Wireframe",
+                  label: "Color/Wire",
                   shape: mob_01_gpu_mixed_schema
                 },
                 mob_01_gpu_shadow_variant,
                 mob_01_gpu_bevel_variant,
-                mob_01_gpu_bevel_wireframe_variant
+                mob_01_gpu_bevel_wireframe_variant,
+                mob_01_gpu_bevel_wireframe_prepare_variant,
+                mob_01_gpu_bevel_mixed_variant,
+                mob_01_gpu_bevel_mixed_prepare_variant
               ]
             }
           )

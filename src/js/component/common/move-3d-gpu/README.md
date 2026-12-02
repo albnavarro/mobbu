@@ -95,6 +95,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `wireframe`            | `Move3DGPUWireframe`                  | `{ mode: 'none' }`           | Wireframe di default (vedi §7).                                                                                                                                                                                    |
 | `shadow`               | `Move3DGPUShadow`                     | `{ enabled: false }`         | Ombre portate tra i solidi (vedi §8).                                                                                                                                                                              |
 | `bevel`                | `Move3DGPUBevel`                      | `{ segments: 0 }`            | Bevel di default degli spigoli (vedi §9).                                                                                                                                                                          |
+| `prepare`              | `Move3DGPUPrepare`                    | `{}`                         | Preparazione del contorno prima della mesh: `normalize`, `close`, `open`, tutte spente di default (vedi §10).                                                                                                      |
 | `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                                        |
 | `skyColor`             | `[r, g, b]` \| colore CSS             | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1.                |
 | `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                                    |
@@ -113,7 +114,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                                 |
 | `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                  |
 
-Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`) ricostruiscono la scena quando cambiano. Le prop visive
+Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`, `prepare`) ricostruiscono la scena quando cambiano. Le prop visive
 (`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`, `shadow`) ridisegnano soltanto.
 
 L'SVG viene letto e triangolato solo quando cambia `svg`: cambiare `shape`, `material` o `wireframe` (es. una variante
@@ -180,6 +181,7 @@ Tutte opzionali.
 | `material`            | `Move3DGPUMaterial`        | prop `material`  | Vedi §6.                                                                                                           |
 | `wireframe`           | `Move3DGPUWireframe`       | prop `wireframe` | Vedi §7.                                                                                                           |
 | `bevel`               | `Move3DGPUBevel`           | prop `bevel`     | Vedi §9.                                                                                                           |
+| `prepare`             | `Move3DGPULayerPrepare`    | prop `prepare`   | `close` e `open` del layer (vedi §10).                                                                             |
 | `castShadow`          | `boolean`                  | vedi §8          | Il nodo proietta ombra (solo con `shadow.enabled`).                                                                |
 | `receiveShadow`       | `boolean`                  | `true`           | Il nodo riceve ombra (solo con `shadow.enabled`).                                                                  |
 | `depth`               | `number`                   | `0`              | Spostamento in Z durante l'orbit (vedi §5). Negativo ⇒ va indietro.                                                |
@@ -591,7 +593,56 @@ Il perché delle scelte, gli approcci già scartati e come verificare una modifi
 
 ---
 
-## 10. Esempio completo
+## 10. Preparazione dei path
+
+```js
+prepare: { normalize: 'auto', close: 6, open: 0 }
+```
+
+Un passo sul contorno del disegno **prima** della mesh, indipendente dal bevel: cap, pareti, wireframe, ombre e bevel
+ricevono la forma preparata come se arrivasse dall'SVG. Tutto spento di default: senza `prepare` la geometria è quella
+dell'SVG.
+
+| Chiave      | Default | Descrizione                                                                                                                                                                                                                                  |
+| ----------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `normalize` | `false` | Solo sul componente (agisce al parsing). Ricostruisce secondo la `fill-rule` i path che si autointersecano e i sottopath sovrapposti. `'auto'`: solo le forme con incroci, le altre restano identiche (consigliato). `true`: tutte le forme. |
+| `close`     | `0`     | Px con il disegno a `maxWidth` (come `bevel.radius`). Chiusura: angoli concavi arrotondati con raggio `close`, fessure e buchi più stretti di `2 × close` riempiti.                                                                          |
+| `open`      | `0`     | Px con il disegno a `maxWidth`. Apertura: angoli convessi arrotondati con raggio `open`, parti e ponti più sottili di `2 × open` tolti: una forma può spezzarsi in più pezzi o sparire.                                                      |
+
+- **Per layer**: `close` e `open` valgono anche come prop del nodo (sostituiscono il valore del componente).
+  `withPrepare` (da `@commonComponent/move-3d-gpu/utils`) applica la stessa preparazione a tutti i layer, `byLayer` la
+  cambia per layer. Esempio: `src/js/pages/svg/rdp-gpu/data-bevel.js`.
+- **Ordine**: normalizzazione (parsing) → apertura → chiusura → bevel. Con entrambe, un ponte tolto dall'apertura può
+  essere ricucito da una chiusura grande rispetto al vuoto che ha lasciato.
+- **Con il bevel**: gli archi della chiusura non diventano mai attacchi, il bevel li segue come una curva. Con lo stesso
+  valore raccordo e bevel hanno la stessa misura (es. `close: 6` con `radius: 6`).
+- **Fuori dai raccordi il contorno resta quello dell'SVG**: i vertici che la preparazione non tocca tornano alle
+  coordinate originali.
+- **L'apertura cambia il disegno**: su testi minuti o tratti sottili un valore di qualche px li cancella. Meglio
+  sceglierla layer per layer, partendo da valori piccoli.
+- **Costo**: chiusura o apertura su tutto mob-01 o rdp ~0.2–0.4 s in Node, solo alla prima costruzione (poi dalla cache,
+  la forma preparata è la stessa a ogni dimensione dello schermo). La normalizzazione `'auto'` costa una ricerca di
+  incroci per forma, al parsing. Vertici della scena: +5–20% per gli archi.
+
+### Dove sta il codice della preparazione
+
+| File                       | Cosa fa                                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `gpu/polygon/index.js`     | Micro-libreria poligonale (senza dipendenze): `normalizeRings`, `closeRings`, `openRings`, `hasCrossings`. |
+| `gpu/polygon/quantize.js`  | Griglia intera (predicati esatti), micro-segmenti scartati.                                                |
+| `gpu/polygon/crossings.js` | Incroci tra segmenti, hot pixel dello snap rounding.                                                       |
+| `gpu/polygon/union.js`     | Unione con `nonzero` / `evenodd` / `positive`: il contorno senza incroci.                                  |
+| `gpu/polygon/offset.js`    | Offset con giunti ad arco (come ClipperOffset).                                                            |
+| `gpu/polygon/simplify.js`  | Doppioni, punti allineati e spine dopo il ritorno alle coordinate originali.                               |
+| `gpu/prepare.js`           | `getPreparedGeometry`: apertura e chiusura di una forma, in cache.                                         |
+| `gpu/svg-to-shapes.js`     | Normalizzazione al parsing (`normalize`).                                                                  |
+| `gpu/bevel-junctions.js`   | Regola "arco ovunque": gli archi della chiusura non sono attacchi.                                         |
+
+Scelte, verifica e limiti: `PREPARE.md`.
+
+---
+
+## 11. Esempio completo
 
 ```js
 /**
@@ -642,7 +693,7 @@ export const schema = [
 
 ---
 
-## 11. Problemi comuni
+## 12. Problemi comuni
 
 | Sintomo                         | Causa / soluzione                                                                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -653,3 +704,4 @@ export const schema = [
 | Un figlio "entra" nel padre     | `extrude` del figlio maggiore della distanza in Z dal padre (vedi §5).                                                                                                      |
 | Messaggio WebGPU non supportato | Browser senza WebGPU o senza adapter disponibili.                                                                                                                           |
 | Ombra staccata o assente        | `shadow.bias` troppo alto per due solidi molto vicini: abbassalo. Puntini scuri sulle superfici (acne): alzalo.                                                             |
+| Pareti o bordi dentro la forma  | Path che si autointerseca o sottopath sovrapposti (una stella con un solo path, un otto): `prepare.normalize: 'auto'` (§10).                                                |

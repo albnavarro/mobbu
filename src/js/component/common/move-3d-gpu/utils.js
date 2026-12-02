@@ -7,6 +7,7 @@ import {
     buildMaterialBuffer,
     resolveBevel,
     resolveMaterial,
+    resolvePrepare,
     resolveWireframe,
 } from './gpu/materials';
 import {
@@ -39,6 +40,7 @@ const SCRATCH_MATRIX_B = new Float32Array(16);
  *         | 'material'
  *         | 'wireframe'
  *         | 'bevel'
+ *         | 'prepare'
  *         | 'castShadow'
  *         | 'receiveShadow'
  *     >
@@ -48,6 +50,7 @@ const SCRATCH_MATRIX_B = new Float32Array(16);
  *     material: import('./gpu/materials').ResolvedMaterial;
  *     wireframe: import('./gpu/materials').ResolvedWireframe;
  *     bevel: import('./gpu/materials').ResolvedBevel;
+ *     prepare: import('./gpu/materials').ResolvedPrepare;
  *     castShadow: boolean;
  *     receiveShadow: boolean;
  * }} props
@@ -147,6 +150,26 @@ export const withBevel = ({ shape, bevel, byLayer = {} }) => {
 };
 
 /**
+ * Copy of a schema with a preparation of the outline (`close` / `open`) on every node that has a layer: `prepare` is
+ * shared, `byLayer` merges per layer overrides on top of it (e.g. an opening on one layer only: `{ open: 3 }`). Every
+ * other prop comes unchanged from `shape`.
+ *
+ * @param {object} params
+ * @param {import('./type').Move3DGPUChildren[]} params.shape
+ * @param {import('./type').Move3DGPULayerPrepare} params.prepare
+ * @param {Record<string, import('./type').Move3DGPULayerPrepare>} [params.byLayer]
+ * @returns {import('./type').Move3DGPUChildren[]}
+ */
+export const withPrepare = ({ shape, prepare, byLayer = {} }) => {
+    return shape.map(({ props, children }) => ({
+        props: props.layer
+            ? { ...props, prepare: { ...prepare, ...byLayer[props.layer] } }
+            : props,
+        children: withPrepare({ shape: children ?? [], prepare, byLayer }),
+    }));
+};
+
+/**
  * Flatten the schema tree, parents always precede their children.
  *
  * @param {object} params
@@ -155,6 +178,7 @@ export const withBevel = ({ shape, bevel, byLayer = {} }) => {
  * @param {import('./type').Move3DGPUMaterial} params.material - Default material.
  * @param {import('./type').Move3DGPUWireframe} params.wireframe - Default wireframe.
  * @param {import('./type').Move3DGPUBevel} [params.bevel] - Default bevel.
+ * @param {import('./type').Move3DGPULayerPrepare} [params.prepare] - Default preparation of the outline.
  * @returns {Move3DGpuNode[]}
  */
 export const flattenShape = ({
@@ -163,6 +187,7 @@ export const flattenShape = ({
     material,
     wireframe,
     bevel = {},
+    prepare = {},
 }) => {
     /**
     @type {Move3DGpuNode[]}
@@ -201,6 +226,7 @@ export const flattenShape = ({
                     material: resolvedMaterial,
                     wireframe: resolvedWireframe,
                     bevel: resolveBevel(props.bevel ?? bevel),
+                    prepare: resolvePrepare(props.prepare ?? prepare),
                     castShadow: props.castShadow ?? isVisibleOpaque,
                     receiveShadow: props.receiveShadow ?? true,
                     depth: props.depth ?? 0,
@@ -261,8 +287,8 @@ const getAnchor = (bounds, anchorPoint) => {
  * @param {import('./gpu/svg-to-shapes').ParsedSvg} params.parsedSvg
  * @param {number} params.svgScale - Svg units -> css px: bevel depth and normals are in px, a beveled scene is built
  *   again when the scale changes.
- * @param {number} params.bevelScale - Svg units -> css px with the drawing at `maxWidth`: the bevel radius is given at
- *   this scale (proportional to the drawing).
+ * @param {number} params.drawingScale - Svg units -> css px with the drawing at `maxWidth`: the bevel radius and the
+ *   preparation of the outline are given at this scale (proportional to the drawing).
  * @returns {{
  *     vertices: Float32Array;
  *     vertexCount: number;
@@ -280,7 +306,12 @@ const getAnchor = (bounds, anchorPoint) => {
  *   node). `xray` wireframe nodes have no solid (lines and bounds only). `intersectionLineWidth`: widest line (css px)
  *   of the solids that draw intersection lines, 0 = none (opaque and `hidden` solids only: glass writes no depth).
  */
-export const buildSceneMesh = ({ nodes, parsedSvg, svgScale, bevelScale }) => {
+export const buildSceneMesh = ({
+    nodes,
+    parsedSvg,
+    svgScale,
+    drawingScale,
+}) => {
     const { viewBox, layers } = parsedSvg;
 
     /**
@@ -303,6 +334,7 @@ export const buildSceneMesh = ({ nodes, parsedSvg, svgScale, bevelScale }) => {
             shapes,
             wireframe: node.props.wireframe,
             bevel: node.props.bevel,
+            prepare: node.props.prepare,
             // `xray` shows lines only: its solid is never drawn, only its bounds are needed.
             hasSolid: node.props.wireframe.mode !== 'xray',
         });
@@ -335,7 +367,7 @@ export const buildSceneMesh = ({ nodes, parsedSvg, svgScale, bevelScale }) => {
         items,
         segmentLength: parsedSvg.segmentLength,
         svgScale,
-        bevelScale,
+        drawingScale,
         center: {
             x: viewBox.x + viewBox.width / 2,
             y: viewBox.y + viewBox.height / 2,

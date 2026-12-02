@@ -104,7 +104,7 @@ const propsByLayer = {
  * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
  */
 export const mob_01_gpu_shadow_variant = {
-    label: 'Colored + Shadow',
+    label: 'Color/Shadow',
     shape: withLayerProps({ shape: mob_01_gpu_schema, propsByLayer }),
     shadow,
     light,

@@ -6,8 +6,9 @@ import { computeGroupBevel } from './bevel';
  */
 
 /**
- * Bevel of every ring group of a shape, by radius (svg units) and corrections (`bevel.corrections`, the cleanup changes the
- * outline too). It does not depend on the screen size: a resize builds the mesh again (depth and normals are in px) but reuses it.
+ * Bevel of every ring group of a shape, by radius (svg units), closing radius (`prepare.close`: its arcs are not
+ * junctions) and corrections (`bevel.corrections`, the cleanup changes the outline too). A prepared shape is another
+ * object (`./prepare.js`), so another entry. It does not depend on the screen size: a resize builds the mesh again (depth and normals are in px) but reuses it.
  *
  * @type {WeakMap<object, Map<string, (import('./bevel').GroupBevel | null)[]>>}
  */
@@ -22,6 +23,7 @@ const bevelCache = new WeakMap();
  * @param {import('./bevel').BevelInputRing[]} params.rings - Rings of the group.
  * @param {number} params.radius - Svg units.
  * @param {import('./bevel').BevelCorrections} params.corrections - Other corrections, another entry.
+ * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`).
  * @returns {import('./bevel').GroupBevel | null}
  */
 export const getGroupBevel = ({
@@ -30,6 +32,7 @@ export const getGroupBevel = ({
     rings,
     radius,
     corrections,
+    close = 0,
 }) => {
     let byKey = bevelCache.get(geometry);
     if (!byKey) {
@@ -37,7 +40,7 @@ export const getGroupBevel = ({
         bevelCache.set(geometry, byKey);
     }
 
-    const key = `${radius}:${corrections.remeasure}:${corrections.cut}:${corrections.flatSides}:${corrections.cleanup}`;
+    const key = `${radius}:${close}:${corrections.remeasure}:${corrections.cut}:${corrections.flatSides}:${corrections.cleanup}`;
     let bevels = byKey.get(key);
     if (!bevels) {
         bevels = [];
@@ -45,7 +48,12 @@ export const getGroupBevel = ({
     }
 
     if (bevels[groupIndex] === undefined)
-        bevels[groupIndex] = computeGroupBevel({ rings, radius, corrections });
+        bevels[groupIndex] = computeGroupBevel({
+            rings,
+            radius,
+            corrections,
+            close,
+        });
 
     return bevels[groupIndex];
 };

@@ -22,6 +22,14 @@ const FILLET_MIN_TURN = (1 * Math.PI) / 180;
 const FILLET_LENGTH = 2;
 
 /**
+ * Arc everywhere (`prepare.close`, `PREPARE.md` §3): after a closing of radius `s` no concave stretch bends tighter
+ * than `s`, and its arcs are shapes, never junctions, even where the two sides have different thicknesses. A concave
+ * run whose radius of curvature (length / turn between its first and last vertex) is at least this fraction of `s` is
+ * not a junction. Below 1: the arcs are polygons; a fillet of the svg tighter than that stays a junction.
+ */
+const CLOSE_ARC_RATIO = 0.9;
+
+/**
  * From vertex `start` to vertex `end`: the same vertex for a sharp corner, the vertices of a small fillet otherwise.
  * The inset of the side before it (`dIn[start]`) and of the side after it (`dOut[end]`) are independent. A fillet is
  * absorbed by the offset: the two sides meet as at a sharp corner.
@@ -62,9 +70,10 @@ export const getJunction = ({ junctions, junctionOf }, vertex) => {
  *
  * @param {import('./bevel').BevelInputRing} ring
  * @param {number} radius
+ * @param {number} [close] - Radius of the closing the outline went through (svg units, `prepare.close`), 0 = none.
  * @returns {Junction[]}
  */
-export const findJunctions = ({ x, y, edgeNormals }, radius) => {
+export const findJunctions = ({ x, y, edgeNormals }, radius, close = 0) => {
     const count = x.length;
 
     /**
@@ -136,7 +145,12 @@ export const findJunctions = ({ x, y, edgeNormals }, radius) => {
             size++;
         }
 
-        if (total >= SPLIT_ANGLE && total <= MAX_SPLIT_ANGLE)
+        // Half of the turn of the first and last vertex belongs to the edges outside the run.
+        const inner = total - (turns[index] + turns[end]) / 2;
+        const isCloseArc =
+            close > 0 && inner > 0 && length / inner >= CLOSE_ARC_RATIO * close;
+
+        if (!isCloseArc && total >= SPLIT_ANGLE && total <= MAX_SPLIT_ANGLE)
             junctions.push({ start: index, end, isActive: true });
 
         step += size;

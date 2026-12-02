@@ -9,6 +9,7 @@ import {
     DEFAULT_GROUND_COLOR,
     DEFAULT_SKY_COLOR,
     resolveColor,
+    resolveNormalize,
     resolveShadow,
 } from './gpu/materials';
 import {
@@ -84,10 +85,12 @@ export const Move3DGPUFunction = ({
     /**
      * Scale the uploaded mesh was built with, 0 = no mesh for the current scene. A beveled scene has depth and normals
      * of the bevel in px: its mesh is built again when the scale changes (the bevel outline is cached, see `gpu/bevel-mesh.js`).
+     * A beveled or prepared scene depends on the drawing scale too (`maxWidth`).
      */
     let meshScale = 0;
-    let meshBevelScale = 0;
+    let meshDrawingScale = 0;
     let hasBevel = false;
+    let hasPrepare = false;
 
     /**
      * Relative scale change that rebuilds a beveled mesh.
@@ -178,11 +181,16 @@ export const Move3DGPUFunction = ({
     let parsedSvg = null;
 
     /**
-     * Svg markup `parsedSvg` comes from: parsing + triangulation run again only when the markup changes.
+     * Svg markup and normalization `parsedSvg` comes from: parsing + triangulation run again only when one changes.
      *
      * @type {string | null}
      */
     let parsedSvgSource = null;
+
+    /**
+    @type {false | 'auto' | true}
+    */
+    let parsedSvgNormalize = false;
 
     /**
      * Reused every frame.
@@ -342,17 +350,17 @@ export const Move3DGPUFunction = ({
     const isMeshStale = () =>
         meshScale === 0 ||
         (hasBevel &&
-            (Math.abs(svgScale - meshScale) >
-                meshScale * BEVEL_REBUILD_THRESHOLD ||
-                getBevelScale() !== meshBevelScale));
+            Math.abs(svgScale - meshScale) >
+                meshScale * BEVEL_REBUILD_THRESHOLD) ||
+        ((hasBevel || hasPrepare) && getDrawingScale() !== meshDrawingScale);
 
     /**
-     * Svg units -> css px with the drawing at `maxWidth`: the bevel radius is given at this scale, the bevel is
-     * proportional to the drawing.
+     * Svg units -> css px with the drawing at `maxWidth`: the bevel radius and the preparation of the outline are given
+     * at this scale, proportional to the drawing.
      *
      * @returns {number}
      */
-    const getBevelScale = () =>
+    const getDrawingScale = () =>
         parsedSvg ? Math.max(0, proxi.maxWidth) / parsedSvg.viewBox.width : 0;
 
     /**
@@ -361,7 +369,7 @@ export const Move3DGPUFunction = ({
     const uploadMesh = () => {
         if (!parsedSvg) return;
 
-        const bevelScale = getBevelScale();
+        const drawingScale = getDrawingScale();
         const {
             transparentNodes: transparent,
             shadowCasters: casters,
@@ -370,12 +378,12 @@ export const Move3DGPUFunction = ({
             nodes,
             parsedSvg,
             svgScale,
-            bevelScale,
+            drawingScale,
         });
         transparentNodes = transparent;
         shadowCasters = casters;
         meshScale = svgScale;
-        meshBevelScale = bevelScale;
+        meshDrawingScale = drawingScale;
 
         renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
         requestRender();
@@ -396,9 +404,15 @@ export const Move3DGPUFunction = ({
         destroyNodes();
 
         const svg = proxi.svg;
-        if (!parsedSvg || parsedSvgSource !== svg) {
-            parsedSvg = parseSvgLayers({ svg });
+        const normalize = resolveNormalize(proxi.prepare?.normalize);
+        if (
+            !parsedSvg ||
+            parsedSvgSource !== svg ||
+            parsedSvgNormalize !== normalize
+        ) {
+            parsedSvg = parseSvgLayers({ svg, normalize });
             parsedSvgSource = svg;
+            parsedSvgNormalize = normalize;
         }
 
         nodes = flattenShape({
@@ -407,6 +421,7 @@ export const Move3DGPUFunction = ({
             material: proxi.material,
             wireframe: proxi.wireframe,
             bevel: proxi.bevel,
+            prepare: proxi.prepare,
         });
         models = new Float32Array(Math.max(1, nodes.length) * 16);
 
@@ -433,6 +448,9 @@ export const Move3DGPUFunction = ({
          */
         hasBevel = nodes.some(
             ({ props }) => props.bevel.segments > 0 && props.bevel.radius > 0
+        );
+        hasPrepare = nodes.some(
+            ({ props }) => props.prepare.close > 0 || props.prepare.open > 0
         );
         meshScale = 0;
         if (!hasBevel) uploadMesh();
@@ -690,6 +708,7 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.material, rebuildScene);
         watch(() => proxi.wireframe, rebuildScene);
         watch(() => proxi.bevel, rebuildScene);
+        watch(() => proxi.prepare, rebuildScene);
         watch(
             () => proxi.fitRatio,
             () => updateSize(element)

@@ -165,6 +165,43 @@ export interface Move3DGPUBevelCorrections {
 }
 
 /**
+ * Preparation of the outline of a layer, before the mesh (`PREPARE.md`): a step of its own on the geometry of the
+ * drawing, with or without bevel. Off by default. Sizes in css px with the drawing at `maxWidth` (as `bevel.radius`):
+ * proportional to the drawing, the same shape at every screen size, computed once.
+ */
+export interface Move3DGPULayerPrepare {
+    /**
+     * Default 0 (off). Closing: a circle of this radius rolls outside the shape and fills what it cannot reach. Concave
+     * corners get a fillet of this radius (with a bevel: a continuous fan instead of the miter or the cut), gaps,
+     * notches and holes narrower than twice the radius are filled (the drawing changes there). Convex corners stay
+     * sharp. Its arcs are never junctions for the bevel.
+     */
+    close?: number;
+
+    /**
+     * Default 0 (off). Opening: a circle of this radius rolls inside the shape, only what it reaches stays. Parts and
+     * bridges thinner than twice the radius are removed (a shape can split, or vanish), convex corners get a fillet of
+     * this radius (the shape loses its sharp corners). Applied before `close`. Choose it layer by layer.
+     */
+    open?: number;
+}
+
+/**
+ * Component `prepare`: `normalize` (parsing, the whole svg) and the defaults of the layers (a node `prepare` replaces
+ * them).
+ */
+export interface Move3DGPUPrepare extends Move3DGPULayerPrepare {
+    /**
+     * Self crossing paths and overlapping subpaths rebuilt as their true outline (fill rule of the svg): walls, wireframe
+     * and bevel only along the real edge of the filled area.
+     * - `false`: never, the svg as it is (default)
+     * - `'auto'`: only the shapes that cross themselves, clean shapes stay untouched (suggested)
+     * - `true`: every shape (micro edges below the precision of the grid are dropped)
+     */
+    normalize?: 'auto' | boolean;
+}
+
+/**
  * Shadows cast by the solids on each other (shadow map from the light direction). Off by default.
  */
 export interface Move3DGPUShadow {
@@ -229,6 +266,11 @@ export interface Move3DGPUNodeProps {
     bevel?: Move3DGPUBevel;
 
     /**
+     * Fallback to the component `prepare` prop (`close` / `open`, `normalize` is for the whole svg).
+     */
+    prepare?: Move3DGPULayerPrepare;
+
+    /**
      * Only with the component `shadow` enabled. Default: true for opaque visible solids, false for transparent
      * materials and `hidden` / `xray` wireframe.
      */
@@ -284,6 +326,7 @@ export interface Move3DGPUType {
         material: Move3DGPUMaterial;
         wireframe: Move3DGPUWireframe;
         bevel: Move3DGPUBevel;
+        prepare: Move3DGPUPrepare;
         shadow: Move3DGPUShadow;
         environmentIntensity: number;
         skyColor: Move3DGPUColor;

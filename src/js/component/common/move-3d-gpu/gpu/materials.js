@@ -307,6 +307,36 @@ export const resolveBevel = (bevel) => {
 };
 
 /**
+ * @typedef {object} ResolvedPrepare
+ * @property {number} close - Px with the drawing at `maxWidth`, 0 = off.
+ * @property {number} open - Px with the drawing at `maxWidth`, 0 = off.
+ */
+
+/**
+ * Preparation of the outline of a layer (`../PREPARE.md`): both off by default.
+ *
+ * @param {import('../type').Move3DGPULayerPrepare | undefined} prepare
+ * @returns {ResolvedPrepare}
+ */
+export const resolvePrepare = (prepare) => ({
+    close: Math.max(0, Number(prepare?.close ?? 0) || 0),
+    open: Math.max(0, Number(prepare?.open ?? 0) || 0),
+});
+
+/**
+ * Normalization of self crossing paths at parsing (component `prepare.normalize`): off by default.
+ *
+ * @param {import('../type').Move3DGPUPrepare['normalize']} normalize
+ * @returns {false | 'auto' | true}
+ */
+export const resolveNormalize = (normalize) => {
+    if (normalize === undefined || normalize === false) return false;
+    if (normalize === true || normalize === 'auto') return normalize;
+    console.warn(`Move3DGPU: unknown prepare.normalize "${normalize}"`);
+    return false;
+};
+
+/**
  * @typedef {object} ResolvedShadow
  * @property {boolean} enabled
  * @property {number} strength - 0..1.

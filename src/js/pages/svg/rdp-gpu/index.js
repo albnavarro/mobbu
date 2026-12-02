@@ -14,6 +14,9 @@ import { rdp_gpu_shadow_variant } from './data-shadow';
 import {
     rdp_gpu_bevel_variant,
     rdp_gpu_bevel_wireframe_variant,
+    rdp_gpu_bevel_wireframe_prepare_variant,
+    rdp_gpu_bevel_mixed_variant,
+    rdp_gpu_bevel_mixed_prepare_variant,
 } from './data-bevel';
 
 export const rdpGpu = async () => {
@@ -106,18 +109,21 @@ export const rdpGpu = async () => {
                             perspective: 1000,
                         },
                         variants: [
-                            { label: 'Colored', shape: rdp_gpu_schema },
+                            { label: 'Color', shape: rdp_gpu_schema },
                             {
-                                label: 'Wireframe',
+                                label: 'Wire',
                                 shape: rdp_gpu_wireframe_schema,
                             },
                             {
-                                label: 'Colored + Wireframe',
+                                label: 'Color/Wire',
                                 shape: rdp_gpu_mixed_schema,
                             },
                             rdp_gpu_shadow_variant,
                             rdp_gpu_bevel_variant,
                             rdp_gpu_bevel_wireframe_variant,
+                            rdp_gpu_bevel_wireframe_prepare_variant,
+                            rdp_gpu_bevel_mixed_variant,
+                            rdp_gpu_bevel_mixed_prepare_variant,
                         ],
                     })
                 ),

@@ -48,6 +48,10 @@ export const Move3DGPU = MobJs.createComponent(
                 __value: { segments: 0 },
                 __type: 'any',
             },
+            prepare: {
+                __value: {},
+                __type: 'any',
+            },
             shadow: {
                 __value: { enabled: false },
                 __type: 'any',
