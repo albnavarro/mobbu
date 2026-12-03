@@ -9,8 +9,12 @@ Stato: il risultato è buono su mob-01 e rdp, non perfetto al 100%. I casi apert
 **Mappa del codice.** `gpu/bevel.js` contiene solo il flusso (`computeGroupBevel`: misura → transizione → validazione)
 e i tipi. Ogni passo ha il suo modulo (`bevel-measure.js`, `bevel-flat-sides.js`, `bevel-slope.js`, `bevel-validate.js`);
 le **correzioni**, cioè le modifiche nate da un caso preciso, sono moduli a parte chiamati con una riga dal flusso e
-marcati `// Correction:` in `gpu/bevel-corrections/` (oggi solo `cut.js`), ognuno acceso o spento da una chiave di
-`bevel.corrections` (default: accese). Con la regola unica degli angoli (§3.9) `remeasure` e `cleanup` sono state tolte
+marcati `// Correction:` in `gpu/bevel-corrections/` (`cut.js`, `facing.js`, `smooth-measure.js`), ognuno acceso o
+spento da una chiave di `bevel.corrections` (default: accese). L'elenco delle correzioni sta in un posto solo, il
+registro `gpu/bevel-corrections/index.js`: da lì vengono i default, la risoluzione di `bevel.corrections`, la chiave
+della cache e le correzioni della misura (`MEASURE_CORRECTIONS`: `facing`, `smoothMeasure`), che il flusso esegue in
+ordine con lo stesso contesto della misura (`MeasureContext` in `bevel-measure.js`: miter, lunghezze dei lati, griglia e
+raggi, calcolati una volta per anello). `cut` resta una riga del flusso: cambia l'anello, non solo la misura. Con la regola unica degli angoli (§3.9) `remeasure` e `cleanup` sono state tolte
 e `flatSides` è diventata un passo del flusso (§5). In testa a ogni correzione: problema,
 caso guida, rimedio, come toglierlo. La tabella completa dei file è nel `README.md` (§9). Il refactor in moduli è stato
 verificato con l'impronta della geometria (§8): identica.
@@ -89,11 +93,35 @@ Utili per non ripercorrerli.
    intere, `lunghezza / svolta ≤ cornerTolerance × raggio` ⇒ un angolo; una serie che non lo è, o che svolta più di
    `MAX_ARC_TURN = 120°` (il fondo di una fessura: lati quasi paralleli, la loro intersezione andrebbe lontanissimo e
    la validazione la scioglierebbe trascinandosi gli angoli vivi), lascia angoli i suoi vertici vivi.
+10. **Bevel frastagliato con raggi grandi: filtrare la misura** (dicembre 2026, caso `letter_r`, vedi "Spessore dal lato
+    di fronte" in §5). Provati sulla misura, prima della pendenza: (a) **minimo su una finestra** (raggio a tratti
+    costanti, "come una parte più stretta"): peggio, i tratti sono puliti ma si raccordano con rampe a pendenza `SLOPE`
+    e ogni rampa aggiunge due pieghe (~26°); (b) **apertura** (togliere i picchi verso l'alto senza superare la misura):
+    meglio, ma cura il sintomo. La causa era la misura stessa: corretta lì (`facing`).
+11. **Lato di fronte da 120° di differenza tra le normali** (prima versione di `facing`): su forme compatte (pentagoni,
+    `Mstone_1_block`) il lato dopo l'angolo successivo, a ~144°, contava come lato di fronte; il suo punto più vicino,
+    accanto all'angolo, toglieva il 15% del bevel (raggio 20 px) e lo rendeva ondulato. Ora solo lati quasi opposti
+    (145°–165°, con un peso graduale). Senza il test reciproco (il vertice dentro il lato di fronte) contava anche la
+    parete opposta di una fessura curva, che sta fuori dalla forma (`letter_p`, denti nuovi a 6 px).
+12. **"Di fronte" dal cerchio inscritto** (dicembre 2026, variante di `facing`, per un criterio meno euristico). Per ogni
+    vertice il cerchio più grande dentro la forma tangente al contorno nel vertice (esclusi i suoi due lati); se il
+    suo secondo contatto è lontano sul cerchio (separation angle, come nel θ-medial axis di Foskey, Lin, Manocha 2003:
+    l'angolo tra le normali nei due contatti), il bevel è limitato a `2 × THICKNESS_FRACTION` del raggio del cerchio,
+    altrimenti nessun limite. Una sola soglia, niente test sulle fessure (il cerchio dentro la forma tocca prima la
+    propria parete). Peggio proprio su rdp: il cerchio fermato dal proprio lato che curva spegne il limite anche dove il
+    lato di fronte è vicino (poco oltre la fine di una parte di fronte, il caso di `facing`), il bevel risale e la
+    validazione ripara di nuovo. Con `smoothMeasure`, rdp 30 px: onde / denti / riduzioni della validazione
+    89 / 3 / 245 con `facing`, 122 / 5 / 427 con il cerchio (150°), 110 / 5 / 408 con un passaggio graduale da 130° a
+    150°; rdp 20 px 120 / 21 / 175 contro 143–149 / 23–25 / 268–281; soglie 135° e 120° peggio ancora (fino a 200 onde).
+    Su mob-01 il cerchio con il passaggio graduale dava meno denti (30 px: 27 → 16) ma più riduzioni (402 → 594), e
+    servivano di nuovo due numeri. Tolta: il criterio di `facing` (differenza tra le normali del vertice e del lato)
+    è lo stesso separation angle, applicato al punto più vicino invece che al contatto del cerchio.
 
 ## 4. Perché certe costanti hanno quel valore
 
-In testa al modulo del passo o della correzione che le usa (`bevel-measure.js`, `bevel-slope.js`, `bevel-corrections/cut.js`,
-`bevel-flat-sides.js`, `bevel-validate.js`, `bevel-junctions.js`). Valori tarati su mob-01 e rdp:
+In testa al modulo del passo o della correzione che le usa (`bevel-measure.js`, `bevel-slope.js`, `bevel-flat-sides.js`,
+`bevel-validate.js`, `bevel-junctions.js`, `bevel-corrections/cut.js`, `bevel-corrections/facing.js`,
+`bevel-corrections/smooth-measure.js`). Valori tarati su mob-01 e rdp:
 
 - `THICKNESS_FRACTION = 0.4`: due bevel affacciati lasciano il 20% di faccia piana in mezzo.
 - `SLOPE = 0.5`: la transizione graduale. Più ripida aiuta poco: su `B2_block` la riduzione veniva per il 90% dallo
@@ -114,6 +142,11 @@ In testa al modulo del passo o della correzione che le usa (`bevel-measure.js`, 
   di un arco, e un raccordo in uno o due segmenti, sembrano più ampi di quanto sono; la serie intera si misura poi
   esatta (lunghezza / svolta totale).
 - `MAX_ARC_TURN = 120°`: oltre, un arco stretto non è un angolo (vedi §3.9).
+- `FACING_FROM = 145°`, `FACING_FULL = 165°` (`facing`): differenza tra le normali da cui un lato comincia a contare
+  come lato di fronte e da cui conta per intero (in mezzo un peso graduale, nessun gradino nella misura). Con 120° su
+  una forma compatta contava anche il lato dopo l'angolo successivo (§3.11).
+- `SIGMA = 1` (× raggio, `smoothMeasure`): deviazione della media gaussiana lungo il contorno, finestra a 3σ e al
+  massimo metà del contorno per parte. 0.5 leviga meno, 2 toglie il 4% del bevel per poco in più (§5).
 - `MIN_EDGE_FRACTION = 1e-3` (in `extrude.js`, × `segmentLength`): Inkscape chiude spesso un path con l'ultimo punto
   a ~1e-5 dal primo. Quel micro-segmento ha una direzione casuale: normale sbagliata, spigolo spurio nel wireframe,
   offset rotto (tre forme di mob-01 perdevano il bevel). Vale anche senza bevel.
@@ -170,6 +203,23 @@ bevel si ripiegano. Due rimedi:
 Solo gli attacchi netti vengono tagliati: un raccordo assorbito ha la punta nell'intersezione dei suoi lati, non su un
 vertice.
 
+**Spessore dal lato di fronte** (correzione `bevel-corrections/facing.js`, `corrections.facing`; caso guida: il corpo di
+`letter_r`, raggio da 15 px in su). La misura lancia un raggio per vertice lungo la bisettrice. Dove il raggio sfila
+oltre la fine di una parte che sta di fronte lo spessore salta (3.6 → 13.5 da un vertice al successivo, mentre la distanza
+vera cresce da 3.9 a 4.7): il bevel sale verso il raggio pieno, incrocia il bevel della parte di fronte e la validazione
+dimezza i vertici che si incrociano, uno per uno. Il risultato sono denti e scalini nei livelli. Crescono col raggio
+perché più vertici sono limitati dallo spessore: su `letter_r` la validazione abbassava 13 vertici con 6 px, 73 con
+30 px. Il rimedio è un secondo limite, continuo lungo il contorno: `THICKNESS_FRACTION` della distanza dal punto più
+vicino di un lato di fronte. Di fronte vuol dire normali quasi opposte (peso da 0 a 145° a 1 a 165°), il punto davanti al
+vertice e il vertice dentro il lato. Abbassa soltanto. Misurato su rdp e mob-01 con 6, 20 e 30 px:
+
+- vertici abbassati dalla validazione 2809 → 1387;
+- denti nel raggio (vertici che si staccano di oltre 0.05 × raggio da entrambi i vicini) 380 → 265;
+- `letter_r` a 30 px: 73 → 29 abbassati, `letter_r_fill`: 250 → 94;
+- raggio medio invariato (±0.3%), nessun gruppo senza bevel, 0 incroci tra livelli.
+
+Tre layer guadagnano un dente o due vertici abbassati (`letter_d` 20 px, `Bstone_1_block` 6 px, `U1_block` 20 px).
+
 **Pulizia del contorno: tolta** (era la correzione opzionale `cleanup`, spenta di default ma accesa nella pagina rdp).
 Prima del bevel univa i micro-segmenti (più corti di 0.2 × raggio e di 1/4 di entrambi i vicini) nell'angolo che
 tagliano, o nel loro punto medio se i vicini erano quasi paralleli. Con la regola unica (§3.9) la sua parte utile è
@@ -192,6 +242,33 @@ punta hanno raggi piccoli); cambiano solo 3 gruppi, al massimo di 0.04 × raggio
 `letter_p_pieces`, raggio 6). L'errore diventava grande solo su una punta fatta da due lati lunghi e dritti, come
 quella che creava la pulizia del contorno.
 
+**Levigatura della misura** (correzione `bevel-corrections/smooth-measure.js`, `corrections.smoothMeasure`; caso guida:
+`letter_r_fill`, raggio 30 px). Dove il raggio è limitato dallo spessore e il lato di fronte è inclinato o curvo, i raggi
+di misura di vertici vicini lo colpiscono a distanze un po' diverse: il raggio ondeggia lungo il contorno e con lui tutti
+i livelli (onde larghe, non denti). Rimedio: media gaussiana lungo il contorno (`SIGMA` = 1 × raggio di lunghezza,
+finestra a 3σ, al massimo metà del contorno per parte: su un anello più corto della finestra nessun vertice conta due
+volte), interrotta dagli attacchi, **mai sopra la misura**: le creste scendono alla media, le valli restano.
+Alzare le valli (fino a 1.25 × la misura, e anche solo 1.1 ×) riportava incroci tra livelli (2–6) e più riduzioni della
+validazione (rdp 30 px: 311 → 981): una valle può essere un vero punto stretto. `SIGMA` 0.5 leviga meno, 2 toglie il 4%
+del bevel per poco in più. Misurato su rdp e mob-01 (inversioni del raggio lungo il contorno, fuori dagli attacchi):
+
+- rdp 20 / 30 px: 161 → 120, 133 → 89; mob-01 20 / 30 px: 162 → 121, 133 → 100;
+- riduzioni della validazione rdp 30 px 311 → 245; bevel medio −0.2…−1.7%; 0 incroci, nessun gruppo senza bevel.
+
+Le valli rimaste in basso a sinistra di `letter_r_fill` non vengono dalla misura: sono la zona di due attacchi vicini
+(una fessura), con il raggio a tratti costanti (tratto piatto) e un tratto intero dimezzato dalla validazione
+(0.48 → 0.24). Vedi "Prossimi passi".
+
+**Limite safe: provato e tolto** (dicembre 2026, opzione `bevel.limit: 'safe'`). Ogni gruppo si fermava al raggio più
+grande, fino a `radius`, per cui la validazione non doveva ridurre niente (bisezione, 7 passi), con larghezza e
+profondità di quel raggio. Funzionava (nessun gruppo da riparare, nessun incrocio), ma il raggio sicuro di una forma lo
+decide il suo punto peggiore: con `radius: 30` px `letter_r` scendeva a 6.8, `letter_r_fill` a 5.9, `letter_d` a 8.0
+(bevel medio di rdp 0.458 → 0.312 × raggio), accanto a forme a 30 px. La disparità tra le forme era troppo evidente.
+
+Scartato (dicembre 2026): **riduzione graduale nella validazione** (passi da 0.8 invece di dimezzare, con i vicini
+abbassati a pendenza 0.2). Con `facing` acceso i denti dovuti alla validazione erano già 16 su 265 (scesi a 9), nessuna
+differenza visibile su `letter_r` e `letter_r_fill` a 30 px: tolta.
+
 ## 6. Limiti noti
 
 - **Ponti più stretti di circa 2 × raggio** tra due parti (es. due tagli che si fronteggiano, `letter_r_fill`): i bevel
@@ -208,12 +285,15 @@ quella che creava la pulizia del contorno.
 - **Geometria**: con `segments: 3` circa 3.6× i vertici della scena senza bevel; costruzione della mesh ~200–250 ms in
   Node (solo al resize). Se pesa, il passo successivo è un index buffer nel renderer.
 - **Costo** (solo calcolo del bevel): solo alla prima costruzione, al resize il bevel viene dalla cache (rdp con
-  `radius: 20`, mesh intera: ~475 ms la prima volta, ~110 ms ai resize, misurati con la rimisura ancora attiva).
-- **`sign` con raggio 6** (raggio in unità svg, 7 livelli): restavano 34 incroci tra livelli, tutti dovuti alla
-  rimisura; tolta lei, 0.
+  `radius: 20`, mesh intera: ~475 ms la prima volta, ~110 ms ai resize). Tempi presi prima di togliere la rimisura
+  (~10–15% in meno, §5) e prima di `facing` e `smoothMeasure`: da rimisurare.
 
 ### Prossimi passi
 
+- **Attacchi vicini** (`letter_r_fill`, fessura in basso a sinistra, 30 px): tratti piatti a raggio diverso uno dopo
+  l'altro e un tratto intero dimezzato dalla validazione: gradini nei livelli. Né `facing` né la levigatura li toccano
+  (gli attacchi hanno la loro misura). Da guardare: come la validazione riduce un lato d'attacco (oggi ×0.5 su tutto il
+  tratto).
 - **Preparazione dei path, punto 2: fatta** (micro-libreria `gpu/polygon/`, senza dipendenze). È un passo
   **indipendente dal bevel**, prima di esso, con la sua prop `prepare: { normalize, close, open }`, spenta di default:
     - **normalizzazione**: ricostruisce i path che si autointersecano secondo la `fillRule`;
@@ -237,8 +317,10 @@ quella che creava la pulizia del contorno.
 Senza browser, in Node (vedi anche la memoria `move-3d-gpu-headless-render`):
 
 1. **Impronta della geometria** prima e dopo: bundle con esbuild (`--tsconfig` del progetto) di `parseSvgLayers` +
-   `buildMesh` + `resolveBevel` / `resolveWireframe`, `DOMParser` da linkedom, poi l'hash (sha1) di `vertices` e
-   `lines` per più configurazioni (raggi, `side`, `shading`, wireframe, `extrude`, scale diverse) su
+   `flattenShape` + `buildSceneMesh` (`utils.js`; i layer arrivano da `parsedSvg.getLayer(id, detail)`, con il loro
+   `segmentLength`), `DOMParser` da linkedom, poi l'hash (sha1) di `vertices` e
+   `lines` per più configurazioni (raggi, `side`, `shading`, wireframe, `extrude`, scale diverse, ogni correzione
+   accesa e spenta) su
    `docs/asset/svg/lettering_mob_no_shadow.svg` e `rdp_no_shadow.svg`. Un riordino del codice deve dare un'impronta
    **identica**. È così che sono stati verificati il refactor in più file e quello in passi e correzioni. Da quel refactor
    il wireframe non emette più le linee di lunghezza zero (lati consumati, tagli sulla parete): l'impronta delle linee

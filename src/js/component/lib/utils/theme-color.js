@@ -1,3 +1,5 @@
+import { themeStore } from '@stores/theme';
+
 /**
  * @returns {boolean}
  */
@@ -32,4 +34,5 @@ export const updateHighlightTheme = () => {
 export const setTheme = ({ theme = 'light' } = {}) => {
     document.documentElement.dataset['theme'] = theme;
     updateHighlightTheme();
+    themeStore.set('theme', theme);
 };

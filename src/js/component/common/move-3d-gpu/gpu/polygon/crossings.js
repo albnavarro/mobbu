@@ -37,6 +37,14 @@ const MAX_CELLS = 1024;
 const CELL_SEGMENTS = 2;
 
 /**
+ * A cell with more segments than this is searched by a sweep along x (sort by min x, stop at the first segment that
+ * starts beyond the end of the current one) instead of pair by pair. The short steps of the arcs of an offset crowd a
+ * few cells: with rdp and mob-01, 80% of the pairs came from cells with more than 16 segments, half of them from cells
+ * with more than 128.
+ */
+const SWEEP_MIN_SEGMENTS = 16;
+
+/**
  * Positive when (cx, cy) is on the left of a -> b. Exact on the grid.
  *
  * @param {number} ax
@@ -126,7 +134,7 @@ export const getContacts = (s, t) => {
  * @param {Segment} t
  * @returns {boolean}
  */
-export const hasSharedEnd = (s, t) =>
+const hasSharedEnd = (s, t) =>
     (s.ax === t.ax && s.ay === t.ay) ||
     (s.ax === t.bx && s.ay === t.by) ||
     (s.bx === t.ax && s.by === t.ay) ||
@@ -182,12 +190,17 @@ const createCells = (segments) => {
 };
 
 /**
- * Every pair of segments with overlapping bounding boxes, once. `callback` returning true stops the search.
+ * Every pair of segments with overlapping bounding boxes, once. `callback` returning true stops the search. The order
+ * of the pairs is not defined (a crowded cell is sorted).
+ *
+ * `freshFlags` (one per segment): only the pairs with at least one fresh segment. The union uses it from its second
+ * pass on: two segments that the pass before left whole did not meet then, and do not meet now.
  *
  * @param {Segment[]} segments
  * @param {(i: number, j: number) => boolean | void} callback
+ * @param {Uint8Array} [freshFlags]
  */
-export const forEachCandidatePair = (segments, callback) => {
+export const forEachCandidatePair = (segments, callback, freshFlags) => {
     const count = segments.length;
     if (count < 2) return;
 
@@ -197,6 +210,7 @@ export const forEachCandidatePair = (segments, callback) => {
      * Cell range of every segment: x0, y0, x1, y1.
      */
     const ranges = new Int32Array(count * 4);
+    const minXs = new Float64Array(count);
 
     /**
     @type {Map<number, number[]>}
@@ -204,34 +218,67 @@ export const forEachCandidatePair = (segments, callback) => {
     const cells = new Map();
 
     for (const [index, { ax, ay, bx, by }] of segments.entries()) {
-        const range = getRange(
-            Math.min(ax, bx),
-            Math.min(ay, by),
-            Math.max(ax, bx),
-            Math.max(ay, by)
+        ranges.set(
+            getRange(
+                Math.min(ax, bx),
+                Math.min(ay, by),
+                Math.max(ax, bx),
+                Math.max(ay, by)
+            ),
+            index * 4
         );
-        ranges.set(range, index * 4);
+        minXs[index] = Math.min(ax, bx);
+    }
 
-        for (let y = range[1]; y <= range[3]; y++) {
-            for (let x = range[0]; x <= range[2]; x++) {
+    /**
+     * Segments by cell. With `freshFlags` the fresh ones first, then the others only in the cells that hold a fresh
+     * one: elsewhere there is no pair to visit.
+     *
+     * @param {number} index
+     * @param {boolean} isCreating - False: only in the cells that exist.
+     */
+    const addToCells = (index, isCreating) => {
+        const x1 = ranges[index * 4 + 2];
+        const y1 = ranges[index * 4 + 3];
+
+        for (let y = ranges[index * 4 + 1]; y <= y1; y++) {
+            for (let x = ranges[index * 4]; x <= x1; x++) {
                 const key = y * columns + x;
                 const cell = cells.get(key);
                 if (cell) cell.push(index);
-                else cells.set(key, [index]);
+                else if (isCreating) cells.set(key, [index]);
             }
         }
+    };
+
+    if (freshFlags) {
+        for (let index = 0; index < count; index++)
+            if (freshFlags[index] === 1) addToCells(index, true);
+        for (let index = 0; index < count; index++)
+            if (freshFlags[index] === 0) addToCells(index, false);
+    } else {
+        for (let index = 0; index < count; index++) addToCells(index, true);
     }
 
     for (const [key, cell] of cells) {
         const cx = key % columns;
         const cy = Math.floor(key / columns);
+        const size = cell.length;
 
-        for (let a = 0; a < cell.length; a++) {
+        // Crowded cell: by min x, so every segment meets only the ones that start before it ends.
+        const isSwept = size > SWEEP_MIN_SEGMENTS;
+        if (isSwept) cell.sort((a, b) => minXs[a] - minXs[b]);
+
+        for (let a = 0; a < size; a++) {
             const i = cell[a];
             const s = segments[i];
+            const maxX = Math.max(s.ax, s.bx);
 
-            for (let b = a + 1; b < cell.length; b++) {
+            for (let b = a + 1; b < size; b++) {
                 const j = cell[b];
+                if (isSwept && minXs[j] > maxX) break;
+                if (freshFlags && freshFlags[i] === 0 && freshFlags[j] === 0)
+                    continue;
 
                 // Visited once: in the first cell the two ranges share.
                 if (
@@ -242,8 +289,8 @@ export const forEachCandidatePair = (segments, callback) => {
 
                 const t = segments[j];
                 if (
-                    Math.max(s.ax, s.bx) < Math.min(t.ax, t.bx) ||
-                    Math.max(t.ax, t.bx) < Math.min(s.ax, s.bx) ||
+                    maxX < minXs[j] ||
+                    Math.max(t.ax, t.bx) < minXs[i] ||
                     Math.max(s.ay, s.by) < Math.min(t.ay, t.by) ||
                     Math.max(t.ay, t.by) < Math.min(s.ay, s.by)
                 )
@@ -287,23 +334,17 @@ const isThroughPixel = ({ ax, ay, bx, by }, hx, hy) => {
     )
         return false;
 
-    let isLeft = false;
-    let isRight = false;
-    let isOnBottomLeft = false;
+    // Side of the four corners of the pixel: bottom left, bottom right, top right, top left.
+    const bottomLeft = orient(sx, sy, ex, ey, x0, y0);
+    if (bottomLeft === 0) return true;
 
-    for (const [cx, cy] of [
-        [x0, y0],
-        [x1, y0],
-        [x1, y1],
-        [x0, y1],
-    ]) {
-        const side = orient(sx, sy, ex, ey, cx, cy);
-        if (side > 0) isLeft = true;
-        if (side < 0) isRight = true;
-        if (side === 0 && cx === x0 && cy === y0) isOnBottomLeft = true;
-    }
+    const bottomRight = orient(sx, sy, ex, ey, x1, y0);
+    const topRight = orient(sx, sy, ex, ey, x1, y1);
+    const topLeft = orient(sx, sy, ex, ey, x0, y1);
 
-    return (isLeft && isRight) || isOnBottomLeft;
+    return bottomLeft > 0
+        ? bottomRight < 0 || topRight < 0 || topLeft < 0
+        : bottomRight > 0 || topRight > 0 || topLeft > 0;
 };
 
 /**
@@ -313,7 +354,7 @@ const isThroughPixel = ({ ax, ay, bx, by }, hx, hy) => {
  * @param {number} y
  * @returns {number}
  */
-const getPointKey = (x, y) => (x + 2 ** 25) * 2 ** 26 + (y + 2 ** 25);
+export const getPointKey = (x, y) => (x + 2 ** 25) * 2 ** 26 + (y + 2 ** 25);
 
 /**
  * Snap rounding: every segment that passes through the hot pixel of a point (a rounded crossing, a contact, a vertex
@@ -327,7 +368,7 @@ const getPointKey = (x, y) => (x + 2 ** 25) * 2 ** 26 + (y + 2 ** 25);
  * @returns {Map<number, number[]>} Split points (flat) of every segment that has any, its endpoints excluded.
  */
 export const getHotPixelSplits = (segments, contacts) => {
-    const { columns, getRange } = createCells(segments);
+    const { columns, cellSize, minX, minY, getRange } = createCells(segments);
 
     /**
      * Dirty cells: the cell of every contact and its neighbours.
@@ -358,15 +399,26 @@ export const getHotPixelSplits = (segments, contacts) => {
      * @param {number} y
      */
     const addPixel = (x, y) => {
-        const key = getPointKey(x, y);
-        if (seen.has(key)) return;
-        seen.add(key);
+        const x0 = Math.floor((x - 0.5 - minX) / cellSize);
+        const y0 = Math.floor((y - 0.5 - minY) / cellSize);
+        const x1 = Math.floor((x + 0.5 - minX) / cellSize);
+        const y1 = Math.floor((y + 0.5 - minY) / cellSize);
 
-        const [x0, y0, x1, y1] = getRange(x - 0.5, y - 0.5, x + 0.5, y + 0.5);
+        // Most vertices are far from every contact: the cell test first, it needs no key.
+        let isSeen = false;
+
         for (let cy = y0; cy <= y1; cy++) {
             for (let cx = x0; cx <= x1; cx++) {
                 const cell = cy * columns + cx;
                 if (!dirty.has(cell)) continue;
+
+                if (!isSeen) {
+                    const key = getPointKey(x, y);
+                    if (seen.has(key)) return;
+                    seen.add(key);
+                    isSeen = true;
+                }
+
                 const list = cells.get(cell);
                 if (list) list.push(x, y);
                 else cells.set(cell, [x, y]);
@@ -386,17 +438,15 @@ export const getHotPixelSplits = (segments, contacts) => {
 
     for (const [index, segment] of segments.entries()) {
         const { ax, ay, bx, by } = segment;
-        const [x0, y0, x1, y1] = getRange(
-            Math.min(ax, bx),
-            Math.min(ay, by),
-            Math.max(ax, bx),
-            Math.max(ay, by)
-        );
+        const x0 = Math.floor((Math.min(ax, bx) - minX) / cellSize);
+        const y0 = Math.floor((Math.min(ay, by) - minY) / cellSize);
+        const x1 = Math.floor((Math.max(ax, bx) - minX) / cellSize);
+        const y1 = Math.floor((Math.max(ay, by) - minY) / cellSize);
 
         /**
-        @type {number[]}
+        @type {number[] | undefined}
         */
-        const found = [];
+        let found;
 
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -408,13 +458,15 @@ export const getHotPixelSplits = (segments, contacts) => {
                     const hy = pixels[pixel + 1];
                     if ((hx === ax && hy === ay) || (hx === bx && hy === by))
                         continue;
-                    if (isThroughPixel(segment, hx, hy)) found.push(hx, hy);
+                    if (!isThroughPixel(segment, hx, hy)) continue;
+                    if (found) found.push(hx, hy);
+                    else found = [hx, hy];
                 }
             }
         }
 
         // Duplicates (a pixel in two cells) become zero length pieces, dropped by the split.
-        if (found.length > 0) splits.set(index, found);
+        if (found) splits.set(index, found);
     }
 
     return splits;

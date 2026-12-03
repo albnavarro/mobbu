@@ -23,7 +23,7 @@ const bevel = {
      * Px con il disegno a `maxWidth` (scala con il disegno): raggio massimo, si riduce da solo dove la forma è più
      * sottile.
      */
-    radius: 6,
+    radius: 10,
 
     /**
      * `all` | `front` | `back`.
@@ -36,11 +36,11 @@ const bevel = {
     shading: 'flat',
 
     /**
-     * Correzioni del bevel (`gpu/bevel-corrections/`): `true` / `false` tutte accese / spente, oppure per nome (le altre al
-     * default). `cut` (accesa di default) taglia la punta di un attacco che andrebbe troppo lontano: spenta, il bevel si
-     * stringe lì.
+     * Correzioni del bevel (`gpu/bevel-corrections/`, README §9): `true` / `false` tutte accese / spente, oppure per nome
+     * (le altre restano al default, accese). `cut` taglia la punta di un attacco che andrebbe troppo lontano, `facing`
+     * misura lo spessore anche dal lato di fronte, `smoothMeasure` leviga il raggio misurato.
      */
-    corrections: { cut: true },
+    corrections: true,
 };
 
 /**

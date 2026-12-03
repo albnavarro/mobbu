@@ -24,9 +24,17 @@ Cosa viene letto da ogni layer:
 
 - **Elementi**: `path`, `circle`, `ellipse`, `rect` (anche con `rx`/`ry`), `polygon`, `polyline`. Gruppi `g` annidati
   a qualsiasi livello.
+- **`<use>`** (cloni di Inkscape, simboli di Illustrator e Sketch): l'elemento richiamato (`href` o `xlink:href`, nello
+  stesso file) viene disegnato al posto del `<use>`, spostato di `x`/`y` e con la sua `transform`, e prende il fill del
+  `<use>` se non ha il suo. Un `<symbol>` adatta il suo `viewBox` a `width`/`height` del `<use>` (`preserveAspectRatio`,
+  default `xMidYMid meet`); senza dimensioni resta in scala 1:1. Un clone appartiene al layer del `<use>`. I riferimenti
+  circolari vengono interrotti. Codice: `walk` in `gpu/svg-to-shapes.js`.
 - **Trasformazioni**: `transform` di layer, gruppi ed elementi (`matrix`, `translate`, `scale`, `rotate`, `skewX`,
   `skewY`), accumulate.
-- **Colore**: `fill` da attributo o da `style`, ereditato dai gruppi.
+- **Colore**: `fill` da attributo, da `style` o da un foglio `<style>` (classi, id, tag, qualunque selettore), ereditato
+  dai gruppi. La precedenza è quella del browser: regole `!important`, poi `style` inline, poi le regole di `<style>`
+  per specificità e ordine, poi l'attributo. Le regole dentro `@media` e le altre at-rule sono ignorate. Codice:
+  `gpu/svg-stylesheet.js`.
     - Elementi senza fill ⇒ **nero** (default SVG).
     - Gradienti (`url(#...)`) ⇒ media dei colori degli `stop`.
     - Colori con nome, `rgb()`, `hsl()` sono supportati.
@@ -38,10 +46,12 @@ Non supportato (limiti noti):
 - `stroke`: i contorni non diventano geometria. In Inkscape converti i tratti in percorsi (_Path → Stroke to Path_).
 - Trasparenze (`opacity`, `fill-opacity`): le forme sono opache. Per la trasparenza usa il materiale `glass`.
 - `clipPath`, `mask`, `filter`, testo: ignorati (converti il testo in percorsi).
-- `<use>` e stili da classi CSS o `<style>`: ignorati. Vengono letti solo attributi e `style` inline (quello che
-  scrive Inkscape).
-- Percorsi auto-intersecanti o con sottopercorsi che si sovrappongono in parte: ogni contorno diventa un solido a sé,
-  con pareti anche all'interno. Unisci le forme in Inkscape (_Path → Union_).
+- `<use>` verso un altro file (`altro.svg#id`) o verso un `<svg>` annidato: ignorato. Il `<symbol>` non ritaglia ciò che
+  esce dal suo `viewBox`, e un `<use>` con dimensioni relative (`100%`) mostra il simbolo in scala 1:1.
+- Percorsi auto-intersecanti o con sottopercorsi che si sovrappongono in parte: di default ogni contorno diventa un
+  solido a sé, con pareti anche all'interno. Si risolve con `prepare: { normalize: 'auto' }` sul componente (§10), che
+  ricostruisce il path secondo la sua `fill-rule`. La normalizzazione lavora su un elemento alla volta: elementi
+  diversi che si sovrappongono (due `<path>` separati) restano solidi distinti, uniscili in Inkscape (_Path → Union_).
 - Layer annidati: le forme di un `type="layer"` dentro un altro layer appartengono a **entrambi**. Se lo schema li usa
   tutti e due, quella geometria viene creata due volte.
 
@@ -86,38 +96,40 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 
 ## 3. Props del componente
 
-| Prop                   | Tipo                                  | Default                      | Descrizione                                                                                                                                                                                                        |
-| ---------------------- | ------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `svg`                  | `string`                              | `''`                         | Markup SVG completo.                                                                                                                                                                                               |
-| `shape`                | `Move3DGPUChildren[]`                 | `[]`                         | Lo schema (vedi sotto).                                                                                                                                                                                            |
-| `extrude`              | `number`                              | `20`                         | Spessore di default dei solidi, in px.                                                                                                                                                                             |
-| `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                                                    |
-| `wireframe`            | `Move3DGPUWireframe`                  | `{ mode: 'none' }`           | Wireframe di default (vedi §7).                                                                                                                                                                                    |
-| `shadow`               | `Move3DGPUShadow`                     | `{ enabled: false }`         | Ombre portate tra i solidi (vedi §8).                                                                                                                                                                              |
-| `bevel`                | `Move3DGPUBevel`                      | `{ segments: 0 }`            | Bevel di default degli spigoli (vedi §9).                                                                                                                                                                          |
-| `prepare`              | `Move3DGPUPrepare`                    | `{}`                         | Preparazione del contorno prima della mesh: `normalize`, `close`, `open`, tutte spente di default (vedi §10).                                                                                                      |
-| `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                                        |
-| `skyColor`             | `[r, g, b]` \| colore CSS             | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1.                |
-| `groundColor`          | `[r, g, b]` \| colore CSS             | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                                    |
-| `ambient`              | `number` 0..1                         | `0.45`                       | Luce di base. Più basso ⇒ ombre più marcate sulle pareti.                                                                                                                                                          |
-| `lightDirection`       | `[x, y, z]`, z > 0                    | `[-0.4, -0.6, 1]`            | Direzione della luce in spazio CSS (x destra, y **giù**, z verso chi guarda). Il default è luce dall'alto a sinistra. `z` deve essere positivo (luce dal lato di chi guarda): un valore non valido viene scartato. |
-| `fitRatio`             | `number` 0..1                         | `0.8`                        | Quota massima dello spazio del componente occupata dal disegno, sia in larghezza sia in altezza (vedi _Dimensioni del disegno_).                                                                                   |
-| `maxWidth`             | `number` > 0                          | `1980`                       | Larghezza massima del disegno in px. Limite assoluto: vale anche per un `getSvgWidth` personalizzato.                                                                                                              |
-| `getSvgWidth`          | `(size) => number`                    | `fitWidth`                   | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, availableWidth, availableHeight, intrinsicWidth, intrinsicHeight, fitWidth }`. Serve solo per una regola diversa da quella di default.       |
-| `unsupportedMessage`   | `string`                              | `'WebGPU is not supported…'` | Messaggio mostrato dal componente se l'inizializzazione fallisce.                                                                                                                                                  |
-| `perspective`          | `number` > 0                          | `700`                        | Equivalente di `perspective` CSS, in px.                                                                                                                                                                           |
-| `drag`                 | `boolean`                             | `false`                      | Orbit trascinando invece che seguendo il mouse.                                                                                                                                                                    |
-| `centerToViewoport`    | `boolean`                             | `false`                      | Calcola l'orbit rispetto al viewport invece che al componente.                                                                                                                                                     |
-| `xDepth` / `yDepth`    | `number` > 1                          | `20`                         | Sensibilità dell'orbit: più alto ⇒ rotazione più lenta.                                                                                                                                                            |
-| `xLimit` / `yLimit`    | `number`                              | `10000`                      | Rotazione massima della scena in gradi.                                                                                                                                                                            |
-| `factor`               | `number` > 1                          | `45`                         | Divisore dell'ampiezza: più alto ⇒ meno spostamento in Z e meno rotazione dei nodi.                                                                                                                                |
-| `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                                 |
-| `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                  |
+| Prop                   | Tipo                                  | Default                      | Descrizione                                                                                                                                                                                                                                         |
+| ---------------------- | ------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `svg`                  | `string`                              | `''`                         | Markup SVG completo.                                                                                                                                                                                                                                |
+| `shape`                | `Move3DGPUChildren[]`                 | `[]`                         | Lo schema (vedi sotto).                                                                                                                                                                                                                             |
+| `extrude`              | `number`                              | `20`                         | Spessore di default dei solidi, in px.                                                                                                                                                                                                              |
+| `material`             | `Move3DGPUMaterial`                   | `'matte'`                    | Materiale di default (vedi §6).                                                                                                                                                                                                                     |
+| `wireframe`            | `Move3DGPUWireframe`                  | `{ mode: 'none' }`           | Wireframe di default (vedi §7).                                                                                                                                                                                                                     |
+| `shadow`               | `Move3DGPUShadow`                     | `{ enabled: false }`         | Ombre portate tra i solidi (vedi §8).                                                                                                                                                                                                               |
+| `bevel`                | `Move3DGPUBevel`                      | `{ segments: 0 }`            | Bevel di default degli spigoli (vedi §9).                                                                                                                                                                                                           |
+| `prepare`              | `Move3DGPUPrepare`                    | `{}`                         | Preparazione del contorno prima della mesh: `normalize`, `close`, `open`, tutte spente di default (vedi §10).                                                                                                                                       |
+| `detail`               | `number` 60..2400                     | `600`                        | Risoluzione delle curve: numero di segmenti sulla larghezza del `viewBox`. Regola la densità di tutta la mesh: cap, pareti, bevel, wireframe. Più basso ⇒ meno triangoli, curve sfaccettate. Default dei nodi: ogni nodo può avere il suo `detail`. |
+| `theme`                | `'light'` \| `'dark'`                 | `'light'`                    | Tema passato alle funzioni colore (vedi §7, _Colori e tema_). Quando cambia la scena viene ricostruita e i colori dell'ambiente ricalcolati.                                                                                                        |
+| `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                                                                         |
+| `skyColor`             | `Move3DGPUColor`                      | `[1.2, 1.2, 1.25]`           | Colore del "cielo" riflesso (metà superiore dell'ambiente). Gli array sono lineari e ammettono valori sopra 1 (cielo più luminoso); le stringhe CSS (`'#ffd9a0'`, `'rgb(…)'`, nomi) vanno da 0 a 1.                                                 |
+| `groundColor`          | `Move3DGPUColor`                      | `[0.3, 0.28, 0.26]`          | Colore del "terreno" riflesso (metà inferiore).                                                                                                                                                                                                     |
+| `ambient`              | `number` 0..1                         | `0.45`                       | Luce di base. Più basso ⇒ ombre più marcate sulle pareti.                                                                                                                                                                                           |
+| `lightDirection`       | `[x, y, z]`, z > 0                    | `[-0.4, -0.6, 1]`            | Direzione della luce in spazio CSS (x destra, y **giù**, z verso chi guarda). Il default è luce dall'alto a sinistra. `z` deve essere positivo (luce dal lato di chi guarda): un valore non valido viene scartato.                                  |
+| `fitRatio`             | `number` 0..1                         | `0.8`                        | Quota massima dello spazio del componente occupata dal disegno, sia in larghezza sia in altezza (vedi _Dimensioni del disegno_).                                                                                                                    |
+| `maxWidth`             | `number` > 0                          | `1980`                       | Larghezza massima del disegno in px. Limite assoluto: vale anche per un `getSvgWidth` personalizzato.                                                                                                                                               |
+| `getSvgWidth`          | `(size) => number`                    | `fitWidth`                   | Larghezza in px del disegno. Riceve `{ viewportWidth, viewportHeight, availableWidth, availableHeight, intrinsicWidth, intrinsicHeight, fitWidth }`. Serve solo per una regola diversa da quella di default.                                        |
+| `unsupportedMessage`   | `string`                              | `'WebGPU is not supported…'` | Messaggio mostrato dal componente se l'inizializzazione fallisce.                                                                                                                                                                                   |
+| `perspective`          | `number` > 0                          | `700`                        | Equivalente di `perspective` CSS, in px.                                                                                                                                                                                                            |
+| `drag`                 | `boolean`                             | `false`                      | Orbit trascinando invece che seguendo il mouse.                                                                                                                                                                                                     |
+| `centerToViewoport`    | `boolean`                             | `false`                      | Calcola l'orbit rispetto al viewport invece che al componente.                                                                                                                                                                                      |
+| `xDepth` / `yDepth`    | `number` > 1                          | `20`                         | Sensibilità dell'orbit: più alto ⇒ rotazione più lenta.                                                                                                                                                                                             |
+| `xLimit` / `yLimit`    | `number`                              | `10000`                      | Rotazione massima della scena in gradi.                                                                                                                                                                                                             |
+| `factor`               | `number` > 1                          | `45`                         | Divisore dell'ampiezza: più alto ⇒ meno spostamento in Z e meno rotazione dei nodi.                                                                                                                                                                 |
+| `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                                                                  |
+| `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                                                   |
 
-Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`, `prepare`) ricostruiscono la scena quando cambiano. Le prop visive
+Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`, `prepare`, `detail`) ricostruiscono la scena quando cambiano. Le prop visive
 (`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`, `shadow`) ridisegnano soltanto.
 
-L'SVG viene letto e triangolato solo quando cambia `svg`: cambiare `shape`, `material` o `wireframe` (es. una variante
+L'SVG viene letto solo quando cambia `svg` (o `prepare.normalize`). Ogni layer viene triangolato alla prima richiesta, una volta per ogni `detail` usato, e poi riusato: cambiare `shape`, `material` o `wireframe` (es. una variante
 dello schema) ricrea solo i solidi. Se la nuova `shape` ha la stessa struttura ad albero della precedente, i nodi
 mantengono la posa corrente invece di ripartire da fermi.
 
@@ -133,6 +145,29 @@ fitWidth = min(availableWidth * fitRatio, availableHeight * fitRatio * viewBoxWi
 ```
 
 Viene ricalcolato al resize e quando cambiano `fitRatio` o `maxWidth`.
+
+Densità della mesh (`detail`, del componente o del nodo): numero di segmenti sulla larghezza del `viewBox`, da 60 a
+2400 (arrotondato all'intero). Le curve dell'SVG vengono spezzate in segmenti lunghi circa `larghezza del viewBox /
+detail`, e da questi dipendono tutti i triangoli del solido. Con `detail: 600` (default) a `maxWidth` 1980 il segmento
+è di ~3 px. Ogni curva ha al massimo 64 segmenti, quindi sopra `1200` il guadagno è piccolo (le curve lunghe sono già
+al limite). Costo misurato su rdp e mob-01 con bevel (triangoli, costruzione in Node): `150` ⇒ ~30%, `300` ⇒ ~57%,
+`1200` ⇒ ~150%, `2400` ⇒ ~190% rispetto a `600`; in tutti i casi nessun gruppo perde il bevel. Per layer: ad esempio
+`detail: 300` sui layer piccoli o lontani e il default sugli altri. Un layer usato da due nodi con `detail` diversi viene
+triangolato due volte.
+
+Per applicarlo a uno schema esistente senza riscriverlo, `withDetail` (da `@commonComponent/move-3d-gpu/utils`) copia
+l'albero e imposta `detail` su ogni nodo con `layer`: `detail` vale per tutta la shape, `byLayer` lo sovrascrive layer
+per layer. Senza `detail` restano i valori dello schema (o la prop del componente) sui layer non elencati.
+
+```js
+import { withDetail } from '@commonComponent/move-3d-gpu/utils';
+
+const schemaLowPoly = withDetail({
+    shape: schema,
+    detail: 150,
+    byLayer: { letter_d: 600 },
+});
+```
 
 Risoluzione: il canvas usa il `devicePixelRatio` fino a 2 e non supera i pixel di un 4K (3840×2160); oltre, la
 densità viene ridotta per contenere la memoria dell'antialiasing.
@@ -182,6 +217,7 @@ Tutte opzionali.
 | `wireframe`           | `Move3DGPUWireframe`       | prop `wireframe` | Vedi §7.                                                                                                           |
 | `bevel`               | `Move3DGPUBevel`           | prop `bevel`     | Vedi §9.                                                                                                           |
 | `prepare`             | `Move3DGPULayerPrepare`    | prop `prepare`   | `close` e `open` del layer (vedi §10).                                                                             |
+| `detail`              | `number` 60..2400          | prop `detail`    | Segmenti sulla larghezza del `viewBox` per le curve del layer (vedi §3, _Densità della mesh_).                     |
 | `castShadow`          | `boolean`                  | vedi §8          | Il nodo proietta ombra (solo con `shadow.enabled`).                                                                |
 | `receiveShadow`       | `boolean`                  | `true`           | Il nodo riceve ombra (solo con `shadow.enabled`).                                                                  |
 | `depth`               | `number`                   | `0`              | Spostamento in Z durante l'orbit (vedi §5). Negativo ⇒ va indietro.                                                |
@@ -300,7 +336,7 @@ profondità.
 | `edges`         | `'all'`     | `'all'`: contorno frontale, posteriore, spigoli verticali e anelli. `'front'`: solo il contorno frontale.                                                                                                                         |
 | `rings`         | `0`         | Numero di tagli tra fronte e retro, ignorato con `edges: 'front'` (`rings: 3` ⇒ tagli a 1/4, 2/4, 3/4 dello spessore).                                                                                                            |
 | `width`         | `1`         | Spessore in px CSS (minimo 0.5), indipendente dalla densità di pixel dello schermo.                                                                                                                                               |
-| `color`         | `'#ffffff'` | `[r, g, b]` o colore CSS.                                                                                                                                                                                                         |
+| `color`         | `'#ffffff'` | `[r, g, b]`, colore CSS o funzione del tema (vedi _Colori e tema_).                                                                                                                                                               |
 | `opacity`       | `1`         | Opacità delle linee.                                                                                                                                                                                                              |
 | `cornerAngle`   | `40`        | Gradi (1..180): rotazione minima del contorno che riceve uno spigolo verticale. Più basso ⇒ spigoli anche sugli angoli più aperti (es. `20` ⇒ angoli interni fino a 160°). Troppo basso e le curve ampie si riempiono di spigoli. |
 | `intersections` | `false`     | Solo `overlay` / `hidden`: linea dove il solido entra in un altro solido (es. un layer che ruotando affonda in quello dietro). Vedi sotto.                                                                                        |
@@ -438,6 +474,33 @@ Note:
 - Cambiare schema a runtime con lo stesso albero (es. da `schema` a `schemaWireframe`) mantiene la posa corrente dei
   nodi: le varianti di `withWireframe` sono pensate per questo.
 
+### Colori e tema (`byTheme`)
+
+Ogni colore del componente (`wireframe.color`, `skyColor`, `groundColor`, tipo `Move3DGPUColor`) può essere una
+**funzione** `({ theme }) => colore`, eseguita quando la configurazione viene letta (costruzione della scena,
+aggiornamento dell'ambiente) con il valore della prop `theme`. Lo schema resta una costante: cambia solo il risultato
+della funzione. `byTheme` (da `@commonComponent/move-3d-gpu/utils`) è la forma breve:
+
+```js
+import { byTheme, withWireframe } from '@commonComponent/move-3d-gpu/utils';
+
+export const schemaWireframe = withWireframe({
+    shape: schema,
+    wireframe: {
+        mode: 'hidden',
+        // Nero sul tema chiaro, bianco sul tema scuro.
+        color: byTheme({ light: '#000000', dark: '#ffffff' }),
+    },
+});
+```
+
+Il tema arriva dalla pagina: `Move3DGpuVariants` è legato a `themeStore` (`@stores/theme`, aggiornato da `setTheme` in
+`@componentLibs/utils/theme-color`) e passa `theme` a Move3DGPU. Usato da solo, Move3DGPU riceve `theme` come
+qualsiasi altra prop (es. `bindProps` da un componente legato a `themeStore`).
+
+Un cambio di tema ricostruisce la scena come un cambio di `wireframe` (triangolazione dei layer in cache, mesh e bevel
+rifatti): il tema cambia di rado, ma se servisse si può aggiornare solo il buffer dei materiali, dove vive il colore.
+
 ---
 
 ## 8. Ombre
@@ -519,9 +582,11 @@ alti avvicinano un arco (caso estremo, max `8`).
 `corrections`, una chiave per correzione (tarate sui disegni attuali, possono cambiare con disegni nuovi). Spente: il flusso base
 da solo, utile per il debug o per confrontarlo con un'altra preparazione del contorno.
 
-| Correzione | Default | Descrizione                                                                                                                                                                 |
-| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cut`      | `true`  | Taglia la punta di un attacco netto che va troppo lontano (fessura stretta, parte sottile). Spenta, la validazione riduce invece i lati dell'attacco: bevel più stretto lì. |
+| Correzione      | Default | Descrizione                                                                                                                                                                                                                                                                |
+| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cut`           | `true`  | Taglia la punta di un attacco netto che va troppo lontano (fessura stretta, parte sottile). Spenta, la validazione riduce invece i lati dell'attacco: bevel più stretto lì.                                                                                                |
+| `facing`        | `true`  | Misura lo spessore anche come distanza dal lato di fronte più vicino (quasi opposto). Spenta, dove il raggio di misura sfila oltre la fine di una parte di fronte il bevel cresce, la incrocia e la validazione lo dimezza a gradini: bevel frastagliato con raggi grandi. |
+| `smoothMeasure` | `true`  | Leviga il raggio misurato lungo il contorno (media gaussiana, mai sopra la misura). Spenta, dove il raggio è limitato dallo spessore e il lato di fronte è inclinato i livelli ondeggiano.                                                                                 |
 
 Parti sottili: dove la forma è più stretta di quanto serve al raggio (un'asta sottile, una punta) il bevel si stringe
 sulla faccia, con gradualità, ma mantiene la **stessa profondità**: diventa più ripido invece di sparire, e lo spigolo
@@ -569,22 +634,26 @@ seguono il profilo.
 
 Il flusso è in `gpu/bevel.js` (`computeGroupBevel`): misura → transizione → validazione. Le **correzioni** (modifiche per
 casi precisi, ognuno con problema, caso guida e come toglierlo in testa al file) sono moduli a parte in
-`gpu/bevel-corrections/`, chiamati con una riga dal flusso e accese o spente da `bevel.corrections`.
+`gpu/bevel-corrections/`, accese o spente da `bevel.corrections`. Il loro elenco è nel registro
+`gpu/bevel-corrections/index.js`: per aggiungerne una basta il modulo, la chiave in `type.d.ts` e una voce lì.
 
-| File                           | Cosa fa                                                                                              |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `gpu/bevel.js`                 | Il flusso e i tipi (`BevelInputRing`, `RingInset`, `GroupBevel`...).                                 |
-| `gpu/bevel-measure.js`         | Misura: raggio di ogni vertice dallo spessore, lati degli attacchi.                                  |
-| `gpu/bevel-junctions.js`       | Riconosce gli attacchi (angoli concavi vivi e archi entro `cornerTolerance`).                        |
-| `gpu/bevel-flat-sides.js`      | Raggio costante sul primo tratto di ogni lato di un attacco: i livelli del profilo restano annidati. |
-| `gpu/bevel-slope.js`           | Transizione graduale del raggio lungo il contorno.                                                   |
-| `gpu/bevel-validate.js`        | Il contorno ridotto non deve incrociarsi né uscire dalla forma: riduzioni locali e globali.          |
-| `gpu/bevel-offset.js`          | Contorno ridotto da un raggio per vertice (i lati consumati collassano).                             |
-| `gpu/bevel-corrections/cut.js` | Correzione (`corrections.cut`): taglio della punta di un attacco che va troppo lontano.              |
-| `gpu/bevel-profile.js`         | Livelli del profilo tra faccia e parete, normali delle facce.                                        |
-| `gpu/bevel-segments.js`        | Utilità geometriche: griglia di segmenti, raggi, incroci.                                            |
-| `gpu/bevel-mesh.js`            | Bevel di ogni gruppo di anelli (in cache) e anelli di parete con i tagli.                            |
-| `gpu/extrude.js`               | `buildMesh`: usa i file sopra per emettere cap, fasce del bevel, pareti e linee del wireframe.       |
+| File                                      | Cosa fa                                                                                              |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `gpu/bevel.js`                            | Il flusso e i tipi (`BevelInputRing`, `RingInset`, `GroupBevel`...).                                 |
+| `gpu/bevel-measure.js`                    | Misura: raggio di ogni vertice dallo spessore, lati degli attacchi.                                  |
+| `gpu/bevel-junctions.js`                  | Riconosce gli attacchi (angoli concavi vivi e archi entro `cornerTolerance`).                        |
+| `gpu/bevel-flat-sides.js`                 | Raggio costante sul primo tratto di ogni lato di un attacco: i livelli del profilo restano annidati. |
+| `gpu/bevel-slope.js`                      | Transizione graduale del raggio lungo il contorno.                                                   |
+| `gpu/bevel-validate.js`                   | Il contorno ridotto non deve incrociarsi né uscire dalla forma: riduzioni locali e globali.          |
+| `gpu/bevel-offset.js`                     | Contorno ridotto da un raggio per vertice (i lati consumati collassano).                             |
+| `gpu/bevel-corrections/index.js`          | Registro delle correzioni: default, risoluzione di `bevel.corrections`, chiave della cache, ordine.  |
+| `gpu/bevel-corrections/cut.js`            | Correzione (`corrections.cut`): taglio della punta di un attacco che va troppo lontano.              |
+| `gpu/bevel-corrections/facing.js`         | Correzione (`corrections.facing`): spessore anche dal lato di fronte più vicino.                     |
+| `gpu/bevel-corrections/smooth-measure.js` | Correzione (`corrections.smoothMeasure`): levigatura del raggio misurato.                            |
+| `gpu/bevel-profile.js`                    | Livelli del profilo tra faccia e parete, normali delle facce.                                        |
+| `gpu/bevel-segments.js`                   | Utilità geometriche: griglia di segmenti, raggi, incroci.                                            |
+| `gpu/bevel-mesh.js`                       | Bevel di ogni gruppo di anelli (in cache) e anelli di parete con i tagli.                            |
+| `gpu/extrude.js`                          | `buildMesh`: usa i file sopra per emettere cap, fasce del bevel, pareti e linee del wireframe.       |
 
 Le soglie sono costanti commentate in testa al file del passo o della correzione che le usa.
 Il perché delle scelte, gli approcci già scartati e come verificare una modifica sono in `BEVEL.md`.

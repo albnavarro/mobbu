@@ -2,6 +2,7 @@ import {
     forEachCandidatePair,
     getContacts,
     getHotPixelSplits,
+    getPointKey,
     getRingSegments,
 } from './crossings';
 import { getDoubleArea } from './quantize';
@@ -13,7 +14,8 @@ import { getDoubleArea } from './quantize';
  *    or of a vertex is split there (`getHotPixelSplits`): touching segments and collinear overlapping stretches are
  *    split at the endpoints of each other. The search runs again until nothing is split (one pass more, as a rule).
  * 2. Planar graph: equal pieces are merged with their net direction count (two opposite pieces cancel out).
- * 3. Winding number on the two sides of every piece: a ray cast from its midpoint, exact on the grid.
+ * 3. Winding number on the two sides of every piece: a ray cast from the midpoint of one piece of every connected
+ *    part, exact on the grid, then spread to the others through the nodes (`getWindings`).
  * 4. Boundary pieces (filled on one side only) are kept, oriented with the filled side on the left: outer rings get a
  *    positive area, holes a negative one.
  * 5. They are stitched into rings taking at every node the sharpest left turn (the boundary of one face), then a ring
@@ -74,6 +76,13 @@ const createSegment = (ax, ay, bx, by) => ({
 const splitSegments = (input) => {
     let segments = input;
 
+    /**
+     * Pieces made by the pass before: from the second pass on, the only segments that can meet another one.
+     *
+     * @type {Uint8Array | undefined}
+     */
+    let freshFlags;
+
     for (let pass = 0; pass < MAX_PASSES; pass++) {
         /**
          * Crossing points rounded to the grid and touching points: hot pixels, with the vertices around them.
@@ -82,10 +91,14 @@ const splitSegments = (input) => {
          */
         const points = [];
 
-        forEachCandidatePair(segments, (i, j) => {
-            const contacts = getContacts(segments[i], segments[j]);
-            if (contacts) points.push(...contacts.onS, ...contacts.onT);
-        });
+        forEachCandidatePair(
+            segments,
+            (i, j) => {
+                const contacts = getContacts(segments[i], segments[j]);
+                if (contacts) points.push(...contacts.onS, ...contacts.onT);
+            },
+            freshFlags
+        );
 
         if (points.length === 0) break;
         const splits = getHotPixelSplits(segments, points);
@@ -96,10 +109,16 @@ const splitSegments = (input) => {
         */
         const next = [];
 
+        /**
+        @type {number[]}
+        */
+        const nextFresh = [];
+
         for (const [index, segment] of segments.entries()) {
             const points = splits.get(index);
             if (!points) {
                 next.push(segment);
+                nextFresh.push(0);
                 continue;
             }
 
@@ -116,19 +135,22 @@ const splitSegments = (input) => {
                 const y = points[point + 1];
                 stops.push({ x, y, t: (x - ax) * dx + (y - ay) * dy });
             }
-            stops.sort((a, b) => a.t - b.t);
+            // Along the segment; two pixels at the same projection in a fixed order, whatever the order of the search.
+            stops.sort((a, b) => a.t - b.t || a.x - b.x || a.y - b.y);
 
             let fromX = ax;
             let fromY = ay;
             for (const { x, y } of [...stops, { x: bx, y: by }]) {
                 if (x === fromX && y === fromY) continue;
                 next.push(createSegment(fromX, fromY, x, y));
+                nextFresh.push(1);
                 fromX = x;
                 fromY = y;
             }
         }
 
         segments = next;
+        freshFlags = Uint8Array.from(nextFresh);
     }
 
     return segments;
@@ -140,36 +162,85 @@ const splitSegments = (input) => {
  * @property {number} ay
  * @property {number} bx
  * @property {number} by
+ * @property {number} a - Node of (ax, ay).
+ * @property {number} b - Node of (bx, by).
  * @property {number} w - Net count of the segments that go a -> b (minus the ones that go b -> a).
  */
 
 /**
- * Step 2: equal pieces merged, a -> b in lexicographic order, pieces that cancel out dropped.
+ * Nodes per graph: an edge is keyed by its two node ids (`a * MAX_NODES + b`, exact below 2^53).
+ */
+const MAX_NODES = 2 ** 26;
+
+/**
+ * Step 2: the planar graph. Equal pieces merged, a -> b in lexicographic order, pieces that cancel out dropped. Points
+ * and edges are keyed by numbers (a string key per piece was a tenth of the time of the union).
  *
  * @param {import('./crossings').Segment[]} segments
- * @returns {Edge[]}
+ * @returns {{ edges: Edge[]; nodeXY: number[] }} `nodeXY`: flat coordinates of the nodes.
  */
 const mergeEdges = (segments) => {
     /**
-    @type {Map<string, Edge>}
+    @type {Map<number, number>}
+    */
+    const nodeIds = new Map();
+
+    /**
+    @type {number[]}
+    */
+    const nodeXY = [];
+
+    /**
+     * @param {number} x
+     * @param {number} y
+     * @returns {number}
+     */
+    const getNode = (x, y) => {
+        const key = getPointKey(x, y);
+        let id = nodeIds.get(key);
+        if (id === undefined) {
+            id = nodeXY.length / 2;
+            nodeIds.set(key, id);
+            nodeXY.push(x, y);
+        }
+
+        return id;
+    };
+
+    /**
+    @type {Map<number, Edge>}
     */
     const edges = new Map();
 
     for (const { ax, ay, bx, by } of segments) {
         const isForward = ax < bx || (ax === bx && ay < by);
-        const edge = isForward
-            ? { ax, ay, bx, by, w: 1 }
-            : { ax: bx, ay: by, bx: ax, by: ay, w: -1 };
-        const key = `${edge.ax},${edge.ay},${edge.bx},${edge.by}`;
+        const from = getNode(ax, ay);
+        const to = getNode(bx, by);
+        const a = isForward ? from : to;
+        const b = isForward ? to : from;
+        const key = a * MAX_NODES + b;
         const current = edges.get(key);
-        if (current) current.w += edge.w;
-        else edges.set(key, edge);
+
+        if (current) {
+            current.w += isForward ? 1 : -1;
+            continue;
+        }
+
+        edges.set(
+            key,
+            isForward
+                ? { ax, ay, bx, by, a, b, w: 1 }
+                : { ax: bx, ay: by, bx: ax, by: ay, a, b, w: -1 }
+        );
     }
 
-    return edges
-        .values()
-        .filter(({ w }) => w !== 0)
-        .toArray();
+    return {
+        edges: edges
+            .values()
+            .filter(({ w }) => w !== 0)
+            .toArray(),
+        nodeXY,
+    };
 };
 
 /**
@@ -271,6 +342,194 @@ const getSideWindings = (edge, byY, byX) => {
 };
 
 /**
+ * Seeds of the propagation cast against every edge, before the strips are worth building.
+ */
+const BRUTE_SEEDS = 4;
+
+/**
+ * Step 3 for the whole graph: winding number on the left and on the right of every edge.
+ *
+ * The winding is constant on a face and changes by `w` across an edge, so it does not need a ray per edge: one ray
+ * for an edge of every connected component (`getSideWindings`), then it spreads through the nodes. Around a node the
+ * edges are taken counter clockwise: the sector after an edge is the sector before the next one, and crossing an edge
+ * that leaves the node as a -> b adds its `w` (subtracts it for b -> a).
+ *
+ * Every edge is set from one of its nodes and checked from the other one. On a graph that is not planar (a crossing
+ * left by `MAX_PASSES`) the two disagree: every edge is then cast on its own, as before the propagation, so the result
+ * is always the one of the rays.
+ *
+ * @param {Edge[]} edges
+ * @param {number[]} nodeXY
+ * @returns {{ left: Int32Array; right: Int32Array }} By edge index.
+ */
+const getWindings = (edges, nodeXY) => {
+    const edgeCount = edges.length;
+    const nodeCount = nodeXY.length / 2;
+    const left = new Int32Array(edgeCount);
+    const right = new Int32Array(edgeCount);
+
+    /**
+     * Rays: against every edge for the first seeds, through the strips from there on.
+     *
+     * @type {{ byY: (value: number) => Edge[]; byX: (value: number) => Edge[] } | undefined}
+     */
+    let strips;
+    const getAll = () => edges;
+
+    /**
+     * @param {number} index
+     * @param {boolean} isIndexed
+     */
+    const cast = (index, isIndexed) => {
+        if (isIndexed)
+            strips ??= {
+                byY: createStrips(edges, 'y'),
+                byX: createStrips(edges, 'x'),
+            };
+
+        const sides = getSideWindings(
+            edges[index],
+            isIndexed && strips ? strips.byY : getAll,
+            isIndexed && strips ? strips.byX : getAll
+        );
+        left[index] = sides.left;
+        right[index] = sides.right;
+    };
+
+    /**
+     * Half edges by node: `edge * 2` at its node a, `edge * 2 + 1` at its node b.
+     */
+    const starts = new Int32Array(nodeCount + 1);
+    for (const { a, b } of edges) {
+        starts[a + 1]++;
+        starts[b + 1]++;
+    }
+    for (let node = 0; node < nodeCount; node++)
+        starts[node + 1] += starts[node];
+
+    const halves = new Int32Array(edgeCount * 2);
+    const fill = starts.slice(0, nodeCount);
+    for (const [index, { a, b }] of edges.entries()) {
+        halves[fill[a]++] = index * 2;
+        halves[fill[b]++] = index * 2 + 1;
+    }
+
+    /**
+     * Counter clockwise order of two half edges around their node, exact on the grid: upper half plane first (angle in
+     * [0, π)), then by cross product.
+     *
+     * @param {number} first
+     * @param {number} second
+     * @returns {number}
+     */
+    const compareHalves = (first, second) => {
+        const e1 = edges[first >> 1];
+        const e2 = edges[second >> 1];
+        const sign1 = (first & 1) === 0 ? 1 : -1;
+        const sign2 = (second & 1) === 0 ? 1 : -1;
+        const x1 = (e1.bx - e1.ax) * sign1;
+        const y1 = (e1.by - e1.ay) * sign1;
+        const x2 = (e2.bx - e2.ax) * sign2;
+        const y2 = (e2.by - e2.ay) * sign2;
+        const half1 = y1 > 0 || (y1 === 0 && x1 > 0) ? 0 : 1;
+        const half2 = y2 > 0 || (y2 === 0 && x2 > 0) ? 0 : 1;
+        if (half1 !== half2) return half1 - half2;
+
+        const cross = x1 * y2 - y1 * x2;
+        if (cross > 0) return -1;
+        return cross < 0 ? 1 : 0;
+    };
+
+    // Two half edges are in order as they are: only the nodes where more edges meet are sorted.
+    for (let node = 0; node < nodeCount; node++) {
+        const from = starts[node];
+        const to = starts[node + 1];
+        if (to - from > 2) halves.subarray(from, to).sort(compareHalves);
+    }
+
+    const knownFlags = new Uint8Array(edgeCount);
+    const queuedFlags = new Uint8Array(nodeCount);
+    const queue = new Int32Array(nodeCount);
+    let queueLength = 0;
+
+    /**
+     * @param {number} node
+     */
+    const enqueue = (node) => {
+        if (queuedFlags[node] === 1) return;
+        queuedFlags[node] = 1;
+        queue[queueLength++] = node;
+    };
+
+    /**
+     * Around a node from an edge that is known: the others are set, the known ones checked (the starting one too, after
+     * the full turn).
+     *
+     * @param {number} node
+     * @returns {boolean} False: the windings around the node do not agree.
+     */
+    const isSpread = (node) => {
+        const from = starts[node];
+        const degree = starts[node + 1] - from;
+
+        let known = 0;
+        while (known < degree && knownFlags[halves[from + known] >> 1] === 0)
+            known++;
+        if (known === degree) return false;
+
+        const first = halves[from + known];
+        let winding = (first & 1) === 0 ? left[first >> 1] : right[first >> 1];
+
+        for (let step = 1; step <= degree; step++) {
+            const half = halves[from + ((known + step) % degree)];
+            const index = half >> 1;
+            const edge = edges[index];
+            const isFromA = (half & 1) === 0;
+            const before = winding;
+            winding = isFromA ? before + edge.w : before - edge.w;
+            const edgeLeft = isFromA ? winding : before;
+            const edgeRight = isFromA ? before : winding;
+
+            if (knownFlags[index] === 1) {
+                if (left[index] !== edgeLeft || right[index] !== edgeRight)
+                    return false;
+                continue;
+            }
+
+            left[index] = edgeLeft;
+            right[index] = edgeRight;
+            knownFlags[index] = 1;
+            enqueue(isFromA ? edge.b : edge.a);
+        }
+
+        return true;
+    };
+
+    let seeds = 0;
+    let head = 0;
+    let isPlanar = true;
+
+    for (let seed = 0; isPlanar && seed < edgeCount; seed++) {
+        if (knownFlags[seed] === 1) continue;
+
+        cast(seed, seeds >= BRUTE_SEEDS);
+        seeds++;
+        knownFlags[seed] = 1;
+        enqueue(edges[seed].a);
+        enqueue(edges[seed].b);
+
+        while (isPlanar && head < queueLength)
+            isPlanar = isSpread(queue[head++]);
+    }
+
+    // Not planar: every edge on its own ray.
+    if (!isPlanar)
+        for (let index = 0; index < edgeCount; index++) cast(index, true);
+
+    return { left, right };
+};
+
+/**
  * Order of the outgoing directions clockwise from `r` (the way back along the incoming edge): the first one is the
  * sharpest left turn. Classes: (0, π), π, (π, 2π), 2π (back along the incoming edge, last).
  *
@@ -329,39 +588,12 @@ const splitWalk = (walk) => {
  * Steps 4 and 5: boundary edges stitched into simple rings.
  *
  * @param {Edge[]} edges
+ * @param {number[]} nodeXY - Flat coordinates of the nodes of the edges.
  * @param {FillRule} fillRule
  * @returns {number[][]}
  */
-const traceBoundary = (edges, fillRule) => {
-    const byY = createStrips(edges, 'y');
-    const byX = createStrips(edges, 'x');
-
-    /**
-    @type {Map<string, number>}
-    */
-    const nodeIds = new Map();
-
-    /**
-    @type {number[]}
-    */
-    const nodeXY = [];
-
-    /**
-     * @param {number} x
-     * @param {number} y
-     * @returns {number}
-     */
-    const getNode = (x, y) => {
-        const key = `${x},${y}`;
-        let id = nodeIds.get(key);
-        if (id === undefined) {
-            id = nodeXY.length / 2;
-            nodeIds.set(key, id);
-            nodeXY.push(x, y);
-        }
-
-        return id;
-    };
+const traceBoundary = (edges, nodeXY, fillRule) => {
+    const { left, right } = getWindings(edges, nodeXY);
 
     /**
      * Directed boundary edges: from, to.
@@ -371,24 +603,24 @@ const traceBoundary = (edges, fillRule) => {
     const directed = [];
 
     /**
-    @type {Map<number, number[]>}
-    */
-    const outgoing = new Map();
+     * Directed boundary edges that leave every node.
+     *
+     * @type {(number[] | undefined)[]}
+     */
+    const outgoing = Array.from({ length: nodeXY.length / 2 });
 
-    for (const edge of edges) {
-        const { left, right } = getSideWindings(edge, byY, byX);
-        const isLeftFilled = isFilled(left, fillRule);
-        if (isLeftFilled === isFilled(right, fillRule)) continue;
+    for (const [index, edge] of edges.entries()) {
+        const isLeftFilled = isFilled(left[index], fillRule);
+        if (isLeftFilled === isFilled(right[index], fillRule)) continue;
 
-        const a = getNode(edge.ax, edge.ay);
-        const b = getNode(edge.bx, edge.by);
-        const [from, to] = isLeftFilled ? [a, b] : [b, a];
+        const from = isLeftFilled ? edge.a : edge.b;
+        const to = isLeftFilled ? edge.b : edge.a;
         const id = directed.length / 2;
         directed.push(from, to);
 
-        const list = outgoing.get(from);
+        const list = outgoing[from];
         if (list) list.push(id);
-        else outgoing.set(from, [id]);
+        else outgoing[from] = [id];
     }
 
     const count = directed.length / 2;
@@ -418,7 +650,7 @@ const traceBoundary = (edges, fillRule) => {
             let bestX = 0;
             let bestY = 0;
 
-            const candidates = outgoing.get(node) ?? [];
+            const candidates = outgoing[node] ?? [];
             for (const candidate of candidates) {
                 if (candidate !== start && usedFlags[candidate] === 1) continue;
                 const to = directed[candidate * 2 + 1];
@@ -467,6 +699,6 @@ const traceBoundary = (edges, fillRule) => {
  * @returns {number[][]} Grid units.
  */
 export const unionRings = (rings, fillRule) => {
-    const segments = splitSegments(getRingSegments(rings));
-    return traceBoundary(mergeEdges(segments), fillRule);
+    const { edges, nodeXY } = mergeEdges(splitSegments(getRingSegments(rings)));
+    return traceBoundary(edges, nodeXY, fillRule);
 };

@@ -36,6 +36,15 @@ const SNAP_OFFSET_FRACTION = 0.01;
 const SIMPLIFY_GRID_UNITS = 2;
 
 /**
+ * Numeric key of a cell. Far from the origin two cells can share a key: the distance test sorts their points out.
+ *
+ * @param {number} cx
+ * @param {number} cy
+ * @returns {number}
+ */
+const getCellKey = (cx, cy) => (cx + 2 ** 25) * 2 ** 26 + (cy + 2 ** 25);
+
+/**
  * Vertices of the input rings, by cells of the snap distance.
  *
  * @param {number[][]} rings
@@ -44,13 +53,16 @@ const SIMPLIFY_GRID_UNITS = 2;
  */
 const createSnapper = (rings, distance) => {
     /**
-    @type {Map<string, number[]>}
+    @type {Map<number, number[]>}
     */
     const cells = new Map();
 
     for (const points of rings) {
         for (let index = 0; index < points.length; index += 2) {
-            const key = `${Math.floor(points[index] / distance)},${Math.floor(points[index + 1] / distance)}`;
+            const key = getCellKey(
+                Math.floor(points[index] / distance),
+                Math.floor(points[index + 1] / distance)
+            );
             const cell = cells.get(key);
             if (cell) cell.push(points[index], points[index + 1]);
             else cells.set(key, [points[index], points[index + 1]]);
@@ -69,7 +81,8 @@ const createSnapper = (rings, distance) => {
 
         for (let dy = -1; dy <= 1; dy++) {
             for (let dx = -1; dx <= 1; dx++) {
-                const cell = cells.get(`${cx + dx},${cy + dy}`) ?? [];
+                const cell = cells.get(getCellKey(cx + dx, cy + dy));
+                if (!cell) continue;
                 for (let index = 0; index < cell.length; index += 2) {
                     const d = Math.hypot(cell[index] - x, cell[index + 1] - y);
                     if (d > bestDistance) continue;
@@ -149,6 +162,23 @@ export const normalizeRings = (rings, fillRule) => {
  */
 
 /**
+ * Rings on the grid without collinear points and spikes (`SIMPLIFY_GRID_UNITS`), degenerate rings dropped.
+ *
+ * @param {number[][]} rings - Grid units.
+ * @returns {number[][]}
+ */
+const simplifyGridRings = (rings) =>
+    rings
+        .map((points) =>
+            simplifyRing(
+                points,
+                new Uint8Array(points.length / 2),
+                SIMPLIFY_GRID_UNITS
+            )
+        )
+        .filter((points) => points !== null);
+
+/**
  * Offset `first`, then `second` (svg units), on the grid.
  *
  * @param {number[][]} rings - Svg units, oriented.
@@ -164,7 +194,11 @@ const offsetTwice = (rings, first, second, { arcLength, minLength = 0 }) => {
         toGrid(grid, dropShortEdges(points, minLength))
     );
 
-    for (const delta of [first, second]) {
+    for (const [index, delta] of [first, second].entries()) {
+        // The union leaves every split point on the outline, the collinear ones too: dropped before the second
+        // offset, which would make a copy of each (`PREPARE.md` §7).
+        if (index === 1) current = simplifyGridRings(current);
+
         current = unionRings(
             offsetRings(current, delta * grid.scale, arcLength * grid.scale),
             'positive'

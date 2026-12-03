@@ -25,11 +25,6 @@ const setIdentity = (out) => {
 };
 
 /**
- * @returns {Mat4}
- */
-export const identity = () => setIdentity(new Float32Array(16));
-
-/**
  * Out = a * b, every matrix read / written at an offset of its array (16 floats per matrix).
  *
  * The 16 floats of `out` must not overlap the ones of `a` or `b`.

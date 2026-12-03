@@ -1,4 +1,4 @@
-import { withWireframe } from '@commonComponent/move-3d-gpu/utils';
+import { byTheme, withWireframe } from '@commonComponent/move-3d-gpu/utils';
 import { mob_01_gpu_schema } from './data';
 
 /**
@@ -11,7 +11,8 @@ export const mob_01_gpu_mixed_schema = withWireframe({
     wireframe: {
         mode: 'overlay',
         width: 1,
-        color: '#000000',
+        // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+        color: byTheme({ light: '#000000', dark: '#ffffff' }),
         cornerAngle: 20,
     },
     byLayer: {

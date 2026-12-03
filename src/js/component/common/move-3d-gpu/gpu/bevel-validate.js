@@ -221,7 +221,7 @@ const shrinkAll = (insets) => {
 
 /**
  * Shrink the insets until the full inset outline is valid: locally first, then the whole group. After every shrink the
- * insets are smoothed again (`smooth`, the same step of the flow in `./bevel.js`).
+ * transition is applied again (`transition`, step 2 of the flow in `./bevel.js`).
  *
  * @param {object} params
  * @param {import('./bevel').BevelInputRing[]} params.rings
@@ -229,7 +229,7 @@ const shrinkAll = (insets) => {
  * @param {number} params.radius
  * @param {number} params.cellSize
  * @param {OriginalOutline} params.original
- * @param {(ring: import('./bevel').BevelInputRing, inset: import('./bevel').RingInset) => void} params.smooth
+ * @param {(ring: import('./bevel').BevelInputRing, inset: import('./bevel').RingInset) => void} params.transition
  * @returns {boolean} False: no valid bevel.
  */
 export const validateInsets = ({
@@ -238,7 +238,7 @@ export const validateInsets = ({
     radius,
     cellSize,
     original,
-    smooth,
+    transition,
 }) => {
     for (
         let attempt = 0;
@@ -258,7 +258,8 @@ export const validateInsets = ({
             shrinkInvalid(invalid, insets, radius);
         else shrinkAll(insets);
 
-        for (const [ring, item] of rings.entries()) smooth(item, insets[ring]);
+        for (const [ring, item] of rings.entries())
+            transition(item, insets[ring]);
     }
 
     return false;

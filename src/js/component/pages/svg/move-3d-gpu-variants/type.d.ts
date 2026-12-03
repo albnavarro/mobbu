@@ -3,6 +3,8 @@ import {
     Move3DGPUShadow,
     Move3DGPUType,
 } from '@commonComponent/move-3d-gpu/type';
+import { WithSource } from '@mobJsType';
+import { ThemeStore } from '@stores/theme/type';
 
 /**
  * Light of a variant: every key falls back to `move3dProps`, then to the Move3DGPU default.
@@ -31,11 +33,13 @@ export interface Move3DGpuVariants {
         /**
          * Static props of Move3DGPU (svg, extrude, orbit settings...). `shape`, `shadow` and the light (`ambient`,
          * `lightDirection`, `environmentIntensity`) are bound to the active variant, the values here are their fallback.
+         * `theme` comes from `themeStore`.
          */
-        move3dProps: Partial<Omit<Move3DGPUType['props'], 'shape'>>;
+        move3dProps: Partial<Omit<Move3DGPUType['props'], 'shape' | 'theme'>>;
         variants: Move3DGpuVariant[];
     };
     state: {
         activeVariant: number;
     };
+    bindStore: WithSource<ThemeStore>;
 }

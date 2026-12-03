@@ -5,6 +5,7 @@ import {
     rectToContours,
 } from './path-parser';
 import { hasCrossings, normalizeRings } from './polygon/index';
+import { createStyleReader } from './svg-stylesheet';
 import { triangulateContours } from './triangulate';
 
 /**
@@ -32,7 +33,15 @@ import { triangulateContours } from './triangulate';
  * @property {{ x: number; y: number; width: number; height: number }} viewBox
  * @property {number} width - Intrinsic width in px (width attribute or viewBox width).
  * @property {number} height - Intrinsic height in px.
- * @property {Map<string, SvgShape[]>} layers
+ * @property {(id: string, detail?: number) => ParsedLayer | undefined} getLayer - Shapes of a layer at a curve resolution
+ *   (`detail`, segments along the viewBox width, default `DEFAULT_DETAIL`). Parsed on first request, then cached per
+ *   detail.
+ *   Undefined: no layer with this id, or hidden.
+ */
+
+/**
+ * @typedef {object} ParsedLayer
+ * @property {SvgShape[]} shapes
  * @property {number} segmentLength - Target length of the segments used to flatten curves (svg units).
  */
 
@@ -205,24 +214,14 @@ const parseTransform = (transform) => {
 };
 
 /**
- * @param {Element} element
- * @param {string} name
- * @returns {string | null}
+ * Element with the given id, null when missing.
+ *
+ * @param {Document} doc
+ * @param {string} id
+ * @returns {Element | null}
  */
-const getStyleValue = (element, name) => {
-    const style = element.getAttribute('style');
-    if (style) {
-        for (const declaration of style.split(';')) {
-            const separator = declaration.indexOf(':');
-            if (separator === -1) continue;
-            if (declaration.slice(0, separator).trim() === name)
-                return declaration.slice(separator + 1).trim();
-        }
-    }
-
-    const attribute = element.getAttribute(name);
-    return attribute === null ? null : attribute.trim();
-};
+const getElementByIdIn = (doc, id) =>
+    doc.querySelector(`[id="${CSS.escape(id)}"]`);
 
 /**
  * Color normalization through canvas 2D (handles named colors, hsl, rgb, hex).
@@ -308,9 +307,10 @@ export const parseColor = (value) => {
  *
  * @param {string} fill
  * @param {Document} doc
+ * @param {import('./svg-stylesheet').StyleReader} readStyle
  * @returns {[number, number, number] | null}
  */
-const resolveFill = (fill, doc) => {
+const resolveFill = (fill, doc, readStyle) => {
     if (fill === 'none' || fill === 'transparent') return null;
 
     const urlMatch = /url\(\s*['"]?#([^'")]+)['"]?\s*\)/.exec(fill);
@@ -318,7 +318,7 @@ const resolveFill = (fill, doc) => {
         /**
         @type {Element | null}
         */
-        let gradient = doc.querySelector(`[id="${CSS.escape(urlMatch[1])}"]`);
+        let gradient = getElementByIdIn(doc, urlMatch[1]);
 
         // Follow xlink:href / href chains (Inkscape shares stops between gradients).
         let stops = gradient ? [...gradient.querySelectorAll('stop')] : [];
@@ -327,17 +327,13 @@ const resolveFill = (fill, doc) => {
             const href =
                 gradient.getAttribute('href') ??
                 gradient.getAttribute('xlink:href');
-            gradient = href
-                ? doc.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)
-                : null;
+            gradient = href ? getElementByIdIn(doc, href.slice(1)) : null;
             stops = gradient ? [...gradient.querySelectorAll('stop')] : [];
             guard++;
         }
 
         const colors = stops
-            .map((stop) =>
-                parseColor(getStyleValue(stop, 'stop-color') ?? '#000')
-            )
+            .map((stop) => parseColor(readStyle(stop, 'stop-color') ?? '#000'))
             .filter((color) => color !== null);
 
         if (colors.length === 0) return null;
@@ -442,20 +438,21 @@ const getElementContours = (element, segmentLength) => {
 /**
  * @param {Element} element
  * @param {InheritedStyle} inherited
+ * @param {import('./svg-stylesheet').StyleReader} readStyle
  * @returns {InheritedStyle | null} Null if the element is hidden.
  */
-const getElementStyle = (element, inherited) => {
+const getElementStyle = (element, inherited, readStyle) => {
     if (
-        getStyleValue(element, 'display') === 'none' ||
-        getStyleValue(element, 'visibility') === 'hidden'
+        readStyle(element, 'display') === 'none' ||
+        readStyle(element, 'visibility') === 'hidden'
     )
         return null;
 
-    const opacity = getStyleValue(element, 'opacity');
+    const opacity = readStyle(element, 'opacity');
     if (opacity !== null && parseLength(opacity) === 0) return null;
 
-    const fill = getStyleValue(element, 'fill');
-    const fillRule = getStyleValue(element, 'fill-rule');
+    const fill = readStyle(element, 'fill');
+    const fillRule = readStyle(element, 'fill-rule');
 
     return {
         fill: fill && fill !== 'inherit' ? fill : inherited.fill,
@@ -495,6 +492,92 @@ const getGeometry = (contours, fillRule, normalize, segmentLength) => {
 };
 
 /**
+ * Max depth of `<use>` inside `<use>` (a chain longer than this is a mistake or a loop).
+ */
+const MAX_USE_DEPTH = 32;
+
+/**
+ * Length attribute of a `<use>` or `<symbol>` in user units, NaN when missing, relative (`100%`) or not positive.
+ *
+ * @param {Element} element
+ * @param {string} name
+ * @returns {number}
+ */
+const getViewportLength = (element, name) => {
+    const value = element.getAttribute(name);
+    if (value === null || value.includes('%')) return NaN;
+    const length = parseLength(value);
+    return length > 0 ? length : NaN;
+};
+
+/**
+ * Matrix from the `viewBox` of a `<symbol>` to the viewport of the `<use>` that shows it (`preserveAspectRatio`,
+ * default `xMidYMid meet`). Viewport size: `width` / `height` of the `<use>`, else of the `<symbol>`, else the size of
+ * the viewBox (no scaling: a relative size, `100%` of the outer viewport, is not resolved). Overflow is not clipped.
+ *
+ * @param {Element} symbol
+ * @param {Element} use
+ * @returns {Matrix2D}
+ */
+const getSymbolMatrix = (symbol, use) => {
+    const viewBox = (symbol.getAttribute('viewBox') ?? '')
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number);
+    if (viewBox.length !== 4 || viewBox.some((value) => Number.isNaN(value)))
+        return IDENTITY;
+
+    const [minX, minY, boxWidth, boxHeight] = viewBox;
+    if (!(boxWidth > 0 && boxHeight > 0)) return IDENTITY;
+
+    /**
+     * @param {string} name
+     * @param {number} fallback
+     * @returns {number}
+     */
+    const size = (name, fallback) => {
+        const fromUse = getViewportLength(use, name);
+        if (!Number.isNaN(fromUse)) return fromUse;
+        const fromSymbol = getViewportLength(symbol, name);
+        return Number.isNaN(fromSymbol) ? fallback : fromSymbol;
+    };
+
+    const width = size('width', boxWidth);
+    const height = size('height', boxHeight);
+    const [align = 'xMidYMid', meetOrSlice = 'meet'] = (
+        symbol.getAttribute('preserveAspectRatio') ?? ''
+    )
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+    let scaleX = width / boxWidth;
+    let scaleY = height / boxHeight;
+    let alignX = 0;
+    let alignY = 0;
+
+    if (align !== 'none') {
+        const scale =
+            meetOrSlice === 'slice'
+                ? Math.max(scaleX, scaleY)
+                : Math.min(scaleX, scaleY);
+        scaleX = scale;
+        scaleY = scale;
+        alignX = { xMin: 0, xMid: 0.5, xMax: 1 }[align.slice(0, 4)] ?? 0.5;
+        alignY = { YMin: 0, YMid: 0.5, YMax: 1 }[align.slice(4)] ?? 0.5;
+    }
+
+    return [
+        scaleX,
+        0,
+        0,
+        scaleY,
+        alignX * (width - boxWidth * scaleX) - minX * scaleX,
+        alignY * (height - boxHeight * scaleY) - minY * scaleY,
+    ];
+};
+
+/**
  * @param {object} params
  * @param {Element} params.element
  * @param {Matrix2D} params.matrix
@@ -502,7 +585,9 @@ const getGeometry = (contours, fillRule, normalize, segmentLength) => {
  * @param {number} params.segmentLength
  * @param {false | 'auto' | true} params.normalize
  * @param {Document} params.doc
+ * @param {import('./svg-stylesheet').StyleReader} params.readStyle
  * @param {SvgShape[]} params.shapes
+ * @param {Element[]} [params.uses] - The `<use>` elements being expanded (a loop is skipped).
  */
 const walk = ({
     element,
@@ -511,13 +596,15 @@ const walk = ({
     segmentLength,
     normalize,
     doc,
+    readStyle,
     shapes,
+    uses = [],
 }) => {
     const tagName = element.tagName.toLowerCase();
     if (SKIPPED_TAGS.has(tagName) || element.getAttribute('type') === 'delete')
         return;
 
-    const currentStyle = getElementStyle(element, style);
+    const currentStyle = getElementStyle(element, style, readStyle);
     if (!currentStyle) return;
 
     const currentMatrix = multiply(
@@ -525,23 +612,87 @@ const walk = ({
         parseTransform(element.getAttribute('transform'))
     );
 
+    /**
+     * @param {Element} child
+     * @param {Matrix2D} childMatrix
+     * @param {InheritedStyle} childStyle
+     * @param {Element[]} childUses
+     */
+    const walkChild = (child, childMatrix, childStyle, childUses) =>
+        walk({
+            element: child,
+            matrix: childMatrix,
+            style: childStyle,
+            segmentLength,
+            normalize,
+            doc,
+            readStyle,
+            shapes,
+            uses: childUses,
+        });
+
     if (['g', 'a', 'switch'].includes(tagName)) {
-        for (const child of element.children) {
-            walk({
-                element: child,
-                matrix: currentMatrix,
-                style: currentStyle,
-                segmentLength,
-                normalize,
-                doc,
-                shapes,
-            });
-        }
+        for (const child of element.children)
+            walkChild(child, currentMatrix, currentStyle, uses);
 
         return;
     }
 
-    const color = resolveFill(currentStyle.fill, doc);
+    /**
+     * `<use>`: the referenced element (same document, `#id`) drawn here, moved by `x` / `y`, inheriting the style of
+     * the `<use>` (Inkscape clones, Illustrator / Sketch symbols). A `<symbol>` is drawn as a group, its viewBox fitted
+     * to the viewport of the `<use>`.
+     */
+    if (tagName === 'use') {
+        const href = (
+            element.getAttribute('href') ??
+            element.getAttribute('xlink:href') ??
+            ''
+        ).trim();
+        if (!href.startsWith('#') || uses.length >= MAX_USE_DEPTH) return;
+
+        const target = getElementByIdIn(doc, href.slice(1));
+        if (
+            !target ||
+            target === element ||
+            target.contains(element) ||
+            uses.includes(element)
+        )
+            return;
+
+        const useMatrix = multiply(currentMatrix, [
+            1,
+            0,
+            0,
+            1,
+            getNumberAttribute(element, 'x'),
+            getNumberAttribute(element, 'y'),
+        ]);
+        const useUses = [...uses, element];
+
+        if (target.tagName.toLowerCase() === 'symbol') {
+            if (target.getAttribute('type') === 'delete') return;
+            const symbolStyle = getElementStyle(
+                target,
+                currentStyle,
+                readStyle
+            );
+            if (!symbolStyle) return;
+
+            const symbolMatrix = multiply(
+                useMatrix,
+                getSymbolMatrix(target, element)
+            );
+            for (const child of target.children)
+                walkChild(child, symbolMatrix, symbolStyle, useUses);
+            return;
+        }
+
+        walkChild(target, useMatrix, currentStyle, useUses);
+        return;
+    }
+
+    const color = resolveFill(currentStyle.fill, doc, readStyle);
     if (!color) return;
 
     const contours = getElementContours(element, segmentLength);
@@ -579,9 +730,10 @@ const walk = ({
  *
  * @param {Element} layer
  * @param {Element} root
+ * @param {import('./svg-stylesheet').StyleReader} readStyle
  * @returns {{ matrix: Matrix2D; style: InheritedStyle } | null}
  */
-const getAncestorsContext = (layer, root) => {
+const getAncestorsContext = (layer, root, readStyle) => {
     /**
     @type {Element[]}
     */
@@ -595,12 +747,16 @@ const getAncestorsContext = (layer, root) => {
     /**
     @type {InheritedStyle | null}
     */
-    let style = getElementStyle(root, { fill: '#000000', fillRule: 'nonzero' });
+    let style = getElementStyle(
+        root,
+        { fill: '#000000', fillRule: 'nonzero' },
+        readStyle
+    );
     let matrix = IDENTITY;
 
     for (const ancestor of ancestors) {
         if (!style) return null;
-        style = getElementStyle(ancestor, style);
+        style = getElementStyle(ancestor, style, readStyle);
         matrix = multiply(
             matrix,
             parseTransform(ancestor.getAttribute('transform'))
@@ -611,19 +767,21 @@ const getAncestorsContext = (layer, root) => {
 };
 
 /**
- * Parse an svg string and triangulate every layer.
+ * Default curve resolution (prop `detail`): target segments along the viewBox width. The bevel heuristics that read
+ * the curvature of the flattened outline are tuned on it.
+ */
+export const DEFAULT_DETAIL = 600;
+
+/**
+ * Parse an svg string. Layers are read and triangulated lazily (`getLayer`): only the ones the schema uses, once per
+ * curve resolution.
  *
  * @param {object} params
  * @param {string} params.svg - Svg markup.
- * @param {number} [params.segmentsPerWidth] - Curve resolution: target segments along the viewBox width.
  * @param {false | 'auto' | true} [params.normalize] - Self crossing paths rebuilt (`prepare.normalize`), default false.
  * @returns {ParsedSvg}
  */
-export const parseSvgLayers = ({
-    svg,
-    segmentsPerWidth = 600,
-    normalize = false,
-}) => {
+export const parseSvgLayers = ({ svg, normalize = false }) => {
     const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
     const root = doc.documentElement;
 
@@ -652,34 +810,65 @@ export const parseSvgLayers = ({
 
     const width = attributeWidth || viewBox.width;
     const height = attributeHeight || viewBox.height;
-    const segmentLength = viewBox.width / segmentsPerWidth;
+    const readStyle = createStyleReader(doc);
 
     /**
-    @type {Map<string, SvgShape[]>}
-    */
-    const layers = new Map();
+     * Same id on more layers: the last one wins.
+     *
+     * @type {Map<string, Element>}
+     */
+    const layerElements = new Map();
+    for (const layer of root.querySelectorAll('[type="layer"][id]'))
+        layerElements.set(layer.id, layer);
 
-    for (const layer of root.querySelectorAll('[type="layer"][id]')) {
-        const context = getAncestorsContext(layer, root);
-        if (!context) continue;
+    /**
+     * Detail -> layer id -> parsed layer (null: hidden).
+     *
+     * @type {Map<number, Map<string, ParsedLayer | null>>}
+     */
+    const cache = new Map();
 
-        /**
-        @type {SvgShape[]}
-        */
-        const shapes = [];
+    /**
+     * @param {string} id
+     * @param {number} [detail]
+     * @returns {ParsedLayer | undefined}
+     */
+    const getLayer = (id, detail = DEFAULT_DETAIL) => {
+        const layer = layerElements.get(id);
+        if (!layer) return;
 
-        walk({
-            element: layer,
-            matrix: context.matrix,
-            style: context.style,
-            segmentLength,
-            normalize,
-            doc,
-            shapes,
-        });
+        let byId = cache.get(detail);
+        if (!byId) {
+            byId = new Map();
+            cache.set(detail, byId);
+        }
 
-        layers.set(layer.id, shapes);
-    }
+        if (!byId.has(id)) {
+            const context = getAncestorsContext(layer, root, readStyle);
+            const segmentLength = viewBox.width / detail;
 
-    return { viewBox, width, height, layers, segmentLength };
+            /**
+            @type {SvgShape[]}
+            */
+            const shapes = [];
+
+            if (context)
+                walk({
+                    element: layer,
+                    matrix: context.matrix,
+                    style: context.style,
+                    segmentLength,
+                    normalize,
+                    doc,
+                    readStyle,
+                    shapes,
+                });
+
+            byId.set(id, context ? { shapes, segmentLength } : null);
+        }
+
+        return byId.get(id) ?? undefined;
+    };
+
+    return { viewBox, width, height, getLayer };
 };

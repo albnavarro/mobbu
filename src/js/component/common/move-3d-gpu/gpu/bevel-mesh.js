@@ -1,4 +1,5 @@
 import { computeGroupBevel } from './bevel';
+import { getCorrectionsKey } from './bevel-corrections';
 
 /**
  * Bevel side of the mesh build (`./extrude.js`): the bevel of every ring group (cached) and the wall rings it is built
@@ -6,9 +7,10 @@ import { computeGroupBevel } from './bevel';
  */
 
 /**
- * Bevel of every ring group of a shape, by radius (svg units), corner tolerance, closing radius (`prepare.close`: its arcs are not
- * junctions) and corrections (`bevel.corrections`). A prepared shape is another
- * object (`./prepare.js`), so another entry. It does not depend on the screen size: a resize builds the mesh again (depth and normals are in px) but reuses it.
+ * Bevel of every ring group of a shape, by radius (svg units), corner tolerance, closing radius (`prepare.close`: its
+ * arcs are not junctions) and corrections (`bevel.corrections`, `getCorrectionsKey`). A prepared shape is another
+ * object (`./prepare.js`), so another entry. It does not depend on the screen size: a resize builds the mesh again
+ * (depth and normals are in px) but reuses it.
  *
  * @type {WeakMap<object, Map<string, (import('./bevel').GroupBevel | null)[]>>}
  */
@@ -23,7 +25,7 @@ const bevelCache = new WeakMap();
  * @param {import('./bevel').BevelInputRing[]} params.rings - Rings of the group.
  * @param {number} params.radius - Svg units.
  * @param {number} params.cornerTolerance - `bevel.cornerTolerance`, fraction of `radius`.
- * @param {import('./bevel').BevelCorrections} params.corrections - Other corrections, another entry.
+ * @param {import('./bevel-corrections').BevelCorrections} params.corrections - Other corrections, another entry.
  * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`).
  * @returns {import('./bevel').GroupBevel | null}
  */
@@ -42,7 +44,7 @@ export const getGroupBevel = ({
         bevelCache.set(geometry, byKey);
     }
 
-    const key = `${radius}:${cornerTolerance}:${close}:${corrections.cut}`;
+    const key = `${radius}:${cornerTolerance}:${close}:${getCorrectionsKey(corrections)}`;
     let bevels = byKey.get(key);
     if (!bevels) {
         bevels = [];

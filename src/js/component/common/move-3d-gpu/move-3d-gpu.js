@@ -181,7 +181,8 @@ export const Move3DGPUFunction = ({
     let parsedSvg = null;
 
     /**
-     * Svg markup and normalization `parsedSvg` comes from: parsing + triangulation run again only when one changes.
+     * Svg markup and normalization `parsedSvg` comes from: parsing runs again only when one changes. Layers are
+     * triangulated lazily by `parsedSvg.getLayer`, once per `detail`.
      *
      * @type {string | null}
      */
@@ -422,6 +423,8 @@ export const Move3DGPUFunction = ({
             wireframe: proxi.wireframe,
             bevel: proxi.bevel,
             prepare: proxi.prepare,
+            detail: proxi.detail,
+            theme: proxi.theme,
         });
         models = new Float32Array(Math.max(1, nodes.length) * 16);
 
@@ -709,6 +712,8 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.wireframe, rebuildScene);
         watch(() => proxi.bevel, rebuildScene);
         watch(() => proxi.prepare, rebuildScene);
+        watch(() => proxi.detail, rebuildScene);
+        watch(() => proxi.theme, rebuildScene);
         watch(
             () => proxi.fitRatio,
             () => updateSize(element)
@@ -734,14 +739,24 @@ export const Move3DGPUFunction = ({
          * Environment colors: resolved here (css strings go through canvas parsing), not every frame.
          */
         const updateEnvironment = () => {
-            skyColor = resolveColor(proxi.skyColor, DEFAULT_SKY_COLOR);
-            groundColor = resolveColor(proxi.groundColor, DEFAULT_GROUND_COLOR);
+            const colorContext = { theme: proxi.theme };
+            skyColor = resolveColor(
+                proxi.skyColor,
+                DEFAULT_SKY_COLOR,
+                colorContext
+            );
+            groundColor = resolveColor(
+                proxi.groundColor,
+                DEFAULT_GROUND_COLOR,
+                colorContext
+            );
             requestRender();
         };
 
         updateEnvironment();
         watch(() => proxi.skyColor, updateEnvironment);
         watch(() => proxi.groundColor, updateEnvironment);
+        watch(() => proxi.theme, updateEnvironment);
 
         /**
          * Pause drawing while the component is off screen.

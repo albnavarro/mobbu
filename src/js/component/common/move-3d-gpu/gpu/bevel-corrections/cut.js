@@ -93,13 +93,10 @@ const getCornerCut = ({ castRay, item, ring, vertex, insetIn, insetOut }) => {
  * The cut of every sharp junction of a ring (`junction.cut`), from the insets of its sides as measured: call it right
  * after `measureRing`, before the slope changes them.
  *
- * @param {object} params
- * @param {import('../bevel').BevelInputRing} params.item
- * @param {number} params.ring
- * @param {import('../bevel').RingInset} params.inset
- * @param {import('../bevel').RayCaster} params.castRay
+ * @param {import('../bevel-measure').MeasureContext} context
+ * @param {import('../bevel').RingInset} inset
  */
-export const measureCuts = ({ item, ring, inset, castRay }) => {
+export const measureCuts = ({ item, ring, castRay }, inset) => {
     for (const junction of inset.junctions) {
         const { start, end } = junction;
         junction.cut =

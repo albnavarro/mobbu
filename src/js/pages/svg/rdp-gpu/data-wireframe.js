@@ -1,4 +1,4 @@
-import { withWireframe } from '@commonComponent/move-3d-gpu/utils';
+import { byTheme, withWireframe } from '@commonComponent/move-3d-gpu/utils';
 import { rdp_gpu_schema } from './data';
 
 /**
@@ -10,7 +10,8 @@ export const rdp_gpu_wireframe_schema = withWireframe({
     wireframe: {
         mode: 'hidden',
         width: 1,
-        color: '#000000',
+        // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+        color: byTheme({ light: '#000000', dark: '#ffffff' }),
         cornerAngle: 20,
         // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
         intersections: true,

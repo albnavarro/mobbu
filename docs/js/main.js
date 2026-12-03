@@ -28509,6 +28509,22 @@
     methods.update("backRoute", backRoute);
   };
 
+  // src/js/stores/theme/index.js
+  var getDocumentTheme = () => document.documentElement.dataset["theme"] === "dark" ? "dark" : "light";
+  var themeStore = modules_exports.createStore(
+    /**
+    @type {MobStoreParams<import('./type').ThemeStore>}
+    */
+    {
+      theme: {
+        __value: getDocumentTheme(),
+        __type: String,
+        __validate: (value) => value === "light" || value === "dark",
+        __strict: true
+      }
+    }
+  );
+
   // src/js/component/lib/utils/theme-color.js
   var isDarkTheme = () => {
     const theme = document.documentElement.dataset["theme"];
@@ -28531,6 +28547,7 @@
   var setTheme = ({ theme = "light" } = {}) => {
     document.documentElement.dataset["theme"] = theme;
     updateHighlightTheme();
+    themeStore.set("theme", theme);
   };
 
   // src/js/stores/navigation/index.js
@@ -36793,6 +36810,7 @@
   };
 
   // src/js/component/common/move-3d-gpu/gpu/bevel-segments.js
+  var isOwnEdge = (segment, ring, index, count) => segment.ring === ring && (segment.index === index || segment.index === (index - 1 + count) % count);
   var createSegmentGrid = (segments, cellSize) => {
     let minX = Infinity;
     let minY = Infinity;
@@ -36932,7 +36950,6 @@
   };
   var createRayCaster = (rings, query) => (ring, index, ox, oy, ux, uy, reach) => {
     const count = rings[ring].x.length;
-    const before = (index - 1 + count) % count;
     const tx = ox + ux * reach;
     const ty = oy + uy * reach;
     let hit = Infinity;
@@ -36942,13 +36959,37 @@
       Math.max(ox, tx),
       Math.max(oy, ty),
       (segment) => {
-        if (segment.ring === ring && (segment.index === index || segment.index === before)) {
-          return;
-        }
+        if (isOwnEdge(segment, ring, index, count)) return;
         hit = Math.min(hit, raySegment(ox, oy, ux, uy, segment));
       }
     );
     return hit;
+  };
+  var createMeasureContext = ({
+    rings,
+    ring,
+    radius,
+    query,
+    castRay
+  }) => {
+    const item = rings[ring];
+    const { x, y } = item;
+    const count = x.length;
+    const edgeLengths = new Float64Array(count);
+    for (let index = 0; index < count; index++) {
+      const next = (index + 1) % count;
+      edgeLengths[index] = Math.hypot(x[next] - x[index], y[next] - y[index]);
+    }
+    return {
+      rings,
+      ring,
+      item,
+      radius,
+      miters: getMiters(item),
+      edgeLengths,
+      query,
+      castRay
+    };
   };
   var getSideInset = ({
     castRay,
@@ -36973,16 +37014,10 @@
     }
     return Math.min(radius, THICKNESS_FRACTION * thickness);
   };
-  var measureRing = ({
-    item,
-    ring,
-    radius,
-    tolerance,
-    castRay,
-    close = 0
-  }) => {
+  var measureRing = (context, { tolerance, close = 0 }) => {
+    const { item, ring, radius, castRay } = context;
     const { x, y } = item;
-    const { ux, uy, length: miters } = getMiters(item);
+    const { ux, uy, length: miters } = context.miters;
     const count = x.length;
     const dIn = new Float64Array(count);
     const dOut = new Float64Array(count);
@@ -37082,6 +37117,125 @@
     }
   };
 
+  // src/js/component/common/move-3d-gpu/gpu/bevel-corrections/facing.js
+  var FACING_FROM = Math.cos(145 * Math.PI / 180);
+  var FACING_FULL = Math.cos(165 * Math.PI / 180);
+  var measureFacing = ({ rings, ring, item, miters, query }, inset) => {
+    const { x, y } = item;
+    const { dIn, dOut, junctionOf } = inset;
+    const count = x.length;
+    for (let index = 0; index < count; index++) {
+      if (junctionOf[index] >= 0) continue;
+      const miter = miters.length[index];
+      if (miter === 0) continue;
+      const nx = -miters.ux[index];
+      const ny = -miters.uy[index];
+      const ox = x[index];
+      const oy = y[index];
+      const reach = miter * dIn[index] / THICKNESS_FRACTION;
+      if (!(reach > 0)) continue;
+      let distance = Infinity;
+      query(ox - reach, oy - reach, ox + reach, oy + reach, (segment) => {
+        if (isOwnEdge(segment, ring, index, count)) return;
+        const [snx, sny] = rings[segment.ring].edgeNormals[segment.index];
+        const weight = Math.min(
+          1,
+          (FACING_FROM - (snx * nx + sny * ny)) / (FACING_FROM - FACING_FULL)
+        );
+        if (weight <= 0) return;
+        const { ax, ay, bx, by } = segment;
+        const ex = bx - ax;
+        const ey = by - ay;
+        const lengthSq = ex * ex + ey * ey;
+        const t = lengthSq > 0 ? Math.min(
+          1,
+          Math.max(
+            0,
+            ((ox - ax) * ex + (oy - ay) * ey) / lengthSq
+          )
+        ) : 0;
+        const qx = ax + ex * t - ox;
+        const qy = ay + ey * t - oy;
+        if (qx * nx + qy * ny >= 0 || (ox - ax) * snx + (oy - ay) * sny >= 0)
+          return;
+        distance = Math.min(distance, Math.hypot(qx, qy) / weight);
+      });
+      if (distance === Infinity) continue;
+      const value = Math.min(
+        dIn[index],
+        THICKNESS_FRACTION * distance / miter
+      );
+      dIn[index] = value;
+      dOut[index] = value;
+    }
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-corrections/smooth-measure.js
+  var SIGMA = 1;
+  var smoothMeasure = ({ radius, edgeLengths: length }, inset) => {
+    const { dIn, dOut, junctionOf } = inset;
+    const count = dIn.length;
+    const sigma = SIGMA * radius;
+    if (!(sigma > 0)) return;
+    const window2 = 3 * sigma;
+    const measured = Float64Array.from(dIn);
+    let perimeter = 0;
+    for (let index = 0; index < count; index++) perimeter += length[index];
+    const weightOf = (vertex, distance) => Math.exp(-(distance * distance) / (2 * sigma * sigma)) * (length[(vertex - 1 + count) % count] + length[vertex]);
+    for (let index = 0; index < count; index++) {
+      if (junctionOf[index] >= 0) continue;
+      let sum = measured[index] * weightOf(index, 0);
+      let weights = weightOf(index, 0);
+      for (const direction2 of [1, -1]) {
+        let distance = 0;
+        let vertex = index;
+        for (let step = 1; step < count; step++) {
+          const next = (vertex + direction2 + count) % count;
+          distance += length[direction2 === 1 ? vertex : next];
+          vertex = next;
+          const isPastHalf = direction2 === 1 ? distance * 2 > perimeter : distance * 2 >= perimeter;
+          if (isPastHalf || distance > window2 || junctionOf[vertex] >= 0)
+            break;
+          const weight = weightOf(vertex, distance);
+          sum += measured[vertex] * weight;
+          weights += weight;
+        }
+      }
+      if (!(weights > 0)) continue;
+      const value = Math.min(sum / weights, measured[index]);
+      dIn[index] = value;
+      dOut[index] = value;
+    }
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/bevel-corrections/index.js
+  var DEFAULT_BEVEL_CORRECTIONS = {
+    cut: true,
+    facing: true,
+    smoothMeasure: true
+  };
+  var CORRECTION_KEYS = (
+    /** @type {(keyof BevelCorrections)[]} */
+    Object.keys(DEFAULT_BEVEL_CORRECTIONS)
+  );
+  var MEASURE_CORRECTIONS = [
+    { key: "facing", apply: measureFacing },
+    // ./facing.js
+    { key: "smoothMeasure", apply: smoothMeasure }
+    // ./smooth-measure.js
+  ];
+  var resolveBevelCorrections = (corrections) => {
+    const resolved = { ...DEFAULT_BEVEL_CORRECTIONS };
+    for (const key of CORRECTION_KEYS) {
+      const value = typeof corrections === "boolean" ? corrections : corrections?.[key];
+      if (typeof value === "boolean") resolved[key] = value;
+    }
+    return resolved;
+  };
+  var getCorrectionsKey = (corrections) => CORRECTION_KEYS.map((key) => corrections[key] === true ? "1" : "0").join(
+    ""
+  );
+
   // src/js/component/common/move-3d-gpu/gpu/bevel-corrections/cut.js
   var CORNER_FRACTION = 0.5;
   var MITER_LIMIT = 1.5;
@@ -37123,7 +37277,7 @@
     );
     return excursion > limit ? { nx: -ux, ny: -uy, distance: limit } : null;
   };
-  var measureCuts = ({ item, ring, inset, castRay }) => {
+  var measureCuts = ({ item, ring, castRay }, inset) => {
     for (const junction of inset.junctions) {
       const { start, end } = junction;
       junction.cut = start === end ? getCornerCut({
@@ -37462,7 +37616,7 @@
     radius,
     cellSize,
     original,
-    smooth
+    transition
   }) => {
     for (let attempt = 0; attempt < LOCAL_FIX_ITERATIONS + GLOBAL_FIX_ITERATIONS; attempt++) {
       const invalid = getInvalidVertices(rings, insets, cellSize, original);
@@ -37475,7 +37629,8 @@
       if (invalid && attempt < LOCAL_FIX_ITERATIONS)
         shrinkInvalid(invalid, insets, radius);
       else shrinkAll(insets);
-      for (const [ring, item] of rings.entries()) smooth(item, insets[ring]);
+      for (const [ring, item] of rings.entries())
+        transition(item, insets[ring]);
     }
     return false;
   };
@@ -37491,25 +37646,26 @@
     if (rings.length === 0 || !(radius > 0)) return null;
     const tolerance = Math.max(0, cornerTolerance) * radius;
     const cellSize = radius / THICKNESS_FRACTION;
-    const castRay = createRayCaster(
-      rings,
-      createSegmentGrid(getSegments(rings), cellSize)
-    );
-    const smooth = (item, inset) => {
+    const query = createSegmentGrid(getSegments(rings), cellSize);
+    const castRay = createRayCaster(rings, query);
+    const transition = (item, inset) => {
       flattenJunctionSides(item, inset, radius);
       clampSlope(item, inset);
     };
     const cuts = rings.map((item, ring) => {
-      const inset = measureRing({
-        item,
+      const context = createMeasureContext({
+        rings,
         ring,
         radius,
-        tolerance,
-        castRay,
-        close
+        query,
+        castRay
       });
-      if (corrections.cut) measureCuts({ item, ring, inset, castRay });
-      smooth(item, inset);
+      const inset = measureRing(context, { tolerance, close });
+      for (const { key, apply } of MEASURE_CORRECTIONS) {
+        if (corrections[key] === true) apply(context, inset);
+      }
+      if (corrections.cut) measureCuts(context, inset);
+      transition(item, inset);
       return cutRing(item, inset);
     });
     const cutRings = cuts.map(({ ring }) => ring);
@@ -37521,7 +37677,7 @@
       cellSize,
       // The outline the validation compares with: the input rings, with the cut corners split.
       original: getOriginalOutline(cutRings, cellSize),
-      smooth
+      transition
     });
     return isValid ? { rings: cutRings, insets } : null;
   };
@@ -37542,7 +37698,7 @@
       byKey = /* @__PURE__ */ new Map();
       bevelCache.set(geometry, byKey);
     }
-    const key = `${radius}:${cornerTolerance}:${close}:${corrections.cut}`;
+    const key = `${radius}:${cornerTolerance}:${close}:${getCorrectionsKey(corrections)}`;
     let bevels = byKey.get(key);
     if (!bevels) {
       bevels = [];
@@ -37847,6 +38003,7 @@
   // src/js/component/common/move-3d-gpu/gpu/polygon/crossings.js
   var MAX_CELLS = 1024;
   var CELL_SEGMENTS = 2;
+  var SWEEP_MIN_SEGMENTS = 16;
   var orient2 = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   var isStrictlyInside = ({ ax, ay, bx, by }, px, py) => (px - ax) * (bx - ax) + (py - ay) * (by - ay) > 0 && (px - bx) * (ax - bx) + (py - by) * (ay - by) > 0;
   var getContacts = (s, t) => {
@@ -37913,41 +38070,64 @@
       ]
     };
   };
-  var forEachCandidatePair = (segments, callback2) => {
+  var forEachCandidatePair = (segments, callback2, freshFlags) => {
     const count = segments.length;
     if (count < 2) return;
     const { columns, getRange } = createCells(segments);
     const ranges = new Int32Array(count * 4);
+    const minXs = new Float64Array(count);
     const cells = /* @__PURE__ */ new Map();
     for (const [index, { ax, ay, bx, by }] of segments.entries()) {
-      const range = getRange(
-        Math.min(ax, bx),
-        Math.min(ay, by),
-        Math.max(ax, bx),
-        Math.max(ay, by)
+      ranges.set(
+        getRange(
+          Math.min(ax, bx),
+          Math.min(ay, by),
+          Math.max(ax, bx),
+          Math.max(ay, by)
+        ),
+        index * 4
       );
-      ranges.set(range, index * 4);
-      for (let y = range[1]; y <= range[3]; y++) {
-        for (let x = range[0]; x <= range[2]; x++) {
+      minXs[index] = Math.min(ax, bx);
+    }
+    const addToCells = (index, isCreating) => {
+      const x1 = ranges[index * 4 + 2];
+      const y1 = ranges[index * 4 + 3];
+      for (let y = ranges[index * 4 + 1]; y <= y1; y++) {
+        for (let x = ranges[index * 4]; x <= x1; x++) {
           const key = y * columns + x;
           const cell = cells.get(key);
           if (cell) cell.push(index);
-          else cells.set(key, [index]);
+          else if (isCreating) cells.set(key, [index]);
         }
       }
+    };
+    if (freshFlags) {
+      for (let index = 0; index < count; index++)
+        if (freshFlags[index] === 1) addToCells(index, true);
+      for (let index = 0; index < count; index++)
+        if (freshFlags[index] === 0) addToCells(index, false);
+    } else {
+      for (let index = 0; index < count; index++) addToCells(index, true);
     }
     for (const [key, cell] of cells) {
       const cx = key % columns;
       const cy = Math.floor(key / columns);
-      for (let a = 0; a < cell.length; a++) {
+      const size = cell.length;
+      const isSwept = size > SWEEP_MIN_SEGMENTS;
+      if (isSwept) cell.sort((a, b) => minXs[a] - minXs[b]);
+      for (let a = 0; a < size; a++) {
         const i = cell[a];
         const s = segments[i];
-        for (let b = a + 1; b < cell.length; b++) {
+        const maxX = Math.max(s.ax, s.bx);
+        for (let b = a + 1; b < size; b++) {
           const j = cell[b];
+          if (isSwept && minXs[j] > maxX) break;
+          if (freshFlags && freshFlags[i] === 0 && freshFlags[j] === 0)
+            continue;
           if (Math.max(ranges[i * 4], ranges[j * 4]) !== cx || Math.max(ranges[i * 4 + 1], ranges[j * 4 + 1]) !== cy)
             continue;
           const t = segments[j];
-          if (Math.max(s.ax, s.bx) < Math.min(t.ax, t.bx) || Math.max(t.ax, t.bx) < Math.min(s.ax, s.bx) || Math.max(s.ay, s.by) < Math.min(t.ay, t.by) || Math.max(t.ay, t.by) < Math.min(s.ay, s.by))
+          if (maxX < minXs[j] || Math.max(t.ax, t.bx) < minXs[i] || Math.max(s.ay, s.by) < Math.min(t.ay, t.by) || Math.max(t.ay, t.by) < Math.min(s.ay, s.by))
             continue;
           if (callback2(Math.min(i, j), Math.max(i, j)) === true) return;
         }
@@ -37965,25 +38145,16 @@
     const ey = 2 * by;
     if (Math.max(sx, ex) < x0 || Math.min(sx, ex) > x1 || Math.max(sy, ey) < y0 || Math.min(sy, ey) > y1)
       return false;
-    let isLeft = false;
-    let isRight = false;
-    let isOnBottomLeft = false;
-    for (const [cx, cy] of [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1]
-    ]) {
-      const side = orient2(sx, sy, ex, ey, cx, cy);
-      if (side > 0) isLeft = true;
-      if (side < 0) isRight = true;
-      if (side === 0 && cx === x0 && cy === y0) isOnBottomLeft = true;
-    }
-    return isLeft && isRight || isOnBottomLeft;
+    const bottomLeft = orient2(sx, sy, ex, ey, x0, y0);
+    if (bottomLeft === 0) return true;
+    const bottomRight = orient2(sx, sy, ex, ey, x1, y0);
+    const topRight = orient2(sx, sy, ex, ey, x1, y1);
+    const topLeft = orient2(sx, sy, ex, ey, x0, y1);
+    return bottomLeft > 0 ? bottomRight < 0 || topRight < 0 || topLeft < 0 : bottomRight > 0 || topRight > 0 || topLeft > 0;
   };
   var getPointKey = (x, y) => (x + 2 ** 25) * 2 ** 26 + (y + 2 ** 25);
   var getHotPixelSplits = (segments, contacts) => {
-    const { columns, getRange } = createCells(segments);
+    const { columns, cellSize, minX, minY, getRange } = createCells(segments);
     const dirty = /* @__PURE__ */ new Set();
     for (let index = 0; index < contacts.length; index += 2) {
       const [x, y] = getRange(
@@ -37999,14 +38170,21 @@
     const cells = /* @__PURE__ */ new Map();
     const seen = /* @__PURE__ */ new Set();
     const addPixel = (x, y) => {
-      const key = getPointKey(x, y);
-      if (seen.has(key)) return;
-      seen.add(key);
-      const [x0, y0, x1, y1] = getRange(x - 0.5, y - 0.5, x + 0.5, y + 0.5);
+      const x0 = Math.floor((x - 0.5 - minX) / cellSize);
+      const y0 = Math.floor((y - 0.5 - minY) / cellSize);
+      const x1 = Math.floor((x + 0.5 - minX) / cellSize);
+      const y1 = Math.floor((y + 0.5 - minY) / cellSize);
+      let isSeen = false;
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
           const cell = cy * columns + cx;
           if (!dirty.has(cell)) continue;
+          if (!isSeen) {
+            const key = getPointKey(x, y);
+            if (seen.has(key)) return;
+            seen.add(key);
+            isSeen = true;
+          }
           const list = cells.get(cell);
           if (list) list.push(x, y);
           else cells.set(cell, [x, y]);
@@ -38019,13 +38197,11 @@
     const splits = /* @__PURE__ */ new Map();
     for (const [index, segment] of segments.entries()) {
       const { ax, ay, bx, by } = segment;
-      const [x0, y0, x1, y1] = getRange(
-        Math.min(ax, bx),
-        Math.min(ay, by),
-        Math.max(ax, bx),
-        Math.max(ay, by)
-      );
-      const found = [];
+      const x0 = Math.floor((Math.min(ax, bx) - minX) / cellSize);
+      const y0 = Math.floor((Math.min(ay, by) - minY) / cellSize);
+      const x1 = Math.floor((Math.max(ax, bx) - minX) / cellSize);
+      const y1 = Math.floor((Math.max(ay, by) - minY) / cellSize);
+      let found;
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const pixels = cells.get(y * columns + x);
@@ -38035,11 +38211,13 @@
             const hy = pixels[pixel + 1];
             if (hx === ax && hy === ay || hx === bx && hy === by)
               continue;
-            if (isThroughPixel(segment, hx, hy)) found.push(hx, hy);
+            if (!isThroughPixel(segment, hx, hy)) continue;
+            if (found) found.push(hx, hy);
+            else found = [hx, hy];
           }
         }
       }
-      if (found.length > 0) splits.set(index, found);
+      if (found) splits.set(index, found);
     }
     return splits;
   };
@@ -38105,20 +38283,27 @@
   });
   var splitSegments = (input) => {
     let segments = input;
+    let freshFlags;
     for (let pass = 0; pass < MAX_PASSES; pass++) {
       const points = [];
-      forEachCandidatePair(segments, (i, j) => {
-        const contacts = getContacts(segments[i], segments[j]);
-        if (contacts) points.push(...contacts.onS, ...contacts.onT);
-      });
+      forEachCandidatePair(
+        segments,
+        (i, j) => {
+          const contacts = getContacts(segments[i], segments[j]);
+          if (contacts) points.push(...contacts.onS, ...contacts.onT);
+        },
+        freshFlags
+      );
       if (points.length === 0) break;
       const splits = getHotPixelSplits(segments, points);
       if (splits.size === 0) break;
       const next = [];
+      const nextFresh = [];
       for (const [index, segment] of segments.entries()) {
         const points2 = splits.get(index);
         if (!points2) {
           next.push(segment);
+          nextFresh.push(0);
           continue;
         }
         const { ax, ay, bx, by } = segment;
@@ -38130,31 +38315,58 @@
           const y = points2[point + 1];
           stops.push({ x, y, t: (x - ax) * dx + (y - ay) * dy });
         }
-        stops.sort((a, b) => a.t - b.t);
+        stops.sort((a, b) => a.t - b.t || a.x - b.x || a.y - b.y);
         let fromX = ax;
         let fromY = ay;
         for (const { x, y } of [...stops, { x: bx, y: by }]) {
           if (x === fromX && y === fromY) continue;
           next.push(createSegment(fromX, fromY, x, y));
+          nextFresh.push(1);
           fromX = x;
           fromY = y;
         }
       }
       segments = next;
+      freshFlags = Uint8Array.from(nextFresh);
     }
     return segments;
   };
+  var MAX_NODES = 2 ** 26;
   var mergeEdges = (segments) => {
+    const nodeIds = /* @__PURE__ */ new Map();
+    const nodeXY = [];
+    const getNode = (x, y) => {
+      const key = getPointKey(x, y);
+      let id = nodeIds.get(key);
+      if (id === void 0) {
+        id = nodeXY.length / 2;
+        nodeIds.set(key, id);
+        nodeXY.push(x, y);
+      }
+      return id;
+    };
     const edges = /* @__PURE__ */ new Map();
     for (const { ax, ay, bx, by } of segments) {
       const isForward = ax < bx || ax === bx && ay < by;
-      const edge = isForward ? { ax, ay, bx, by, w: 1 } : { ax: bx, ay: by, bx: ax, by: ay, w: -1 };
-      const key = `${edge.ax},${edge.ay},${edge.bx},${edge.by}`;
+      const from = getNode(ax, ay);
+      const to = getNode(bx, by);
+      const a = isForward ? from : to;
+      const b = isForward ? to : from;
+      const key = a * MAX_NODES + b;
       const current = edges.get(key);
-      if (current) current.w += edge.w;
-      else edges.set(key, edge);
+      if (current) {
+        current.w += isForward ? 1 : -1;
+        continue;
+      }
+      edges.set(
+        key,
+        isForward ? { ax, ay, bx, by, a, b, w: 1 } : { ax: bx, ay: by, bx: ax, by: ay, a, b, w: -1 }
+      );
     }
-    return edges.values().filter(({ w }) => w !== 0).toArray();
+    return {
+      edges: edges.values().filter(({ w }) => w !== 0).toArray(),
+      nodeXY
+    };
   };
   var createStrips = (edges, axis) => {
     const from = axis === "x" ? "ax" : "ay";
@@ -38206,6 +38418,118 @@
     }
     return edge.bx > edge.ax ? { left: sum, right: sum - edge.w } : { left: sum + edge.w, right: sum };
   };
+  var BRUTE_SEEDS = 4;
+  var getWindings = (edges, nodeXY) => {
+    const edgeCount = edges.length;
+    const nodeCount = nodeXY.length / 2;
+    const left = new Int32Array(edgeCount);
+    const right = new Int32Array(edgeCount);
+    let strips;
+    const getAll = () => edges;
+    const cast = (index, isIndexed) => {
+      if (isIndexed)
+        strips ??= {
+          byY: createStrips(edges, "y"),
+          byX: createStrips(edges, "x")
+        };
+      const sides = getSideWindings(
+        edges[index],
+        isIndexed && strips ? strips.byY : getAll,
+        isIndexed && strips ? strips.byX : getAll
+      );
+      left[index] = sides.left;
+      right[index] = sides.right;
+    };
+    const starts = new Int32Array(nodeCount + 1);
+    for (const { a, b } of edges) {
+      starts[a + 1]++;
+      starts[b + 1]++;
+    }
+    for (let node = 0; node < nodeCount; node++)
+      starts[node + 1] += starts[node];
+    const halves = new Int32Array(edgeCount * 2);
+    const fill = starts.slice(0, nodeCount);
+    for (const [index, { a, b }] of edges.entries()) {
+      halves[fill[a]++] = index * 2;
+      halves[fill[b]++] = index * 2 + 1;
+    }
+    const compareHalves = (first, second) => {
+      const e1 = edges[first >> 1];
+      const e2 = edges[second >> 1];
+      const sign1 = (first & 1) === 0 ? 1 : -1;
+      const sign22 = (second & 1) === 0 ? 1 : -1;
+      const x1 = (e1.bx - e1.ax) * sign1;
+      const y1 = (e1.by - e1.ay) * sign1;
+      const x2 = (e2.bx - e2.ax) * sign22;
+      const y2 = (e2.by - e2.ay) * sign22;
+      const half1 = y1 > 0 || y1 === 0 && x1 > 0 ? 0 : 1;
+      const half2 = y2 > 0 || y2 === 0 && x2 > 0 ? 0 : 1;
+      if (half1 !== half2) return half1 - half2;
+      const cross = x1 * y2 - y1 * x2;
+      if (cross > 0) return -1;
+      return cross < 0 ? 1 : 0;
+    };
+    for (let node = 0; node < nodeCount; node++) {
+      const from = starts[node];
+      const to = starts[node + 1];
+      if (to - from > 2) halves.subarray(from, to).sort(compareHalves);
+    }
+    const knownFlags = new Uint8Array(edgeCount);
+    const queuedFlags = new Uint8Array(nodeCount);
+    const queue = new Int32Array(nodeCount);
+    let queueLength = 0;
+    const enqueue = (node) => {
+      if (queuedFlags[node] === 1) return;
+      queuedFlags[node] = 1;
+      queue[queueLength++] = node;
+    };
+    const isSpread = (node) => {
+      const from = starts[node];
+      const degree = starts[node + 1] - from;
+      let known = 0;
+      while (known < degree && knownFlags[halves[from + known] >> 1] === 0)
+        known++;
+      if (known === degree) return false;
+      const first = halves[from + known];
+      let winding = (first & 1) === 0 ? left[first >> 1] : right[first >> 1];
+      for (let step = 1; step <= degree; step++) {
+        const half = halves[from + (known + step) % degree];
+        const index = half >> 1;
+        const edge = edges[index];
+        const isFromA = (half & 1) === 0;
+        const before = winding;
+        winding = isFromA ? before + edge.w : before - edge.w;
+        const edgeLeft = isFromA ? winding : before;
+        const edgeRight = isFromA ? before : winding;
+        if (knownFlags[index] === 1) {
+          if (left[index] !== edgeLeft || right[index] !== edgeRight)
+            return false;
+          continue;
+        }
+        left[index] = edgeLeft;
+        right[index] = edgeRight;
+        knownFlags[index] = 1;
+        enqueue(isFromA ? edge.b : edge.a);
+      }
+      return true;
+    };
+    let seeds = 0;
+    let head = 0;
+    let isPlanar = true;
+    for (let seed = 0; isPlanar && seed < edgeCount; seed++) {
+      if (knownFlags[seed] === 1) continue;
+      cast(seed, seeds >= BRUTE_SEEDS);
+      seeds++;
+      knownFlags[seed] = 1;
+      enqueue(edges[seed].a);
+      enqueue(edges[seed].b);
+      while (isPlanar && head < queueLength)
+        isPlanar = isSpread(queue[head++]);
+    }
+    if (!isPlanar)
+      for (let index = 0; index < edgeCount; index++) cast(index, true);
+    return { left, right };
+  };
   var getTurnClass = (rx, ry, ox, oy) => {
     const cross = rx * oy - ry * ox;
     if (cross < 0) return 0;
@@ -38229,35 +38553,20 @@
     if (stack.length > 0) loops.push(stack);
     return loops.filter((loop) => loop.length >= 3);
   };
-  var traceBoundary = (edges, fillRule) => {
-    const byY = createStrips(edges, "y");
-    const byX = createStrips(edges, "x");
-    const nodeIds = /* @__PURE__ */ new Map();
-    const nodeXY = [];
-    const getNode = (x, y) => {
-      const key = `${x},${y}`;
-      let id = nodeIds.get(key);
-      if (id === void 0) {
-        id = nodeXY.length / 2;
-        nodeIds.set(key, id);
-        nodeXY.push(x, y);
-      }
-      return id;
-    };
+  var traceBoundary = (edges, nodeXY, fillRule) => {
+    const { left, right } = getWindings(edges, nodeXY);
     const directed = [];
-    const outgoing = /* @__PURE__ */ new Map();
-    for (const edge of edges) {
-      const { left, right } = getSideWindings(edge, byY, byX);
-      const isLeftFilled = isFilled(left, fillRule);
-      if (isLeftFilled === isFilled(right, fillRule)) continue;
-      const a = getNode(edge.ax, edge.ay);
-      const b = getNode(edge.bx, edge.by);
-      const [from, to] = isLeftFilled ? [a, b] : [b, a];
+    const outgoing = Array.from({ length: nodeXY.length / 2 });
+    for (const [index, edge] of edges.entries()) {
+      const isLeftFilled = isFilled(left[index], fillRule);
+      if (isLeftFilled === isFilled(right[index], fillRule)) continue;
+      const from = isLeftFilled ? edge.a : edge.b;
+      const to = isLeftFilled ? edge.b : edge.a;
       const id = directed.length / 2;
       directed.push(from, to);
-      const list = outgoing.get(from);
+      const list = outgoing[from];
       if (list) list.push(id);
-      else outgoing.set(from, [id]);
+      else outgoing[from] = [id];
     }
     const count = directed.length / 2;
     const usedFlags = new Uint8Array(count);
@@ -38277,7 +38586,7 @@
         let bestClass = 4;
         let bestX = 0;
         let bestY = 0;
-        const candidates = outgoing.get(node) ?? [];
+        const candidates = outgoing[node] ?? [];
         for (const candidate of candidates) {
           if (candidate !== start && usedFlags[candidate] === 1) continue;
           const to = directed[candidate * 2 + 1];
@@ -38308,19 +38617,23 @@
     return rings;
   };
   var unionRings = (rings, fillRule) => {
-    const segments = splitSegments(getRingSegments(rings));
-    return traceBoundary(mergeEdges(segments), fillRule);
+    const { edges, nodeXY } = mergeEdges(splitSegments(getRingSegments(rings)));
+    return traceBoundary(edges, nodeXY, fillRule);
   };
 
   // src/js/component/common/move-3d-gpu/gpu/polygon/index.js
   var SNAP_GRID_UNITS = 64;
   var SNAP_OFFSET_FRACTION = 0.01;
   var SIMPLIFY_GRID_UNITS = 2;
+  var getCellKey = (cx, cy) => (cx + 2 ** 25) * 2 ** 26 + (cy + 2 ** 25);
   var createSnapper = (rings, distance) => {
     const cells = /* @__PURE__ */ new Map();
     for (const points of rings) {
       for (let index = 0; index < points.length; index += 2) {
-        const key = `${Math.floor(points[index] / distance)},${Math.floor(points[index + 1] / distance)}`;
+        const key = getCellKey(
+          Math.floor(points[index] / distance),
+          Math.floor(points[index + 1] / distance)
+        );
         const cell = cells.get(key);
         if (cell) cell.push(points[index], points[index + 1]);
         else cells.set(key, [points[index], points[index + 1]]);
@@ -38333,7 +38646,8 @@
       let bestDistance = distance;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const cell = cells.get(`${cx + dx},${cy + dy}`) ?? [];
+          const cell = cells.get(getCellKey(cx + dx, cy + dy));
+          if (!cell) continue;
           for (let index = 0; index < cell.length; index += 2) {
             const d = Math.hypot(cell[index] - x, cell[index + 1] - y);
             if (d > bestDistance) continue;
@@ -38379,13 +38693,21 @@
       snapDistance: SNAP_GRID_UNITS / grid.scale
     });
   };
+  var simplifyGridRings = (rings) => rings.map(
+    (points) => simplifyRing(
+      points,
+      new Uint8Array(points.length / 2),
+      SIMPLIFY_GRID_UNITS
+    )
+  ).filter((points) => points !== null);
   var offsetTwice = (rings, first, second, { arcLength, minLength = 0 }) => {
     const size = Math.abs(first);
     const grid = createGrid2(rings, size);
     let current = rings.map(
       (points) => toGrid(grid, dropShortEdges(points, minLength))
     );
-    for (const delta of [first, second]) {
+    for (const [index, delta] of [first, second].entries()) {
+      if (index === 1) current = simplifyGridRings(current);
       current = unionRings(
         offsetRings(current, delta * grid.scale, arcLength * grid.scale),
         "positive"
@@ -39013,15 +39335,7 @@
     return groups;
   };
   var ORIGIN = { x: 0, y: 0 };
-  var buildMesh = ({
-    items,
-    center,
-    segmentLength,
-    svgScale,
-    drawingScale
-  }) => {
-    const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
-    const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
+  var buildMesh = ({ items, center, svgScale, drawingScale }) => {
     const data = [];
     const bounds = /* @__PURE__ */ new Map();
     let paintOrder = 0;
@@ -39117,8 +39431,11 @@
       wireframe,
       bevel: bevel3,
       prepare: prepare2,
-      hasSolid
+      hasSolid,
+      segmentLength
     } of items) {
+      const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
+      const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
       const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
       bounds.set(nodeIndex, nodeBounds);
       const depth = Math.max(0, extrude);
@@ -39827,6 +40144,161 @@
     return cleaned.length >= 6 ? [cleaned] : [];
   };
 
+  // src/js/component/common/move-3d-gpu/gpu/svg-stylesheet.js
+  var splitOutside = (text, separator) => {
+    const parts = [];
+    let depth = 0;
+    let quote = "";
+    let start = 0;
+    for (let index = 0; index < text.length; index++) {
+      const char = text[index];
+      if (quote) {
+        if (char === "\\") index++;
+        else if (char === quote) quote = "";
+        continue;
+      }
+      switch (char) {
+        case '"':
+        case "'": {
+          quote = char;
+          break;
+        }
+        case "(": {
+          depth++;
+          break;
+        }
+        case ")": {
+          depth = Math.max(0, depth - 1);
+          break;
+        }
+        default: {
+          if (char === separator && depth === 0) {
+            parts.push(text.slice(start, index));
+            start = index + 1;
+          }
+        }
+      }
+    }
+    parts.push(text.slice(start));
+    return parts;
+  };
+  var parseDeclarations = (block) => {
+    const declarations = /* @__PURE__ */ new Map();
+    for (const declaration of splitOutside(block, ";")) {
+      const separator = declaration.indexOf(":");
+      if (separator === -1) continue;
+      const name = declaration.slice(0, separator).trim().toLowerCase();
+      let value = declaration.slice(separator + 1).trim();
+      const isImportant = /!\s*important\s*$/i.test(value);
+      if (isImportant) value = value.replace(/!\s*important\s*$/i, "").trim();
+      if (!name || !value) continue;
+      const previous = declarations.get(name);
+      if (!isImportant && previous?.isImportant) continue;
+      declarations.set(name, { value, isImportant });
+    }
+    return declarations;
+  };
+  var getSpecificity = (selector) => {
+    let rest = selector.replaceAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "");
+    const take = (pattern) => {
+      const count = rest.match(pattern)?.length ?? 0;
+      rest = rest.replaceAll(pattern, " ");
+      return count;
+    };
+    const attributes = take(/\[[^\]]*\]/g);
+    const ids = take(/#[\w-]+/g);
+    const classes = take(/\.[\w-]+/g);
+    const pseudoElements = take(/::[\w-]+/g);
+    const pseudoClasses = take(/:[\w-]+/g);
+    const types = rest.match(/(?:^|[\s>+~(,])[a-z][\w-]*/gi)?.length ?? 0;
+    return ids * 1e4 + (classes + attributes + pseudoClasses) * 100 + types + pseudoElements;
+  };
+  var skipBlock = (text, open) => {
+    let depth = 0;
+    for (let index = open; index < text.length; index++) {
+      if (text[index] === "{") depth++;
+      else if (text[index] === "}") {
+        depth--;
+        if (depth === 0) return index + 1;
+      }
+    }
+    return text.length;
+  };
+  var parseStylesheet = (css) => {
+    const text = css.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll("<![CDATA[", "").replaceAll("]]>", "");
+    const rules = [];
+    let index = 0;
+    while (index < text.length) {
+      const open = text.indexOf("{", index);
+      if (open === -1) break;
+      const prelude = text.slice(index, open).trim();
+      if (prelude.startsWith("@")) {
+        const statement = prelude.indexOf(";");
+        if (statement !== -1) {
+          index += text.slice(index).indexOf(";") + 1;
+          continue;
+        }
+        index = skipBlock(text, open);
+        continue;
+      }
+      const close = skipBlock(text, open);
+      const declarations = parseDeclarations(text.slice(open + 1, close - 1));
+      index = close;
+      if (declarations.size === 0) continue;
+      for (const selector of splitOutside(prelude, ",")) {
+        const trimmed = selector.trim();
+        if (!trimmed) continue;
+        rules.push({
+          selector: trimmed,
+          specificity: getSpecificity(trimmed),
+          declarations
+        });
+      }
+    }
+    return rules;
+  };
+  var getDocumentRules = (doc) => [...doc.querySelectorAll("style")].filter((style) => {
+    const type = style.getAttribute("type");
+    return !type || type.trim().toLowerCase() === "text/css";
+  }).flatMap((style) => parseStylesheet(style.textContent ?? ""));
+  var isMatching = (element, selector) => {
+    try {
+      return element.matches(selector);
+    } catch {
+      return false;
+    }
+  };
+  var createStyleReader = (doc) => {
+    const rules = getDocumentRules(doc);
+    const cache = /* @__PURE__ */ new WeakMap();
+    const getRuleDeclarations = (element) => {
+      const cached = cache.get(element);
+      if (cached) return cached;
+      const winners = /* @__PURE__ */ new Map();
+      for (const { selector, specificity, declarations } of rules) {
+        if (!isMatching(element, selector)) continue;
+        for (const [name, declaration] of declarations) {
+          const current = winners.get(name);
+          const isWinner = !current || declaration.isImportant && !current.isImportant || declaration.isImportant === current.isImportant && specificity >= current.specificity;
+          if (isWinner)
+            winners.set(name, { ...declaration, specificity });
+        }
+      }
+      cache.set(element, winners);
+      return winners;
+    };
+    return (element, name) => {
+      const style = element.getAttribute("style");
+      const inline = style ? parseDeclarations(style).get(name) : void 0;
+      const rule = rules.length > 0 ? getRuleDeclarations(element).get(name) : void 0;
+      if (rule?.isImportant && !inline?.isImportant) return rule.value;
+      if (inline) return inline.value;
+      if (rule) return rule.value;
+      const attribute = element.getAttribute(name);
+      return attribute === null ? null : attribute.trim();
+    };
+  };
+
   // src/js/component/common/move-3d-gpu/gpu/svg-to-shapes.js
   var parseLength = (value) => {
     if (value === null) return NaN;
@@ -39938,19 +40410,7 @@
     }
     return result;
   };
-  var getStyleValue = (element, name) => {
-    const style = element.getAttribute("style");
-    if (style) {
-      for (const declaration of style.split(";")) {
-        const separator = declaration.indexOf(":");
-        if (separator === -1) continue;
-        if (declaration.slice(0, separator).trim() === name)
-          return declaration.slice(separator + 1).trim();
-      }
-    }
-    const attribute = element.getAttribute(name);
-    return attribute === null ? null : attribute.trim();
-  };
+  var getElementByIdIn = (doc, id) => doc.querySelector(`[id="${CSS.escape(id)}"]`);
   var colorContext = /* @__PURE__ */ (() => {
     let context = null;
     return () => {
@@ -39988,22 +40448,20 @@
     colorCache.set(value, color);
     return color ? [...color] : null;
   };
-  var resolveFill = (fill, doc) => {
+  var resolveFill = (fill, doc, readStyle) => {
     if (fill === "none" || fill === "transparent") return null;
     const urlMatch = /url\(\s*['"]?#([^'")]+)['"]?\s*\)/.exec(fill);
     if (urlMatch) {
-      let gradient = doc.querySelector(`[id="${CSS.escape(urlMatch[1])}"]`);
+      let gradient = getElementByIdIn(doc, urlMatch[1]);
       let stops = gradient ? [...gradient.querySelectorAll("stop")] : [];
       let guard = 0;
       while (gradient && stops.length === 0 && guard < 10) {
         const href = gradient.getAttribute("href") ?? gradient.getAttribute("xlink:href");
-        gradient = href ? doc.querySelector(`[id="${CSS.escape(href.slice(1))}"]`) : null;
+        gradient = href ? getElementByIdIn(doc, href.slice(1)) : null;
         stops = gradient ? [...gradient.querySelectorAll("stop")] : [];
         guard++;
       }
-      const colors = stops.map(
-        (stop2) => parseColor(getStyleValue(stop2, "stop-color") ?? "#000")
-      ).filter((color) => color !== null);
+      const colors = stops.map((stop2) => parseColor(readStyle(stop2, "stop-color") ?? "#000")).filter((color) => color !== null);
       if (colors.length === 0) return null;
       const average = [0, 0, 0];
       for (const color of colors) {
@@ -40069,13 +40527,13 @@
       }
     }
   };
-  var getElementStyle = (element, inherited) => {
-    if (getStyleValue(element, "display") === "none" || getStyleValue(element, "visibility") === "hidden")
+  var getElementStyle = (element, inherited, readStyle) => {
+    if (readStyle(element, "display") === "none" || readStyle(element, "visibility") === "hidden")
       return null;
-    const opacity = getStyleValue(element, "opacity");
+    const opacity = readStyle(element, "opacity");
     if (opacity !== null && parseLength(opacity) === 0) return null;
-    const fill = getStyleValue(element, "fill");
-    const fillRule = getStyleValue(element, "fill-rule");
+    const fill = readStyle(element, "fill");
+    const fillRule = readStyle(element, "fill-rule");
     return {
       fill: fill && fill !== "inherit" ? fill : inherited.fill,
       fillRule: fillRule === "evenodd" || fillRule === "nonzero" ? fillRule : inherited.fillRule
@@ -40086,6 +40544,48 @@
     const isNormalized = normalize === true || normalize === "auto" && hasCrossings(contours, segmentLength * NOISE_FRACTION);
     return isNormalized ? triangulateContours(normalizeRings(contours, fillRule), "nonzero") : triangulateContours(contours, fillRule);
   };
+  var MAX_USE_DEPTH = 32;
+  var getViewportLength = (element, name) => {
+    const value = element.getAttribute(name);
+    if (value === null || value.includes("%")) return NaN;
+    const length = parseLength(value);
+    return length > 0 ? length : NaN;
+  };
+  var getSymbolMatrix = (symbol, use) => {
+    const viewBox = (symbol.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
+    if (viewBox.length !== 4 || viewBox.some((value) => Number.isNaN(value)))
+      return IDENTITY;
+    const [minX, minY, boxWidth, boxHeight] = viewBox;
+    if (!(boxWidth > 0 && boxHeight > 0)) return IDENTITY;
+    const size = (name, fallback) => {
+      const fromUse = getViewportLength(use, name);
+      if (!Number.isNaN(fromUse)) return fromUse;
+      const fromSymbol = getViewportLength(symbol, name);
+      return Number.isNaN(fromSymbol) ? fallback : fromSymbol;
+    };
+    const width = size("width", boxWidth);
+    const height = size("height", boxHeight);
+    const [align = "xMidYMid", meetOrSlice = "meet"] = (symbol.getAttribute("preserveAspectRatio") ?? "").trim().split(/\s+/).filter(Boolean);
+    let scaleX = width / boxWidth;
+    let scaleY = height / boxHeight;
+    let alignX = 0;
+    let alignY = 0;
+    if (align !== "none") {
+      const scale = meetOrSlice === "slice" ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
+      scaleX = scale;
+      scaleY = scale;
+      alignX = { xMin: 0, xMid: 0.5, xMax: 1 }[align.slice(0, 4)] ?? 0.5;
+      alignY = { YMin: 0, YMid: 0.5, YMax: 1 }[align.slice(4)] ?? 0.5;
+    }
+    return [
+      scaleX,
+      0,
+      0,
+      scaleY,
+      alignX * (width - boxWidth * scaleX) - minX * scaleX,
+      alignY * (height - boxHeight * scaleY) - minY * scaleY
+    ];
+  };
   var walk = ({
     element,
     matrix,
@@ -40093,32 +40593,70 @@
     segmentLength,
     normalize,
     doc,
-    shapes
+    readStyle,
+    shapes,
+    uses = []
   }) => {
     const tagName = element.tagName.toLowerCase();
     if (SKIPPED_TAGS.has(tagName) || element.getAttribute("type") === "delete")
       return;
-    const currentStyle = getElementStyle(element, style);
+    const currentStyle = getElementStyle(element, style, readStyle);
     if (!currentStyle) return;
     const currentMatrix = multiply2(
       matrix,
       parseTransform(element.getAttribute("transform"))
     );
+    const walkChild = (child, childMatrix, childStyle, childUses) => walk({
+      element: child,
+      matrix: childMatrix,
+      style: childStyle,
+      segmentLength,
+      normalize,
+      doc,
+      readStyle,
+      shapes,
+      uses: childUses
+    });
     if (["g", "a", "switch"].includes(tagName)) {
-      for (const child of element.children) {
-        walk({
-          element: child,
-          matrix: currentMatrix,
-          style: currentStyle,
-          segmentLength,
-          normalize,
-          doc,
-          shapes
-        });
-      }
+      for (const child of element.children)
+        walkChild(child, currentMatrix, currentStyle, uses);
       return;
     }
-    const color = resolveFill(currentStyle.fill, doc);
+    if (tagName === "use") {
+      const href = (element.getAttribute("href") ?? element.getAttribute("xlink:href") ?? "").trim();
+      if (!href.startsWith("#") || uses.length >= MAX_USE_DEPTH) return;
+      const target = getElementByIdIn(doc, href.slice(1));
+      if (!target || target === element || target.contains(element) || uses.includes(element))
+        return;
+      const useMatrix = multiply2(currentMatrix, [
+        1,
+        0,
+        0,
+        1,
+        getNumberAttribute(element, "x"),
+        getNumberAttribute(element, "y")
+      ]);
+      const useUses = [...uses, element];
+      if (target.tagName.toLowerCase() === "symbol") {
+        if (target.getAttribute("type") === "delete") return;
+        const symbolStyle = getElementStyle(
+          target,
+          currentStyle,
+          readStyle
+        );
+        if (!symbolStyle) return;
+        const symbolMatrix = multiply2(
+          useMatrix,
+          getSymbolMatrix(target, element)
+        );
+        for (const child of target.children)
+          walkChild(child, symbolMatrix, symbolStyle, useUses);
+        return;
+      }
+      walkChild(target, useMatrix, currentStyle, useUses);
+      return;
+    }
+    const color = resolveFill(currentStyle.fill, doc, readStyle);
     if (!color) return;
     const contours = getElementContours(element, segmentLength);
     if (contours.length === 0) return;
@@ -40142,18 +40680,22 @@
     if (geometry.indices.length === 0) return;
     shapes.push({ color, geometry });
   };
-  var getAncestorsContext = (layer, root2) => {
+  var getAncestorsContext = (layer, root2, readStyle) => {
     const ancestors = [];
     let parent = layer.parentElement;
     while (parent && parent !== root2) {
       ancestors.unshift(parent);
       parent = parent.parentElement;
     }
-    let style = getElementStyle(root2, { fill: "#000000", fillRule: "nonzero" });
+    let style = getElementStyle(
+      root2,
+      { fill: "#000000", fillRule: "nonzero" },
+      readStyle
+    );
     let matrix = IDENTITY;
     for (const ancestor of ancestors) {
       if (!style) return null;
-      style = getElementStyle(ancestor, style);
+      style = getElementStyle(ancestor, style, readStyle);
       matrix = multiply2(
         matrix,
         parseTransform(ancestor.getAttribute("transform"))
@@ -40161,11 +40703,8 @@
     }
     return style ? { matrix, style } : null;
   };
-  var parseSvgLayers = ({
-    svg,
-    segmentsPerWidth = 600,
-    normalize = false
-  }) => {
+  var DEFAULT_DETAIL = 600;
+  var parseSvgLayers = ({ svg, normalize = false }) => {
     const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
     const root2 = doc.documentElement;
     const viewBoxValues = (root2.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number).filter((value) => !Number.isNaN(value));
@@ -40184,24 +40723,39 @@
     };
     const width = attributeWidth || viewBox.width;
     const height = attributeHeight || viewBox.height;
-    const segmentLength = viewBox.width / segmentsPerWidth;
-    const layers = /* @__PURE__ */ new Map();
-    for (const layer of root2.querySelectorAll('[type="layer"][id]')) {
-      const context = getAncestorsContext(layer, root2);
-      if (!context) continue;
-      const shapes = [];
-      walk({
-        element: layer,
-        matrix: context.matrix,
-        style: context.style,
-        segmentLength,
-        normalize,
-        doc,
-        shapes
-      });
-      layers.set(layer.id, shapes);
-    }
-    return { viewBox, width, height, layers, segmentLength };
+    const readStyle = createStyleReader(doc);
+    const layerElements = /* @__PURE__ */ new Map();
+    for (const layer of root2.querySelectorAll('[type="layer"][id]'))
+      layerElements.set(layer.id, layer);
+    const cache = /* @__PURE__ */ new Map();
+    const getLayer = (id, detail3 = DEFAULT_DETAIL) => {
+      const layer = layerElements.get(id);
+      if (!layer) return;
+      let byId = cache.get(detail3);
+      if (!byId) {
+        byId = /* @__PURE__ */ new Map();
+        cache.set(detail3, byId);
+      }
+      if (!byId.has(id)) {
+        const context = getAncestorsContext(layer, root2, readStyle);
+        const segmentLength = viewBox.width / detail3;
+        const shapes = [];
+        if (context)
+          walk({
+            element: layer,
+            matrix: context.matrix,
+            style: context.style,
+            segmentLength,
+            normalize,
+            doc,
+            readStyle,
+            shapes
+          });
+        byId.set(id, context ? { shapes, segmentLength } : null);
+      }
+      return byId.get(id) ?? void 0;
+    };
+    return { viewBox, width, height, getLayer };
   };
 
   // src/js/component/common/move-3d-gpu/gpu/materials.js
@@ -40290,7 +40844,9 @@
     }
     return data;
   };
-  var resolveColor = (value, fallback) => {
+  var DEFAULT_COLOR_CONTEXT = { theme: "light" };
+  var resolveColor = (color, fallback, context = DEFAULT_COLOR_CONTEXT) => {
+    const value = typeof color === "function" ? color(context) : color;
     if (Array.isArray(value) && value.length >= 3) {
       return [
         Math.max(0, Number(value[0]) || 0),
@@ -40301,7 +40857,7 @@
     if (typeof value === "string") return parseColor(value) ?? fallback;
     return fallback;
   };
-  var resolveWireframe = (wireframe) => {
+  var resolveWireframe = (wireframe, context = DEFAULT_COLOR_CONTEXT) => {
     const mode = wireframe?.mode ?? "none";
     if (!WIREFRAME_MODES.has(mode))
       console.warn(`Move3DGPU: unknown wireframe mode "${mode}"`);
@@ -40316,7 +40872,8 @@
       width: Math.max(0.5, wireframe?.width ?? 1),
       color: resolveColor(
         wireframe?.color ?? DEFAULT_LINE_COLOR,
-        DEFAULT_LINE_COLOR
+        DEFAULT_LINE_COLOR,
+        context
       ),
       opacity: clamp01(wireframe?.opacity ?? 1),
       cornerAngle: Math.min(
@@ -40326,25 +40883,6 @@
       // Screen space lines between visible solids: `xray` has no solid, `none` no lines.
       intersections: wireframe?.intersections === true && (resolvedMode === "overlay" || resolvedMode === "hidden")
     };
-  };
-  var DEFAULT_BEVEL_CORRECTIONS = {
-    cut: true
-  };
-  var resolveBevelCorrections = (corrections) => {
-    if (typeof corrections === "boolean")
-      return {
-        cut: corrections
-      };
-    const resolved = { ...DEFAULT_BEVEL_CORRECTIONS };
-    for (
-      const key of
-      /** @type {(keyof import('./bevel').BevelCorrections)[]} */
-      Object.keys(DEFAULT_BEVEL_CORRECTIONS)
-    ) {
-      const value = corrections?.[key];
-      if (typeof value === "boolean") resolved[key] = value;
-    }
-    return resolved;
   };
   var MAX_BEVEL_SEGMENTS = 8;
   var resolveBevel = (bevel3) => {
@@ -41812,18 +42350,39 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   };
   var withPrepare = ({ shape, prepare: prepare2, byLayer: byLayer3 = {} }) => {
     return shape.map(({ props, children }) => ({
-      props: props.layer ? { ...props, prepare: { ...prepare2, ...byLayer3[props.layer] } } : props,
+      props: props.layer ? {
+        ...props,
+        prepare: {
+          ...prepare2,
+          ...props.prepare,
+          ...byLayer3[props.layer]
+        }
+      } : props,
       children: withPrepare({ shape: children ?? [], prepare: prepare2, byLayer: byLayer3 })
     }));
   };
+  var byTheme = ({ light: light3, dark }) => ({ theme }) => theme === "dark" ? dark : light3;
+  var withDetail = ({ shape, detail: detail3, byLayer: byLayer3 = {} }) => {
+    return shape.map(({ props, children }) => {
+      const value = props.layer ? byLayer3[props.layer] ?? detail3 ?? props.detail : void 0;
+      return {
+        props: value === void 0 ? props : { ...props, detail: value },
+        children: withDetail({ shape: children ?? [], detail: detail3, byLayer: byLayer3 })
+      };
+    });
+  };
+  var resolveDetail = (value) => Number.isFinite(value) ? Math.min(2400, Math.max(60, Math.round(value))) : DEFAULT_DETAIL;
   var flattenShape = ({
     shape,
     extrude,
     material,
     wireframe,
     bevel: bevel3 = {},
-    prepare: prepare2 = {}
+    prepare: prepare2 = {},
+    detail: detail3 = DEFAULT_DETAIL,
+    theme = "light"
   }) => {
+    const colorContext2 = { theme };
     const nodes = [];
     const visit = (items, parent) => {
       for (const { props, children } of items) {
@@ -41832,7 +42391,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           props.material ?? material
         );
         const resolvedWireframe = resolveWireframe(
-          props.wireframe ?? wireframe
+          props.wireframe ?? wireframe,
+          colorContext2
         );
         const isVisibleOpaque = resolvedMaterial.opacity >= 1 && (resolvedWireframe.mode === "none" || resolvedWireframe.mode === "overlay");
         nodes.push({
@@ -41845,6 +42405,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             wireframe: resolvedWireframe,
             bevel: resolveBevel(props.bevel ?? bevel3),
             prepare: resolvePrepare(props.prepare ?? prepare2),
+            detail: resolveDetail(props.detail ?? detail3),
             castShadow: props.castShadow ?? isVisibleOpaque,
             receiveShadow: props.receiveShadow ?? true,
             depth: props.depth ?? 0,
@@ -41889,19 +42450,20 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     svgScale,
     drawingScale
   }) => {
-    const { viewBox, layers } = parsedSvg;
+    const { viewBox } = parsedSvg;
     const items = [];
     for (const node of nodes) {
       if (!node.props.layer) continue;
-      const shapes = layers.get(node.props.layer);
-      if (!shapes) {
+      const layer = parsedSvg.getLayer(node.props.layer, node.props.detail);
+      if (!layer) {
         console.warn(`Move3DGPU: layer "${node.props.layer}" not found`);
         continue;
       }
       items.push({
         nodeIndex: node.index,
         extrude: node.props.extrude,
-        shapes,
+        shapes: layer.shapes,
+        segmentLength: layer.segmentLength,
         wireframe: node.props.wireframe,
         bevel: node.props.bevel,
         prepare: node.props.prepare,
@@ -41926,7 +42488,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       xrayLineCount
     } = buildMesh({
       items,
-      segmentLength: parsedSvg.segmentLength,
       svgScale,
       drawingScale,
       center: {
@@ -42406,7 +42967,9 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         material: proxi.material,
         wireframe: proxi.wireframe,
         bevel: proxi.bevel,
-        prepare: proxi.prepare
+        prepare: proxi.prepare,
+        detail: proxi.detail,
+        theme: proxi.theme
       });
       models = new Float32Array(Math.max(1, nodes.length) * 16);
       const hasSameTree = previousNodes.length === nodes.length && nodes.every(
@@ -42594,6 +43157,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       watch(() => proxi.wireframe, rebuildScene);
       watch(() => proxi.bevel, rebuildScene);
       watch(() => proxi.prepare, rebuildScene);
+      watch(() => proxi.detail, rebuildScene);
+      watch(() => proxi.theme, rebuildScene);
       watch(
         () => proxi.fitRatio,
         () => updateSize(element)
@@ -42613,13 +43178,23 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       updateShadow();
       watch(() => proxi.shadow, updateShadow);
       const updateEnvironment = () => {
-        skyColor = resolveColor(proxi.skyColor, DEFAULT_SKY_COLOR);
-        groundColor = resolveColor(proxi.groundColor, DEFAULT_GROUND_COLOR);
+        const colorContext2 = { theme: proxi.theme };
+        skyColor = resolveColor(
+          proxi.skyColor,
+          DEFAULT_SKY_COLOR,
+          colorContext2
+        );
+        groundColor = resolveColor(
+          proxi.groundColor,
+          DEFAULT_GROUND_COLOR,
+          colorContext2
+        );
         requestRender();
       };
       updateEnvironment();
       watch(() => proxi.skyColor, updateEnvironment);
       watch(() => proxi.groundColor, updateEnvironment);
+      watch(() => proxi.theme, updateEnvironment);
       const visibilityObserver = new IntersectionObserver((entries) => {
         isVisible = entries.at(-1)?.isIntersecting ?? true;
         if (!isVisible || !hasSkippedRender) return;
@@ -42814,6 +43389,22 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           },
           __strict: true
         },
+        theme: {
+          __value: "light",
+          __type: String,
+          __validate: (value) => {
+            return value === "light" || value === "dark";
+          },
+          __strict: true
+        },
+        detail: {
+          __value: 600,
+          __type: Number,
+          __validate: (value) => {
+            return value >= 60 && value <= 2400;
+          },
+          __strict: true
+        },
         maxWidth: {
           __value: 1980,
           __type: Number,
@@ -42907,7 +43498,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         {
           tag: "p",
           className: "controls-label",
-          content: "Variant"
+          content: "Variations"
         },
         ...proxi.variants.map(({ label }, index) => ({
           tag: "button",
@@ -42932,11 +43523,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   };
   var Move3DGpuVariantsFunction = ({
     getSelfProxi,
+    getBoundedProxi,
     delegateEvents,
     bindEffect,
     bindProps
   }) => {
     const proxi = getSelfProxi();
+    const boundedProxi = getBoundedProxi();
     const {
       shadow: baseShadow = { enabled: false },
       ambient: baseAmbient = DEFAULT_AMBIENT,
@@ -42966,6 +43559,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
                 const light3 = variant?.light ?? {};
                 return {
                   shape: variant?.shape ?? [],
+                  theme: boundedProxi.theme,
                   shadow: variant?.shadow ?? baseShadow,
                   ambient: light3.ambient ?? baseAmbient,
                   lightDirection: light3.lightDirection ?? baseLightDirection,
@@ -42987,6 +43581,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     {
       tag: "move-3d-gpu-variants",
       component: Move3DGpuVariantsFunction,
+      bindStore: themeStore,
       props: {
         move3dProps: {
           __value: {},
@@ -43007,7 +43602,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   );
 
   // src/js/pages/svg/rdp-gpu/data.js
-  var rdp_gpu_schema = [
+  var schema = [
     {
       props: { depth: 200, anchorPoint: "center", animate: true },
       children: [
@@ -43113,6 +43708,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       ]
     }
   ];
+  var detail = 400;
+  var detailByLayer = {};
+  var rdp_gpu_schema = withDetail({
+    shape: schema,
+    detail,
+    byLayer: detailByLayer
+  });
 
   // src/js/pages/svg/rdp-gpu/data-wireframe.js
   var rdp_gpu_wireframe_schema = withWireframe({
@@ -43120,7 +43722,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     wireframe: {
       mode: "hidden",
       width: 1,
-      color: "#000000",
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
       cornerAngle: 20,
       // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
       intersections: true
@@ -43138,7 +43741,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     wireframe: {
       mode: "overlay",
       width: 1,
-      color: "#000000",
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
       cornerAngle: 20
     },
     byLayer: {
@@ -43225,7 +43829,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
      * Px con il disegno a `maxWidth` (scala con il disegno): raggio massimo, si riduce da solo dove la forma è più
      * sottile.
      */
-    radius: 6,
+    radius: 10,
     /**
      * `all` | `front` | `back`.
      */
@@ -43235,11 +43839,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
      */
     shading: "flat",
     /**
-     * Correzioni del bevel (`gpu/bevel-corrections/`): `true` / `false` tutte accese / spente, oppure per nome (le altre al
-     * default). `cut` (accesa di default) taglia la punta di un attacco che andrebbe troppo lontano: spenta, il bevel si
-     * stringe lì.
+     * Correzioni del bevel (`gpu/bevel-corrections/`, README §9): `true` / `false` tutte accese / spente, oppure per nome
+     * (le altre restano al default, accese). `cut` taglia la punta di un attacco che andrebbe troppo lontano, `facing`
+     * misura lo spessore anche dal lato di fronte, `smoothMeasure` leviga il raggio misurato.
      */
-    corrections: { cut: true }
+    corrections: true
   };
   var byLayer = {};
   var prepare = {
@@ -43408,7 +44012,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   };
 
   // src/js/pages/svg/mob-01-gpu/data.js
-  var mob_01_gpu_schema = [
+  var schema2 = [
     {
       props: { depth: 200, anchorPoint: "center", animate: true },
       children: [
@@ -43655,6 +44259,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       ]
     }
   ];
+  var detail2 = 400;
+  var detailByLayer2 = {};
+  var mob_01_gpu_schema = withDetail({
+    shape: schema2,
+    detail: detail2,
+    byLayer: detailByLayer2
+  });
 
   // src/js/pages/svg/mob-01-gpu/data-wireframe.js
   var mob_01_gpu_wireframe_schema = withWireframe({
@@ -43662,7 +44273,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     wireframe: {
       mode: "hidden",
       width: 1,
-      color: "#000000",
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
       cornerAngle: 20,
       // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
       intersections: true
@@ -43684,7 +44296,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     wireframe: {
       mode: "overlay",
       width: 1,
-      color: "#000000",
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
       cornerAngle: 20
     },
     byLayer: {
@@ -43776,7 +44389,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
      * Px con il disegno a `maxWidth` (scala con il disegno): raggio massimo, si riduce da solo dove la forma è più
      * sottile.
      */
-    radius: 6,
+    radius: 10,
     /**
      * `all` | `front` | `back`.
      */
@@ -43786,11 +44399,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
      */
     shading: "flat",
     /**
-     * Correzioni del bevel (`gpu/bevel-corrections/`): `true` / `false` tutte accese / spente, oppure per nome (le altre al
-     * default). `cut` (accesa di default) taglia la punta di un attacco che andrebbe troppo lontano: spenta, il bevel si
-     * stringe lì.
+     * Correzioni del bevel (`gpu/bevel-corrections/`, README §9): `true` / `false` tutte accese / spente, oppure per nome
+     * (le altre restano al default, accese). `cut` taglia la punta di un attacco che andrebbe troppo lontano, `facing`
+     * misura lo spessore anche dal lato di fronte, `smoothMeasure` leviga il raggio misurato.
      */
-    corrections: { cut: true }
+    corrections: true
   };
   var byLayer2 = {};
   var mob_01_gpu_bevel_variant = {

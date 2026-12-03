@@ -1,7 +1,7 @@
 import { getJunction } from './bevel-junctions';
 
 /**
- * Flat junction sides, part of the smoothing step of the flow (`./bevel.js`, before the slope). Once a correction
+ * Flat junction sides, part of the transition step of the flow (`./bevel.js`, before the slope). Once a correction
  * (`corrections.flatSides`), now always on: without it the levels of the profile cross on every drawing.
  *
  * - Why: an edge with different insets at its two ends is shifted as a tilted copy, and the tilt grows with the profile

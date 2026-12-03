@@ -114,6 +114,22 @@ export const Move3DGPU = MobJs.createComponent(
                 },
                 __strict: true,
             },
+            theme: {
+                __value: 'light',
+                __type: String,
+                __validate: (value) => {
+                    return value === 'light' || value === 'dark';
+                },
+                __strict: true,
+            },
+            detail: {
+                __value: 600,
+                __type: Number,
+                __validate: (value) => {
+                    return value >= 60 && value <= 2400;
+                },
+                __strict: true,
+            },
             maxWidth: {
                 __value: 1980,
                 __type: Number,

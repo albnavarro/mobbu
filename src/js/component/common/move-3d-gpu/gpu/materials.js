@@ -1,4 +1,5 @@
 import { parseColor } from './svg-to-shapes';
+import { resolveBevelCorrections } from './bevel-corrections';
 import { DEFAULT_CORNER_TOLERANCE } from './bevel-junctions';
 
 /**
@@ -181,14 +182,28 @@ export const buildMaterialBuffer = (items) => {
 };
 
 /**
- * Environment / wireframe color: `[r, g, b]` (same space of the svg fills, may exceed 1 for a brighter sky) or any css
- * color string. A string that is not a css color gives the fallback.
+ * Context of the color functions when none is given.
  *
- * @param {import('../type').Move3DGPUColor} value
+ * @type {import('../type').Move3DGPUColorContext}
+ */
+export const DEFAULT_COLOR_CONTEXT = { theme: 'light' };
+
+/**
+ * Environment / wireframe color: `[r, g, b]` (same space of the svg fills, may exceed 1 for a brighter sky), any css
+ * color string, or a function of `context` that returns one of them. A value that is not a color gives the fallback.
+ *
+ * @param {import('../type').Move3DGPUColor} color
  * @param {[number, number, number]} fallback
+ * @param {import('../type').Move3DGPUColorContext} [context]
  * @returns {[number, number, number]}
  */
-export const resolveColor = (value, fallback) => {
+export const resolveColor = (
+    color,
+    fallback,
+    context = DEFAULT_COLOR_CONTEXT
+) => {
+    const value = typeof color === 'function' ? color(context) : color;
+
     if (Array.isArray(value) && value.length >= 3) {
         return [
             Math.max(0, Number(value[0]) || 0),
@@ -204,9 +219,13 @@ export const resolveColor = (value, fallback) => {
 
 /**
  * @param {import('../type').Move3DGPUWireframe | undefined} wireframe
+ * @param {import('../type').Move3DGPUColorContext} [context] - Context of a color function.
  * @returns {ResolvedWireframe}
  */
-export const resolveWireframe = (wireframe) => {
+export const resolveWireframe = (
+    wireframe,
+    context = DEFAULT_COLOR_CONTEXT
+) => {
     const mode = wireframe?.mode ?? 'none';
     if (!WIREFRAME_MODES.has(mode))
         console.warn(`Move3DGPU: unknown wireframe mode "${mode}"`);
@@ -222,7 +241,8 @@ export const resolveWireframe = (wireframe) => {
         width: Math.max(0.5, wireframe?.width ?? 1),
         color: resolveColor(
             wireframe?.color ?? DEFAULT_LINE_COLOR,
-            DEFAULT_LINE_COLOR
+            DEFAULT_LINE_COLOR,
+            context
         ),
         opacity: clamp01(wireframe?.opacity ?? 1),
         cornerAngle: Math.min(
@@ -243,42 +263,9 @@ export const resolveWireframe = (wireframe) => {
  * @property {'all' | 'front' | 'back'} side
  * @property {'flat' | 'smooth'} shading
  * @property {number} cornerTolerance - Fraction of `radius`: concave arcs up to this radius of curvature are corners.
- * @property {import('./bevel').BevelCorrections} corrections - Every flag resolved: `true` / `false` turn all of them on / off, an
- *   object turns on / off the ones it names (the others keep their default).
+ * @property {import('./bevel-corrections').BevelCorrections} corrections - Every flag resolved
+ *   (`./bevel-corrections/index.js`).
  */
-
-/**
- * Default of every correction (`./bevel-corrections/`): on.
- *
- * @type {import('./bevel').BevelCorrections}
- */
-const DEFAULT_BEVEL_CORRECTIONS = {
-    cut: true,
-};
-
-/**
- * @param {import('../type').Move3DGPUBevel['corrections']} corrections
- * @returns {import('./bevel').BevelCorrections}
- */
-const resolveBevelCorrections = (corrections) => {
-    if (typeof corrections === 'boolean')
-        return {
-            cut: corrections,
-        };
-
-    /**
-    @type {import('./bevel').BevelCorrections}
-    */
-    const resolved = { ...DEFAULT_BEVEL_CORRECTIONS };
-    for (const key of /** @type {(keyof import('./bevel').BevelCorrections)[]} */ (
-        Object.keys(DEFAULT_BEVEL_CORRECTIONS)
-    )) {
-        const value = corrections?.[key];
-        if (typeof value === 'boolean') resolved[key] = value;
-    }
-
-    return resolved;
-};
 
 const MAX_BEVEL_SEGMENTS = 8;
 

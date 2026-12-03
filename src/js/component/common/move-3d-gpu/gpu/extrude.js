@@ -43,6 +43,8 @@ const WALL_EPSILON = 1e-4;
  * @property {number} nodeIndex
  * @property {number} extrude - Px.
  * @property {import('./svg-to-shapes').SvgShape[]} shapes
+ * @property {number} segmentLength - Curve flattening resolution of the layer (svg units), sizes the wireframe corner
+ *   detection, the float noise threshold and the arcs of the preparation.
  * @property {import('./materials').ResolvedWireframe} wireframe
  * @property {import('./materials').ResolvedBevel} bevel
  * @property {import('./materials').ResolvedPrepare} prepare
@@ -339,7 +341,6 @@ const ORIGIN = { x: 0, y: 0 };
  * @param {object} params
  * @param {MeshItem[]} params.items
  * @param {{ x: number; y: number }} params.center - Svg user space point mapped to the origin.
- * @param {number} params.segmentLength - Curve flattening resolution (svg units), sizes the wireframe corner detection.
  * @param {number} params.svgScale - Svg units -> css px on screen.
  * @param {number} params.drawingScale - Svg units -> css px with the drawing at `maxWidth`: the scale of the sizes that
  *   are proportional to the drawing (`bevel.radius`, `prepare.open` / `prepare.close`), given at the max width.
@@ -355,16 +356,7 @@ const ORIGIN = { x: 0, y: 0 };
  *   Ranges: contiguous vertices of every node (items are emitted in order). Lines: depth tested segments first
  *   (`overlay` / `hidden`), then `xray` segments.
  */
-export const buildMesh = ({
-    items,
-    center,
-    segmentLength,
-    svgScale,
-    drawingScale,
-}) => {
-    const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
-    const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
-
+export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
     /**
     @type {number[]}
     */
@@ -555,7 +547,10 @@ export const buildMesh = ({
         bevel,
         prepare,
         hasSolid,
+        segmentLength,
     } of items) {
+        const cornerWindow = segmentLength * CORNER_WINDOW_SEGMENTS;
+        const minEdgeLength = segmentLength * MIN_EDGE_FRACTION;
         const nodeBounds = bounds.get(nodeIndex) ?? createEmptyBounds();
         bounds.set(nodeIndex, nodeBounds);
 

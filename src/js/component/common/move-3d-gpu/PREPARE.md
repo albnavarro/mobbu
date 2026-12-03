@@ -33,14 +33,14 @@ Tre operazioni:
 - **chiusura**: angoli concavi arrotondati, fessure chiuse;
 - **apertura**: parti sottili tolte, angoli convessi arrotondati.
 
-| Esigenza                                                                                              | Oggi                                                                                                                                                                            | Con `prepare`                                                                                           |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Path che si autointersecano, sottopath sovrapposti nella stessa forma (qualunque SVG)                 | esterni e buchi decisi da un punto di prova (`triangulateContours`); pareti che si attraversano, linee del wireframe dentro la forma, il bevel tollera gli incroci già presenti | **normalizzazione**: contorno ricostruito secondo la `fillRule`, pareti e wireframe solo sul bordo vero |
-| Angoli concavi netti con bevel: punta del miter, facce ripiegate (`BEVEL.md` §5, `debug/artfact.png`) | tratto piatto (`bevel-flat-sides.js`) + correzione `cut`                                                                                                                        | **chiusura**: arco di raggio `s`; l'offset interno è un arco di raggio `s + R`, nessuna punta           |
-| Tacche e fessure strette (con bevel: lati senza bevel in fondo alla tacca, `BEVEL.md` §3.7)           | invariate                                                                                                                                                                       | **chiusura**: riempite se più strette di `2s`                                                           |
-| Micro-segmenti concavi (nodi doppi in un angolo rientrante)                                           | assorbiti nell'angolo dalla regola unica del bevel (`BEVEL.md` §3.9; prima `bevel.corrections.cleanup`, tolta)                                                                  | **chiusura**: assorbiti dall'arco                                                                       |
-| Ponti sottili (con bevel: < 2R, `BEVEL.md` §6)                                                        | il bevel si riduce                                                                                                                                                              | **apertura**: recisi; la forma si spezza in pezzi, ognuno con il bevel pieno                            |
-| Assottigliamento lungo una curva ampia                                                                | graduale                                                                                                                                                                        | invariato                                                                                               |
+| Esigenza                                                                                    | Oggi                                                                                                                                                                            | Con `prepare`                                                                                           |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Path che si autointersecano, sottopath sovrapposti nella stessa forma (qualunque SVG)       | esterni e buchi decisi da un punto di prova (`triangulateContours`); pareti che si attraversano, linee del wireframe dentro la forma, il bevel tollera gli incroci già presenti | **normalizzazione**: contorno ricostruito secondo la `fillRule`, pareti e wireframe solo sul bordo vero |
+| Angoli concavi netti con bevel: punta del miter, facce ripiegate (`BEVEL.md` §5)            | tratto piatto (`bevel-flat-sides.js`) + correzione `cut`                                                                                                                        | **chiusura**: arco di raggio `s`; l'offset interno è un arco di raggio `s + R`, nessuna punta           |
+| Tacche e fessure strette (con bevel: lati senza bevel in fondo alla tacca, `BEVEL.md` §3.7) | invariate                                                                                                                                                                       | **chiusura**: riempite se più strette di `2s`                                                           |
+| Micro-segmenti concavi (nodi doppi in un angolo rientrante)                                 | assorbiti nell'angolo dalla regola unica del bevel (`BEVEL.md` §3.9; prima `bevel.corrections.cleanup`, tolta)                                                                  | **chiusura**: assorbiti dall'arco                                                                       |
+| Ponti sottili (con bevel: < 2R, `BEVEL.md` §6)                                              | il bevel si riduce                                                                                                                                                              | **apertura**: recisi; la forma si spezza in pezzi, ognuno con il bevel pieno                            |
+| Assottigliamento lungo una curva ampia                                                      | graduale                                                                                                                                                                        | invariato                                                                                               |
 
 ## 2. Funzionalità della libreria
 
@@ -220,7 +220,7 @@ Un cerchio di raggio `s` che rotola **fuori** dalla forma: si riempie quello che
 - **Bevel negli angoli rientranti.**
     - Oggi: punta (miter), oppure la faccetta triangolare del taglio con il tratto piatto.
     - Dopo: un ventaglio continuo, con le bande del profilo che seguono l'arco. Spariscono le facce del taglio e le pieghe
-      tipo `debug/artfact.png`.
+      delle facce del bevel.
     - Il prezzo dell'"arco ovunque": dove corpo e braccio hanno spessori diversi, la larghezza del bevel passa dall'uno
       all'altro **lungo l'arco**, circa `1.57 · s` per un angolo retto. È la rampa di `BEVEL.md` §3.3, ma limitata
       all'arco.
@@ -388,9 +388,35 @@ Tutte in Node, con lo stesso harness di `BEVEL.md` §8.
       archi); con `open` 3 / 6 in calo (138 / 71 e 93 / 60 con `radius: 6`). Tagli in calo allo stesso modo;
     - senza la regola "arco ovunque", con `close: 6` gli archi diventerebbero 40–70 attacchi;
     - nessun incrocio nei risultati di chiusura e apertura.
-- **Tempi** (Node, tutto l'SVG): una chiusura o un'apertura 0.2–0.4 s, entrambe ~0.4–0.75 s, solo alla prima
-  costruzione. Vertici della scena +5–20%. Dal profilo, metà del tempo è nella ricerca delle coppie di segmenti e nel
-  winding dell'unione: il primo punto da ottimizzare, se servisse.
+- **Tempi** (Node, tutto l'SVG, solo `openRings` / `closeRings`): una chiusura o un'apertura 0.12–0.17 s, entrambe
+  0.25–0.32 s, solo alla prima costruzione. Vertici della scena +5–20%.
+- **Ottimizzazioni dell'unione** (dicembre 2026): −40% circa sul tempo, risultato identico vertice per vertice (impronta
+  degli anelli su rdp e mob-01 con cinque coppie `open` / `close` e con `normalize`). In ordine di peso:
+    - **winding per propagazione** (`getWindings` in `union.js`): un raggio per parte connessa del grafo invece di uno
+      per lato, poi il winding passa da un nodo all'altro girando attorno ai lati in ordine angolare. Ogni lato è
+      scritto da un nodo e controllato dall'altro: se non tornano (grafo non planare, un incrocio rimasto dopo
+      `MAX_PASSES`) si torna a un raggio per lato. Su rdp e mob-01 non succede mai; forzato, dà lo stesso risultato;
+    - **chiavi numeriche** al posto delle stringhe per nodi e lati del grafo (`mergeEdges`) e per le celle dello snap
+      (`index.js`); i nodi del grafo si calcolano una volta sola;
+    - **ricerca delle coppie** (`forEachCandidatePair`): dal secondo passaggio solo le coppie con un segmento nato
+      dal passaggio prima, e solo le celle che ne contengono uno; nelle celle affollate (più di 16 segmenti: i passi
+      corti degli archi, l'80% dei confronti) uno sweep lungo x al posto del confronto tutti contro tutti;
+    - meno allocazioni negli hot pixel (`isThroughPixel`, `getHotPixelSplits`).
+
+    Dal profilo, dopo: ricerca delle coppie ~25%, hot pixel ~15%, grafo ~12%.
+
+- **Semplificazione tra i due offset** (dicembre 2026, `simplifyGridRings` in `polygon/index.js`): un altro −15% circa
+  (apertura o chiusura da sole 0–17%, entrambe 12–21%). L'unione lascia sul contorno ogni punto di taglio, anche quelli
+  allineati, e il secondo offset ne faceva una copia ciascuno. Questa **cambia il risultato**, di poco. Rispetto a
+  prima, su rdp e mob-01 con sei coppie `open` / `close`: nessun cambio nel numero di anelli, scarto massimo tra i due
+  contorni 0.05 px, area invariata, vertici −4…−13%. I vertici dell'SVG ripresi esatti crescono quasi ovunque (+1…7%),
+  calano dell'1–2% con la sola chiusura: spariscono vertici allineati dell'originale (entro 2 unità di griglia dalla
+  retta dei vicini), invisibile. Bevel sulle forme preparate: stessi gruppi, nessuno senza bevel, 0 incroci tra livelli.
+- **Provato e scartato: unire le due dilatazioni** quando `open` e `close` sono entrambe attive (`−a`, `+(a + c)`, `−c`:
+  tre unioni invece di quattro). La forma è la stessa (scarto ≤ 0.1 px, nessun cambio di topologia) ma non è più
+  veloce: da sola è più lenta del 5–15%, perché l'offset più grande si sovrappone di più a sé stesso e l'unione ha
+  più incroci da risolvere; con la semplificazione in mezzo arriva a −9%, contro il −18% dei due passi separati con la
+  stessa semplificazione.
 - **Report per layer** (variazione d'area, pezzi, buchi; px a `maxWidth`): serve a scegliere dove attivarle.
     - `close: 6`: quasi ovunque < 1% (fessure e buchi stretti riempiti: `M3_block` 4 → 2 buchi, `letter_r_fill`
       8 → 3). Eccezione: `sign` (testo minuto) +17%, quasi tutto riempito.

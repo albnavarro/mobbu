@@ -36,7 +36,7 @@ const getControls = ({ delegateEvents, bindEffect, proxi }) => {
             {
                 tag: 'p',
                 className: 'controls-label',
-                content: 'Variant',
+                content: 'Variations',
             },
             ...proxi.variants.map(({ label }, index) => ({
                 tag: 'button',
@@ -62,17 +62,20 @@ const getControls = ({ delegateEvents, bindEffect, proxi }) => {
 
 /**
  * Move3DGPU with a variant switcher in the side panel: the page props are static, this component owns the reactive
- * state and passes the active schema to Move3DGPU (which rebuilds the scene when `shape` changes).
+ * state and passes the active schema to Move3DGPU (which rebuilds the scene when `shape` changes). Bound to
+ * `themeStore`: the theme goes to Move3DGPU, so the color functions of the schemas (e.g. the wireframe color) follow it.
  *
  * @type {MobComponent<Move3DGpuVariants>}
  */
 export const Move3DGpuVariantsFunction = ({
     getSelfProxi,
+    getBoundedProxi,
     delegateEvents,
     bindEffect,
     bindProps,
 }) => {
     const proxi = getSelfProxi();
+    const boundedProxi = getBoundedProxi();
 
     /**
      * Props bound per variant: kept out of the static props (one source per prop), the values here are the fallback.
@@ -111,6 +114,7 @@ export const Move3DGpuVariantsFunction = ({
 
                             return {
                                 shape: variant?.shape ?? [],
+                                theme: boundedProxi.theme,
                                 shadow: variant?.shadow ?? baseShadow,
                                 ambient: light.ambient ?? baseAmbient,
                                 lightDirection:

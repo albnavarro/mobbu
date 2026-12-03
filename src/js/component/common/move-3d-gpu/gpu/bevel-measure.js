@@ -1,5 +1,5 @@
 import { findJunctions } from './bevel-junctions';
-import { raySegment } from './bevel-segments';
+import { isOwnEdge, raySegment } from './bevel-segments';
 
 /**
  * Measure: the inset every vertex of a ring can take, from the local thickness of the shape. The requested radius where
@@ -26,8 +26,12 @@ const SIDE_SAMPLES = [0.1, 0.5];
  * Earlier the denominator was bounded (`1 + cos(turn) ≥ 0.02`): below ~11.5° of inner angle the miter was too short and
  * the inset of a spike up to ~23 times its thickness (`BEVEL.md` §5, "Punte acute").
  *
+ * @typedef {{ ux: Float64Array; uy: Float64Array; length: Float64Array }} Miters
+ */
+
+/**
  * @param {import('./bevel').BevelInputRing} ring
- * @returns {{ ux: Float64Array; uy: Float64Array; length: Float64Array }}
+ * @returns {Miters}
  */
 const getMiters = ({ x, edgeNormals }) => {
     const count = x.length;
@@ -58,7 +62,6 @@ const getMiters = ({ x, edgeNormals }) => {
 export const createRayCaster =
     (rings, query) => (ring, index, ox, oy, ux, uy, reach) => {
         const count = rings[ring].x.length;
-        const before = (index - 1 + count) % count;
         const tx = ox + ux * reach;
         const ty = oy + uy * reach;
 
@@ -69,12 +72,7 @@ export const createRayCaster =
             Math.max(ox, tx),
             Math.max(oy, ty),
             (segment) => {
-                if (
-                    segment.ring === ring &&
-                    (segment.index === index || segment.index === before)
-                ) {
-                    return;
-                }
+                if (isOwnEdge(segment, ring, index, count)) return;
 
                 hit = Math.min(hit, raySegment(ox, oy, ux, uy, segment));
             }
@@ -82,6 +80,59 @@ export const createRayCaster =
 
         return hit;
     };
+
+/**
+ * What the measure of a ring and its corrections (`./bevel-corrections/`) work on: the ring in its group, the two
+ * searches on the outline of the group and the geometry of the ring they share, computed once.
+ *
+ * @typedef {object} MeasureContext
+ * @property {import('./bevel').BevelInputRing[]} rings - The whole group (outer ring, then its holes).
+ * @property {number} ring - Index of the ring in `rings`.
+ * @property {import('./bevel').BevelInputRing} item - `rings[ring]`.
+ * @property {number} radius - Requested inset (svg units).
+ * @property {Miters} miters - Inward bisector and miter length of every vertex.
+ * @property {Float64Array} edgeLengths - Length of edge index -> index + 1.
+ * @property {ReturnType<typeof import('./bevel-segments').createSegmentGrid>} query - Grid of the segments of `rings`.
+ * @property {import('./bevel').RayCaster} castRay
+ */
+
+/**
+ * @param {object} params
+ * @param {import('./bevel').BevelInputRing[]} params.rings
+ * @param {number} params.ring
+ * @param {number} params.radius
+ * @param {MeasureContext['query']} params.query
+ * @param {import('./bevel').RayCaster} params.castRay
+ * @returns {MeasureContext}
+ */
+export const createMeasureContext = ({
+    rings,
+    ring,
+    radius,
+    query,
+    castRay,
+}) => {
+    const item = rings[ring];
+    const { x, y } = item;
+    const count = x.length;
+    const edgeLengths = new Float64Array(count);
+
+    for (let index = 0; index < count; index++) {
+        const next = (index + 1) % count;
+        edgeLengths[index] = Math.hypot(x[next] - x[index], y[next] - y[index]);
+    }
+
+    return {
+        rings,
+        ring,
+        item,
+        radius,
+        miters: getMiters(item),
+        edgeLengths,
+        query,
+        castRay,
+    };
+};
 
 /**
  * Inset allowed by the thickness across a side of a junction: rays along the inward normal of the side, from points on
@@ -127,27 +178,18 @@ const getSideInset = ({
  * Insets of a ring from the local thickness, as measured: no slope, no validation. On a junction `dIn[start]` and
  * `dOut[end]` are the insets of its two sides.
  *
+ * @param {MeasureContext} context
  * @param {object} params
- * @param {import('./bevel').BevelInputRing} params.item
- * @param {number} params.ring
- * @param {number} params.radius
  * @param {number} params.tolerance - Max radius of curvature of a concave arc taken as a corner (svg units,
  *   `./bevel-junctions.js`).
- * @param {import('./bevel').RayCaster} params.castRay
  * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`): its arcs are not
  *   junctions.
  * @returns {import('./bevel').RingInset}
  */
-export const measureRing = ({
-    item,
-    ring,
-    radius,
-    tolerance,
-    castRay,
-    close = 0,
-}) => {
+export const measureRing = (context, { tolerance, close = 0 }) => {
+    const { item, ring, radius, castRay } = context;
     const { x, y } = item;
-    const { ux, uy, length: miters } = getMiters(item);
+    const { ux, uy, length: miters } = context.miters;
     const count = x.length;
     const dIn = new Float64Array(count);
     const dOut = new Float64Array(count);

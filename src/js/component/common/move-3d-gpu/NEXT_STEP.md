@@ -1,8 +1,10 @@
 # Step 1 (fatto)
+
 Capire quali funzionalità applicare alla mini-libreria stile `Clipper2` in base alle esigenze emerse, stendere un piano
 su come svilupparla ed esporre cosa succederà a livello puramente visuale.
 
 Risultato: `PREPARE.md`. Decisioni prese:
+
 - **preparazione indipendente dal bevel**: prop propria `prepare: { normalize, close, open }`, valida anche sui layer
   senza bevel; `close` e `open` sono in px con il disegno a `maxWidth`;
 - **generale**: la normalizzazione (path che si autointersecano, sottopath sovrapposti) serve a qualunque SVG, anche se
@@ -15,6 +17,7 @@ Risultato: `PREPARE.md`. Decisioni prese:
 `bevel.corrections.cleanup` tolta (`BEVEL.md` §5).
 
 # Step 2 (fatto)
+
 Implementare la micro-libreria (`gpu/polygon/`) e la preparazione dei path, ripartendo da `PREPARE.md` §5.
 
 Risultato: `gpu/polygon/`, `gpu/prepare.js`, prop `prepare` (README §10). Verifica in Node (`PREPARE.md` §7): impronta
@@ -23,23 +26,37 @@ identica alla baseline con `prepare` spento e con `normalize: 'auto'`; con `clos
 Esempio (spento) in `src/js/pages/svg/rdp-gpu/data-bevel.js`.
 
 # Step 3
+
 - Controllo nel browser sulle pagine mob-01-gpu e rdp-gpu, provando `close` / `open` layer per layer in
   `rdp-gpu/data-bevel.js` (`prepareByLayer`).
-- Se il costo della prima costruzione pesa: ottimizzare la ricerca delle coppie di segmenti e il winding dell'unione
-  (`PREPARE.md` §7, _Tempi_).
+- Costo della prima costruzione: ricerca delle coppie di segmenti e winding dell'unione ottimizzati (fatto, −40% circa
+  a risultato identico, `PREPARE.md` §7, _Ottimizzazioni dell'unione_).
 
 # Step 4 (fatto)
+
 Regola unica degli angoli del bevel e revisione delle correzioni (`BEVEL.md` §3.9, §5).
 
 Risultato: un angolo concavo vivo, o un arco con raggio di curvatura entro `bevel.cornerTolerance × radius` (default
 0.25), è una cornice; un arco più ampio resta un arco e il bevel si stringe con gradualità. Tolti `FILLET_LENGTH` e
 `FILLET_SIDE_RATIO`. Correzioni: `remeasure` e `cleanup` tolte, `flatSides` diventata un passo del flusso
-(`gpu/bevel-flat-sides.js`), resta solo `cut`. Misura delle punte acute con il miter esatto (`getMiters`). Verifica in
+(`gpu/bevel-flat-sides.js`), restava solo `cut` (poi Step 4b). Misura delle punte acute con il miter esatto (`getMiters`). Verifica in
 Node su rdp e mob-01 (radius 6 e 20): nessun gruppo perde il bevel rispetto a prima (i 3 senza bevel di mob-01 con
 radius 20 lo erano già), 0 vertici fuori dalla forma, 0 incroci tra i livelli;
 moduli del bevel da 1684 a 1518 righe.
 
+# Step 4b (fatto)
+
+Due correzioni della misura per i raggi grandi (`BEVEL.md` §5): `facing` (spessore anche dal lato di fronte più vicino,
+bevel frastagliato) e `smoothMeasure` (media gaussiana del raggio misurato, livelli ondulati). Le correzioni sono tre:
+`cut`, `facing`, `smoothMeasure`, tutte accese di default.
+
+Riordino senza cambi di geometria (impronta identica, `BEVEL.md` §8): registro delle correzioni in
+`gpu/bevel-corrections/index.js` (default, risoluzione di `bevel.corrections`, chiave della cache, ordine delle
+correzioni della misura) e contesto di misura condiviso (`MeasureContext` in `gpu/bevel-measure.js`). Il passo 2 del
+flusso si chiama ovunque "transizione" (`transition`).
+
 # Step 5 (da valutare)
+
 Possibili semplificazioni ulteriori del bevel, nessuna urgente. Prima: controllo nel browser dello Step 4 (estremità
 delle strisce nella pagina rdp, `O_block` e `M2_block` in mob-01) e commit.
 
@@ -54,3 +71,45 @@ delle strisce nella pagina rdp, `O_block` e `M2_block` in mob-01) e commit.
 - **Complessità che resta**: offset con raggio variabile per vertice, validazione a dimezzamenti (locale poi globale),
   taglio della punta e tratto piatto. È euristica perché manca uno straight skeleton (scartato, `BEVEL.md` §2); le
   costanti tarate a mano restano (`THICKNESS_FRACTION`, `SLOPE`, `MITER_LIMIT`, `CORNER_FRACTION`, `FLAT_SIDE_LENGTH`).
+
+# Step 6 (fatto)
+
+Densità della mesh configurabile: prop `detail` (segmenti sulla larghezza del `viewBox`, 60..2400, default 600) sul
+componente e per nodo, helper `withDetail` per le varianti (README §3, _Densità della mesh_).
+
+Risultato: i layer vengono letti e triangolati alla prima richiesta, una volta per ogni `detail` usato
+(`parsedSvg.getLayer(id, detail)` in `gpu/svg-to-shapes.js`); le misure legate alla risoluzione (angoli del wireframe,
+soglia del rumore, archi di `prepare`) sono per layer. Impronta identica con il default. Verifica in Node su rdp e
+mob-01 con bevel: da 60 a 2400 nessun gruppo perde il bevel; `150` ⇒ ~30% dei triangoli. Nelle pagine rdp-gpu e
+mob-01-gpu `detail` (e `detailByLayer`) è applicato con `withDetail` allo schema base (`data.js`), da cui derivano tutte
+le varianti.
+
+Controllo nel browser: da 600 a 400 nessuna differenza visibile, il default è confermato. Da fare: cercare il limite
+più basso (prima dalla variante Wire, sulle curve strette: pance di `d`, `p`, `O`), incroci tra i livelli del bevel non
+ancora misurati.
+
+# Step 6b (fatto)
+
+Colori legati al tema (dark mode): ogni `Move3DGPUColor` (`wireframe.color`, `skyColor`, `groundColor`) può essere una
+funzione `({ theme }) => colore`, eseguita quando la configurazione viene letta (`resolveColor` in `flattenShape` e in
+`updateEnvironment`). Helper `byTheme({ light, dark })` in `utils.js` (README §7, _Colori e tema_).
+
+- Prop `theme` (`'light' | 'dark'`, default `'light'`) su Move3DGPU: quando cambia ricostruisce la scena e ricalcola
+  i colori dell'ambiente. Il componente non conosce gli store dell'app.
+- Store `themeStore` (`src/js/stores/theme/`), valore iniziale da `<html data-theme>`, aggiornato da `setTheme`
+  (`@componentLibs/utils/theme-color`).
+- `Move3DGpuVariants` legato a `themeStore` (`bindStore`), passa `theme: boundedProxi.theme` nel `bindProps`. `shape`
+  resta lo stesso array: una sola ricostruzione per cambio di tema.
+- Pagine rdp-gpu e mob-01-gpu: wireframe `byTheme({ light: '#000000', dark: '#ffffff' })` in `data-wireframe.js` e
+  `data-mixed.js`.
+
+Verifica: in Node lo schema Wire di rdp dà `[0, 0, 0]` con `light` e `[1, 1, 1]` con `dark`; nel browser il cambio di
+tema funziona. Possibile ottimizzazione, solo se lo switch scatta: con il solo tema cambiato aggiornare il buffer dei
+materiali (`buildMaterialBuffer`) invece di rifare mesh e bevel.
+
+# Step 7 (da fare)
+
+Deformazioni twist e bend: analisi e piano in `DEFORM.md` (decisioni prese, prop, taglio della mesh, formule dello
+shader, fasi di sviluppo, verifica). Bend ereditato nella versione leggera (scarto per nodo), versione completa con le
+matrici solo se l'approssimazione si vede. Prima: chiudere lo Step 3 / 5 (controllo nel browser) e committare il
+lavoro aperto.

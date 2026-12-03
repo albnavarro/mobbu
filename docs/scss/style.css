@@ -6627,7 +6627,7 @@
     }
     .controls-label {
       display: block;
-      margin-block-end: 0;
+      margin-block-end: 0.625rem;
       font-weight: 400;
       text-align: end;
     }

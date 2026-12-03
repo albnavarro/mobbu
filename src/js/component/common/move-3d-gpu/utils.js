@@ -17,6 +17,7 @@ import {
     rotationY,
     translation,
 } from './gpu/mat4';
+import { DEFAULT_DETAIL } from './gpu/svg-to-shapes';
 
 /**
  * Matrices reused by `computeModels` (synchronous, so every instance can share them): a frame allocates nothing.
@@ -151,8 +152,8 @@ export const withBevel = ({ shape, bevel, byLayer = {} }) => {
 
 /**
  * Copy of a schema with a preparation of the outline (`close` / `open`) on every node that has a layer: `prepare` is
- * shared, `byLayer` merges per layer overrides on top of it (e.g. an opening on one layer only: `{ open: 3 }`). Every
- * other prop comes unchanged from `shape`.
+ * shared, the `prepare` the node already has in `shape` goes on top of it, then `byLayer` (e.g. an opening on one layer
+ * only: `{ open: 3 }`). Every other prop comes unchanged from `shape`.
  *
  * @param {object} params
  * @param {import('./type').Move3DGPUChildren[]} params.shape
@@ -163,11 +164,68 @@ export const withBevel = ({ shape, bevel, byLayer = {} }) => {
 export const withPrepare = ({ shape, prepare, byLayer = {} }) => {
     return shape.map(({ props, children }) => ({
         props: props.layer
-            ? { ...props, prepare: { ...prepare, ...byLayer[props.layer] } }
+            ? {
+                  ...props,
+                  prepare: {
+                      ...prepare,
+                      ...props.prepare,
+                      ...byLayer[props.layer],
+                  },
+              }
             : props,
         children: withPrepare({ shape: children ?? [], prepare, byLayer }),
     }));
 };
+
+/**
+ * Color that follows the `theme` prop of Move3DGPU (e.g. a wireframe black on light, white on dark): a color function
+ * (`Move3DGPUColor`), resolved when the scene is built and again on every theme change.
+ *
+ * @param {object} params
+ * @param {import('./type').Move3DGPUColorValue} params.light
+ * @param {import('./type').Move3DGPUColorValue} params.dark
+ * @returns {import('./type').Move3DGPUColor}
+ */
+export const byTheme =
+    ({ light, dark }) =>
+    ({ theme }) =>
+        theme === 'dark' ? dark : light;
+
+/**
+ * Copy of a schema with a curve resolution (`detail`) on every node that has a layer: `detail` for the whole shape,
+ * `byLayer` on top of it (e.g. fewer triangles on a small layer: `{ letter_p_pieces: 150 }`). Without `detail` the
+ * nodes not in `byLayer` keep their own value (or the component prop). Every other prop comes unchanged from `shape`.
+ *
+ * @param {object} params
+ * @param {import('./type').Move3DGPUChildren[]} params.shape
+ * @param {number} [params.detail]
+ * @param {Record<string, number>} [params.byLayer]
+ * @returns {import('./type').Move3DGPUChildren[]}
+ */
+export const withDetail = ({ shape, detail, byLayer = {} }) => {
+    return shape.map(({ props, children }) => {
+        const value = props.layer
+            ? (byLayer[props.layer] ?? detail ?? props.detail)
+            : undefined;
+
+        return {
+            props: value === undefined ? props : { ...props, detail: value },
+            children: withDetail({ shape: children ?? [], detail, byLayer }),
+        };
+    });
+};
+
+/**
+ * Curve resolution of a node: segments along the viewBox width, rounded, limits of the component prop (60..2400),
+ * `DEFAULT_DETAIL` when not a number.
+ *
+ * @param {number} value
+ * @returns {number}
+ */
+const resolveDetail = (value) =>
+    Number.isFinite(value)
+        ? Math.min(2400, Math.max(60, Math.round(value)))
+        : DEFAULT_DETAIL;
 
 /**
  * Flatten the schema tree, parents always precede their children.
@@ -179,6 +237,8 @@ export const withPrepare = ({ shape, prepare, byLayer = {} }) => {
  * @param {import('./type').Move3DGPUWireframe} params.wireframe - Default wireframe.
  * @param {import('./type').Move3DGPUBevel} [params.bevel] - Default bevel.
  * @param {import('./type').Move3DGPULayerPrepare} [params.prepare] - Default preparation of the outline.
+ * @param {number} [params.detail] - Default curve resolution (segments along the viewBox width).
+ * @param {import('./type').Move3DGPUTheme} [params.theme] - Theme passed to the color functions.
  * @returns {Move3DGpuNode[]}
  */
 export const flattenShape = ({
@@ -188,7 +248,14 @@ export const flattenShape = ({
     wireframe,
     bevel = {},
     prepare = {},
+    detail = DEFAULT_DETAIL,
+    theme = 'light',
 }) => {
+    /**
+     * @type {import('./type').Move3DGPUColorContext}
+     */
+    const colorContext = { theme };
+
     /**
     @type {Move3DGpuNode[]}
     */
@@ -205,7 +272,8 @@ export const flattenShape = ({
                 props.material ?? material
             );
             const resolvedWireframe = resolveWireframe(
-                props.wireframe ?? wireframe
+                props.wireframe ?? wireframe,
+                colorContext
             );
 
             /**
@@ -227,6 +295,7 @@ export const flattenShape = ({
                     wireframe: resolvedWireframe,
                     bevel: resolveBevel(props.bevel ?? bevel),
                     prepare: resolvePrepare(props.prepare ?? prepare),
+                    detail: resolveDetail(props.detail ?? detail),
                     castShadow: props.castShadow ?? isVisibleOpaque,
                     receiveShadow: props.receiveShadow ?? true,
                     depth: props.depth ?? 0,
@@ -312,7 +381,7 @@ export const buildSceneMesh = ({
     svgScale,
     drawingScale,
 }) => {
-    const { viewBox, layers } = parsedSvg;
+    const { viewBox } = parsedSvg;
 
     /**
     @type {import('./gpu/extrude').MeshItem[]}
@@ -322,8 +391,8 @@ export const buildSceneMesh = ({
     for (const node of nodes) {
         if (!node.props.layer) continue;
 
-        const shapes = layers.get(node.props.layer);
-        if (!shapes) {
+        const layer = parsedSvg.getLayer(node.props.layer, node.props.detail);
+        if (!layer) {
             console.warn(`Move3DGPU: layer "${node.props.layer}" not found`);
             continue;
         }
@@ -331,7 +400,8 @@ export const buildSceneMesh = ({
         items.push({
             nodeIndex: node.index,
             extrude: node.props.extrude,
-            shapes,
+            shapes: layer.shapes,
+            segmentLength: layer.segmentLength,
             wireframe: node.props.wireframe,
             bevel: node.props.bevel,
             prepare: node.props.prepare,
@@ -365,7 +435,6 @@ export const buildSceneMesh = ({
         xrayLineCount,
     } = buildMesh({
         items,
-        segmentLength: parsedSvg.segmentLength,
         svgScale,
         drawingScale,
         center: {

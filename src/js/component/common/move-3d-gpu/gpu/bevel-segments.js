@@ -13,6 +13,19 @@
  */
 
 /**
+ * The two edges at vertex `index` of `ring` (`count` vertices): a ray or a search from that vertex skips them.
+ *
+ * @param {Segment} segment
+ * @param {number} ring
+ * @param {number} index
+ * @param {number} count
+ * @returns {boolean}
+ */
+export const isOwnEdge = (segment, ring, index, count) =>
+    segment.ring === ring &&
+    (segment.index === index || segment.index === (index - 1 + count) % count);
+
+/**
  * Uniform grid of segments for range queries (rays and intersection tests).
  *
  * @param {Segment[]} segments

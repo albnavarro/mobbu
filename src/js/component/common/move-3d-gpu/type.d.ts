@@ -11,10 +11,27 @@ type AnchorPoint =
 
 type Rotate = 'x' | 'y' | 'xy' | '';
 
+export type Move3DGPUTheme = 'light' | 'dark';
+
+/**
+ * Context of a color function: read when the configuration is resolved (scene build, environment update).
+ */
+export interface Move3DGPUColorContext {
+    theme: Move3DGPUTheme;
+}
+
 /**
  * `[r, g, b]` (0..1 in the same space of the svg fills, sRGB encoded; values above 1 allowed) or any css color string.
  */
-export type Move3DGPUColor = string | [number, number, number];
+export type Move3DGPUColorValue = string | [number, number, number];
+
+/**
+ * A color, or a function of the context that returns one, e.g. a wireframe that follows the theme:
+ * `({ theme }) => (theme === 'dark' ? '#ffffff' : '#000000')`. The function runs again when the `theme` prop changes.
+ */
+export type Move3DGPUColor =
+    | Move3DGPUColorValue
+    | ((context: Move3DGPUColorContext) => Move3DGPUColorValue);
 
 export type Move3DGPUMaterialPreset = 'matte' | 'plastic' | 'metal' | 'glass';
 
@@ -150,6 +167,19 @@ export interface Move3DGPUBevelCorrections {
      * the cut the validation shrinks the sides of the junction instead (narrower bevel there).
      */
     cut?: boolean;
+
+    /**
+     * Default true. The thickness is also measured as the distance to the nearest side in front (almost opposite):
+     * where the ray along the bisector slips past the end of a part in front, the bevel no longer grows into it and gets
+     * halved in steps by the validation (jagged bevel with a large radius).
+     */
+    facing?: boolean;
+
+    /**
+     * Default true. Gaussian mean of the measured insets along the outline: where the bevel is limited by the thickness
+     * and the side in front is tilted, the levels of the profile no longer wave.
+     */
+    smoothMeasure?: boolean;
 }
 
 /**
@@ -259,6 +289,12 @@ export interface Move3DGPUNodeProps {
     prepare?: Move3DGPULayerPrepare;
 
     /**
+     * Curve resolution of the layer: segments along the viewBox width, 60..2400. Fallback to the component `detail`
+     * prop.
+     */
+    detail?: number;
+
+    /**
      * Only with the component `shadow` enabled. Default: true for opaque visible solids, false for transparent
      * materials and `hidden` / `xray` wireframe.
      */
@@ -315,6 +351,16 @@ export interface Move3DGPUType {
         wireframe: Move3DGPUWireframe;
         bevel: Move3DGPUBevel;
         prepare: Move3DGPUPrepare;
+        /**
+         * Curve resolution: segments along the viewBox width, 60..2400, default 600. Sets the density of the whole mesh:
+         * caps, walls, bevel, wireframe. Lower: fewer triangles, faceted curves.
+         */
+        detail: number;
+        /**
+         * Color theme passed to the color functions (`Move3DGPUColor`), default `light`. A change rebuilds the scene and
+         * the environment colors.
+         */
+        theme: Move3DGPUTheme;
         shadow: Move3DGPUShadow;
         environmentIntensity: number;
         skyColor: Move3DGPUColor;

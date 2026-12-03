@@ -1,3 +1,5 @@
+import { withDetail } from '@commonComponent/move-3d-gpu/utils';
+
 /**
  * Same tree of `../mob-01/data.js`: every node references an svg layer id instead of a dom component.
  *
@@ -6,7 +8,7 @@
  *
  * @type {import('@commonComponent/move-3d-gpu/type').Move3DGPUChildren[]}
  */
-export const mob_01_gpu_schema = [
+const schema = [
     {
         props: { depth: 200, anchorPoint: 'center', animate: true },
         children: [
@@ -253,3 +255,25 @@ export const mob_01_gpu_schema = [
         ],
     },
 ];
+
+/**
+ * Densità della mesh (`detail`, README §3): numero di segmenti sulla larghezza del `viewBox`, 60..2400, default 600.
+ * Più basso ⇒ meno triangoli e curve sfaccettate. Vale per tutte le varianti (sono costruite da questo schema).
+ */
+const detail = 400;
+
+/**
+ * Override per layer, es. `{ sign: 300 }` per alleggerire un layer piccolo.
+ *
+ * @type {Record<string, number>}
+ */
+const detailByLayer = {};
+
+/**
+ * @type {import('@commonComponent/move-3d-gpu/type').Move3DGPUChildren[]}
+ */
+export const mob_01_gpu_schema = withDetail({
+    shape: schema,
+    detail,
+    byLayer: detailByLayer,
+});
