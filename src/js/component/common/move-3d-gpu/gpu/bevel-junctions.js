@@ -1,11 +1,15 @@
 /**
- * Junctions: the concave corners where a part leaves the body of a shape. The two sides of a junction get independent
- * bevel insets that meet with a clean miter, so the body keeps its full bevel up to the corner.
+ * Junctions: the concave corners of a shape, drawn sharp or almost sharp. The two sides of a junction get independent
+ * bevel insets that meet with a clean miter (a frame): the body keeps its full bevel up to the corner, a thin part that
+ * leaves it its own narrower one. Concave arcs wider than the tolerance are not junctions: the bevel follows them and
+ * narrows gradually where the shape gets thinner.
+ *
+ * Convex corners need no rule: the offset (`./bevel-offset.js`) consumes every convex arc tighter than the inset, the
+ * frame comes by itself.
  */
 
 /**
- * Concave corners that turn at least this much (radians) are junctions. A small fillet (a curved svg node: a few
- * flattening steps that turn this much together) counts as one junction.
+ * A single concave vertex that turns at least this much (radians) is a sharp corner, a junction.
  */
 const SPLIT_ANGLE = (30 * Math.PI) / 180;
 
@@ -15,23 +19,42 @@ const SPLIT_ANGLE = (30 * Math.PI) / 180;
 const MAX_SPLIT_ANGLE = (179 * Math.PI) / 180;
 
 /**
- * Fillet junction: consecutive concave vertices turning at least this much each (radians), along at most
- * `FILLET_LENGTH` times the radius. Longer concave curves are shapes, not junctions: the bevel follows them gradually.
+ * A tight arc that turns more than this (radians) is not one corner: the end of a narrow slot (two sharp corners close
+ * together) or a small round notch. Absorbed, its two sides would meet far away (almost parallel); its sharp vertices
+ * stay sharp corners instead (each one cut if needed, `./bevel-corrections/cut.js`).
  */
-const FILLET_MIN_TURN = (1 * Math.PI) / 180;
-const FILLET_LENGTH = 2;
+const MAX_ARC_TURN = (120 * Math.PI) / 180;
+
+/**
+ * Concave vertices turning less than this (radians) are straight: they never belong to a tight arc.
+ */
+const MIN_ARC_TURN = (1 * Math.PI) / 180;
+
+/**
+ * Default tolerance of the arcs (`bevel.cornerTolerance`): a concave arc whose radius of curvature is at most this
+ * fraction of the bevel radius is an almost sharp corner, a junction.
+ */
+export const DEFAULT_CORNER_TOLERANCE = 0.25;
+
+/**
+ * Two consecutive concave vertices belong to the same tight arc when the edge between them bends with a radius of at
+ * most this many times the tolerance (edge length / mean turn of its ends). Looser than the tolerance: the first and
+ * last step of a flattened arc and a fillet flattened in one or two segments look wider than they are. The arc as a
+ * whole is then measured exactly (length / total turn) against the tolerance itself.
+ */
+const ARC_GROUP_FACTOR = 2;
 
 /**
  * Arc everywhere (`prepare.close`, `PREPARE.md` §3): after a closing of radius `s` no concave stretch bends tighter
- * than `s`, and its arcs are shapes, never junctions, even where the two sides have different thicknesses. A concave
- * run whose radius of curvature (length / turn between its first and last vertex) is at least this fraction of `s` is
- * not a junction. Below 1: the arcs are polygons; a fillet of the svg tighter than that stays a junction.
+ * than `s`, and its arcs are shapes, never junctions, whatever the tolerance. A concave run whose radius of curvature
+ * (length / turn between its first and last vertex) is at least this fraction of `s` is not a junction. Below 1: the
+ * arcs are polygons; a fillet of the svg tighter than that stays a junction.
  */
 const CLOSE_ARC_RATIO = 0.9;
 
 /**
- * From vertex `start` to vertex `end`: the same vertex for a sharp corner, the vertices of a small fillet otherwise.
- * The inset of the side before it (`dIn[start]`) and of the side after it (`dOut[end]`) are independent. A fillet is
+ * From vertex `start` to vertex `end`: the same vertex for a sharp corner, the vertices of a tight arc otherwise. The
+ * inset of the side before it (`dIn[start]`) and of the side after it (`dOut[end]`) are independent. A tight arc is
  * absorbed by the offset: the two sides meet as at a sharp corner.
  *
  * @typedef {object} Junction
@@ -40,7 +63,6 @@ const CLOSE_ARC_RATIO = 0.9;
  * @property {boolean} isActive - False: dissolved by the validation (its vertices behave as any other).
  * @property {boolean} [isCut] - Sharp junction whose corner point is cut: `start` and `end` are the two copies of the
  *   corner vertex, the edge between them (zero length on the wall) is the cut, never absorbed (see `./bevel-corrections/cut.js`).
- * @property {string} [key] - `start:end` on the outline before the cuts (identity across new measures).
  * @property {JunctionCut | null} [cut] - Measured cut of the corner point (sharp junctions), null = full miter.
  */
 
@@ -66,14 +88,24 @@ export const getJunction = ({ junctions, junctionOf }, vertex) => {
 };
 
 /**
- * Concave junctions of a ring: sharp corners (one vertex) and small fillets (a run of vertices).
+ * A single vertex turning this much is a sharp corner.
+ *
+ * @param {number} turn - Radians, negative when convex.
+ * @returns {boolean}
+ */
+const isSplit = (turn) => turn >= SPLIT_ANGLE && turn <= MAX_SPLIT_ANGLE;
+
+/**
+ * Concave junctions of a ring: sharp corners (one vertex) and tight arcs (a run of vertices, radius of curvature at most
+ * `tolerance`). The arcs come from the curvature of the outline, not from how it was flattened: a fillet in one segment
+ * or in fifty is the same arc. A run that is not a tight arc as a whole leaves its sharp vertices as sharp corners.
  *
  * @param {import('./bevel').BevelInputRing} ring
- * @param {number} radius
+ * @param {number} tolerance - Max radius of curvature of an almost sharp corner (svg units), 0 = sharp corners only.
  * @param {number} [close] - Radius of the closing the outline went through (svg units, `prepare.close`), 0 = none.
  * @returns {Junction[]}
  */
-export const findJunctions = ({ x, y, edgeNormals }, radius, close = 0) => {
+export const findJunctions = ({ x, y, edgeNormals }, tolerance, close = 0) => {
     const count = x.length;
 
     /**
@@ -97,63 +129,93 @@ export const findJunctions = ({ x, y, edgeNormals }, radius, close = 0) => {
 
     /**
      * @param {number} index
+     * @returns {number}
+     */
+    const edgeLength = (index) => {
+        const next = (index + 1) % count;
+        return Math.hypot(x[next] - x[index], y[next] - y[index]);
+    };
+
+    /**
+     * Edge `index` -> `index + 1` inside a tight arc: both ends concave, bending tighter than the grouping limit.
+     *
+     * @param {number} index
      * @returns {boolean}
      */
-    const isFilletStep = (index) =>
-        turns[index] >= FILLET_MIN_TURN && turns[index] < SPLIT_ANGLE;
+    const isArcEdge = (index) => {
+        const next = (index + 1) % count;
+        return (
+            turns[index] >= MIN_ARC_TURN &&
+            turns[next] >= MIN_ARC_TURN &&
+            edgeLength(index) <=
+                (ARC_GROUP_FACTOR * tolerance * (turns[index] + turns[next])) /
+                    2
+        );
+    };
 
     /**
     @type {Junction[]}
     */
     const junctions = [];
 
-    // Start the scan outside a fillet run (a ring that is a single run has no junction).
+    // Start the scan where no arc comes in.
     let first = 0;
-    while (first < count && isFilletStep(first)) first++;
-    if (first === count) return junctions;
+    while (first < count && isArcEdge((first - 1 + count) % count)) first++;
 
-    const maxLength = radius * FILLET_LENGTH;
+    // A ring that is a single tight run (a small hole) is not one corner: its sharp vertices stay sharp corners.
+    if (first === count) {
+        for (let index = 0; index < count; index++) {
+            if (isSplit(turns[index]))
+                junctions.push({ start: index, end: index, isActive: true });
+        }
+        return junctions;
+    }
+
     let step = 0;
-
     while (step < count) {
         const index = (first + step) % count;
 
-        if (turns[index] >= SPLIT_ANGLE && turns[index] <= MAX_SPLIT_ANGLE) {
-            junctions.push({ start: index, end: index, isActive: true });
-            step++;
-            continue;
-        }
-
-        if (!isFilletStep(index)) {
-            step++;
-            continue;
-        }
-
-        // Fillet run: consecutive small concave turns within the max length.
+        // Run: the vertices joined by arc edges.
         let end = index;
-        let total = turns[index];
         let length = 0;
+        let total = turns[index];
         let size = 1;
-        while (step + size < count) {
-            const next = (end + 1) % count;
-            if (!isFilletStep(next)) break;
-            const edge = Math.hypot(x[next] - x[end], y[next] - y[end]);
-            if (length + edge > maxLength) break;
-            length += edge;
-            total += turns[next];
-            end = next;
+        while (step + size < count && isArcEdge(end)) {
+            length += edgeLength(end);
+            end = (end + 1) % count;
+            total += turns[end];
             size++;
+        }
+        step += size;
+
+        if (size === 1) {
+            if (isSplit(turns[index]))
+                junctions.push({ start: index, end: index, isActive: true });
+            continue;
         }
 
         // Half of the turn of the first and last vertex belongs to the edges outside the run.
         const inner = total - (turns[index] + turns[end]) / 2;
         const isCloseArc =
             close > 0 && inner > 0 && length / inner >= CLOSE_ARC_RATIO * close;
+        if (isCloseArc) continue;
 
-        if (!isCloseArc && total >= SPLIT_ANGLE && total <= MAX_SPLIT_ANGLE)
+        // Tight arc: absorbed as one corner.
+        if (
+            length <= tolerance * total &&
+            total >= SPLIT_ANGLE &&
+            total <= MAX_ARC_TURN
+        ) {
             junctions.push({ start: index, end, isActive: true });
+            continue;
+        }
 
-        step += size;
+        // Not a tight arc (or too wide a turn for one corner): its sharp vertices stay sharp corners.
+        for (let offset = 0; offset < size; offset++) {
+            const vertex = (index + offset) % count;
+            if (isSplit(turns[vertex]))
+                junctions.push({ start: vertex, end: vertex, isActive: true });
+        }
     }
 
     return junctions;

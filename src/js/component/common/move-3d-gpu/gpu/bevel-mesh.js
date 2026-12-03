@@ -6,8 +6,8 @@ import { computeGroupBevel } from './bevel';
  */
 
 /**
- * Bevel of every ring group of a shape, by radius (svg units), closing radius (`prepare.close`: its arcs are not
- * junctions) and corrections (`bevel.corrections`, the cleanup changes the outline too). A prepared shape is another
+ * Bevel of every ring group of a shape, by radius (svg units), corner tolerance, closing radius (`prepare.close`: its arcs are not
+ * junctions) and corrections (`bevel.corrections`). A prepared shape is another
  * object (`./prepare.js`), so another entry. It does not depend on the screen size: a resize builds the mesh again (depth and normals are in px) but reuses it.
  *
  * @type {WeakMap<object, Map<string, (import('./bevel').GroupBevel | null)[]>>}
@@ -15,13 +15,14 @@ import { computeGroupBevel } from './bevel';
 const bevelCache = new WeakMap();
 
 /**
- * Bevel of a ring group, computed once per shape, group, radius and corrections.
+ * Bevel of a ring group, computed once per shape, group, radius, corner tolerance and corrections.
  *
  * @param {object} params
  * @param {object} params.geometry - Triangulated shape, the cache key.
  * @param {number} params.groupIndex
  * @param {import('./bevel').BevelInputRing[]} params.rings - Rings of the group.
  * @param {number} params.radius - Svg units.
+ * @param {number} params.cornerTolerance - `bevel.cornerTolerance`, fraction of `radius`.
  * @param {import('./bevel').BevelCorrections} params.corrections - Other corrections, another entry.
  * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`).
  * @returns {import('./bevel').GroupBevel | null}
@@ -31,6 +32,7 @@ export const getGroupBevel = ({
     groupIndex,
     rings,
     radius,
+    cornerTolerance,
     corrections,
     close = 0,
 }) => {
@@ -40,7 +42,7 @@ export const getGroupBevel = ({
         bevelCache.set(geometry, byKey);
     }
 
-    const key = `${radius}:${close}:${corrections.remeasure}:${corrections.cut}:${corrections.flatSides}:${corrections.cleanup}`;
+    const key = `${radius}:${cornerTolerance}:${close}:${corrections.cut}`;
     let bevels = byKey.get(key);
     if (!bevels) {
         bevels = [];
@@ -51,6 +53,7 @@ export const getGroupBevel = ({
         bevels[groupIndex] = computeGroupBevel({
             rings,
             radius,
+            cornerTolerance,
             corrections,
             close,
         });

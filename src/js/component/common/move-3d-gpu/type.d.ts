@@ -96,7 +96,8 @@ export interface Move3DGPUWireframe {
  *
  * The radius is the width on the face where the shape allows it: where the shape is thinner the bevel narrows
  * gradually (and widens again after) keeping the same depth, so it gets steeper instead of vanishing. A thin part that
- * leaves the body at a sharp concave corner has its own bevel: the body keeps the full radius up to the corner. Corners keep
+ * leaves the body at a sharp (or almost sharp, `cornerTolerance`) concave corner has its own bevel: the body keeps the
+ * full radius up to the corner. Corners keep
  * the full radius: the faces of the two sides meet on the bisector, short edges and tight curves are absorbed. The
  * depth of the profile is limited to half of `extrude` (`side: 'all'`) or to `extrude` (one side): beyond that a larger
  * radius keeps growing on the face and the profile gets flatter.
@@ -127,6 +128,15 @@ export interface Move3DGPUBevel {
     shading?: 'flat' | 'smooth';
 
     /**
+     * Concave corners drawn as a small arc (an svg fillet) are treated as sharp corners when the radius of the arc is
+     * at most this fraction of `radius`, default 0.25: the faces of the two sides meet on the bisector (a frame), each
+     * side with its own bevel. Wider concave arcs stay arcs and the bevel narrows gradually along them where the shape
+     * gets thinner. 0 = only the corners drawn sharp. Convex corners need no tolerance: an arc tighter than the bevel
+     * becomes a sharp frame corner by itself.
+     */
+    cornerTolerance?: number;
+
+    /**
      * Fixes of the bevel for specific failures, tuned on the current drawings (`gpu/bevel-corrections/`, `BEVEL.md` §5).
      * `true` / `false`: all on / off. An object: the named ones on / off, the others keep their default. Off: the base
      * flow alone, useful to debug a correction or to compare with another outline preparation.
@@ -134,34 +144,12 @@ export interface Move3DGPUBevel {
     corrections?: boolean | Move3DGPUBevelCorrections;
 }
 
-/**
- * `cut` and `flatSides` work together: with only one of them the levels of the profile can cross again (folded bevel
- * faces).
- */
 export interface Move3DGPUBevelCorrections {
     /**
-     * Default true. The group is measured again without the junctions the validation dissolved: no staircase of shrunk
-     * insets left by a junction that no longer exists.
-     */
-    remeasure?: boolean;
-
-    /**
-     * Default true. The corner point of a sharp junction that goes too far (narrow notch, thin part) is cut.
+     * Default true. The corner point of a sharp junction that goes too far (narrow notch, thin part) is cut: without
+     * the cut the validation shrinks the sides of the junction instead (narrower bevel there).
      */
     cut?: boolean;
-
-    /**
-     * Default true. Constant inset along the first stretch (1 × radius) of every junction side: the levels of the
-     * profile stay nested.
-     */
-    flatSides?: boolean;
-
-    /**
-     * Default false. True: before the bevel, the micro edges of the outline (much shorter than the radius and than their
-     * neighbours: tiny chamfers, double nodes, hairs between two corners) are merged into the corner they cut off.
-     * Changes the outline of the layer (walls included) by a fraction of the radius, only there.
-     */
-    cleanup?: boolean;
 }
 
 /**

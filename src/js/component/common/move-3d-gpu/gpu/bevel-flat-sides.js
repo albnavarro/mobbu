@@ -1,16 +1,16 @@
-import { getJunction } from '../bevel-junctions';
+import { getJunction } from './bevel-junctions';
 
 /**
- * CORRECTION: flat junction sides.
+ * Flat junction sides, part of the smoothing step of the flow (`./bevel.js`, before the slope). Once a correction
+ * (`corrections.flatSides`), now always on: without it the levels of the profile cross on every drawing.
  *
- * - Problem: an edge with different insets at its two ends is shifted as a tilted copy, and the tilt grows with the
- *   profile fraction. Along a curve it does not matter (consecutive copies meet next to the vertex), but the corner
- *   point of a junction lies far along its sides: there the copies of the profile levels fan out and cross, bevel faces
- *   folded over each other.
- * - Case: `letter_r_fill` (rdp), centre of the R, `radius: 20`.
- * - Fix: every side of a junction gets a constant inset along its first stretch. Parallel copies scale with the
- *   fraction, the levels stay nested (level crossings on rdp and mob-01: 188 → 0 together with the cut, `./cut.js`).
- * - Off: `bevel.corrections.flatSides: false` (`computeGroupBevel`, `../bevel.js`).
+ * - Why: an edge with different insets at its two ends is shifted as a tilted copy, and the tilt grows with the profile
+ *   fraction. Along a curve it does not matter (consecutive copies meet next to the vertex), but the corner point of a
+ *   junction lies far along its sides: there the copies of the profile levels fan out and cross, bevel faces folded over
+ *   each other. Case: `letter_r_fill` (rdp), centre of the R, `radius: 20`.
+ * - How: every side of a junction gets a constant inset along its first stretch. Parallel copies scale with the
+ *   fraction, the levels stay nested. Without it, rdp and mob-01 with `radius` 6 and 20: ~480–650 crossings between
+ *   levels (7 levels), with it 0.
  * - See `BEVEL.md` §5.
  */
 
@@ -25,7 +25,7 @@ const FLAT_SIDE_LENGTH = 1;
  * edge between two junctions).
  *
  * @param {{ x: number[]; y: number[] }} ring
- * @param {import('../bevel').RingInset} inset - Changed in place.
+ * @param {import('./bevel').RingInset} inset - Changed in place.
  * @param {number} radius
  */
 export const flattenJunctionSides = ({ x, y }, inset, radius) => {

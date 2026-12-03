@@ -1,4 +1,5 @@
 import { parseColor } from './svg-to-shapes';
+import { DEFAULT_CORNER_TOLERANCE } from './bevel-junctions';
 
 /**
  * Material presets and per node material buffer.
@@ -241,20 +242,18 @@ export const resolveWireframe = (wireframe) => {
  * @property {number} radius - Px with the drawing at `maxWidth`, max inset (reduced locally where the shape is thinner).
  * @property {'all' | 'front' | 'back'} side
  * @property {'flat' | 'smooth'} shading
+ * @property {number} cornerTolerance - Fraction of `radius`: concave arcs up to this radius of curvature are corners.
  * @property {import('./bevel').BevelCorrections} corrections - Every flag resolved: `true` / `false` turn all of them on / off, an
  *   object turns on / off the ones it names (the others keep their default).
  */
 
 /**
- * Default of every correction (`./bevel-corrections/`): the corrections of the flow on, the outline cleanup off.
+ * Default of every correction (`./bevel-corrections/`): on.
  *
  * @type {import('./bevel').BevelCorrections}
  */
 const DEFAULT_BEVEL_CORRECTIONS = {
-    remeasure: true,
     cut: true,
-    flatSides: true,
-    cleanup: false,
 };
 
 /**
@@ -264,10 +263,7 @@ const DEFAULT_BEVEL_CORRECTIONS = {
 const resolveBevelCorrections = (corrections) => {
     if (typeof corrections === 'boolean')
         return {
-            remeasure: corrections,
             cut: corrections,
-            flatSides: corrections,
-            cleanup: corrections,
         };
 
     /**
@@ -302,6 +298,10 @@ export const resolveBevel = (bevel) => {
         radius: Math.max(0, radius),
         side: side === 'front' || side === 'back' ? side : 'all',
         shading: bevel?.shading === 'smooth' ? 'smooth' : 'flat',
+        cornerTolerance: Math.max(
+            0,
+            Number(bevel?.cornerTolerance ?? DEFAULT_CORNER_TOLERANCE) || 0
+        ),
         corrections: resolveBevelCorrections(bevel?.corrections),
     };
 };

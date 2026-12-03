@@ -8,7 +8,6 @@
  * - Front cap lies on z = 0 facing the viewer (+z, css convention), back cap on z = -extrude.
  */
 
-import { cleanupOutline } from './bevel-corrections/cleanup';
 import { getBevelWallRing, getGroupBevel } from './bevel-mesh';
 import {
     getCapPoints,
@@ -315,22 +314,16 @@ const getWallRing = (points, center, minLength) => {
  * @param {import('./triangulate').TriangulatedShape['rings']} rings
  * @param {{ x: number; y: number }} center
  * @param {number} minEdgeLength
- * @param {number} [cleanupRadius] - Bevel radius (svg units) of `bevel.corrections.cleanup`, 0 = the outline as drawn.
  * @returns {{ rings: WallRing[]; hasOuter: boolean }[]}
  */
-const getRingGroups = (rings, center, minEdgeLength, cleanupRadius = 0) => {
+const getRingGroups = (rings, center, minEdgeLength) => {
     /**
     @type {{ rings: WallRing[]; hasOuter: boolean }[]}
     */
     const groups = [];
 
     for (const { points, isHole } of rings) {
-        const ring = getWallRing(
-            // Correction: ./bevel-corrections/cleanup.js
-            cleanupRadius > 0 ? cleanupOutline(points, cleanupRadius) : points,
-            center,
-            minEdgeLength
-        );
+        const ring = getWallRing(points, center, minEdgeLength);
         if (!isHole || groups.length === 0)
             groups.push({ rings: [], hasOuter: !isHole && ring.x.length >= 3 });
 
@@ -706,59 +699,57 @@ export const buildMesh = ({
             /**
              * Levels of every ring: front profile (cap -> wall) and back profile (wall -> cap).
              */
-            const groups = getRingGroups(
-                rings,
-                center,
-                minEdgeLength,
-                bevel.corrections.cleanup ? bevelRadius : 0
-            ).map((group, groupIndex) => {
-                const groupBevel =
-                    bevelRadius > 0 && group.hasOuter
-                        ? getGroupBevel({
-                              geometry,
-                              groupIndex,
-                              rings: group.rings,
-                              radius: bevelRadius,
-                              corrections: bevel.corrections,
-                              close,
-                          })
-                        : null;
+            const groups = getRingGroups(rings, center, minEdgeLength).map(
+                (group, groupIndex) => {
+                    const groupBevel =
+                        bevelRadius > 0 && group.hasOuter
+                            ? getGroupBevel({
+                                  geometry,
+                                  groupIndex,
+                                  rings: group.rings,
+                                  radius: bevelRadius,
+                                  cornerTolerance: bevel.cornerTolerance,
+                                  corrections: bevel.corrections,
+                                  close,
+                              })
+                            : null;
 
-                return {
-                    ...group,
-                    hasBevel: groupBevel !== null,
-                    profiles: group.rings.map((wallRing, ringIndex) => {
-                        const inset = groupBevel?.insets[ringIndex] ?? null;
-                        const ring = groupBevel
-                            ? getBevelWallRing(
-                                  wallRing,
-                                  groupBevel.rings[ringIndex]
-                              )
-                            : wallRing;
-                        const profile = {
-                            ring,
-                            segments: bevel.segments,
-                            depth,
-                            svgScale,
-                            bevelDepth,
-                        };
+                    return {
+                        ...group,
+                        hasBevel: groupBevel !== null,
+                        profiles: group.rings.map((wallRing, ringIndex) => {
+                            const inset = groupBevel?.insets[ringIndex] ?? null;
+                            const ring = groupBevel
+                                ? getBevelWallRing(
+                                      wallRing,
+                                      groupBevel.rings[ringIndex]
+                                  )
+                                : wallRing;
+                            const profile = {
+                                ring,
+                                segments: bevel.segments,
+                                depth,
+                                svgScale,
+                                bevelDepth,
+                            };
 
-                        return {
-                            ring,
-                            front: getProfileLevels({
-                                ...profile,
-                                inset: hasFrontBevel ? inset : null,
-                                side: 1,
-                            }),
-                            back: getProfileLevels({
-                                ...profile,
-                                inset: hasBackBevel ? inset : null,
-                                side: -1,
-                            }),
-                        };
-                    }),
-                };
-            });
+                            return {
+                                ring,
+                                front: getProfileLevels({
+                                    ...profile,
+                                    inset: hasFrontBevel ? inset : null,
+                                    side: 1,
+                                }),
+                                back: getProfileLevels({
+                                    ...profile,
+                                    inset: hasBackBevel ? inset : null,
+                                    side: -1,
+                                }),
+                            };
+                        }),
+                    };
+                }
+            );
 
             const hasBevel = groups.some((group) => group.hasBevel);
 

@@ -507,35 +507,35 @@ cap ____           cap ____             cap ___
 Con un numero dispari di facce c'è sempre una faccia centrale a 45°: `1` è un taglio netto in linea con il modulo, valori
 alti avvicinano un arco (caso estremo, max `8`).
 
-| Chiave        | Default    | Descrizione                                                                                                                                                                   |
-| ------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `segments`    | `0`        | Facce del profilo, `0` ⇒ niente bevel.                                                                                                                                        |
-| `radius`      | `0`        | Px con il disegno a `maxWidth`: larghezza **massima** del bevel sulla faccia (si riduce da solo, vedi sotto). Scala con il disegno.                                           |
-| `side`        | `'all'`    | `'all'`: davanti e dietro. `'front'`: solo davanti. `'back'`: solo dietro.                                                                                                    |
-| `shading`     | `flat`     | `'flat'`: ogni faccia ha la sua normale, facce nette. `'smooth'`: normali sfumate lungo il profilo, la luce passa dalla parete alla faccia senza salti.                       |
-| `corrections` | vedi sotto | Correzioni per casi precisi (`gpu/bevel-corrections/`). `true` / `false`: tutte accese / spente. Un oggetto: accende o spegne quelle che nomina, le altre restano al default. |
+| Chiave            | Default    | Descrizione                                                                                                                                                                                                           |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `segments`        | `0`        | Facce del profilo, `0` ⇒ niente bevel.                                                                                                                                                                                |
+| `radius`          | `0`        | Px con il disegno a `maxWidth`: larghezza **massima** del bevel sulla faccia (si riduce da solo, vedi sotto). Scala con il disegno.                                                                                   |
+| `side`            | `'all'`    | `'all'`: davanti e dietro. `'front'`: solo davanti. `'back'`: solo dietro.                                                                                                                                            |
+| `shading`         | `flat`     | `'flat'`: ogni faccia ha la sua normale, facce nette. `'smooth'`: normali sfumate lungo il profilo, la luce passa dalla parete alla faccia senza salti.                                                               |
+| `cornerTolerance` | `0.25`     | Frazione di `radius`: un angolo concavo disegnato come arco con raggio di curvatura fino a `cornerTolerance × radius` è un angolo vivo (cornice). Archi più ampi restano archi. `0` ⇒ solo gli angoli disegnati vivi. |
+| `corrections`     | vedi sotto | Correzioni per casi precisi (`gpu/bevel-corrections/`). `true` / `false`: tutte accese / spente. Un oggetto: accende o spegne quelle che nomina, le altre restano al default.                                         |
 
 `corrections`, una chiave per correzione (tarate sui disegni attuali, possono cambiare con disegni nuovi). Spente: il flusso base
 da solo, utile per il debug o per confrontarlo con un'altra preparazione del contorno.
 
-| Correzione  | Default | Descrizione                                                                                                                                                                                                                                                            |
-| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `remeasure` | `true`  | Rimisura il gruppo senza gli attacchi sciolti dalla validazione: niente gradini di raggi ridotti lasciati da un attacco che non c'è più.                                                                                                                               |
-| `cut`       | `true`  | Taglia la punta di un attacco netto che va troppo lontano (fessura stretta, parte sottile).                                                                                                                                                                            |
-| `flatSides` | `true`  | Raggio costante sul primo tratto (1 × raggio) di ogni lato di un attacco: i livelli del profilo restano annidati. Lavora insieme a `cut`: con uno solo dei due le facce del bevel possono ripiegarsi.                                                                  |
-| `cleanup`   | `false` | `true`: prima del bevel i micro-segmenti del contorno (molto più corti del raggio e dei vicini: micro-smussi, nodi doppi, un pelo tra due angoli) diventano l'angolo che tagliano. Cambia il contorno del layer (pareti comprese) di una frazione del raggio, solo lì. |
+| Correzione | Default | Descrizione                                                                                                                                                                 |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cut`      | `true`  | Taglia la punta di un attacco netto che va troppo lontano (fessura stretta, parte sottile). Spenta, la validazione riduce invece i lati dell'attacco: bevel più stretto lì. |
 
 Parti sottili: dove la forma è più stretta di quanto serve al raggio (un'asta sottile, una punta) il bevel si stringe
 sulla faccia, con gradualità, ma mantiene la **stessa profondità**: diventa più ripido invece di sparire, e lo spigolo
 tra bevel e parete resta alla stessa quota su tutto il contorno. Una forma troppo piccola per qualunque bevel resta
 senza.
 
-Attacchi: dove una parte sottile si stacca dal corpo con un angolo concavo (almeno 30°, anche quasi parallela al bordo),
-i due lati dell'angolo sono bevel indipendenti. Il corpo tiene il suo raggio fino all'angolo, la parte sottile ha il suo
-bevel più stretto, e i due si incontrano con una giunzione secca, come una cornice con i lati di larghezza diversa. Vale
-anche per un piccolo raccordo (un nodo curvo di Inkscape, più corto di due volte il raggio) quando i suoi due lati hanno
-spessori diversi: viene trattato come un unico angolo. Se i due lati sono simili il raccordo è una curva del disegno e
-resta una curva. Dove invece la forma si assottiglia lungo una curva ampia il bevel si stringe con gradualità. Vicino
+Angoli e archi: gli angoli vivi o quasi vivi sono a **cornice**, gli archi no. Ogni angolo concavo (almeno 30°, anche
+quasi parallelo al bordo) è un attacco: i suoi due lati sono bevel indipendenti che si incontrano con una giunzione
+secca, come una cornice (con i lati di larghezza diversa dove una parte sottile si stacca dal corpo: il corpo tiene il
+suo raggio fino all'angolo, la parte sottile ha il suo bevel più stretto). Vale anche per un piccolo raccordo concavo
+(un nodo curvo di Inkscape) con raggio di curvatura fino a `cornerTolerance × radius`, comunque sia stato spezzato in
+segmenti e qualunque sia lo spessore dei due lati: viene trattato come un unico angolo vivo. Un arco più ampio resta un
+arco, e dove la forma si assottiglia lungo di lui il bevel si stringe con gradualità. Un arco stretto che svolta più di
+120° (il fondo di una fessura) non è un angolo: restano angoli i suoi vertici vivi. Vicino
 all'attacco (per un tratto lungo quanto il raggio) ogni lato ha un bevel di larghezza costante. Se la punta della
 giunzione andrebbe troppo lontano (angoli molto stretti, lati molto diversi, fondo di una tacca) viene tagliata con una
 piccola faccia, come lo smusso dell'angolo di una cornice.
@@ -571,22 +571,20 @@ Il flusso è in `gpu/bevel.js` (`computeGroupBevel`): misura → transizione →
 casi precisi, ognuno con problema, caso guida e come toglierlo in testa al file) sono moduli a parte in
 `gpu/bevel-corrections/`, chiamati con una riga dal flusso e accese o spente da `bevel.corrections`.
 
-| File                                  | Cosa fa                                                                                                   |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `gpu/bevel.js`                        | Il flusso e i tipi (`BevelInputRing`, `RingInset`, `GroupBevel`...).                                      |
-| `gpu/bevel-measure.js`                | Misura: raggio di ogni vertice dallo spessore, lati degli attacchi.                                       |
-| `gpu/bevel-junctions.js`              | Riconosce gli attacchi (angoli concavi netti e piccoli raccordi).                                         |
-| `gpu/bevel-slope.js`                  | Transizione graduale del raggio lungo il contorno.                                                        |
-| `gpu/bevel-validate.js`               | Il contorno ridotto non deve incrociarsi né uscire dalla forma: riduzioni locali e globali.               |
-| `gpu/bevel-offset.js`                 | Contorno ridotto da un raggio per vertice (i lati consumati collassano).                                  |
-| `gpu/bevel-corrections/remeasure.js`  | Correzione (`corrections.remeasure`): rimisura senza gli attacchi sciolti dalla validazione.              |
-| `gpu/bevel-corrections/cut.js`        | Correzione (`corrections.cut`): taglio della punta di un attacco che va troppo lontano.                   |
-| `gpu/bevel-corrections/flat-sides.js` | Correzione (`corrections.flatSides`): raggio costante sul primo tratto di ogni lato di un attacco.        |
-| `gpu/bevel-corrections/cleanup.js`    | Correzione (`corrections.cleanup`, spenta di default): micro-segmenti del contorno uniti prima del bevel. |
-| `gpu/bevel-profile.js`                | Livelli del profilo tra faccia e parete, normali delle facce.                                             |
-| `gpu/bevel-segments.js`               | Utilità geometriche: griglia di segmenti, raggi, incroci.                                                 |
-| `gpu/bevel-mesh.js`                   | Bevel di ogni gruppo di anelli (in cache) e anelli di parete con i tagli.                                 |
-| `gpu/extrude.js`                      | `buildMesh`: usa i file sopra per emettere cap, fasce del bevel, pareti e linee del wireframe.            |
+| File                           | Cosa fa                                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `gpu/bevel.js`                 | Il flusso e i tipi (`BevelInputRing`, `RingInset`, `GroupBevel`...).                                 |
+| `gpu/bevel-measure.js`         | Misura: raggio di ogni vertice dallo spessore, lati degli attacchi.                                  |
+| `gpu/bevel-junctions.js`       | Riconosce gli attacchi (angoli concavi vivi e archi entro `cornerTolerance`).                        |
+| `gpu/bevel-flat-sides.js`      | Raggio costante sul primo tratto di ogni lato di un attacco: i livelli del profilo restano annidati. |
+| `gpu/bevel-slope.js`           | Transizione graduale del raggio lungo il contorno.                                                   |
+| `gpu/bevel-validate.js`        | Il contorno ridotto non deve incrociarsi né uscire dalla forma: riduzioni locali e globali.          |
+| `gpu/bevel-offset.js`          | Contorno ridotto da un raggio per vertice (i lati consumati collassano).                             |
+| `gpu/bevel-corrections/cut.js` | Correzione (`corrections.cut`): taglio della punta di un attacco che va troppo lontano.              |
+| `gpu/bevel-profile.js`         | Livelli del profilo tra faccia e parete, normali delle facce.                                        |
+| `gpu/bevel-segments.js`        | Utilità geometriche: griglia di segmenti, raggi, incroci.                                            |
+| `gpu/bevel-mesh.js`            | Bevel di ogni gruppo di anelli (in cache) e anelli di parete con i tagli.                            |
+| `gpu/extrude.js`               | `buildMesh`: usa i file sopra per emettere cap, fasce del bevel, pareti e linee del wireframe.       |
 
 Le soglie sono costanti commentate in testa al file del passo o della correzione che le usa.
 Il perché delle scelte, gli approcci già scartati e come verificare una modifica sono in `BEVEL.md`.

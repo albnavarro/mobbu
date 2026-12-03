@@ -4,8 +4,8 @@ Analisi dello step 1 (`NEXT_STEP.md`): quali funzionalità servono alla micro-li
 svilupparla e cosa cambierà a livello visivo. Lo step 2 (implementazione) è ripartito da §5; com'è andata, le scelte
 fatte strada facendo e i risultati della verifica sono in §7.
 
-Nasce da `BEVEL.md` §6 "Prossimi passi" (preparazione dei path, punto 2). Il punto 1 è la correzione `cleanup`,
-`BEVEL.md` §5. Vincoli: niente Clipper2 né altre dipendenze, ogni trucco isolato in un modulo con il suo header.
+Nasce da `BEVEL.md` §6 "Prossimi passi" (preparazione dei path, punto 2). Il punto 1 era la correzione `cleanup`, poi
+tolta (`BEVEL.md` §5). Vincoli: niente Clipper2 né altre dipendenze, ogni trucco isolato in un modulo con il suo header.
 
 **Decisioni prese con l'utente:**
 
@@ -36,9 +36,9 @@ Tre operazioni:
 | Esigenza                                                                                              | Oggi                                                                                                                                                                            | Con `prepare`                                                                                           |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Path che si autointersecano, sottopath sovrapposti nella stessa forma (qualunque SVG)                 | esterni e buchi decisi da un punto di prova (`triangulateContours`); pareti che si attraversano, linee del wireframe dentro la forma, il bevel tollera gli incroci già presenti | **normalizzazione**: contorno ricostruito secondo la `fillRule`, pareti e wireframe solo sul bordo vero |
-| Angoli concavi netti con bevel: punta del miter, facce ripiegate (`BEVEL.md` §5, `debug/artfact.png`) | correzioni `cut` + `flatSides`                                                                                                                                                  | **chiusura**: arco di raggio `s`; l'offset interno è un arco di raggio `s + R`, nessuna punta           |
+| Angoli concavi netti con bevel: punta del miter, facce ripiegate (`BEVEL.md` §5, `debug/artfact.png`) | tratto piatto (`bevel-flat-sides.js`) + correzione `cut`                                                                                                                        | **chiusura**: arco di raggio `s`; l'offset interno è un arco di raggio `s + R`, nessuna punta           |
 | Tacche e fessure strette (con bevel: lati senza bevel in fondo alla tacca, `BEVEL.md` §3.7)           | invariate                                                                                                                                                                       | **chiusura**: riempite se più strette di `2s`                                                           |
-| Micro-segmenti concavi (nodi doppi in un angolo rientrante)                                           | `bevel.corrections.cleanup`                                                                                                                                                     | **chiusura**: assorbiti dall'arco. Per quelli convessi resta `cleanup`                                  |
+| Micro-segmenti concavi (nodi doppi in un angolo rientrante)                                           | assorbiti nell'angolo dalla regola unica del bevel (`BEVEL.md` §3.9; prima `bevel.corrections.cleanup`, tolta)                                                                  | **chiusura**: assorbiti dall'arco                                                                       |
 | Ponti sottili (con bevel: < 2R, `BEVEL.md` §6)                                                        | il bevel si riduce                                                                                                                                                              | **apertura**: recisi; la forma si spezza in pezzi, ognuno con il bevel pieno                            |
 | Assottigliamento lungo una curva ampia                                                                | graduale                                                                                                                                                                        | invariato                                                                                               |
 
@@ -161,7 +161,7 @@ punto di prova, e su un path rotto quella classificazione è inaffidabile. L'out
   pareti, wireframe, bevel, intersezioni, ombre.
 - Con l'apertura una forma può dividersi in più gruppi o sparire del tutto (`indices` vuoti): `buildMesh` la salta.
 
-**Ordine:** normalizzazione (parsing) → apertura → chiusura → `bevel.corrections.cleanup` (per anello) → bevel.
+**Ordine:** normalizzazione (parsing) → apertura → chiusura → bevel.
 
 **Perché l'apertura prima della chiusura.** Prima si tolgono parti sottili e ponti, poi si arrotondano gli angoli
 rientranti e si chiudono le fessure. Al contrario, una fessura chiusa ispessirebbe una parte sottile e l'apertura non
@@ -178,13 +178,13 @@ preparazione. Riceve il `close` effettivo del layer, in unità svg.
 - Dopo una chiusura nessun tratto concavo ha raggio di curvatura minore di `s`.
 - Con `close` attivo, una serie concava con `lunghezza / svolta ≥ k · s` è una forma, non un attacco. `k` ≈ 0.9: una
   costante con il suo commento, da tarare.
-- Senza questa regola, un arco più corto di `FILLET_LENGTH` × raggio (circa `s < 1.3 R` per un angolo retto) verrebbe
-  preso per raccordo-attacco e assorbito: bordo esterno del bevel curvo, bordo interno di nuovo a punta.
+- Senza questa regola, un arco di chiusura entro `bevel.cornerTolerance` (raggio di curvatura `s ≤ cornerTolerance × R`)
+  verrebbe preso per un angolo quasi vivo e assorbito: bordo esterno del bevel curvo, bordo interno di nuovo a punta.
+  (Prima della tolleranza la soglia era `FILLET_LENGTH` × raggio di lunghezza, circa `s < 1.3 R` per un angolo retto.)
 - L'apertura arrotonda solo angoli convessi, quindi non tocca gli attacchi.
 
-**Decisione aperta: `cleanup`.** È il "punto 1" della preparazione e cambia il contorno, quindi il suo posto naturale
-sarebbe `prepare`. Ma la soglia è relativa al raggio del bevel (`MAX_LENGTH_FRACTION` × raggio), e fuori dal bevel
-servirebbe una soglia in px. Per ora resta in `bevel.corrections`, da decidere a parte.
+**`cleanup`: tolta** (era il "punto 1" della preparazione, in `bevel.corrections`). Con la regola unica degli angoli del
+bevel non serviva più, e appuntiva le strisce più strette di 0.2 × raggio: motivi e misure in `BEVEL.md` §5.
 
 ### Doc
 
@@ -409,4 +409,3 @@ Tutte in Node, con lo stesso harness di `BEVEL.md` §8.
   cambia di un'inezia (5 forme tra mob-01 e rdp). Per questo il valore consigliato è `'auto'`.
 - **Apertura seguita da chiusura**: un ponte reciso dall'apertura viene ricucito se `close` è grande rispetto al vuoto
   lasciato (§3).
-- **Decisione ancora aperta**: spostare `bevel.corrections.cleanup` in `prepare` (§3, _Legami rimasti con il bevel_).

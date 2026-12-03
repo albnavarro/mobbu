@@ -9,6 +9,10 @@
  * - Fix: beyond a limit the point is cut. The corner vertex is doubled; the zero length edge between the two copies
  *   (normal against the corner direction, inset = the limit) is the cut. The offset does the rest: a corner point closer
  *   than the cut consumes it and the full miter comes back. The mesh is built on the split ring (`GroupBevel.rings`).
+ * - Today: the levels of the profile are kept nested mostly by `../bevel-flat-sides.js`; the cut keeps the bevel wide
+ *   where the corner point would go too far. Off, the validation shrinks the sides there instead: on rdp and mob-01 the
+ *   cap moves up to ~1 × radius (`U1_block`, `letter_r_fill`), 1–4% less bevel overall, and the levels cross again in
+ *   `letter_r_fill` with `radius: 20` (12 crossings).
  * - Off: `bevel.corrections.cut: false` (`computeGroupBevel`, `../bevel.js`, skips `measureCuts`: `cutRing` returns the
  *   ring as it is).
  * - See `BEVEL.md` §5.

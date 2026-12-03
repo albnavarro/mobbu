@@ -18,39 +18,36 @@ export const THICKNESS_FRACTION = 0.4;
 const SIDE_SAMPLES = [0.1, 0.5];
 
 /**
- * A fillet is a junction only when its narrow side is thinner than this fraction of the wide one: otherwise it is a
- * curve of the drawing and stays a curve (absorbing it would cut a corner into the cap).
- */
-const FILLET_SIDE_RATIO = 0.75;
-
-/**
- * Lower bound of `1 + cos(turn)`: an outline that turns back on itself (spike) would get an infinite miter.
- */
-const MIN_MITER_DENOMINATOR = 0.02;
-
-/**
- * Inward miter of every vertex.
+ * Inward miter of every vertex: unit direction (the bisector, `ux`, `uy`) and length (`1 / cos(half the turn)`, how far
+ * the corner moves per unit of inset). Exact, not bounded: on an acute spike the miter is long and the measured inset
+ * small (it goes to 0 with the angle of the spike), never infinite. A vertex where the outline turns back exactly gets
+ * length 0 (no inset).
+ *
+ * Earlier the denominator was bounded (`1 + cos(turn) ≥ 0.02`): below ~11.5° of inner angle the miter was too short and
+ * the inset of a spike up to ~23 times its thickness (`BEVEL.md` §5, "Punte acute").
  *
  * @param {import('./bevel').BevelInputRing} ring
- * @returns {{ mx: Float64Array; my: Float64Array }}
+ * @returns {{ ux: Float64Array; uy: Float64Array; length: Float64Array }}
  */
 const getMiters = ({ x, edgeNormals }) => {
     const count = x.length;
-    const mx = new Float64Array(count);
-    const my = new Float64Array(count);
+    const ux = new Float64Array(count);
+    const uy = new Float64Array(count);
+    const length = new Float64Array(count);
 
     for (let index = 0; index < count; index++) {
         const [px, py] = edgeNormals[(index - 1 + count) % count];
         const [cx, cy] = edgeNormals[index];
-        const denominator = Math.max(
-            1 + px * cx + py * cy,
-            MIN_MITER_DENOMINATOR
-        );
-        mx[index] = -(px + cx) / denominator;
-        my[index] = -(py + cy) / denominator;
+        const sum = Math.hypot(px + cx, py + cy);
+        if (sum === 0) continue;
+
+        ux[index] = -(px + cx) / sum;
+        uy[index] = -(py + cy) / sum;
+        // |n1 + n2| = 2 cos(half the turn), so 1 / cos(half the turn) = 2 / |n1 + n2|.
+        length[index] = 2 / sum;
     }
 
-    return { mx, my };
+    return { ux, uy, length };
 };
 
 /**
@@ -134,23 +131,23 @@ const getSideInset = ({
  * @param {import('./bevel').BevelInputRing} params.item
  * @param {number} params.ring
  * @param {number} params.radius
+ * @param {number} params.tolerance - Max radius of curvature of a concave arc taken as a corner (svg units,
+ *   `./bevel-junctions.js`).
  * @param {import('./bevel').RayCaster} params.castRay
  * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`): its arcs are not
  *   junctions.
- * @param {Set<string>} params.dissolved - `start:end` of the junctions dissolved by an earlier validation: not junctions
- *   (`./bevel-corrections/remeasure.js`).
  * @returns {import('./bevel').RingInset}
  */
 export const measureRing = ({
     item,
     ring,
     radius,
+    tolerance,
     castRay,
     close = 0,
-    dissolved,
 }) => {
     const { x, y } = item;
-    const { mx, my } = getMiters(item);
+    const { ux, uy, length: miters } = getMiters(item);
     const count = x.length;
     const dIn = new Float64Array(count);
     const dOut = new Float64Array(count);
@@ -161,7 +158,7 @@ export const measureRing = ({
      * searched.
      */
     for (let index = 0; index < count; index++) {
-        const length = Math.hypot(mx[index], my[index]);
+        const length = miters[index];
         if (length === 0) continue;
 
         const value = Math.min(
@@ -172,8 +169,8 @@ export const measureRing = ({
                     index,
                     x[index],
                     y[index],
-                    mx[index] / length,
-                    my[index] / length,
+                    ux[index],
+                    uy[index],
                     (length * radius) / THICKNESS_FRACTION
                 )) /
                 length
@@ -183,20 +180,16 @@ export const measureRing = ({
     }
 
     /**
-     * Junctions: each outer side measures the thickness across itself, so the body does not inherit the thinness of the
-     * part that leaves it.
+     * Junctions (sharp and almost sharp concave corners): each outer side measures the thickness across itself, so the
+     * body does not inherit the thinness of the part that leaves it.
      *
      * @type {import('./bevel-junctions').Junction[]}
      */
     const junctions = [];
     const junctionOf = new Int32Array(count).fill(-1);
 
-    for (const junction of findJunctions(item, radius, close)) {
+    for (const junction of findJunctions(item, tolerance, close)) {
         const { start, end } = junction;
-        const key = `${start}:${end}`;
-        if (dissolved.has(key)) continue;
-
-        const isFillet = start !== end;
         const before = (start - 1 + count) % count;
         const after = (end + 1) % count;
         const side = { castRay, item, ring, radius };
@@ -213,20 +206,11 @@ export const measureRing = ({
             toward: after,
         });
 
-        // A fillet between two sides about as thick is a curve of the drawing: no junction.
-        if (
-            isFillet &&
-            Math.min(insetIn, insetOut) >
-                Math.max(insetIn, insetOut) * FILLET_SIDE_RATIO
-        )
-            continue;
-
         for (let vertex = start; ; vertex = (vertex + 1) % count) {
             junctionOf[vertex] = junctions.length;
             if (vertex === end) break;
         }
 
-        junction.key = key;
         junctions.push(junction);
         dIn[start] = insetIn;
         dOut[end] = insetOut;

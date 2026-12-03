@@ -6,8 +6,7 @@ import {
 import { createSegmentGrid, getSegments } from './bevel-segments';
 import { clampSlope } from './bevel-slope';
 import { cutRing, measureCuts } from './bevel-corrections/cut';
-import { flattenJunctionSides } from './bevel-corrections/flat-sides';
-import { remeasureWithoutDissolved } from './bevel-corrections/remeasure';
+import { flattenJunctionSides } from './bevel-flat-sides';
 import { getOriginalOutline, validateInsets } from './bevel-validate';
 
 /**
@@ -17,8 +16,10 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
  * The flow (`computeGroupBevel`), one module per step:
  *
  * 1. Measure (`./bevel-measure.js`): the requested radius where the shape allows it, less where it gets thin; the two
- *    sides of a junction (`./bevel-junctions.js`) are measured on their own.
- * 2. Smooth (`./bevel-slope.js`): the inset changes gradually along the outline.
+ *    sides of a junction (`./bevel-junctions.js`: a sharp or almost sharp concave corner, a frame) are measured on
+ *    their own.
+ * 2. Smooth: constant inset along the first stretch of every junction side (`./bevel-flat-sides.js`, the levels of the
+ *    profile stay nested), then the inset changes gradually along the outline (`./bevel-slope.js`).
  * 3. Validate (`./bevel-validate.js`): the inset outline (`./bevel-offset.js`) must not cross itself or leave the shape,
  *    the insets shrink where it does.
  *
@@ -26,24 +27,15 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
  * own module with problem, case, fix and how to turn it off (`BEVEL.md` §5). Every correction has its flag in `bevel.corrections`
  * (`BevelCorrections`): off, the base flow alone.
  *
- * - `remeasure.js` (on by default): measure again without the junctions the validation dissolved.
- * - `cut.js` (on by default): cut the corner point of a junction that goes too far.
- * - `flat-sides.js` (on by default): constant inset along the first stretch of every junction side.
- * - `cleanup.js` (off by default; before the flow, on the svg outline: `getRingGroups` in `./extrude.js`): micro edges
- *   merged.
- *
- * `cut` and `flatSides` work together: with only one of them the levels of the profile can cross again (folded bevel
- * faces). The validation still keeps the inset outline inside the shape.
+ * - `cut.js` (on by default): cut the corner point of a junction that goes too far, instead of letting the validation
+ *   shrink its sides.
  */
 
 /**
  * Corrections of the bevel (`./bevel-corrections/`), resolved from `bevel.corrections` (`resolveBevel` in `./materials.js`).
  *
  * @typedef {object} BevelCorrections
- * @property {boolean} remeasure - `./bevel-corrections/remeasure.js`.
  * @property {boolean} cut - `./bevel-corrections/cut.js`.
- * @property {boolean} flatSides - `./bevel-corrections/flat-sides.js`.
- * @property {boolean} cleanup - `./bevel-corrections/cleanup.js`, applied to the outline before the flow (`./extrude.js`).
  */
 
 /**
@@ -98,6 +90,8 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
  * @param {object} params
  * @param {BevelInputRing[]} params.rings - Outer ring first, then its holes (outer positive area, holes negative).
  * @param {number} params.radius - Requested inset (svg units).
+ * @param {number} params.cornerTolerance - Concave arcs with a radius of curvature up to this fraction of `radius` are
+ *   corners, with a frame (`./bevel-junctions.js`, `bevel.cornerTolerance`).
  * @param {BevelCorrections} params.corrections
  * @param {number} [params.close] - Radius of the closing of the outline (svg units, `prepare.close`, `./prepare.js`):
  *   its arcs are never junctions (`./bevel-junctions.js`).
@@ -106,10 +100,13 @@ import { getOriginalOutline, validateInsets } from './bevel-validate';
 export const computeGroupBevel = ({
     rings,
     radius,
+    cornerTolerance,
     corrections,
     close = 0,
 }) => {
     if (rings.length === 0 || !(radius > 0)) return null;
+
+    const tolerance = Math.max(0, cornerTolerance) * radius;
 
     const cellSize = radius / THICKNESS_FRACTION;
     const castRay = createRayCaster(
@@ -118,62 +115,42 @@ export const computeGroupBevel = ({
     );
 
     /**
-     * Outline the validation compares with: the input rings, built again only when a junction is cut.
-     */
-    const uncut = getOriginalOutline(rings, cellSize);
-
-    /**
      * Step 2, also after every shrink of the validation.
      *
      * @param {BevelInputRing} item
      * @param {RingInset} inset
      */
     const smooth = (item, inset) => {
-        if (corrections.flatSides) flattenJunctionSides(item, inset, radius); // Correction: ./bevel-corrections/flat-sides.js
+        flattenJunctionSides(item, inset, radius);
         clampSlope(item, inset);
     };
 
-    /**
-     * One full bevel of the group without the junctions in `dissolved`.
-     *
-     * @param {Set<string>[]} dissolved
-     */
-    const attempt = (dissolved) => {
-        const cuts = rings.map((item, ring) => {
-            const inset = measureRing({
-                item,
-                ring,
-                radius,
-                castRay,
-                close,
-                dissolved: dissolved[ring],
-            });
-            if (corrections.cut) measureCuts({ item, ring, inset, castRay }); // Correction: ./bevel-corrections/cut.js
-            smooth(item, inset);
-            return cutRing(item, inset); // Correction: ./bevel-corrections/cut.js (the ring as it is without cuts)
-        });
-
-        const cutRings = cuts.map(({ ring }) => ring);
-        const insets = cuts.map(({ inset }) => inset);
-        const hasCuts = cutRings.some((ring, index) => ring !== rings[index]);
-
-        const isValid = validateInsets({
-            rings: cutRings,
-            insets,
+    const cuts = rings.map((item, ring) => {
+        const inset = measureRing({
+            item,
+            ring,
             radius,
-            cellSize,
-            original: hasCuts ? getOriginalOutline(cutRings, cellSize) : uncut,
-            smooth,
+            tolerance,
+            castRay,
+            close,
         });
+        if (corrections.cut) measureCuts({ item, ring, inset, castRay }); // Correction: ./bevel-corrections/cut.js
+        smooth(item, inset);
+        return cutRing(item, inset); // Correction: ./bevel-corrections/cut.js (the ring as it is without cuts)
+    });
 
-        return {
-            result: isValid ? { rings: cutRings, insets } : null,
-            insets,
-        };
-    };
+    const cutRings = cuts.map(({ ring }) => ring);
+    const insets = cuts.map(({ inset }) => inset);
 
-    // Correction: ./bevel-corrections/remeasure.js (off: one attempt, nothing dissolved)
-    return corrections.remeasure
-        ? remeasureWithoutDissolved(rings.length, attempt)
-        : attempt(rings.map(() => new Set())).result;
+    const isValid = validateInsets({
+        rings: cutRings,
+        insets,
+        radius,
+        cellSize,
+        // The outline the validation compares with: the input rings, with the cut corners split.
+        original: getOriginalOutline(cutRings, cellSize),
+        smooth,
+    });
+
+    return isValid ? { rings: cutRings, insets } : null;
 };
