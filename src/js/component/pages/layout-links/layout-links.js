@@ -112,6 +112,11 @@ export const LayoutLinksFunction = ({
      * Scroller items
      */
     const items = proxi.items.map((item, index) => {
+        /**
+         * Optional label, static (not reactive).
+         */
+        const label = item.label?.trim() ?? '';
+
         return htmlObject({
             tag: 'li',
             className: 'item',
@@ -142,6 +147,15 @@ export const LayoutLinksFunction = ({
                         className: `index-${index}`,
                         content: item.title,
                     },
+                    ...(label.length > 0
+                        ? [
+                              {
+                                  tag: 'span',
+                                  className: `item-label`,
+                                  content: label,
+                              },
+                          ]
+                        : []),
                 ],
             },
         });

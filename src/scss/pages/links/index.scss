@@ -167,9 +167,23 @@
 
         .counter {
             position: absolute;
-            inset-block-start: rem(15);
+            inset-block-start: rem(5);
             inset-inline-start: rem(15);
-            font-size: rem(11);
+        }
+
+        .item-label {
+            position: absolute;
+            padding: rem(6) rem(10);
+            transition:
+                color 0.35s,
+                border-color 0.35s;
+            color: var(--dark);
+            line-height: 1;
+            text-transform: none;
+            inset-block-start: 0;
+            inset-inline-end: 0;
+            border-inline-start: 1px var(--line) solid;
+            border-block-end: 1px var(--line) solid;
         }
 
         h2 {
@@ -267,6 +281,11 @@
             &:hover {
                 background: var(--dark);
                 color: var(--white);
+
+                .item-label {
+                    border-color: var(--grey-500);
+                    color: var(--white);
+                }
             }
         }
     }

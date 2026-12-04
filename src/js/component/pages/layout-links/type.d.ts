@@ -4,6 +4,7 @@ export interface LayoutLinks {
         items: {
             title: string;
             url: string;
+            label?: string;
         }[];
     };
     state: {
