@@ -12,6 +12,8 @@ import {
     resolveNormalize,
     resolveShadow,
 } from './gpu/materials';
+import { computeDeforms, createEmptyDeformSetup } from './gpu/deform/index';
+import { DEFORM_FLOATS } from './gpu/deform/point';
 import {
     buildSceneMesh,
     computeModels,
@@ -171,6 +173,18 @@ export const Move3DGPUFunction = ({
     let models = new Float32Array(16);
 
     /**
+     * Bend: static data from the build, per node parameters written every frame.
+     *
+     * @type {import('./gpu/deform/index').DeformSetup}
+     */
+    let deformSetup = createEmptyDeformSetup();
+
+    /**
+    @type {Float32Array}
+    */
+    let deforms = new Float32Array(DEFORM_FLOATS);
+
+    /**
     @type {import('./gpu/renderer').Move3DGpuRenderer | null}
     */
     let renderer = null;
@@ -211,6 +225,7 @@ export const Move3DGPUFunction = ({
         const projection = computeShadowProjection({
             casters: shadowCasters,
             models,
+            deforms: deformSetup.hasDeform ? deforms : undefined,
             scale: svgScale,
             lightDirection: proxi.lightDirection,
             mapSize: shadow.mapSize,
@@ -247,6 +262,13 @@ export const Move3DGPUFunction = ({
             out: models,
         });
 
+        computeDeforms({
+            nodes,
+            setup: deformSetup,
+            scale: svgScale,
+            out: deforms,
+        });
+
         renderer.render({
             viewProjection: cssPerspective({
                 width,
@@ -255,6 +277,7 @@ export const Move3DGPUFunction = ({
                 out: viewProjection,
             }),
             models,
+            deforms,
             scale: svgScale,
             ambient: proxi.ambient,
             lightDirection: proxi.lightDirection,
@@ -264,6 +287,7 @@ export const Move3DGPUFunction = ({
                 transparentNodes,
                 models,
                 scale: svgScale,
+                deforms: deformSetup.hasDeform ? deforms : undefined,
             }),
             skyColor,
             groundColor,
@@ -374,15 +398,19 @@ export const Move3DGPUFunction = ({
         const {
             transparentNodes: transparent,
             shadowCasters: casters,
+            deformSetup: setup,
             ...mesh
         } = buildSceneMesh({
             nodes,
             parsedSvg,
             svgScale,
             drawingScale,
+            maxDelta: Math.hypot(proxi.xLimit, proxi.yLimit),
+            factor: proxi.factor,
         });
         transparentNodes = transparent;
         shadowCasters = casters;
+        deformSetup = setup;
         meshScale = svgScale;
         meshDrawingScale = drawingScale;
 
@@ -427,6 +455,10 @@ export const Move3DGPUFunction = ({
             theme: proxi.theme,
         });
         models = new Float32Array(Math.max(1, nodes.length) * 16);
+        deforms = new Float32Array(Math.max(1, nodes.length) * DEFORM_FLOATS);
+
+        // Owners and frames of the previous tree: the mesh of the new one sets them again (`uploadMesh`).
+        deformSetup = createEmptyDeformSetup();
 
         /**
          * Same tree (e.g. a variant that changes only materials / wireframe): nodes keep their current pose instead of
@@ -464,10 +496,10 @@ export const Move3DGPUFunction = ({
             });
 
             /**
-             * @param {{ depth: number; rotateX: number; rotateY: number }} values
+             * @param {import('./utils').NodeValues} values
              */
-            const update = ({ depth, rotateX, rotateY }) => {
-                node.values = { depth, rotateX, rotateY };
+            const update = ({ depth, rotateX, rotateY, bend }) => {
+                node.values = { depth, rotateX, rotateY, bend };
                 requestRender();
             };
 
@@ -696,13 +728,19 @@ export const Move3DGPUFunction = ({
         /**
          * Geometry props: rebuild the scene. Visual props: redraw.
          *
-         * One watcher per prop: mobJs `watch` tracks only the first prop read by the getter.
+         * One watcher per prop: mobJs `watch` tracks only the first prop read by the getter. The rebuild runs on the next
+         * loop, once: a variant switch can change `shape`, `theme` and the other props together (`useNextLoop` keeps one entry per
+         * function), and a deformed scene takes seconds to build.
          */
-        const rebuildScene = () => {
-            if (!renderer) return;
+        const applyRebuild = () => {
+            if (!renderer || isDestroyed) return;
             buildScene();
             updateSize(element);
             onMove();
+        };
+
+        const rebuildScene = () => {
+            MobCore.useNextLoop(applyRebuild);
         };
 
         watch(() => proxi.svg, rebuildScene);
@@ -714,6 +752,18 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.prepare, rebuildScene);
         watch(() => proxi.detail, rebuildScene);
         watch(() => proxi.theme, rebuildScene);
+
+        /**
+         * The slicing of the deformations is sized on the largest orbit distance (`range`): rebuilt only when the
+         * scene has some.
+         */
+        const rebuildDeformedScene = () => {
+            if (deformSetup.hasDeform) rebuildScene();
+        };
+
+        watch(() => proxi.factor, rebuildDeformedScene);
+        watch(() => proxi.xLimit, rebuildDeformedScene);
+        watch(() => proxi.yLimit, rebuildDeformedScene);
         watch(
             () => proxi.fitRatio,
             () => updateSize(element)
@@ -856,6 +906,8 @@ export const Move3DGPUFunction = ({
             transparentNodes = [];
             shadowCasters = [];
             models = new Float32Array(0);
+            deforms = new Float32Array(0);
+            deformSetup = createEmptyDeformSetup();
             // @ts-ignore
             spring = null;
             // @ts-ignore

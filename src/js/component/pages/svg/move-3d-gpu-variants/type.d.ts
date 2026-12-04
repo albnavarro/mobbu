@@ -31,8 +31,9 @@ export interface Move3DGpuVariant {
 export interface Move3DGpuVariants {
     props: {
         /**
-         * Static props of Move3DGPU (svg, extrude, orbit settings...). `shape`, `shadow` and the light (`ambient`,
-         * `lightDirection`, `environmentIntensity`) are bound to the active variant, the values here are their fallback.
+         * Static props of Move3DGPU (svg, extrude, orbit settings...). `shape`, `shadow` and the light
+         * (`ambient`, `lightDirection`, `environmentIntensity`) are bound to the active variant, the values here are
+         * their fallback.
          * `theme` comes from `themeStore`.
          */
         move3dProps: Partial<Omit<Move3DGPUType['props'], 'shape' | 'theme'>>;

@@ -23,6 +23,10 @@
  *
  * Intersection lines (`material.flags.x` = 1): the solids also write their node id (`fragmentMainWithId`), then a full
  * screen pass (`intersectionFragmentMain`) draws a line where two nodes meet on screen at the same depth.
+ *
+ * Deformation (`deforms`, `../DEFORM.md` §4): bend of the local position and normal before the model matrix
+ * (`deformVertex`), in the solids, the shadow pass and the wireframe. A node without deformation (zeros) takes the
+ * path without them. JS twin: `deform/point.js`.
  */
 export const MOVE_3D_GPU_SHADER = /* wgsl */ `
 const PI = 3.14159265;
@@ -57,9 +61,18 @@ struct Material {
     flags: vec4f,
 };
 
+// Layout of DEFORM_FLOATS in deform/point.js.
+struct Deform {
+    // origin xy (px, space of the bend owner), unit direction xy; (0, 0) = spherical, radial direction
+    bendLine: vec4f,
+    // position of the node in the space of the bend owner xyz (px), curvature (rad / px, 0 = no bend)
+    bendOffset: vec4f,
+};
+
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var<storage, read> models: array<mat4x4f>;
 @group(0) @binding(2) var<storage, read> materials: array<Material>;
+@group(0) @binding(5) var<storage, read> deforms: array<Deform>;
 
 // Main pass only: the shadow pass renders into this texture.
 @group(1) @binding(0) var shadowMap: texture_depth_2d;
@@ -75,6 +88,73 @@ struct VertexOutput {
     @location(4) localPosition: vec3f,
 };
 
+// ---------- deformations ----------
+
+// Below this |x| the series of sin(x) / x (MIN_* constants: deform/point.js).
+const SINC_EPSILON = 1e-4;
+const MIN_BEND_STRETCH = 1e-3;
+const MIN_RADIAL_LENGTH = 1e-6;
+
+fn sinc(x: f32) -> f32 {
+    if (abs(x) < SINC_EPSILON) {
+        return 1.0 - x * x / 6.0;
+    }
+    return sin(x) / x;
+}
+
+struct Deformed {
+    position: vec3f,
+    // Not normalized (inverse transpose of the jacobian): the fragment shader normalizes it.
+    normal: vec3f,
+};
+
+/**
+ * Bend of a point of the local space of the node (px): in the space of the bend owner (+ offset), the line through the
+ * origin across the direction stays still, the rest wraps around a cylinder of radius 1 / curvature; back to the space
+ * of the node (- offset). Spherical: only the origin point stays still, the plane wraps around a sphere. The sinc form
+ * needs no division by the curvature.
+ */
+fn deformVertex(position: vec3f, normal: vec3f, node: u32) -> Deformed {
+    var result = Deformed(position, normal);
+    let deform = deforms[node];
+
+    let curvature = deform.bendOffset.w;
+    if (curvature != 0.0) {
+        let offset = deform.bendOffset.xyz;
+        let origin = deform.bendLine.xy;
+        let p = position + offset;
+        let relative = p.xy - origin;
+        // Spherical (direction (0, 0)): the cylinder along the radial direction, from the origin point.
+        let isSpherical = all(deform.bendLine.zw == vec2f(0.0));
+        let radial = length(relative);
+        let radialDirection = select(vec2f(1.0, 0.0), relative / radial, radial > MIN_RADIAL_LENGTH);
+        let direction = select(deform.bendLine.zw, radialDirection, isSpherical);
+        let across = vec2f(-direction.y, direction.x);
+        let along = dot(relative, direction);
+        let side = dot(relative, across);
+        let phi = curvature * along;
+        let c = cos(phi);
+        let s = sin(phi);
+
+        let bentAlong = along * sinc(phi) + p.z * s;
+        let bentZ = p.z * c - along * sin(phi * 0.5) * sinc(phi * 0.5);
+        result.position = vec3f(origin + direction * bentAlong + across * side, bentZ) - offset;
+
+        // n' = rot(φ) (n.s / (1 + κ z), n.t / tangential stretch, n.z): 1 on a cylinder, (1 + κ z) sinc(φ) on a sphere.
+        let n = normal;
+        let stretch = max(MIN_BEND_STRETCH, 1.0 + curvature * p.z);
+        let tangentialStretch = select(1.0, max(MIN_BEND_STRETCH, stretch * sinc(phi)), isSpherical);
+        let normalAlong = dot(n.xy, direction) / stretch;
+        let bentNormalAlong = normalAlong * c + n.z * s;
+        result.normal = vec3f(
+            direction * bentNormalAlong + across * (dot(n.xy, across) / tangentialStretch),
+            -normalAlong * s + n.z * c
+        );
+    }
+
+    return result;
+}
+
 @vertex
 fn vertexMain(
     @location(0) position: vec3f,
@@ -84,17 +164,19 @@ fn vertexMain(
 ) -> VertexOutput {
     let node = u32(nodeIndex + 0.5);
     let model = models[node];
-    let local = vec4f(position.xy * uniforms.params.x, position.z, 1.0);
-    let world = model * local;
+    let local = vec3f(position.xy * uniforms.params.x, position.z);
+    let deformed = deformVertex(local, normal, node);
+    let world = model * vec4f(deformed.position, 1.0);
 
     var output: VertexOutput;
     output.position = uniforms.viewProjection * world;
     // Models are rotations + translations: the model matrix itself transforms normals.
-    output.worldNormal = (model * vec4f(normal, 0.0)).xyz;
+    output.worldNormal = (model * vec4f(deformed.normal, 0.0)).xyz;
     output.color = color;
     output.worldPosition = world.xyz;
     output.nodeIndex = node;
-    output.localPosition = local.xyz;
+    // Not deformed: the iridescent film follows the surface.
+    output.localPosition = local;
     return output;
 }
 
@@ -111,7 +193,9 @@ fn shadowVertexMain(
         return vec4f(0.0, 0.0, -2.0, 1.0);
     }
 
-    let world = models[node] * vec4f(position.xy * uniforms.params.x, position.z, 1.0);
+    let local = vec3f(position.xy * uniforms.params.x, position.z);
+    let deformed = deformVertex(local, vec3f(0.0, 0.0, 1.0), node);
+    let world = models[node] * vec4f(deformed.position, 1.0);
     return uniforms.lightViewProjection * world;
 }
 
@@ -373,8 +457,10 @@ struct LineOutput {
 
 // Same transform of vertexMain: lines lie exactly on the solid surfaces, the solids are pushed back by the depth bias
 // of their pipelines (SOLID_DEPTH_BIAS in renderer.js).
-fn getLineClip(point: vec3f, model: mat4x4f) -> vec4f {
-    return uniforms.viewProjection * (model * vec4f(point.xy * uniforms.params.x, point.z, 1.0));
+fn getLineClip(point: vec3f, node: u32, model: mat4x4f) -> vec4f {
+    let local = vec3f(point.xy * uniforms.params.x, point.z);
+    let deformed = deformVertex(local, vec3f(0.0, 0.0, 1.0), node);
+    return uniforms.viewProjection * (model * vec4f(deformed.position, 1.0));
 }
 
 @vertex
@@ -388,8 +474,8 @@ fn lineVertexMain(
     let model = models[node];
     let material = materials[node];
 
-    var clipStart = getLineClip(start, model);
-    var clipEnd = getLineClip(end, model);
+    var clipStart = getLineClip(start, node, model);
+    var clipEnd = getLineClip(end, node, model);
 
     // An endpoint at the camera plane or behind it (w <= 0) has no screen position: cut the segment 1px in front of
     // the camera (still closer than the near plane, the rasterizer clips the rest). Both behind: fully clipped anyway.

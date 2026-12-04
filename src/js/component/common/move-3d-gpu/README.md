@@ -126,7 +126,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                                                                  |
 | `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                                                   |
 
-Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`, `prepare`, `detail`) ricostruiscono la scena quando cambiano. Le prop visive
+Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`, `prepare`, `detail`) ricostruiscono la scena quando cambiano, come il `bend` dei nodi (§11). Con un bend attivo anche `factor`, `xLimit` e `yLimit` (decidono l'angolo massimo per cui la mesh viene tagliata). Le prop visive
 (`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`, `shadow`) ridisegnano soltanto.
 
 L'SVG viene letto solo quando cambia `svg` (o `prepare.normalize`). Ogni layer viene triangolato alla prima richiesta, una volta per ogni `detail` usato, e poi riusato: cambiare `shape`, `material` o `wireframe` (es. una variante
@@ -217,6 +217,7 @@ Tutte opzionali.
 | `wireframe`           | `Move3DGPUWireframe`       | prop `wireframe` | Vedi §7.                                                                                                           |
 | `bevel`               | `Move3DGPUBevel`           | prop `bevel`     | Vedi §9.                                                                                                           |
 | `prepare`             | `Move3DGPULayerPrepare`    | prop `prepare`   | `close` e `open` del layer (vedi §10).                                                                             |
+| `bend`                | `Move3DGPUBend \| false`   | —                | Piega il nodo e i suoi discendenti; `false` li esclude dal bend ereditato (vedi §11).                              |
 | `detail`              | `number` 60..2400          | prop `detail`    | Segmenti sulla larghezza del `viewBox` per le curve del layer (vedi §3, _Densità della mesh_).                     |
 | `castShadow`          | `boolean`                  | vedi §8          | Il nodo proietta ombra (solo con `shadow.enabled`).                                                                |
 | `receiveShadow`       | `boolean`                  | `true`           | Il nodo riceve ombra (solo con `shadow.enabled`).                                                                  |
@@ -709,7 +710,89 @@ Scelte, verifica e limiti: `PREPARE.md`.
 
 ---
 
-## 11. Esempio completo
+## 11. Bend
+
+```js
+bend: { angle: 60, range: 30, direction: 'horizontal', origin: 'center', max: 90, step: 3 }
+```
+
+La lastra si avvolge su un cilindro, oppure su una sfera con `direction: 'both'`. Spento di default (senza `bend` la geometria è quella di sempre). È una prop **dei
+nodi** e si eredita: un nodo piega sé stesso **e i discendenti** come un unico spazio (i figli spostati in Z restano
+concentrici); un discendente con un suo `bend` lo sostituisce per il suo sottoalbero. Per piegare tutto il disegno va
+sul nodo di root (non c'è una prop del componente).
+
+`angle` è la curvatura totale sulla lunghezza del box del nodo e dei discendenti lungo `direction` (360° = cilindro
+chiuso); positivo ⇒ i bordi vanno indietro, negativo ⇒ vengono avanti.
+
+**Sferico (`direction: 'both'`)**: la forma si curva in orizzontale e in verticale, tutti i bordi vanno indietro (o
+avanti) come su una calotta. Resta fermo solo il punto `origin`; `angle` si misura sul lato più lungo del box, quindi
+su un disegno largo il profilo orizzontale è quello di `'horizontal'`, con in più la stessa curvatura in verticale.
+Gli angoli del box arrivano più lontano dei lati: oltre 180° dall'origine la forma passerebbe il polo opposto della
+sfera e si sovrapporrebbe (un warning in console, abbassare `max`).
+
+| Chiave      | Default        | Descrizione                                                                                                                                                               |
+| ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `angle`     | `0`            | Gradi a riposo.                                                                                                                                                           |
+| `range`     | `0`            | Gradi aggiunti con l'orbit: valore = `angle + range × delta / factor`, come la rotazione dei nodi (§5).                                                                   |
+| `max`       | `360` (limite) | Limite del valore animato, in valore assoluto. La mesh viene tagliata per questo angolo: tenerlo basso.                                                                   |
+| `step`      | `3`            | Gradi tra due piani di taglio (0.5..90). Più alto ⇒ meno vertici, curve più sfaccettate.                                                                                  |
+| `origin`    | `'center'`     | Vocabolario di `anchorPoint`, oppure `{ x: 0..1, y: 0..1 }`. Conta solo la posizione lungo `direction`: la linea che resta ferma. Con `'both'`: il punto che resta fermo. |
+| `direction` | `'horizontal'` | `'horizontal'` (etichetta di una lattina), `'vertical'` (foglio arrotolato dall'alto), gradi, oppure `'both'` (sfera).                                                    |
+
+Il bend è attivo se `angle` o `range` è diverso da 0. Il box è quello del nodo più i discendenti, a riposo (lo stesso
+di `anchorPoint`).
+
+Come funziona: la mesh viene tagliata una volta, alla costruzione, con piani paralleli trasversali a `direction` (con
+`'both'` una griglia: piani lungo x e lungo y); la
+deformazione avviene nel vertex shader a ogni frame (solidi, wireframe, ombre). Animare l'angolo non ricostruisce
+nulla.
+
+```js
+import {
+    withLayerProps,
+    withRootProps,
+} from '@commonComponent/move-3d-gpu/utils';
+
+// Tutto il disegno: bend sul nodo di root, i discendenti lo ereditano.
+const bent = withRootProps({
+    shape: schema,
+    props: { bend: { angle: 60, range: 40, max: 120 } },
+});
+
+// Solo la lettera r (e i suoi figli), arrotolata dall'alto.
+const rolled = withLayerProps({
+    shape: schema,
+    propsByLayer: {
+        letter_r: { bend: { angle: 90, direction: 'vertical', origin: 'top' } },
+    },
+});
+```
+
+Esempi: `data-deform.js` in `src/js/pages/svg/rdp-gpu/` e `mob-01-gpu/`: `*_with_bend` aggiunge a una variante il bend
+sul nodo di root e gli override per layer; la pagina lo applica a tutte le varianti.
+
+- **Costo** (rdp e mob-01 con bevel, 90°): bend di un nodo ~1.4× i vertici a `step: 3`, bend sul root ~1.26×;
+  sferico sul root ~1.5× a `step: 3`, ~1.3× a `step: 5`. Costruzione: +10–65 ms in Node rispetto alla scena senza
+  bend (70–80 ms).
+- **`max`**: con `range` e `xLimit` / `yLimit` di default l'angolo raggiungibile è grande, quindi il taglio usa `max`.
+  Abbassarlo al valore che serve davvero riduce i vertici.
+- **Raggio più piccolo dello spessore**: con bend forte, ciò che sta dietro il fronte del proprietario a più del raggio
+  si rovescia; un warning in console lo segnala alla costruzione.
+- **Figli che ruotano dentro un bend**: ruotano dopo il bend, attorno al perno in piano. Con i soli spostamenti in Z
+  e `offsetX` / `offsetY` il risultato è esatto.
+- **Collisioni**: un nodo piegato può entrare in un vicino, come con le rotazioni (lo mostra
+  `wireframe.intersections`).
+- Bend annidati non si sommano: il più interno sostituisce quello ereditato.
+- **`bend: false`**: il nodo e i discendenti escono dal bend ereditato e restano piatti (un discendente con un suo
+  `bend` si piega comunque). Serve per i fondali molto profondi che finirebbero dietro l'asse del cilindro e si
+  ribalterebbero: un fondale con `depth: -1200` all'orbit massimo va a ~2300 px dietro il root, mentre il raggio di
+  mob-01 a 117° è ~970 px.
+
+Scelte, formule, verifica e limiti: `DEFORM.md` (anche il twist, provato e tolto).
+
+---
+
+## 12. Esempio completo
 
 ```js
 /**
@@ -760,7 +843,7 @@ export const schema = [
 
 ---
 
-## 12. Problemi comuni
+## 13. Problemi comuni
 
 | Sintomo                         | Causa / soluzione                                                                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

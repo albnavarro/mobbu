@@ -107,9 +107,56 @@ Verifica: in Node lo schema Wire di rdp dà `[0, 0, 0]` con `light` e `[1, 1, 1]
 tema funziona. Possibile ottimizzazione, solo se lo switch scatta: con il solo tema cambiato aggiornare il buffer dei
 materiali (`buildMaterialBuffer`) invece di rifare mesh e bevel.
 
-# Step 7 (da fare)
+# Step 7 (fatto, da provare nel browser)
 
-Deformazioni twist e bend: analisi e piano in `DEFORM.md` (decisioni prese, prop, taglio della mesh, formule dello
-shader, fasi di sviluppo, verifica). Bend ereditato nella versione leggera (scarto per nodo), versione completa con le
-matrici solo se l'approssimazione si vede. Prima: chiudere lo Step 3 / 5 (controllo nel browser) e committare il
-lavoro aperto.
+Deformazione **bend** (`DEFORM.md`, README §11): prop `bend` dei nodi, ereditata dai discendenti (versione leggera,
+scarto per nodo), nessuna prop del componente: per tutto il disegno va sul nodo di root (`withRootProps`). Taglio della
+mesh dopo `buildMesh` (`gpu/deform/`), deformazione nel vertex shader (solidi, wireframe, ombre), gemello JS per
+l'ordine del vetro e il volume delle ombre. Impronta identica senza bend.
+
+Il **twist** è stato implementato (per solido, poi ereditato con `length`), provato nel browser e tolto: con questi
+disegni risultava una forzatura, il bend invece si integra bene. Cosa si era imparato: `DEFORM.md` §10.
+
+Verifica in Node: taglio senza crepe, formule e normali, shader contro gemello JS (2e-4 px), costi per step 3/5/10
+(`DEFORM.md` §7). In rdp-gpu e mob-01-gpu il bend è applicato a tutte le varianti (`*_with_bend` in `data-deform.js`, label
+invariate), sul nodo di root. Tolte le varianti _Color_, _Wire_, _Color/Wire_ e _Color/Bevel/Correction_, e la
+variante dedicata _Color/Wire/Correction/Bend_ dopo la prova nel browser.
+
+Bend **sferico** (`direction: 'both'`, `DEFORM.md` §11), aggiunto come opzione: formula del cilindro lungo la
+direzione radiale, taglio a griglia x / y, nessun float in più per nodo. Verificato in Node (formule, normali, shader
+contro gemello, taglio senza crepe, costo ~1.3–1.6× sul root). Provato nel browser: tenuto su mob-01, dove il disegno
+è abbastanza alto da far vedere la curvatura verticale; rdp resta `horizontal`.
+
+**Costo misurato** (mob-01 con la config della pagina: `both`, `angle: 30`, `range: 100`, `max: 120`; Node + Dawn/Metal
+sul Mac di sviluppo, 1980×1100, 240 frame di orbit animato):
+
+| Variante                   | Vertici      | Memoria GPU | Costruzione | CPU / frame | GPU / frame |
+| -------------------------- | ------------ | ----------- | ----------- | ----------- | ----------- |
+| Shadow, senza bend         | 102k         | 4 MB        | ~10 ms      | 0.01 ms     | 1.09 ms     |
+| Shadow, bend `both`        | 324k (3.2×)  | 13 MB       | ~35 ms      | 0.20 ms     | 1.49 ms     |
+| Bevel + wire, senza bend   | 407k         | 16 MB       | ~80 ms      | 0.01 ms     | 0.95 ms     |
+| Bevel + wire, `horizontal` | 551k (1.35×) | 22 MB       | ~115 ms     | 0.01 ms     | 1.27 ms     |
+| Bevel + wire, `both`       | 748k (1.84×) | 30 MB       | ~150 ms     | 0.01 ms     | 1.45 ms     |
+
+Rimisurato dopo il check del modulo (schema di oggi: `U0_block` figlio di `U1_block` e piegato con il resto, prima era
+escluso con `bend: false`; taglio riscritto, `DEFORM.md` §9 _Costo del taglio_). Costruzione: mediana a caldo.
+
+- L'animazione dell'angolo è gratis: 8 float per nodo riscritti a ogni frame (~1 µs), nessuna ricostruzione, nessun
+  frame in più (si disegna solo quando l'orbit si muove).
+- GPU: +35–50% per frame, in proporzione ai vertici (anche il passaggio delle ombre); ~1.3–1.5 ms contro gli 8.3 ms di
+  un frame a 120 Hz.
+- CPU: cresce solo con le ombre (+0.2 ms): i nodi piegati sono campionati su 9×9 punti per il volume della luce.
+- Costruzione: +25–70 ms una volta (caricamento, cambio variante). Memoria: il taglio scrive in buffer tipizzati con
+  un margine, rilasciato alla fine.
+- Leve se servisse alleggerire: `max` più basso (la mesh è tagliata per `max`); `step: 4`–`5` (~−20% vertici, ma con
+  la sfera lo scarto dall'arco sale da ~0.7 a ~1.8 px a step 5).
+- **Variante Shadow**: è la più cara in proporzione (3.2× i vertici): senza bevel i cap sono triangoli lunghi e la griglia
+  li moltiplica. Il bend è comunque su tutte le varianti; se pesasse, si toglie da lì (`index.js`).
+
+Da fare:
+
+- Prove nel browser sul bend: valori, `direction`, `origin`, bend su singoli layer; decidere se rifinirlo o lasciarlo
+  così.
+- Decidere se la versione leggera dell'ereditarietà basta: con le rotazioni dello schema i pezzi finiscono fino a
+  ~100 px (60°) / ~200 px (120°) da dove li metterebbe la versione completa, senza strappi (`DEFORM.md` §7). Se si
+  vuole la completa: una matrice per nodo al posto dello scarto (`DEFORM.md` §6, fase eventuale).

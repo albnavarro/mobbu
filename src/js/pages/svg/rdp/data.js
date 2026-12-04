@@ -181,7 +181,7 @@ export const rdp_01_scehema = ({
                         {
                             props: {
                                 id: 0,
-                                depth: 100,
+                                depth: -100,
                                 initialDepth: 0,
                                 anchorPoint: 'left',
                                 classList: '',
@@ -192,7 +192,7 @@ export const rdp_01_scehema = ({
                                     className:
                                         'u-center-inner-svg svg-animation-block-01',
                                     props: {
-                                        content: letter_p,
+                                        content: letter_p_shadow,
                                     },
                                 },
                             },
@@ -200,10 +200,8 @@ export const rdp_01_scehema = ({
                                 {
                                     props: {
                                         id: 0,
-                                        depth: -10,
-                                        initialDepth: -1,
-                                        anchorPoint: 'center',
-                                        rotate: 'y',
+                                        depth: 2,
+                                        initialDepth: 10,
                                         classList: '',
                                         animate: true,
                                         component: {
@@ -211,7 +209,7 @@ export const rdp_01_scehema = ({
                                             className:
                                                 'u-center-inner-svg svg-animation-block-01',
                                             props: {
-                                                content: letter_p_shadow,
+                                                content: letter_p,
                                             },
                                         },
                                     },
@@ -220,8 +218,9 @@ export const rdp_01_scehema = ({
                                 {
                                     props: {
                                         id: 0,
-                                        depth: 20,
-                                        anchorPoint: 'center',
+                                        depth: 30,
+                                        initialDepth: 20,
+                                        anchorPoint: 'left',
                                         classList: '',
                                         animate: true,
                                         component: {
@@ -238,9 +237,8 @@ export const rdp_01_scehema = ({
                                 {
                                     props: {
                                         id: 0,
-                                        depth: 30,
-                                        initialDepth: 1,
-                                        anchorPoint: 'center',
+                                        depth: 20,
+                                        initialDepth: 50,
                                         classList: '',
                                         animate: true,
                                         component: {

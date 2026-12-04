@@ -4,6 +4,14 @@ import {
 } from '@commonComponent/move-3d/move-3d-item/utils';
 import { buildMesh, createEmptyBounds } from './gpu/extrude';
 import {
+    getBoxPoint,
+    getBendAngle,
+    getDeformSetup,
+    resolveBend,
+} from './gpu/deform/index';
+import { sliceMesh } from './gpu/deform/mesh';
+import { deformInto, isDeformed } from './gpu/deform/point';
+import {
     buildMaterialBuffer,
     resolveBevel,
     resolveMaterial,
@@ -29,6 +37,11 @@ const SCRATCH_MATRIX_A = new Float32Array(16);
 const SCRATCH_MATRIX_B = new Float32Array(16);
 
 /**
+ * Bent point of the frame (`deformInto`: position xyz, normal xyz), float64 as the points it comes from.
+ */
+const DEFORMED = new Float64Array(6);
+
+/**
  * @typedef {object} Move3DGpuNode
  * @property {number} index
  * @property {number} parent - -1 for root nodes.
@@ -44,6 +57,7 @@ const SCRATCH_MATRIX_B = new Float32Array(16);
  *         | 'prepare'
  *         | 'castShadow'
  *         | 'receiveShadow'
+ *         | 'bend'
  *     >
  * > & {
  *     layer: string;
@@ -54,9 +68,18 @@ const SCRATCH_MATRIX_B = new Float32Array(16);
  *     prepare: import('./gpu/materials').ResolvedPrepare;
  *     castShadow: boolean;
  *     receiveShadow: boolean;
+ *     bend: import('./gpu/deform/index').ResolvedBend;
  * }} props
- * @property {{ depth: number; rotateX: number; rotateY: number }} values - Current animated values.
+ * @property {NodeValues} values - Current animated values.
  * @property {{ x: number; y: number }} pivot - Centered svg units.
+ */
+
+/**
+ * @typedef {object} NodeValues
+ * @property {number} depth - Px.
+ * @property {number} rotateX - Degrees.
+ * @property {number} rotateY - Degrees.
+ * @property {number} bend - Degrees, 0 = no bend (of the subtree when the node owns a bend).
  */
 
 /**
@@ -94,6 +117,18 @@ export const withLayerProps = ({ shape, propsByLayer }) => {
         children: withLayerProps({ shape: children ?? [], propsByLayer }),
     }));
 };
+
+/**
+ * Copy of a schema with `props` merged into the nodes at the top level (the roots of the tree), e.g. a `bend` that the
+ * whole tree inherits. Children are shared with `shape`.
+ *
+ * @param {object} params
+ * @param {import('./type').Move3DGPUChildren[]} params.shape
+ * @param {import('./type').Move3DGPUNodeProps} params.props
+ * @returns {import('./type').Move3DGPUChildren[]}
+ */
+export const withRootProps = ({ shape, props }) =>
+    shape.map((node) => ({ ...node, props: { ...node.props, ...props } }));
 
 /**
  * Copy of a schema with a wireframe on every node that has a layer: `wireframe` is shared, `byLayer` merges per layer
@@ -285,6 +320,8 @@ export const flattenShape = ({
                 (resolvedWireframe.mode === 'none' ||
                     resolvedWireframe.mode === 'overlay');
 
+            const resolvedBend = resolveBend(props.bend);
+
             nodes.push({
                 index,
                 parent,
@@ -307,8 +344,15 @@ export const flattenShape = ({
                     animate: props.animate ?? true,
                     offsetX: Number(props.offsetX ?? 0) || 0,
                     offsetY: Number(props.offsetY ?? 0) || 0,
+                    bend: resolvedBend,
                 },
-                values: { depth: 0, rotateX: 0, rotateY: 0 },
+                // At rest (delta 0) the bend has its `angle`.
+                values: {
+                    depth: 0,
+                    rotateX: 0,
+                    rotateY: 0,
+                    bend: getBendAngle(resolvedBend, 0, 1),
+                },
                 pivot: { x: 0, y: 0 },
             });
 
@@ -322,33 +366,6 @@ export const flattenShape = ({
 };
 
 /**
- * @param {import('./gpu/extrude').Bounds} bounds
- * @param {string} anchorPoint
- * @returns {{ x: number; y: number }}
- */
-const getAnchor = (bounds, anchorPoint) => {
-    if (!Number.isFinite(bounds.minX)) return { x: 0, y: 0 };
-
-    const centerX = (bounds.minX + bounds.maxX) / 2;
-    const centerY = (bounds.minY + bounds.maxY) / 2;
-    const anchor = anchorPoint.toLowerCase();
-
-    const x = (() => {
-        if (anchor.includes('left')) return bounds.minX;
-        if (anchor.includes('right')) return bounds.maxX;
-        return centerX;
-    })();
-
-    const y = (() => {
-        if (anchor.includes('top')) return bounds.minY;
-        if (anchor.includes('bottom')) return bounds.maxY;
-        return centerY;
-    })();
-
-    return { x, y };
-};
-
-/**
  * Build the scene mesh and compute every node pivot (anchor point on the bounds of the node subtree).
  *
  * @param {object} params
@@ -358,6 +375,9 @@ const getAnchor = (bounds, anchorPoint) => {
  *   again when the scale changes.
  * @param {number} params.drawingScale - Svg units -> css px with the drawing at `maxWidth`: the bevel radius and the
  *   preparation of the outline are given at this scale (proportional to the drawing).
+ * @param {number} [params.maxDelta] - Largest orbit distance (`hypot(xLimit, yLimit)`): sizes the slicing of the
+ *   deformations with a `range`.
+ * @param {number} [params.factor]
  * @returns {{
  *     vertices: Float32Array;
  *     vertexCount: number;
@@ -370,6 +390,7 @@ const getAnchor = (bounds, anchorPoint) => {
  *     testedLineCount: number;
  *     xrayLineCount: number;
  *     intersectionLineWidth: number;
+ *     deformSetup: import('./gpu/deform/index').DeformSetup;
  * }}
  *   Solids in contiguous groups: opaque, `hidden` wireframe (depth only), transparent (opacity < 1, one range per
  *   node). `xray` wireframe nodes have no solid (lines and bounds only). `intersectionLineWidth`: widest line (css px)
@@ -380,6 +401,8 @@ export const buildSceneMesh = ({
     parsedSvg,
     svgScale,
     drawingScale,
+    maxDelta = 0,
+    factor = 1,
 }) => {
     const { viewBox } = parsedSvg;
 
@@ -425,15 +448,7 @@ export const buildSceneMesh = ({
 
     items.sort((a, b) => getGroup(a.nodeIndex) - getGroup(b.nodeIndex));
 
-    const {
-        vertices,
-        vertexCount,
-        bounds,
-        ranges,
-        lines,
-        testedLineCount,
-        xrayLineCount,
-    } = buildMesh({
+    const mesh = buildMesh({
         items,
         svgScale,
         drawingScale,
@@ -442,6 +457,7 @@ export const buildSceneMesh = ({
             y: viewBox.y + viewBox.height / 2,
         },
     });
+    const { bounds } = mesh;
 
     /**
      * Subtree bounds: children follow parents, so a reverse loop merges children first.
@@ -456,7 +472,7 @@ export const buildSceneMesh = ({
     for (let index = nodes.length - 1; index >= 0; index--) {
         const node = nodes[index];
         const current = subtreeBounds[index];
-        node.pivot = getAnchor(current, node.props.anchorPoint);
+        node.pivot = getBoxPoint(current, node.props.anchorPoint);
 
         if (node.parent === -1) continue;
 
@@ -466,6 +482,28 @@ export const buildSceneMesh = ({
         parentBounds.maxX = Math.max(parentBounds.maxX, current.maxX);
         parentBounds.maxY = Math.max(parentBounds.maxY, current.maxY);
     }
+
+    /**
+     * Deformations (`DEFORM.md`): the deformed nodes are sliced, the others keep the mesh of `buildMesh` (no
+     * deformation: the same buffers).
+     */
+    const { setup: deformSetup, slicing } = getDeformSetup({
+        nodes,
+        subtreeBounds,
+        shapes: mesh.shapes,
+        maxDelta,
+        factor,
+        svgScale,
+    });
+
+    const {
+        vertices,
+        vertexCount,
+        ranges,
+        lines,
+        testedLineCount,
+        xrayLineCount,
+    } = slicing.size > 0 ? sliceMesh({ ...mesh, slicing }) : mesh;
 
     const materials = buildMaterialBuffer(
         nodes.map(({ props }) => ({
@@ -554,6 +592,7 @@ export const buildSceneMesh = ({
         testedLineCount,
         xrayLineCount,
         intersectionLineWidth,
+        deformSetup,
     };
 };
 
@@ -564,7 +603,7 @@ export const buildSceneMesh = ({
  * @param {Move3DGpuNode} params.node
  * @param {number} params.delta
  * @param {number} params.factor
- * @returns {{ depth: number; rotateX: number; rotateY: number }}
+ * @returns {NodeValues}
  */
 export const getNodeTarget = ({ node, delta, factor }) => {
     const { depth, initialRotate, range, rotate, anchorPoint } = node.props;
@@ -587,6 +626,7 @@ export const getNodeTarget = ({ node, delta, factor }) => {
         depth: Math.round((depth * delta) / factor),
         rotateX,
         rotateY,
+        bend: getBendAngle(node.props.bend, delta, factor),
     };
 };
 
@@ -672,15 +712,45 @@ export const computeModels = ({ nodes, ax, ay, scale, out }) => {
  * @param {TransparentNodeRange[]} params.transparentNodes
  * @param {Float32Array} params.models - Current world matrices (16 floats per node).
  * @param {number} params.scale - Svg units -> px.
+ * @param {Float32Array} [params.deforms] - Deformations of the frame (`computeDeforms`): the center of a deformed node
+ *   is deformed too.
  * @returns {TransparentNodeRange[]}
  */
-export const sortTransparentNodes = ({ transparentNodes, models, scale }) => {
+export const sortTransparentNodes = ({
+    transparentNodes,
+    models,
+    scale,
+    deforms,
+}) => {
     for (const item of transparentNodes) {
         const offset = item.nodeIndex * 16;
+        const { x, y, z } = item.center;
+
+        // Same operations of a scene without bend when the node is not bent: the same floats.
+        if (deforms && isDeformed(deforms, item.nodeIndex)) {
+            deformInto(
+                deforms,
+                item.nodeIndex,
+                x * scale,
+                y * scale,
+                z,
+                0,
+                0,
+                1,
+                DEFORMED
+            );
+            item.worldZ =
+                models[offset + 2] * DEFORMED[0] +
+                models[offset + 6] * DEFORMED[1] +
+                models[offset + 10] * DEFORMED[2] +
+                models[offset + 14];
+            continue;
+        }
+
         item.worldZ =
-            models[offset + 2] * item.center.x * scale +
-            models[offset + 6] * item.center.y * scale +
-            models[offset + 10] * item.center.z +
+            models[offset + 2] * x * scale +
+            models[offset + 6] * y * scale +
+            models[offset + 10] * z +
             models[offset + 14];
     }
 
@@ -719,6 +789,27 @@ const SHADOW_SIZE_STEP = 64;
 const SHADOW_PROJECTION = { size: 0, depthRange: 0 };
 
 /**
+ * Samples per axis of the box of a deformed caster (`computeShadowProjection`).
+ */
+const SHADOW_DEFORM_SAMPLES = 9;
+
+/**
+ * Sample `index` of `count` evenly spaced values from `min` to `max`. The two ends are `min` and `max` themselves, not
+ * an interpolation: with 2 samples the corners of the box, the same floats of a scene without bend.
+ *
+ * @param {number} min
+ * @param {number} max
+ * @param {number} index
+ * @param {number} count
+ * @returns {number}
+ */
+const getBoxSample = (min, max, index, count) => {
+    if (index === 0) return min;
+    if (index === count - 1) return max;
+    return min + (max - min) * (index / (count - 1));
+};
+
+/**
  * Orthographic light projection fitted on the casters of the current frame (world space, css px).
  *
  * Light space: `right` / `up` span the map, `forward` is the light direction (toward the light). Depth 0 = closest to
@@ -733,6 +824,8 @@ const SHADOW_PROJECTION = { size: 0, depthRange: 0 };
  * @param {number} params.fitDepth - Css px: casters are fitted only up to this depth from their front face (Infinity
  *   = whole solid). What is beyond falls outside the map: it casts no shadow.
  * @param {Float32Array} params.out - Light view projection.
+ * @param {Float32Array} [params.deforms] - Deformations of the frame (`computeDeforms`): a deformed caster is fitted
+ *   on a grid of deformed points of its box instead of its 8 corners.
  * @returns {{ size: number; depthRange: number } | null} Map side and depth range in css px (shared object, valid
  *   until the next call), null without casters.
  */
@@ -744,6 +837,7 @@ export const computeShadowProjection = ({
     mapSize,
     fitDepth,
     out,
+    deforms,
 }) => {
     if (casters.length === 0) return null;
 
@@ -779,12 +873,33 @@ export const computeShadowProjection = ({
 
     for (const caster of casters) {
         const offset = caster.nodeIndex * 16;
+        const node = caster.nodeIndex;
+        const isCasterDeformed =
+            deforms !== undefined && isDeformed(deforms, node);
+        const minZ = Math.max(caster.minZ, -fitDepth);
 
-        for (let corner = 0; corner < 8; corner++) {
-            const x = (corner & 1 ? caster.maxX : caster.minX) * scale;
-            const y = (corner & 2 ? caster.maxY : caster.minY) * scale;
-            const z =
-                corner & 4 ? caster.maxZ : Math.max(caster.minZ, -fitDepth);
+        /**
+         * Samples of the box: the 8 corners, a grid in xy when bent (the extremes of an arc can fall inside the box).
+         */
+        const samplesXY = isCasterDeformed ? SHADOW_DEFORM_SAMPLES : 2;
+
+        for (let sample = 0; sample < samplesXY * samplesXY * 2; sample++) {
+            const indexX = sample % samplesXY;
+            const indexY = Math.floor(sample / samplesXY) % samplesXY;
+            let x =
+                getBoxSample(caster.minX, caster.maxX, indexX, samplesXY) *
+                scale;
+            let y =
+                getBoxSample(caster.minY, caster.maxY, indexY, samplesXY) *
+                scale;
+            let z = sample < samplesXY * samplesXY ? minZ : caster.maxZ;
+
+            if (isCasterDeformed) {
+                deformInto(deforms, node, x, y, z, 0, 0, 1, DEFORMED);
+                x = DEFORMED[0];
+                y = DEFORMED[1];
+                z = DEFORMED[2];
+            }
 
             const wx =
                 models[offset] * x +

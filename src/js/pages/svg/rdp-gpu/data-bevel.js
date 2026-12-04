@@ -1,5 +1,4 @@
 import { withBevel, withPrepare } from '@commonComponent/move-3d-gpu/utils';
-import { rdp_gpu_schema } from './data';
 import { rdp_gpu_wireframe_schema } from './data-wireframe';
 import { rdp_gpu_mixed_schema } from './data-mixed';
 
@@ -89,14 +88,6 @@ const withBevelAndPrepare = (shape) =>
         prepare,
         byLayer: prepareByLayer,
     });
-
-/**
- * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
- */
-export const rdp_gpu_bevel_variant = {
-    label: 'Color/Bevel/Correction',
-    shape: withBevelAndPrepare(rdp_gpu_schema),
-};
 
 /**
  * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}

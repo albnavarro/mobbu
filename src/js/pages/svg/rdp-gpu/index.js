@@ -7,17 +7,14 @@ import { htmlObject, MobJs } from '@mobJs';
 import { MobMotionCore } from '@mobMotion';
 import { loadTextContent } from '@utils/utils';
 import { Move3DGpuVariants } from '@pagesComponent/svg/move-3d-gpu-variants/definition';
-import { rdp_gpu_schema } from './data';
-import { rdp_gpu_wireframe_schema } from './data-wireframe';
-import { rdp_gpu_mixed_schema } from './data-mixed';
 import { rdp_gpu_shadow_variant } from './data-shadow';
 import {
-    rdp_gpu_bevel_variant,
     rdp_gpu_bevel_wireframe_variant,
     rdp_gpu_bevel_wireframe_prepare_variant,
     rdp_gpu_bevel_mixed_variant,
     rdp_gpu_bevel_mixed_prepare_variant,
 } from './data-bevel';
+import { rdp_gpu_with_bend } from './data-deform';
 
 export const rdpGpu = async () => {
     const { data: bg } = await loadTextContent({
@@ -109,21 +106,13 @@ export const rdpGpu = async () => {
                             perspective: 1000,
                         },
                         variants: [
-                            { label: 'Color', shape: rdp_gpu_schema },
-                            {
-                                label: 'Wire',
-                                shape: rdp_gpu_wireframe_schema,
-                            },
-                            {
-                                label: 'Color/Wire',
-                                shape: rdp_gpu_mixed_schema,
-                            },
-                            rdp_gpu_shadow_variant,
-                            rdp_gpu_bevel_variant,
-                            rdp_gpu_bevel_wireframe_variant,
-                            rdp_gpu_bevel_wireframe_prepare_variant,
-                            rdp_gpu_bevel_mixed_variant,
-                            rdp_gpu_bevel_mixed_prepare_variant,
+                            ...[
+                                rdp_gpu_shadow_variant,
+                                rdp_gpu_bevel_wireframe_variant,
+                                rdp_gpu_bevel_wireframe_prepare_variant,
+                                rdp_gpu_bevel_mixed_variant,
+                                rdp_gpu_bevel_mixed_prepare_variant,
+                            ].map((variant) => rdp_gpu_with_bend(variant)),
                         ],
                     })
                 ),

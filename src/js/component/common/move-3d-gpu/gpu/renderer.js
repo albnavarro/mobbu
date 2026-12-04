@@ -1,3 +1,4 @@
+import { DEFORM_FLOATS } from './deform/point';
 import { LINE_STRIDE, VERTEX_STRIDE } from './extrude';
 import { getCssPerspectiveDepth } from './mat4';
 import { MATERIAL_STRIDE } from './materials';
@@ -91,6 +92,7 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  * @property {(arg0: {
  *     viewProjection: Float32Array;
  *     models: Float32Array;
+ *     deforms: Float32Array;
  *     scale: number;
  *     ambient: number;
  *     lightDirection: [number, number, number];
@@ -100,7 +102,8 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     skyColor: [number, number, number];
  *     groundColor: [number, number, number];
  *     shadow: Move3DGpuShadowParams | null;
- * }) => void} render - `transparentDraws` must be sorted back to front. `shadow` null: no shadow pass.
+ * }) => void} render - `transparentDraws` must be sorted back to front. `shadow` null: no shadow pass. `deforms`:
+ *   `DEFORM_FLOATS` per node (`deform/index.js`, `computeDeforms`).
  * @property {() => void} destroy
  */
 
@@ -232,6 +235,12 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
                 // Vertex too: the wireframe vertex shader reads the line width.
                 binding: 2,
                 visibility: SHADER_STAGE_VERTEX | SHADER_STAGE_FRAGMENT,
+                buffer: { type: 'read-only-storage' },
+            },
+            {
+                // Bend (`deform/`): 3 and 4 are the textures of the intersection pass.
+                binding: 5,
+                visibility: SHADER_STAGE_VERTEX,
                 buffer: { type: 'read-only-storage' },
             },
         ],
@@ -643,6 +652,11 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
     let materialBuffer = null;
 
     /**
+    @type {GPUBuffer | null}
+    */
+    let deformBuffer = null;
+
+    /**
     @type {GPUBindGroup | null}
     */
     let bindGroup = null;
@@ -766,7 +780,7 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
     let isDestroyed = false;
 
     /**
-     * Per node storage buffers (models are written every frame, materials only here).
+     * Per node storage buffers (models and deformations are written every frame, materials only here).
      *
      * @param {number} nodeCount
      * @param {Float32Array} materials
@@ -774,9 +788,16 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
     const createNodeBuffers = (nodeCount, materials) => {
         modelBuffer?.destroy();
         materialBuffer?.destroy();
+        deformBuffer?.destroy();
 
         modelBuffer = device.createBuffer({
             size: Math.max(1, nodeCount) * 64,
+            usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST,
+        });
+
+        // Zero initialized: no deformation until the first frame writes it.
+        deformBuffer = device.createBuffer({
+            size: Math.max(1, nodeCount) * DEFORM_FLOATS * 4,
             usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST,
         });
 
@@ -796,6 +817,7 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
                 { binding: 0, resource: { buffer: uniformBuffer } },
                 { binding: 1, resource: { buffer: modelBuffer } },
                 { binding: 2, resource: { buffer: materialBuffer } },
+                { binding: 5, resource: { buffer: deformBuffer } },
             ],
         });
     };
@@ -810,6 +832,7 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
         lineBuffer?.destroy();
         modelBuffer?.destroy();
         materialBuffer?.destroy();
+        deformBuffer?.destroy();
         uniformBuffer.destroy();
         colorTexture?.destroy();
         depthTexture?.destroy();
@@ -972,6 +995,7 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
         render: ({
             viewProjection,
             models,
+            deforms,
             scale,
             ambient,
             lightDirection,
@@ -1050,6 +1074,10 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
 
             if (models.byteLength <= modelBuffer.size) {
                 device.queue.writeBuffer(modelBuffer, 0, models);
+            }
+
+            if (deformBuffer && deforms.byteLength <= deformBuffer.size) {
+                device.queue.writeBuffer(deformBuffer, 0, deforms);
             }
 
             const encoder = device.createCommandEncoder();

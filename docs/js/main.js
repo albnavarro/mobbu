@@ -36539,7 +36539,7 @@
               {
                 props: {
                   id: 0,
-                  depth: 100,
+                  depth: -100,
                   initialDepth: 0,
                   anchorPoint: "left",
                   classList: "",
@@ -36549,7 +36549,7 @@
                     tagName: "div",
                     className: "u-center-inner-svg svg-animation-block-01",
                     props: {
-                      content: letter_p
+                      content: letter_p_shadow
                     }
                   }
                 },
@@ -36557,17 +36557,15 @@
                   {
                     props: {
                       id: 0,
-                      depth: -10,
-                      initialDepth: -1,
-                      anchorPoint: "center",
-                      rotate: "y",
+                      depth: 2,
+                      initialDepth: 10,
                       classList: "",
                       animate: true,
                       component: {
                         tagName: "div",
                         className: "u-center-inner-svg svg-animation-block-01",
                         props: {
-                          content: letter_p_shadow
+                          content: letter_p
                         }
                       }
                     },
@@ -36576,8 +36574,9 @@
                   {
                     props: {
                       id: 0,
-                      depth: 20,
-                      anchorPoint: "center",
+                      depth: 30,
+                      initialDepth: 20,
+                      anchorPoint: "left",
                       classList: "",
                       animate: true,
                       component: {
@@ -36593,9 +36592,8 @@
                   {
                     props: {
                       id: 0,
-                      depth: 30,
-                      initialDepth: 1,
-                      anchorPoint: "center",
+                      depth: 20,
+                      initialDepth: 50,
                       classList: "",
                       animate: true,
                       component: {
@@ -36727,6 +36725,60 @@
         }
       ]
     });
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/deform/point.js
+  var DEFORM_FLOATS = 8;
+  var SINC_EPSILON = 1e-4;
+  var MIN_BEND_STRETCH = 1e-3;
+  var MIN_RADIAL_LENGTH = 1e-6;
+  var sincOf = (x, sinX) => Math.abs(x) < SINC_EPSILON ? 1 - x * x / 6 : sinX / x;
+  var isDeformed = (deforms, node) => deforms[node * DEFORM_FLOATS + 7] !== 0;
+  var deformInto = (deforms, node, x, y, z, nx, ny, nz, out) => {
+    const base = node * DEFORM_FLOATS;
+    const curvature = deforms[base + 7];
+    if (curvature === 0) {
+      out[0] = x;
+      out[1] = y;
+      out[2] = z;
+      out[3] = nx;
+      out[4] = ny;
+      out[5] = nz;
+      return;
+    }
+    const originX = deforms[base];
+    const originY = deforms[base + 1];
+    const offsetX = deforms[base + 4];
+    const offsetY = deforms[base + 5];
+    const offsetZ = deforms[base + 6];
+    const px = x + offsetX - originX;
+    const py = y + offsetY - originY;
+    const pz = z + offsetZ;
+    const isSpherical = deforms[base + 2] === 0 && deforms[base + 3] === 0;
+    const radial = isSpherical ? Math.hypot(px, py) : 0;
+    const hasRadial = radial > MIN_RADIAL_LENGTH;
+    const dx = isSpherical ? hasRadial ? px / radial : 1 : deforms[base + 2];
+    const dy = isSpherical ? hasRadial ? py / radial : 0 : deforms[base + 3];
+    const s = px * dx + py * dy;
+    const t = -px * dy + py * dx;
+    const phi = curvature * s;
+    const cos = Math.cos(phi);
+    const sin = Math.sin(phi);
+    const sinHalf = Math.sin(phi / 2);
+    const sincPhi = sincOf(phi, sin);
+    const bentS = s * sincPhi + pz * sin;
+    const bentZ = pz * cos - s * sinHalf * sincOf(phi / 2, sinHalf);
+    const stretch = Math.max(MIN_BEND_STRETCH, 1 + curvature * pz);
+    const tangentialStretch = isSpherical ? Math.max(MIN_BEND_STRETCH, stretch * sincPhi) : 1;
+    const ns = (nx * dx + ny * dy) / stretch;
+    const nt = (-nx * dy + ny * dx) / tangentialStretch;
+    const bentNs = ns * cos + nz * sin;
+    out[0] = originX + dx * bentS - dy * t - offsetX;
+    out[1] = originY + dy * bentS + dx * t - offsetY;
+    out[2] = bentZ - offsetZ;
+    out[3] = dx * bentNs - dy * nt;
+    out[4] = dy * bentNs + dx * nt;
+    out[5] = -ns * sin + nz * cos;
   };
 
   // src/js/component/common/move-3d-gpu/gpu/bevel-junctions.js
@@ -39342,6 +39394,7 @@
     const testedLines = [];
     const xrayLines = [];
     const ranges = /* @__PURE__ */ new Map();
+    const shapeRanges = [];
     const pushVertex = (x, y, z, nx, ny, nz, color, nodeIndex) => {
       data.push(
         x,
@@ -39523,6 +39576,8 @@
         }
         if (!hasSolid && !hasLines) continue;
         const hasWalls = hasSolid && depth > 0;
+        const shapeFirst = data.length / FLOATS_PER_VERTEX;
+        const lineFirst = lineTarget.length / FLOATS_PER_LINE;
         const groups = getRingGroups(rings, center, minEdgeLength).map(
           (group, groupIndex) => {
             const groupBevel = bevelRadius > 0 && group.hasOuter ? getGroupBevel({
@@ -39660,6 +39715,14 @@
             });
           }
         }
+        shapeRanges.push({
+          nodeIndex,
+          first: shapeFirst,
+          count: data.length / FLOATS_PER_VERTEX - shapeFirst,
+          isXray: lineTarget === xrayLines,
+          lineFirst,
+          lineCount: lineTarget.length / FLOATS_PER_LINE - lineFirst
+        });
       }
       ranges.set(nodeIndex, {
         first,
@@ -39676,7 +39739,8 @@
       ranges,
       lines,
       testedLineCount: testedLines.length / FLOATS_PER_LINE,
-      xrayLineCount: xrayLines.length / FLOATS_PER_LINE
+      xrayLineCount: xrayLines.length / FLOATS_PER_LINE,
+      shapes: shapeRanges
     };
   };
 
@@ -40968,9 +41032,18 @@ struct Material {
     flags: vec4f,
 };
 
+// Layout of DEFORM_FLOATS in deform/point.js.
+struct Deform {
+    // origin xy (px, space of the bend owner), unit direction xy; (0, 0) = spherical, radial direction
+    bendLine: vec4f,
+    // position of the node in the space of the bend owner xyz (px), curvature (rad / px, 0 = no bend)
+    bendOffset: vec4f,
+};
+
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var<storage, read> models: array<mat4x4f>;
 @group(0) @binding(2) var<storage, read> materials: array<Material>;
+@group(0) @binding(5) var<storage, read> deforms: array<Deform>;
 
 // Main pass only: the shadow pass renders into this texture.
 @group(1) @binding(0) var shadowMap: texture_depth_2d;
@@ -40986,6 +41059,73 @@ struct VertexOutput {
     @location(4) localPosition: vec3f,
 };
 
+// ---------- deformations ----------
+
+// Below this |x| the series of sin(x) / x (MIN_* constants: deform/point.js).
+const SINC_EPSILON = 1e-4;
+const MIN_BEND_STRETCH = 1e-3;
+const MIN_RADIAL_LENGTH = 1e-6;
+
+fn sinc(x: f32) -> f32 {
+    if (abs(x) < SINC_EPSILON) {
+        return 1.0 - x * x / 6.0;
+    }
+    return sin(x) / x;
+}
+
+struct Deformed {
+    position: vec3f,
+    // Not normalized (inverse transpose of the jacobian): the fragment shader normalizes it.
+    normal: vec3f,
+};
+
+/**
+ * Bend of a point of the local space of the node (px): in the space of the bend owner (+ offset), the line through the
+ * origin across the direction stays still, the rest wraps around a cylinder of radius 1 / curvature; back to the space
+ * of the node (- offset). Spherical: only the origin point stays still, the plane wraps around a sphere. The sinc form
+ * needs no division by the curvature.
+ */
+fn deformVertex(position: vec3f, normal: vec3f, node: u32) -> Deformed {
+    var result = Deformed(position, normal);
+    let deform = deforms[node];
+
+    let curvature = deform.bendOffset.w;
+    if (curvature != 0.0) {
+        let offset = deform.bendOffset.xyz;
+        let origin = deform.bendLine.xy;
+        let p = position + offset;
+        let relative = p.xy - origin;
+        // Spherical (direction (0, 0)): the cylinder along the radial direction, from the origin point.
+        let isSpherical = all(deform.bendLine.zw == vec2f(0.0));
+        let radial = length(relative);
+        let radialDirection = select(vec2f(1.0, 0.0), relative / radial, radial > MIN_RADIAL_LENGTH);
+        let direction = select(deform.bendLine.zw, radialDirection, isSpherical);
+        let across = vec2f(-direction.y, direction.x);
+        let along = dot(relative, direction);
+        let side = dot(relative, across);
+        let phi = curvature * along;
+        let c = cos(phi);
+        let s = sin(phi);
+
+        let bentAlong = along * sinc(phi) + p.z * s;
+        let bentZ = p.z * c - along * sin(phi * 0.5) * sinc(phi * 0.5);
+        result.position = vec3f(origin + direction * bentAlong + across * side, bentZ) - offset;
+
+        // n' = rot(\u03C6) (n.s / (1 + \u03BA z), n.t / tangential stretch, n.z): 1 on a cylinder, (1 + \u03BA z) sinc(\u03C6) on a sphere.
+        let n = normal;
+        let stretch = max(MIN_BEND_STRETCH, 1.0 + curvature * p.z);
+        let tangentialStretch = select(1.0, max(MIN_BEND_STRETCH, stretch * sinc(phi)), isSpherical);
+        let normalAlong = dot(n.xy, direction) / stretch;
+        let bentNormalAlong = normalAlong * c + n.z * s;
+        result.normal = vec3f(
+            direction * bentNormalAlong + across * (dot(n.xy, across) / tangentialStretch),
+            -normalAlong * s + n.z * c
+        );
+    }
+
+    return result;
+}
+
 @vertex
 fn vertexMain(
     @location(0) position: vec3f,
@@ -40995,17 +41135,19 @@ fn vertexMain(
 ) -> VertexOutput {
     let node = u32(nodeIndex + 0.5);
     let model = models[node];
-    let local = vec4f(position.xy * uniforms.params.x, position.z, 1.0);
-    let world = model * local;
+    let local = vec3f(position.xy * uniforms.params.x, position.z);
+    let deformed = deformVertex(local, normal, node);
+    let world = model * vec4f(deformed.position, 1.0);
 
     var output: VertexOutput;
     output.position = uniforms.viewProjection * world;
     // Models are rotations + translations: the model matrix itself transforms normals.
-    output.worldNormal = (model * vec4f(normal, 0.0)).xyz;
+    output.worldNormal = (model * vec4f(deformed.normal, 0.0)).xyz;
     output.color = color;
     output.worldPosition = world.xyz;
     output.nodeIndex = node;
-    output.localPosition = local.xyz;
+    // Not deformed: the iridescent film follows the surface.
+    output.localPosition = local;
     return output;
 }
 
@@ -41022,7 +41164,9 @@ fn shadowVertexMain(
         return vec4f(0.0, 0.0, -2.0, 1.0);
     }
 
-    let world = models[node] * vec4f(position.xy * uniforms.params.x, position.z, 1.0);
+    let local = vec3f(position.xy * uniforms.params.x, position.z);
+    let deformed = deformVertex(local, vec3f(0.0, 0.0, 1.0), node);
+    let world = models[node] * vec4f(deformed.position, 1.0);
     return uniforms.lightViewProjection * world;
 }
 
@@ -41284,8 +41428,10 @@ struct LineOutput {
 
 // Same transform of vertexMain: lines lie exactly on the solid surfaces, the solids are pushed back by the depth bias
 // of their pipelines (SOLID_DEPTH_BIAS in renderer.js).
-fn getLineClip(point: vec3f, model: mat4x4f) -> vec4f {
-    return uniforms.viewProjection * (model * vec4f(point.xy * uniforms.params.x, point.z, 1.0));
+fn getLineClip(point: vec3f, node: u32, model: mat4x4f) -> vec4f {
+    let local = vec3f(point.xy * uniforms.params.x, point.z);
+    let deformed = deformVertex(local, vec3f(0.0, 0.0, 1.0), node);
+    return uniforms.viewProjection * (model * vec4f(deformed.position, 1.0));
 }
 
 @vertex
@@ -41299,8 +41445,8 @@ fn lineVertexMain(
     let model = models[node];
     let material = materials[node];
 
-    var clipStart = getLineClip(start, model);
-    var clipEnd = getLineClip(end, model);
+    var clipStart = getLineClip(start, node, model);
+    var clipEnd = getLineClip(end, node, model);
 
     // An endpoint at the camera plane or behind it (w <= 0) has no screen position: cut the segment 1px in front of
     // the camera (still closer than the near plane, the rasterizer clips the rest). Both behind: fully clipped anyway.
@@ -41576,6 +41722,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           // Vertex too: the wireframe vertex shader reads the line width.
           binding: 2,
           visibility: SHADER_STAGE_VERTEX | SHADER_STAGE_FRAGMENT,
+          buffer: { type: "read-only-storage" }
+        },
+        {
+          // Bend (`deform/`): 3 and 4 are the textures of the intersection pass.
+          binding: 5,
+          visibility: SHADER_STAGE_VERTEX,
           buffer: { type: "read-only-storage" }
         }
       ]
@@ -41909,6 +42061,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     let vertexBuffer = null;
     let modelBuffer = null;
     let materialBuffer = null;
+    let deformBuffer = null;
     let bindGroup = null;
     let colorTexture = null;
     let depthTexture = null;
@@ -41956,8 +42109,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     const createNodeBuffers = (nodeCount, materials) => {
       modelBuffer?.destroy();
       materialBuffer?.destroy();
+      deformBuffer?.destroy();
       modelBuffer = device.createBuffer({
         size: Math.max(1, nodeCount) * 64,
+        usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST
+      });
+      deformBuffer = device.createBuffer({
+        size: Math.max(1, nodeCount) * DEFORM_FLOATS * 4,
         usage: BUFFER_USAGE_STORAGE | BUFFER_USAGE_COPY_DST
       });
       materialBuffer = device.createBuffer({
@@ -41972,7 +42130,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         entries: [
           { binding: 0, resource: { buffer: uniformBuffer } },
           { binding: 1, resource: { buffer: modelBuffer } },
-          { binding: 2, resource: { buffer: materialBuffer } }
+          { binding: 2, resource: { buffer: materialBuffer } },
+          { binding: 5, resource: { buffer: deformBuffer } }
         ]
       });
     };
@@ -41984,6 +42143,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       lineBuffer?.destroy();
       modelBuffer?.destroy();
       materialBuffer?.destroy();
+      deformBuffer?.destroy();
       uniformBuffer.destroy();
       colorTexture?.destroy();
       depthTexture?.destroy();
@@ -42106,6 +42266,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       render: ({
         viewProjection,
         models,
+        deforms,
         scale,
         ambient,
         lightDirection,
@@ -42164,6 +42325,9 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         device.queue.writeBuffer(uniformBuffer, 0, uniformData);
         if (models.byteLength <= modelBuffer.size) {
           device.queue.writeBuffer(modelBuffer, 0, models);
+        }
+        if (deformBuffer && deforms.byteLength <= deformBuffer.size) {
+          device.queue.writeBuffer(deformBuffer, 0, deforms);
         }
         const encoder = device.createCommandEncoder();
         if (hasShadowPass && vertexBuffer) {
@@ -42310,35 +42474,615 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     };
   };
 
+  // src/js/component/common/move-3d-gpu/gpu/deform/index.js
+  var DEGREES_TO_RADIANS = Math.PI / 180;
+  var NO_OWNER = -1;
+  var DEFAULT_BEND_STEP = 3;
+  var MIN_STEP = 0.5;
+  var MAX_STEP = 90;
+  var MAX_BEND_ANGLE = 360;
+  var toNumber = (value, fallback) => {
+    if (value === void 0 || value === null) return fallback;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+  };
+  var resolveOrigin = (origin) => {
+    if (typeof origin === "string") return (
+      /** @type {DeformOrigin} */
+      origin
+    );
+    if (origin && typeof origin === "object") {
+      const { x, y } = (
+        /** @type {{ x?: unknown; y?: unknown }} */
+        origin
+      );
+      return { x: toNumber(x, 0.5), y: toNumber(y, 0.5) };
+    }
+    return "center";
+  };
+  var resolveDirection = (direction2) => {
+    if (direction2 === void 0 || direction2 === "horizontal") return 0;
+    if (direction2 === "vertical") return 90;
+    if (typeof direction2 === "number" && Number.isFinite(direction2))
+      return direction2;
+    console.warn(`Move3DGPU: unknown bend direction "${direction2}"`);
+    return 0;
+  };
+  var resolveBend = (value) => {
+    const isExcluded = value === false;
+    const bend3 = isExcluded ? void 0 : value;
+    const angle = toNumber(bend3?.angle, 0);
+    const range = toNumber(bend3?.range, 0);
+    const isSpherical = bend3?.direction === "both";
+    const max = Math.min(
+      MAX_BEND_ANGLE,
+      Math.max(0, toNumber(bend3?.max, MAX_BEND_ANGLE))
+    );
+    return {
+      isActive: (angle !== 0 || range !== 0) && max > 0,
+      isExcluded,
+      angle,
+      range,
+      direction: isSpherical ? 0 : resolveDirection(bend3?.direction),
+      isSpherical,
+      origin: resolveOrigin(bend3?.origin),
+      max,
+      step: Math.min(
+        MAX_STEP,
+        Math.max(MIN_STEP, toNumber(bend3?.step, DEFAULT_BEND_STEP))
+      )
+    };
+  };
+  var getBendAngle = (bend3, delta, factor) => {
+    if (!bend3.isActive) return 0;
+    const value = bend3.angle + bend3.range * delta / factor;
+    return Math.min(bend3.max, Math.max(-bend3.max, value));
+  };
+  var getMaxBendAngle = (bend3, maxDelta, factor) => {
+    return bend3.isActive ? Math.min(
+      bend3.max,
+      Math.abs(bend3.angle) + Math.abs(bend3.range) * maxDelta / factor
+    ) : 0;
+  };
+  var getBoxPoint = (bounds, origin) => {
+    if (!Number.isFinite(bounds.minX)) return { x: 0, y: 0 };
+    if (typeof origin === "object") {
+      return {
+        x: bounds.minX + (bounds.maxX - bounds.minX) * origin.x,
+        y: bounds.minY + (bounds.maxY - bounds.minY) * origin.y
+      };
+    }
+    const anchor = origin.toLowerCase();
+    const x = (() => {
+      if (anchor.includes("left")) return bounds.minX;
+      if (anchor.includes("right")) return bounds.maxX;
+      return (bounds.minX + bounds.maxX) / 2;
+    })();
+    const y = (() => {
+      if (anchor.includes("top")) return bounds.minY;
+      if (anchor.includes("bottom")) return bounds.maxY;
+      return (bounds.minY + bounds.maxY) / 2;
+    })();
+    return { x, y };
+  };
+  var getBendOwners = (nodes) => {
+    const owners = [];
+    for (const { index, parent, props } of nodes) {
+      if (props.bend.isActive) {
+        owners[index] = index;
+      } else if (props.bend.isExcluded) {
+        owners[index] = NO_OWNER;
+      } else {
+        owners[index] = parent >= 0 ? owners[parent] : NO_OWNER;
+      }
+    }
+    return owners;
+  };
+  var getOwnerOffset = (nodes, node, owner) => {
+    const offset2 = { x: 0, y: 0, z: 0 };
+    let current = node;
+    while (current !== owner && current >= 0) {
+      const { props, values, parent } = nodes[current];
+      offset2.x += props.offsetX;
+      offset2.y += props.offsetY;
+      offset2.z += values.depth + props.initialDepth;
+      current = parent;
+    }
+    return offset2;
+  };
+  var getBendFrame = (bend3, bounds) => {
+    const origin = getBoxPoint(bounds, bend3.origin);
+    if (bend3.isSpherical) {
+      if (!Number.isFinite(bounds.minX))
+        return { bend: bend3, origin, direction: [0, 0], length: 0, reach: 0 };
+      return {
+        bend: bend3,
+        origin,
+        direction: [0, 0],
+        length: Math.max(
+          bounds.maxX - bounds.minX,
+          bounds.maxY - bounds.minY
+        ),
+        reach: Math.hypot(
+          Math.max(origin.x - bounds.minX, bounds.maxX - origin.x),
+          Math.max(origin.y - bounds.minY, bounds.maxY - origin.y)
+        )
+      };
+    }
+    const angle = bend3.direction * DEGREES_TO_RADIANS;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const length = Number.isFinite(bounds.minX) ? Math.abs(dx) * (bounds.maxX - bounds.minX) + Math.abs(dy) * (bounds.maxY - bounds.minY) : 0;
+    return { bend: bend3, origin, direction: [dx, dy], length, reach: 0 };
+  };
+  var getBendSlicing = (frame, maxAngle) => {
+    const spacing = frame.length * frame.bend.step / maxAngle;
+    if (frame.bend.isSpherical)
+      return [
+        { direction: [1, 0], origin: frame.origin.x, spacing },
+        { direction: [0, 1], origin: frame.origin.y, spacing }
+      ];
+    const [dx, dy] = frame.direction;
+    return [
+      {
+        direction: frame.direction,
+        origin: frame.origin.x * dx + frame.origin.y * dy,
+        spacing
+      }
+    ];
+  };
+  var createEmptyDeformSetup = () => ({
+    hasDeform: false,
+    bendOwners: [],
+    bendFrames: /* @__PURE__ */ new Map()
+  });
+  var getDeformSetup = ({
+    nodes,
+    subtreeBounds,
+    shapes,
+    maxDelta,
+    factor,
+    svgScale
+  }) => {
+    const setup = createEmptyDeformSetup();
+    const slicing = /* @__PURE__ */ new Map();
+    const solids = new Set(shapes.map(({ nodeIndex }) => nodeIndex));
+    setup.bendOwners = getBendOwners(nodes);
+    const maxAngles = /* @__PURE__ */ new Map();
+    const owners = new Set(setup.bendOwners);
+    for (const owner of owners) {
+      if (owner === NO_OWNER) continue;
+      const frame = getBendFrame(
+        nodes[owner].props.bend,
+        subtreeBounds[owner]
+      );
+      const maxAngle = getMaxBendAngle(frame.bend, maxDelta, factor);
+      if (maxAngle === 0 || frame.length === 0) continue;
+      setup.bendFrames.set(owner, frame);
+      maxAngles.set(owner, maxAngle);
+      const cornerAngle = maxAngle * frame.reach / frame.length;
+      if (cornerAngle > 180)
+        console.warn(
+          `Move3DGPU: spherical bend of "${nodes[owner].props.layer || owner}" reaches ${cornerAngle.toFixed(0)}\xB0 at the corners (over 180\xB0), the shape overlaps itself: lower \`max\``
+        );
+    }
+    setup.hasDeform = setup.bendFrames.size > 0;
+    for (const node of nodes) {
+      const { extrude } = node.props;
+      const owner = setup.bendOwners[node.index];
+      const frame = setup.bendFrames.get(owner);
+      const maxAngle = maxAngles.get(owner);
+      if (!frame || !maxAngle) continue;
+      if (extrude > 0 && svgScale > 0) {
+        const radius = frame.length * svgScale / (maxAngle * DEGREES_TO_RADIANS);
+        if (radius <= extrude)
+          console.warn(
+            `Move3DGPU: bend radius (${radius.toFixed(0)}px) below the thickness of "${node.props.layer || node.index}" (${extrude}px), the solid turns inside out`
+          );
+      }
+      if (solids.has(node.index))
+        slicing.set(node.index, getBendSlicing(frame, maxAngle));
+    }
+    return { setup, slicing };
+  };
+  var computeDeforms = ({ nodes, setup, scale, out }) => {
+    out.fill(0);
+    if (!setup.hasDeform) return out;
+    for (const node of nodes) {
+      const owner = setup.bendOwners[node.index];
+      const frame = setup.bendFrames.get(owner);
+      if (!frame) continue;
+      const base = node.index * DEFORM_FLOATS;
+      const offset2 = getOwnerOffset(nodes, node.index, owner);
+      out[base] = frame.origin.x * scale;
+      out[base + 1] = frame.origin.y * scale;
+      out[base + 2] = frame.direction[0];
+      out[base + 3] = frame.direction[1];
+      out[base + 4] = offset2.x;
+      out[base + 5] = offset2.y;
+      out[base + 6] = offset2.z;
+      out[base + 7] = nodes[owner].values.bend * DEGREES_TO_RADIANS / (frame.length * scale);
+    }
+    return out;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/deform/float-buffer.js
+  var createFloatBuffer = (ArrayType, capacity = 1024) => ({
+    data: new ArrayType(Math.max(1, capacity)),
+    length: 0
+  });
+  var reserveFloats = (buffer, count) => {
+    const needed = buffer.length + count;
+    if (needed <= buffer.data.length) return;
+    const ArrayType = (
+      /** @type {Float32ArrayConstructor | Float64ArrayConstructor} */
+      buffer.data.constructor
+    );
+    const data = new ArrayType(Math.max(needed, buffer.data.length * 2));
+    data.set(buffer.data.subarray(0, buffer.length));
+    buffer.data = data;
+  };
+  var appendFloats = (buffer, source, from, to) => {
+    reserveFloats(buffer, to - from);
+    buffer.data.set(source.subarray(from, to), buffer.length);
+    buffer.length += to - from;
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/deform/planes.js
+  var MAX_PLANES = 2e3;
+  var getUniformPlanes = ({ origin, spacing, min, max }) => {
+    if (!(spacing > 0) || !Number.isFinite(min) || !Number.isFinite(max))
+      return [];
+    const first = Math.ceil((min - origin) / spacing);
+    const last = Math.floor((max - origin) / spacing);
+    const count = Math.min(MAX_PLANES, Math.max(0, last - first + 1));
+    return Array.from(
+      { length: count },
+      (_, index) => origin + (first + index) * spacing
+    );
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/deform/slice.js
+  var VERTEX_ATTRIBUTES = 9;
+  var upperBound = (values, value) => {
+    let low = 0;
+    let high = values.length;
+    while (low < high) {
+      const middle = low + high >> 1;
+      if (values[middle] <= value) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low;
+  };
+  var lowerBound = (values, value) => {
+    let low = 0;
+    let high = values.length;
+    while (low < high) {
+      const middle = low + high >> 1;
+      if (values[middle] < value) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low;
+  };
+  var boundaryCapacity = 64;
+  var boundaryAttributes = new Float64Array(boundaryCapacity * VERTEX_ATTRIBUTES);
+  var boundaryFirstBand = new Int32Array(boundaryCapacity);
+  var boundaryLastBand = new Int32Array(boundaryCapacity);
+  var polygon = new Int32Array(boundaryCapacity);
+  var reserveBoundary = (points) => {
+    if (points <= boundaryCapacity) return;
+    boundaryCapacity = Math.max(points, boundaryCapacity * 2);
+    boundaryAttributes = new Float64Array(boundaryCapacity * VERTEX_ATTRIBUTES);
+    boundaryFirstBand = new Int32Array(boundaryCapacity);
+    boundaryLastBand = new Int32Array(boundaryCapacity);
+    polygon = new Int32Array(boundaryCapacity);
+  };
+  var sliceTriangles = ({ data, first, count, planes, out }) => {
+    const { values } = planes;
+    const [ax, ay, az] = planes.axis;
+    const triangleFloats = 3 * FLOATS_PER_VERTEX;
+    for (let triangle = 0; triangle < count; triangle += 3) {
+      const offset2 = (first + triangle) * FLOATS_PER_VERTEX;
+      const value0 = data[offset2] * ax + data[offset2 + 1] * ay + data[offset2 + 2] * az;
+      const value1 = data[offset2 + FLOATS_PER_VERTEX] * ax + data[offset2 + FLOATS_PER_VERTEX + 1] * ay + data[offset2 + FLOATS_PER_VERTEX + 2] * az;
+      const value2 = data[offset2 + 2 * FLOATS_PER_VERTEX] * ax + data[offset2 + 2 * FLOATS_PER_VERTEX + 1] * ay + data[offset2 + 2 * FLOATS_PER_VERTEX + 2] * az;
+      const firstPlane = upperBound(values, Math.min(value0, value1, value2));
+      const lastPlane = lowerBound(values, Math.max(value0, value1, value2));
+      if (firstPlane >= lastPlane) {
+        reserveFloats(out, triangleFloats);
+        const target = out.data;
+        let cursor = out.length;
+        for (let index = 0; index < triangleFloats; index++)
+          target[cursor++] = data[offset2 + index];
+        out.length = cursor;
+        continue;
+      }
+      const nodeIndex = data[offset2 + VERTEX_ATTRIBUTES];
+      const bands = lastPlane - firstPlane;
+      reserveBoundary(3 + 2 * bands);
+      let points = 0;
+      for (let corner = 0; corner < 3; corner++) {
+        const start = offset2 + corner * FLOATS_PER_VERTEX;
+        const end = offset2 + (corner + 1) % 3 * FLOATS_PER_VERTEX;
+        const startValue = corner === 0 ? value0 : corner === 1 ? value1 : value2;
+        const endValue = corner === 0 ? value1 : corner === 1 ? value2 : value0;
+        let base = points * VERTEX_ATTRIBUTES;
+        for (let index = 0; index < VERTEX_ATTRIBUTES; index++)
+          boundaryAttributes[base + index] = data[start + index];
+        boundaryFirstBand[points] = lowerBound(values, startValue) - firstPlane;
+        boundaryLastBand[points] = upperBound(values, startValue) - firstPlane;
+        points++;
+        if (startValue === endValue) continue;
+        const isAscending = startValue < endValue;
+        const lo = isAscending ? start : end;
+        const hi = isAscending ? end : start;
+        const loValue = isAscending ? startValue : endValue;
+        const hiValue = isAscending ? endValue : startValue;
+        const from = upperBound(values, loValue);
+        const to = lowerBound(values, hiValue);
+        for (let step = 0; step < to - from; step++) {
+          const plane = isAscending ? from + step : to - 1 - step;
+          const fraction = (values[plane] - loValue) / (hiValue - loValue);
+          base = points * VERTEX_ATTRIBUTES;
+          for (let index = 0; index < VERTEX_ATTRIBUTES; index++) {
+            const value = data[lo + index];
+            boundaryAttributes[base + index] = value + (data[hi + index] - value) * fraction;
+          }
+          boundaryFirstBand[points] = plane - firstPlane;
+          boundaryLastBand[points] = plane - firstPlane + 1;
+          points++;
+        }
+      }
+      for (let band = 0; band <= bands; band++) {
+        let sides = 0;
+        for (let point = 0; point < points; point++) {
+          if (boundaryFirstBand[point] <= band && boundaryLastBand[point] >= band)
+            polygon[sides++] = point;
+        }
+        if (sides < 3) continue;
+        reserveFloats(out, (sides - 2) * triangleFloats);
+        const target = out.data;
+        let cursor = out.length;
+        for (let index = 1; index < sides - 1; index++) {
+          for (let corner = 0; corner < 3; corner++) {
+            const point = polygon[corner === 0 ? 0 : index + corner - 1];
+            const base = point * VERTEX_ATTRIBUTES;
+            for (let item = 0; item < VERTEX_ATTRIBUTES; item++)
+              target[cursor++] = boundaryAttributes[base + item];
+            target[cursor++] = nodeIndex;
+          }
+        }
+        out.length = cursor;
+      }
+    }
+  };
+  var sliceSegments = ({ data, first, count, planes, out }) => {
+    const { values } = planes;
+    const [ax, ay, az] = planes.axis;
+    for (let segment = first; segment < first + count; segment++) {
+      const start = segment * FLOATS_PER_LINE;
+      const end = start + 3;
+      const nodeIndex = data[start + 6];
+      const startValue = data[start] * ax + data[start + 1] * ay + data[start + 2] * az;
+      const endValue = data[end] * ax + data[end + 1] * ay + data[end + 2] * az;
+      const isAscending = startValue < endValue;
+      const loValue = isAscending ? startValue : endValue;
+      const hiValue = isAscending ? endValue : startValue;
+      const from = upperBound(values, loValue);
+      const to = lowerBound(values, hiValue);
+      const cuts = Math.max(0, to - from);
+      reserveFloats(out, (cuts + 1) * FLOATS_PER_LINE);
+      const target = out.data;
+      let cursor = out.length;
+      const lo = isAscending ? start : end;
+      const hi = isAscending ? end : start;
+      let x = data[start];
+      let y = data[start + 1];
+      let z = data[start + 2];
+      for (let step = 0; step < cuts; step++) {
+        const plane = isAscending ? from + step : to - 1 - step;
+        const fraction = (values[plane] - loValue) / (hiValue - loValue);
+        const cutX = data[lo] + (data[hi] - data[lo]) * fraction;
+        const cutY = data[lo + 1] + (data[hi + 1] - data[lo + 1]) * fraction;
+        const cutZ = data[lo + 2] + (data[hi + 2] - data[lo + 2]) * fraction;
+        target[cursor++] = x;
+        target[cursor++] = y;
+        target[cursor++] = z;
+        target[cursor++] = cutX;
+        target[cursor++] = cutY;
+        target[cursor++] = cutZ;
+        target[cursor++] = nodeIndex;
+        x = cutX;
+        y = cutY;
+        z = cutZ;
+      }
+      target[cursor++] = x;
+      target[cursor++] = y;
+      target[cursor++] = z;
+      target[cursor++] = data[end];
+      target[cursor++] = data[end + 1];
+      target[cursor++] = data[end + 2];
+      target[cursor++] = nodeIndex;
+      out.length = cursor;
+    }
+  };
+
+  // src/js/component/common/move-3d-gpu/gpu/deform/mesh.js
+  var extendRange = (data, stride, first, count, [dx, dy], range, pointsPerItem = 1) => {
+    for (let item = first; item < first + count; item++) {
+      for (let point = 0; point < pointsPerItem; point++) {
+        const offset2 = item * stride + point * 3;
+        const value = data[offset2] * dx + data[offset2 + 1] * dy;
+        range.min = Math.min(range.min, value);
+        range.max = Math.max(range.max, value);
+      }
+    }
+  };
+  var sliceShape = (shape, { direction: direction2, origin, spacing }, outVertices, outLines) => {
+    const range = { min: Infinity, max: -Infinity };
+    extendRange(
+      shape.vertices,
+      FLOATS_PER_VERTEX,
+      shape.first,
+      shape.count,
+      direction2,
+      range
+    );
+    extendRange(
+      shape.lines,
+      FLOATS_PER_LINE,
+      shape.lineFirst,
+      shape.lineCount,
+      direction2,
+      range,
+      2
+    );
+    const planes = {
+      axis: [direction2[0], direction2[1], 0],
+      values: getUniformPlanes({ origin, spacing, ...range })
+    };
+    sliceTriangles({
+      data: shape.vertices,
+      first: shape.first,
+      count: shape.count,
+      planes,
+      out: outVertices
+    });
+    sliceSegments({
+      data: shape.lines,
+      first: shape.lineFirst,
+      count: shape.lineCount,
+      planes,
+      out: outLines
+    });
+  };
+  var sliceMesh = ({
+    vertices,
+    lines,
+    testedLineCount,
+    shapes,
+    slicing
+  }) => {
+    const outVertices = createFloatBuffer(
+      Float32Array,
+      Math.ceil(vertices.length * 1.5)
+    );
+    const outTested = createFloatBuffer(Float32Array, lines.length);
+    const outXray = createFloatBuffer(Float32Array);
+    const stages = [0, 1].map(() => ({
+      vertices: createFloatBuffer(Float64Array),
+      lines: createFloatBuffer(Float64Array)
+    }));
+    const ranges = /* @__PURE__ */ new Map();
+    for (const shape of shapes) {
+      const nodeSlicing = slicing.get(shape.nodeIndex);
+      const lineTarget = shape.isXray ? outXray : outTested;
+      const lineFirst = shape.lineFirst + (shape.isXray ? testedLineCount : 0);
+      const vertexStart = outVertices.length / FLOATS_PER_VERTEX;
+      if (nodeSlicing) {
+        let source = {
+          vertices,
+          first: shape.first,
+          count: shape.count,
+          lines,
+          lineFirst,
+          lineCount: shape.lineCount
+        };
+        for (const [index, family] of nodeSlicing.entries()) {
+          const isLast = index === nodeSlicing.length - 1;
+          const stage = stages[index % 2];
+          const nextVertices = isLast ? outVertices : stage.vertices;
+          const nextLines = isLast ? lineTarget : stage.lines;
+          if (!isLast) {
+            nextVertices.length = 0;
+            nextLines.length = 0;
+            reserveFloats(nextVertices, source.count * 2);
+          }
+          sliceShape(source, family, nextVertices, nextLines);
+          source = {
+            vertices: nextVertices.data,
+            first: 0,
+            count: nextVertices.length / FLOATS_PER_VERTEX,
+            lines: nextLines.data,
+            lineFirst: 0,
+            lineCount: nextLines.length / FLOATS_PER_LINE
+          };
+        }
+      } else {
+        appendFloats(
+          outVertices,
+          vertices,
+          shape.first * FLOATS_PER_VERTEX,
+          (shape.first + shape.count) * FLOATS_PER_VERTEX
+        );
+        appendFloats(
+          lineTarget,
+          lines,
+          lineFirst * FLOATS_PER_LINE,
+          (lineFirst + shape.lineCount) * FLOATS_PER_LINE
+        );
+      }
+      const range = ranges.get(shape.nodeIndex) ?? {
+        first: vertexStart,
+        count: 0
+      };
+      range.count += outVertices.length / FLOATS_PER_VERTEX - vertexStart;
+      ranges.set(shape.nodeIndex, range);
+    }
+    const outLines = new Float32Array(outTested.length + outXray.length);
+    outLines.set(outTested.data.subarray(0, outTested.length), 0);
+    outLines.set(outXray.data.subarray(0, outXray.length), outTested.length);
+    return {
+      // A copy of the exact size: the spare room of the buffer is released.
+      vertices: (
+        /** @type {Float32Array} */
+        outVertices.data.slice(0, outVertices.length)
+      ),
+      vertexCount: outVertices.length / FLOATS_PER_VERTEX,
+      ranges,
+      lines: outLines,
+      testedLineCount: outTested.length / FLOATS_PER_LINE,
+      xrayLineCount: outXray.length / FLOATS_PER_LINE
+    };
+  };
+
   // src/js/component/common/move-3d-gpu/utils.js
   var SCENE_MATRIX = new Float32Array(16);
   var LOCAL_MATRIX = new Float32Array(16);
   var OPERAND_MATRIX = new Float32Array(16);
   var SCRATCH_MATRIX_A = new Float32Array(16);
   var SCRATCH_MATRIX_B = new Float32Array(16);
-  var withLayerProps = ({ shape, propsByLayer: propsByLayer3 }) => {
+  var DEFORMED = new Float64Array(6);
+  var withLayerProps = ({ shape, propsByLayer: propsByLayer5 }) => {
     return shape.map(({ props, children }) => ({
-      props: props.layer ? { ...props, ...propsByLayer3[props.layer] } : props,
-      children: withLayerProps({ shape: children ?? [], propsByLayer: propsByLayer3 })
+      props: props.layer ? { ...props, ...propsByLayer5[props.layer] } : props,
+      children: withLayerProps({ shape: children ?? [], propsByLayer: propsByLayer5 })
     }));
   };
+  var withRootProps = ({ shape, props }) => shape.map((node) => ({ ...node, props: { ...node.props, ...props } }));
   var withWireframe = ({
     shape,
     wireframe,
     byLayer: byLayer3 = {},
-    propsByLayer: propsByLayer3 = {}
+    propsByLayer: propsByLayer5 = {}
   }) => {
     return shape.map(({ props, children }) => ({
       props: props.layer ? {
         ...props,
-        ...propsByLayer3[props.layer],
+        ...propsByLayer5[props.layer],
         wireframe: { ...wireframe, ...byLayer3[props.layer] }
       } : props,
       children: withWireframe({
         shape: children ?? [],
         wireframe,
         byLayer: byLayer3,
-        propsByLayer: propsByLayer3
+        propsByLayer: propsByLayer5
       })
     }));
   };
@@ -42395,6 +43139,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           colorContext2
         );
         const isVisibleOpaque = resolvedMaterial.opacity >= 1 && (resolvedWireframe.mode === "none" || resolvedWireframe.mode === "overlay");
+        const resolvedBend = resolveBend(props.bend);
         nodes.push({
           index,
           parent,
@@ -42416,9 +43161,16 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             anchorPoint: props.anchorPoint ?? "center",
             animate: props.animate ?? true,
             offsetX: Number(props.offsetX ?? 0) || 0,
-            offsetY: Number(props.offsetY ?? 0) || 0
+            offsetY: Number(props.offsetY ?? 0) || 0,
+            bend: resolvedBend
           },
-          values: { depth: 0, rotateX: 0, rotateY: 0 },
+          // At rest (delta 0) the bend has its `angle`.
+          values: {
+            depth: 0,
+            rotateX: 0,
+            rotateY: 0,
+            bend: getBendAngle(resolvedBend, 0, 1)
+          },
           pivot: { x: 0, y: 0 }
         });
         visit(children ?? [], index);
@@ -42427,28 +43179,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     visit(shape, -1);
     return nodes;
   };
-  var getAnchor = (bounds, anchorPoint) => {
-    if (!Number.isFinite(bounds.minX)) return { x: 0, y: 0 };
-    const centerX = (bounds.minX + bounds.maxX) / 2;
-    const centerY = (bounds.minY + bounds.maxY) / 2;
-    const anchor = anchorPoint.toLowerCase();
-    const x = (() => {
-      if (anchor.includes("left")) return bounds.minX;
-      if (anchor.includes("right")) return bounds.maxX;
-      return centerX;
-    })();
-    const y = (() => {
-      if (anchor.includes("top")) return bounds.minY;
-      if (anchor.includes("bottom")) return bounds.maxY;
-      return centerY;
-    })();
-    return { x, y };
-  };
   var buildSceneMesh = ({
     nodes,
     parsedSvg,
     svgScale,
-    drawingScale
+    drawingScale,
+    maxDelta = 0,
+    factor = 1
   }) => {
     const { viewBox } = parsedSvg;
     const items = [];
@@ -42478,15 +43215,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       return material.opacity < 1 ? 3 : 0;
     };
     items.sort((a, b) => getGroup(a.nodeIndex) - getGroup(b.nodeIndex));
-    const {
-      vertices,
-      vertexCount,
-      bounds,
-      ranges,
-      lines,
-      testedLineCount,
-      xrayLineCount
-    } = buildMesh({
+    const mesh = buildMesh({
       items,
       svgScale,
       drawingScale,
@@ -42495,13 +43224,14 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         y: viewBox.y + viewBox.height / 2
       }
     });
+    const { bounds } = mesh;
     const subtreeBounds = nodes.map((node) => ({
       ...bounds.get(node.index) ?? createEmptyBounds()
     }));
     for (let index = nodes.length - 1; index >= 0; index--) {
       const node = nodes[index];
       const current = subtreeBounds[index];
-      node.pivot = getAnchor(current, node.props.anchorPoint);
+      node.pivot = getBoxPoint(current, node.props.anchorPoint);
       if (node.parent === -1) continue;
       const parentBounds = subtreeBounds[node.parent];
       parentBounds.minX = Math.min(parentBounds.minX, current.minX);
@@ -42509,6 +43239,22 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       parentBounds.maxX = Math.max(parentBounds.maxX, current.maxX);
       parentBounds.maxY = Math.max(parentBounds.maxY, current.maxY);
     }
+    const { setup: deformSetup, slicing } = getDeformSetup({
+      nodes,
+      subtreeBounds,
+      shapes: mesh.shapes,
+      maxDelta,
+      factor,
+      svgScale
+    });
+    const {
+      vertices,
+      vertexCount,
+      ranges,
+      lines,
+      testedLineCount,
+      xrayLineCount
+    } = slicing.size > 0 ? sliceMesh({ ...mesh, slicing }) : mesh;
     const materials = buildMaterialBuffer(
       nodes.map(({ props }) => ({
         material: props.material,
@@ -42577,7 +43323,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       lines,
       testedLineCount,
       xrayLineCount,
-      intersectionLineWidth
+      intersectionLineWidth,
+      deformSetup
     };
   };
   var getNodeTarget = ({ node, delta, factor }) => {
@@ -42597,7 +43344,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     return {
       depth: Math.round(depth * delta / factor),
       rotateX,
-      rotateY
+      rotateY,
+      bend: getBendAngle(node.props.bend, delta, factor)
     };
   };
   var computeModels = ({ nodes, ax, ay, scale, out }) => {
@@ -42648,10 +43396,31 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       }
     }
   };
-  var sortTransparentNodes = ({ transparentNodes, models, scale }) => {
+  var sortTransparentNodes = ({
+    transparentNodes,
+    models,
+    scale,
+    deforms
+  }) => {
     for (const item of transparentNodes) {
       const offset2 = item.nodeIndex * 16;
-      item.worldZ = models[offset2 + 2] * item.center.x * scale + models[offset2 + 6] * item.center.y * scale + models[offset2 + 10] * item.center.z + models[offset2 + 14];
+      const { x, y, z } = item.center;
+      if (deforms && isDeformed(deforms, item.nodeIndex)) {
+        deformInto(
+          deforms,
+          item.nodeIndex,
+          x * scale,
+          y * scale,
+          z,
+          0,
+          0,
+          1,
+          DEFORMED
+        );
+        item.worldZ = models[offset2 + 2] * DEFORMED[0] + models[offset2 + 6] * DEFORMED[1] + models[offset2 + 10] * DEFORMED[2] + models[offset2 + 14];
+        continue;
+      }
+      item.worldZ = models[offset2 + 2] * x * scale + models[offset2 + 6] * y * scale + models[offset2 + 10] * z + models[offset2 + 14];
     }
     for (let index = 1; index < transparentNodes.length; index++) {
       const item = transparentNodes[index];
@@ -42667,6 +43436,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   var SHADOW_FIT_MARGIN = 16;
   var SHADOW_SIZE_STEP = 64;
   var SHADOW_PROJECTION = { size: 0, depthRange: 0 };
+  var SHADOW_DEFORM_SAMPLES = 9;
+  var getBoxSample = (min, max, index, count) => {
+    if (index === 0) return min;
+    if (index === count - 1) return max;
+    return min + (max - min) * (index / (count - 1));
+  };
   var computeShadowProjection = ({
     casters,
     models,
@@ -42674,7 +43449,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     lightDirection,
     mapSize,
     fitDepth,
-    out
+    out,
+    deforms
   }) => {
     if (casters.length === 0) return null;
     const [lx, ly, lz] = lightDirection;
@@ -42703,10 +43479,22 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     let maxD = -Infinity;
     for (const caster of casters) {
       const offset2 = caster.nodeIndex * 16;
-      for (let corner = 0; corner < 8; corner++) {
-        const x = (corner & 1 ? caster.maxX : caster.minX) * scale;
-        const y = (corner & 2 ? caster.maxY : caster.minY) * scale;
-        const z = corner & 4 ? caster.maxZ : Math.max(caster.minZ, -fitDepth);
+      const node = caster.nodeIndex;
+      const isCasterDeformed = deforms !== void 0 && isDeformed(deforms, node);
+      const minZ = Math.max(caster.minZ, -fitDepth);
+      const samplesXY = isCasterDeformed ? SHADOW_DEFORM_SAMPLES : 2;
+      for (let sample = 0; sample < samplesXY * samplesXY * 2; sample++) {
+        const indexX = sample % samplesXY;
+        const indexY = Math.floor(sample / samplesXY) % samplesXY;
+        let x = getBoxSample(caster.minX, caster.maxX, indexX, samplesXY) * scale;
+        let y = getBoxSample(caster.minY, caster.maxY, indexY, samplesXY) * scale;
+        let z = sample < samplesXY * samplesXY ? minZ : caster.maxZ;
+        if (isCasterDeformed) {
+          deformInto(deforms, node, x, y, z, 0, 0, 1, DEFORMED);
+          x = DEFORMED[0];
+          y = DEFORMED[1];
+          z = DEFORMED[2];
+        }
         const wx = models[offset2] * x + models[offset2 + 4] * y + models[offset2 + 8] * z + models[offset2 + 12];
         const wy = models[offset2 + 1] * x + models[offset2 + 5] * y + models[offset2 + 9] * z + models[offset2 + 13];
         const wz = models[offset2 + 2] * x + models[offset2 + 6] * y + models[offset2 + 10] * z + models[offset2 + 14];
@@ -42820,6 +43608,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     let nodeLerps = [];
     let unsubscribeLerps = [];
     let models = new Float32Array(16);
+    let deformSetup = createEmptyDeformSetup();
+    let deforms = new Float32Array(DEFORM_FLOATS);
     let renderer = null;
     let parsedSvg = null;
     let parsedSvgSource = null;
@@ -42831,6 +43621,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       const projection = computeShadowProjection({
         casters: shadowCasters,
         models,
+        deforms: deformSetup.hasDeform ? deforms : void 0,
         scale: svgScale,
         lightDirection: proxi.lightDirection,
         mapSize: shadow3.mapSize,
@@ -42858,6 +43649,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         scale: svgScale,
         out: models
       });
+      computeDeforms({
+        nodes,
+        setup: deformSetup,
+        scale: svgScale,
+        out: deforms
+      });
       renderer.render({
         viewProjection: cssPerspective({
           width,
@@ -42866,6 +43663,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           out: viewProjection
         }),
         models,
+        deforms,
         scale: svgScale,
         ambient: proxi.ambient,
         lightDirection: proxi.lightDirection,
@@ -42874,7 +43672,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         transparentDraws: sortTransparentNodes({
           transparentNodes,
           models,
-          scale: svgScale
+          scale: svgScale,
+          deforms: deformSetup.hasDeform ? deforms : void 0
         }),
         skyColor,
         groundColor,
@@ -42931,15 +43730,19 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       const {
         transparentNodes: transparent,
         shadowCasters: casters,
+        deformSetup: setup,
         ...mesh
       } = buildSceneMesh({
         nodes,
         parsedSvg,
         svgScale,
-        drawingScale
+        drawingScale,
+        maxDelta: Math.hypot(proxi.xLimit, proxi.yLimit),
+        factor: proxi.factor
       });
       transparentNodes = transparent;
       shadowCasters = casters;
+      deformSetup = setup;
       meshScale = svgScale;
       meshDrawingScale = drawingScale;
       renderer?.setMesh({ ...mesh, nodeCount: nodes.length });
@@ -42972,6 +43775,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         theme: proxi.theme
       });
       models = new Float32Array(Math.max(1, nodes.length) * 16);
+      deforms = new Float32Array(Math.max(1, nodes.length) * DEFORM_FLOATS);
+      deformSetup = createEmptyDeformSetup();
       const hasSameTree = previousNodes.length === nodes.length && nodes.every(
         ({ index, parent }) => previousNodes[index].parent === parent
       );
@@ -42993,8 +43798,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         const lerp2 = tween_exports.createLerp({
           data: { ...node.values }
         });
-        const update3 = ({ depth, rotateX, rotateY }) => {
-          node.values = { depth, rotateX, rotateY };
+        const update3 = ({ depth, rotateX, rotateY, bend: bend3 }) => {
+          node.values = { depth, rotateX, rotateY, bend: bend3 };
           requestRender();
         };
         unsubscribeLerps.push(
@@ -43144,11 +43949,14 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           return !proxi.drag && !proxi.centerToViewoport;
         }
       );
-      const rebuildScene = () => {
-        if (!renderer) return;
+      const applyRebuild = () => {
+        if (!renderer || isDestroyed) return;
         buildScene();
         updateSize(element);
         onMove();
+      };
+      const rebuildScene = () => {
+        modules_exports.useNextLoop(applyRebuild);
       };
       watch(() => proxi.svg, rebuildScene);
       watch(() => proxi.shape, rebuildScene);
@@ -43159,6 +43967,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       watch(() => proxi.prepare, rebuildScene);
       watch(() => proxi.detail, rebuildScene);
       watch(() => proxi.theme, rebuildScene);
+      const rebuildDeformedScene = () => {
+        if (deformSetup.hasDeform) rebuildScene();
+      };
+      watch(() => proxi.factor, rebuildDeformedScene);
+      watch(() => proxi.xLimit, rebuildDeformedScene);
+      watch(() => proxi.yLimit, rebuildDeformedScene);
       watch(
         () => proxi.fitRatio,
         () => updateSize(element)
@@ -43267,6 +44081,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         transparentNodes = [];
         shadowCasters = [];
         models = new Float32Array(0);
+        deforms = new Float32Array(0);
+        deformSetup = createEmptyDeformSetup();
         spring = null;
         pageCoord = null;
       };
@@ -43673,7 +44489,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
               props: {
                 layer: "letter_p",
                 material: "plastic",
-                depth: 100,
+                depth: -100,
                 initialDepth: 0,
                 anchorPoint: "left",
                 animate: true,
@@ -43714,42 +44530,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     shape: schema,
     detail,
     byLayer: detailByLayer
-  });
-
-  // src/js/pages/svg/rdp-gpu/data-wireframe.js
-  var rdp_gpu_wireframe_schema = withWireframe({
-    shape: rdp_gpu_schema,
-    wireframe: {
-      mode: "hidden",
-      width: 1,
-      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
-      color: byTheme({ light: "#000000", dark: "#ffffff" }),
-      cornerAngle: 20,
-      // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
-      intersections: true
-    },
-    byLayer: {
-      letter_d: { rings: 5 },
-      letter_r: { rings: 1 },
-      letter_p: { rings: 1 }
-    }
-  });
-
-  // src/js/pages/svg/rdp-gpu/data-mixed.js
-  var rdp_gpu_mixed_schema = withWireframe({
-    shape: rdp_gpu_schema,
-    wireframe: {
-      mode: "overlay",
-      width: 1,
-      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
-      color: byTheme({ light: "#000000", dark: "#ffffff" }),
-      cornerAngle: 20
-    },
-    byLayer: {
-      letter_d: { rings: 5 },
-      letter_r: { rings: 1 },
-      letter_p: { rings: 1 }
-    }
   });
 
   // src/js/pages/svg/rdp-gpu/data-shadow.js
@@ -43819,6 +44599,42 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     light
   };
 
+  // src/js/pages/svg/rdp-gpu/data-wireframe.js
+  var rdp_gpu_wireframe_schema = withWireframe({
+    shape: rdp_gpu_schema,
+    wireframe: {
+      mode: "hidden",
+      width: 1,
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
+      cornerAngle: 20,
+      // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
+      intersections: true
+    },
+    byLayer: {
+      letter_d: { rings: 5 },
+      letter_r: { rings: 1 },
+      letter_p: { rings: 1 }
+    }
+  });
+
+  // src/js/pages/svg/rdp-gpu/data-mixed.js
+  var rdp_gpu_mixed_schema = withWireframe({
+    shape: rdp_gpu_schema,
+    wireframe: {
+      mode: "overlay",
+      width: 1,
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
+      cornerAngle: 20
+    },
+    byLayer: {
+      letter_d: { rings: 5 },
+      letter_r: { rings: 1 },
+      letter_p: { rings: 1 }
+    }
+  });
+
   // src/js/pages/svg/rdp-gpu/data-bevel.js
   var bevel = {
     /**
@@ -43864,10 +44680,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     prepare,
     byLayer: prepareByLayer
   });
-  var rdp_gpu_bevel_variant = {
-    label: "Color/Bevel/Correction",
-    shape: withBevelAndPrepare(rdp_gpu_schema)
-  };
   var rdp_gpu_bevel_wireframe_variant = {
     label: "Wire/Bevel/Correction",
     shape: withBevelAndPrepare(rdp_gpu_wireframe_schema)
@@ -43898,6 +44710,37 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       prepare: { close: 6, open: 0 }
     })
   };
+
+  // src/js/pages/svg/rdp-gpu/data-deform.js
+  var bend = {
+    /**
+     * Gradi di curvatura su tutta la larghezza del disegno: positivo ⇒ i bordi vanno indietro.
+     */
+    angle: 5,
+    /**
+     * Gradi aggiunti con l'orbit.
+     */
+    range: 60,
+    /**
+     * `horizontal` (etichetta di una lattina), `vertical`, oppure gradi.
+     */
+    direction: "horizontal",
+    /**
+     * Linea che resta ferma: `center`, `left`, ... oppure `{ x: 0..1, y: 0..1 }`.
+     */
+    origin: "center",
+    max: 120
+  };
+  var propsByLayer2 = {
+    letter_d: { extrude: 200 }
+  };
+  var rdp_gpu_with_bend = (variant) => ({
+    ...variant,
+    shape: withRootProps({
+      shape: withLayerProps({ shape: variant.shape, propsByLayer: propsByLayer2 }),
+      props: { bend }
+    })
+  });
 
   // src/js/pages/svg/rdp-gpu/index.js
   var rdpGpu = async () => {
@@ -43988,21 +44831,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
                 perspective: 1e3
               },
               variants: [
-                { label: "Color", shape: rdp_gpu_schema },
-                {
-                  label: "Wire",
-                  shape: rdp_gpu_wireframe_schema
-                },
-                {
-                  label: "Color/Wire",
-                  shape: rdp_gpu_mixed_schema
-                },
-                rdp_gpu_shadow_variant,
-                rdp_gpu_bevel_variant,
-                rdp_gpu_bevel_wireframe_variant,
-                rdp_gpu_bevel_wireframe_prepare_variant,
-                rdp_gpu_bevel_mixed_variant,
-                rdp_gpu_bevel_mixed_prepare_variant
+                ...[
+                  rdp_gpu_shadow_variant,
+                  rdp_gpu_bevel_wireframe_variant,
+                  rdp_gpu_bevel_wireframe_prepare_variant,
+                  rdp_gpu_bevel_mixed_variant,
+                  rdp_gpu_bevel_mixed_prepare_variant
+                ].map((variant) => rdp_gpu_with_bend(variant))
               ]
             }
           )
@@ -44018,18 +44853,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       children: [
         {
           props: {
-            layer: "U0_block",
-            material: "plastic",
-            depth: -1200,
-            anchorPoint: "center",
-            initialDepth: -150,
-            animate: true,
-            extrude: 500
-          },
-          children: []
-        },
-        {
-          props: {
             layer: "U1_block",
             material: "plastic",
             depth: -50,
@@ -44038,7 +44861,20 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             animate: true,
             extrude: 50
           },
-          children: []
+          children: [
+            {
+              props: {
+                layer: "U0_block",
+                material: "plastic",
+                depth: -200,
+                anchorPoint: "center",
+                initialDepth: -150,
+                animate: true,
+                extrude: 100
+              },
+              children: []
+            }
+          ]
         },
         {
           props: {
@@ -44267,50 +45103,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     byLayer: detailByLayer2
   });
 
-  // src/js/pages/svg/mob-01-gpu/data-wireframe.js
-  var mob_01_gpu_wireframe_schema = withWireframe({
-    shape: mob_01_gpu_schema,
-    wireframe: {
-      mode: "hidden",
-      width: 1,
-      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
-      color: byTheme({ light: "#000000", dark: "#ffffff" }),
-      cornerAngle: 20,
-      // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
-      intersections: true
-    },
-    byLayer: {
-      U0_block: { rings: 2 }
-    }
-    // propsByLayer: {
-    //     O_block: { material: 'plastic' },
-    //     M2_block: { material: 'plastic' },
-    //     B1_block: { material: 'plastic' },
-    //     B3_block: { material: 'plastic' },
-    // },
-  });
-
-  // src/js/pages/svg/mob-01-gpu/data-mixed.js
-  var mob_01_gpu_mixed_schema = withWireframe({
-    shape: mob_01_gpu_schema,
-    wireframe: {
-      mode: "overlay",
-      width: 1,
-      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
-      color: byTheme({ light: "#000000", dark: "#ffffff" }),
-      cornerAngle: 20
-    },
-    byLayer: {
-      U0_block: { rings: 2 }
-    },
-    propsByLayer: {
-      O_block: { material: "plastic" },
-      M2_block: { material: "plastic" },
-      B1_block: { material: "plastic" },
-      B3_block: { material: "plastic" }
-    }
-  });
-
   // src/js/pages/svg/mob-01-gpu/data-shadow.js
   var light2 = {
     /**
@@ -44366,7 +45158,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
      */
     // fitDepth: 300,
   };
-  var propsByLayer2 = {
+  var propsByLayer3 = {
     // O_block: { castShadow: true },
     // U0_block: { receiveShadow: false },
     // M1_block: { material: 'metal' },
@@ -44374,10 +45166,54 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   };
   var mob_01_gpu_shadow_variant = {
     label: "Color/Shadow",
-    shape: withLayerProps({ shape: mob_01_gpu_schema, propsByLayer: propsByLayer2 }),
+    shape: withLayerProps({ shape: mob_01_gpu_schema, propsByLayer: propsByLayer3 }),
     shadow: shadow2,
     light: light2
   };
+
+  // src/js/pages/svg/mob-01-gpu/data-wireframe.js
+  var mob_01_gpu_wireframe_schema = withWireframe({
+    shape: mob_01_gpu_schema,
+    wireframe: {
+      mode: "hidden",
+      width: 1,
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
+      cornerAngle: 20,
+      // Lines where a layer cuts into another one, e.g. during the rotation (README §7).
+      intersections: true
+    },
+    byLayer: {
+      U0_block: { rings: 2 }
+    }
+    // propsByLayer: {
+    //     O_block: { material: 'plastic' },
+    //     M2_block: { material: 'plastic' },
+    //     B1_block: { material: 'plastic' },
+    //     B3_block: { material: 'plastic' },
+    // },
+  });
+
+  // src/js/pages/svg/mob-01-gpu/data-mixed.js
+  var mob_01_gpu_mixed_schema = withWireframe({
+    shape: mob_01_gpu_schema,
+    wireframe: {
+      mode: "overlay",
+      width: 1,
+      // Nero sul tema chiaro, bianco sul tema scuro (`themeStore`, README §7).
+      color: byTheme({ light: "#000000", dark: "#ffffff" }),
+      cornerAngle: 20
+    },
+    byLayer: {
+      U0_block: { rings: 2 }
+    },
+    propsByLayer: {
+      O_block: { material: "plastic" },
+      M2_block: { material: "plastic" },
+      B1_block: { material: "plastic" },
+      B3_block: { material: "plastic" }
+    }
+  });
 
   // src/js/pages/svg/mob-01-gpu/data-bevel.js
   var bevel2 = {
@@ -44406,10 +45242,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     corrections: true
   };
   var byLayer2 = {};
-  var mob_01_gpu_bevel_variant = {
-    label: "Color/Bevel/Correction",
-    shape: withBevel({ shape: mob_01_gpu_schema, bevel: bevel2, byLayer: byLayer2 })
-  };
   var mob_01_gpu_bevel_wireframe_variant = {
     label: "Wire/Bevel/Correction",
     shape: withBevel({ shape: mob_01_gpu_wireframe_schema, bevel: bevel2, byLayer: byLayer2 })
@@ -44440,6 +45272,37 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       prepare: { close: 6, open: 0 }
     })
   };
+
+  // src/js/pages/svg/mob-01-gpu/data-deform.js
+  var bend2 = {
+    /**
+     * Gradi di curvatura su tutta la larghezza del disegno: positivo ⇒ i bordi vanno indietro.
+     */
+    angle: 30,
+    /**
+     * Gradi aggiunti con l'orbit.
+     */
+    range: 100,
+    /**
+     * `both`: sfera (tutti i bordi vanno indietro). Oppure `horizontal`, `vertical`, gradi.
+     */
+    direction: "both",
+    /**
+     * Punto che resta fermo: `center`, `left`, ... oppure `{ x: 0..1, y: 0..1 }`.
+     */
+    origin: "center",
+    max: 120
+  };
+  var propsByLayer4 = {
+    // U0_block: { bend: false },
+  };
+  var mob_01_gpu_with_bend = (variant) => ({
+    ...variant,
+    shape: withRootProps({
+      shape: withLayerProps({ shape: variant.shape, propsByLayer: propsByLayer4 }),
+      props: { bend: bend2 }
+    })
+  });
 
   // src/js/pages/svg/mob-01-gpu/index.js
   var mob01Gpu = async () => {
@@ -44530,21 +45393,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
                 perspective: 1e3
               },
               variants: [
-                { label: "Color", shape: mob_01_gpu_schema },
-                {
-                  label: "Wire",
-                  shape: mob_01_gpu_wireframe_schema
-                },
-                {
-                  label: "Color/Wire",
-                  shape: mob_01_gpu_mixed_schema
-                },
-                mob_01_gpu_shadow_variant,
-                mob_01_gpu_bevel_variant,
-                mob_01_gpu_bevel_wireframe_variant,
-                mob_01_gpu_bevel_wireframe_prepare_variant,
-                mob_01_gpu_bevel_mixed_variant,
-                mob_01_gpu_bevel_mixed_prepare_variant
+                ...[
+                  mob_01_gpu_shadow_variant,
+                  mob_01_gpu_bevel_wireframe_variant,
+                  mob_01_gpu_bevel_wireframe_prepare_variant,
+                  mob_01_gpu_bevel_mixed_variant,
+                  mob_01_gpu_bevel_mixed_prepare_variant
+                ].map((variant) => mob_01_gpu_with_bend(variant))
               ]
             }
           )

@@ -1,5 +1,4 @@
 import { withBevel, withPrepare } from '@commonComponent/move-3d-gpu/utils';
-import { mob_01_gpu_schema } from './data';
 import { mob_01_gpu_wireframe_schema } from './data-wireframe';
 import { mob_01_gpu_mixed_schema } from './data-mixed';
 
@@ -49,14 +48,6 @@ const bevel = {
  * @type {Record<string, import('@commonComponent/move-3d-gpu/type').Move3DGPUBevel>}
  */
 const byLayer = {};
-
-/**
- * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}
- */
-export const mob_01_gpu_bevel_variant = {
-    label: 'Color/Bevel/Correction',
-    shape: withBevel({ shape: mob_01_gpu_schema, bevel, byLayer }),
-};
 
 /**
  * @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariant}

@@ -80,7 +80,7 @@ const schema = [
                         props: {
                             layer: 'letter_p',
                             material: 'plastic',
-                            depth: 100,
+                            depth: -100,
                             initialDepth: 0,
                             anchorPoint: 'left',
                             animate: true,

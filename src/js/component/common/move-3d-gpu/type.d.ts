@@ -220,6 +220,57 @@ export interface Move3DGPUPrepare extends Move3DGPULayerPrepare {
 }
 
 /**
+ * A point of a box: anchor vocabulary (`center`, `left`, `top-right`, ...) or fractions of the box (`{ x: 0..1, y: 0..1 }`,
+ * 0 = left / top).
+ */
+export type Move3DGPUDeformOrigin = AnchorPoint | { x: number; y: number };
+
+/**
+ * Bend (`DEFORM.md`): the slab wraps around a cylinder, or around a sphere with `direction: 'both'`. A node bends
+ * together with all its descendants as one space (children moved in depth stay concentric); a descendant with its own
+ * `bend` replaces it for its subtree. Off by default.
+ */
+export interface Move3DGPUBend {
+    /**
+     * Degrees of curvature on the whole box (node and descendants, at rest) along `direction`, default 0 (off): the
+     * radius is `length / angle`, the same shape at every screen size. Positive: the edges go back (convex toward the
+     * viewer). 360 = a closed cylinder. With `direction: 'both'` along the longer side of the box: the corners go past
+     * the back of the sphere when they reach 180° from `origin` (a warning in the console).
+     */
+    angle?: number;
+
+    /**
+     * Degrees added by the orbit: `angle + range × delta / factor`. Default 0.
+     */
+    range?: number;
+
+    /**
+     * Direction along which the shape curves, default `horizontal` (a can label: cylinder with a vertical axis).
+     * `vertical`: a sheet rolling from the top. A number: degrees from the horizontal (clockwise on screen). `both`:
+     * the shape wraps around a sphere, every edge goes back; `angle` is measured along the longer side of the box (on a
+     * wide drawing the horizontal profile of `horizontal`, plus the same curvature vertically).
+     */
+    direction?: 'horizontal' | 'vertical' | 'both' | number;
+
+    /**
+     * The line that does not move, default `center` (symmetric). Only its position along `direction` counts: `left`
+     * keeps the left edge still and rolls the rest. With `both`: the point that does not move, the center of the cap.
+     */
+    origin?: Move3DGPUDeformOrigin;
+
+    /**
+     * Limit of the animated value (absolute degrees, at most 360), default 360. The mesh is sliced for the largest value
+     * it can reach: with a `range` lower it to what is needed (`xLimit` / `yLimit` do not limit the orbit by default).
+     */
+    max?: number;
+
+    /**
+     * Degrees between two planes of the slicing (0.5..90), default 3.
+     */
+    step?: number;
+}
+
+/**
  * Shadows cast by the solids on each other (shadow map from the light direction). Off by default.
  */
 export interface Move3DGPUShadow {
@@ -293,6 +344,13 @@ export interface Move3DGPUNodeProps {
      * prop.
      */
     detail?: number;
+
+    /**
+     * Bend of the node and its descendants (inherited). On the root node: the whole drawing. `false`: the node and its
+     * descendants leave the inherited bend and stay flat (e.g. a background far behind the axis of the cylinder, which
+     * would turn inside out); a descendant with its own `bend` bends its subtree anyway.
+     */
+    bend?: Move3DGPUBend | false;
 
     /**
      * Only with the component `shadow` enabled. Default: true for opaque visible solids, false for transparent

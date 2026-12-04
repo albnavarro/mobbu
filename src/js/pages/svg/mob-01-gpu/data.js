@@ -14,18 +14,6 @@ const schema = [
         children: [
             {
                 props: {
-                    layer: 'U0_block',
-                    material: 'plastic',
-                    depth: -1200,
-                    anchorPoint: 'center',
-                    initialDepth: -150,
-                    animate: true,
-                    extrude: 500,
-                },
-                children: [],
-            },
-            {
-                props: {
                     layer: 'U1_block',
                     material: 'plastic',
                     depth: -50,
@@ -34,7 +22,20 @@ const schema = [
                     animate: true,
                     extrude: 50,
                 },
-                children: [],
+                children: [
+                    {
+                        props: {
+                            layer: 'U0_block',
+                            material: 'plastic',
+                            depth: -200,
+                            anchorPoint: 'center',
+                            initialDepth: -150,
+                            animate: true,
+                            extrude: 100,
+                        },
+                        children: [],
+                    },
+                ],
             },
             {
                 props: {

@@ -7,17 +7,14 @@ import { htmlObject, MobJs } from '@mobJs';
 import { MobMotionCore } from '@mobMotion';
 import { loadTextContent } from '@utils/utils';
 import { Move3DGpuVariants } from '@pagesComponent/svg/move-3d-gpu-variants/definition';
-import { mob_01_gpu_schema } from './data';
-import { mob_01_gpu_wireframe_schema } from './data-wireframe';
-import { mob_01_gpu_mixed_schema } from './data-mixed';
 import { mob_01_gpu_shadow_variant } from './data-shadow';
 import {
-    mob_01_gpu_bevel_variant,
     mob_01_gpu_bevel_wireframe_variant,
     mob_01_gpu_bevel_wireframe_prepare_variant,
     mob_01_gpu_bevel_mixed_variant,
     mob_01_gpu_bevel_mixed_prepare_variant,
 } from './data-bevel';
+import { mob_01_gpu_with_bend } from './data-deform';
 
 export const mob01Gpu = async () => {
     const { data: bg } = await loadTextContent({
@@ -109,21 +106,13 @@ export const mob01Gpu = async () => {
                             perspective: 1000,
                         },
                         variants: [
-                            { label: 'Color', shape: mob_01_gpu_schema },
-                            {
-                                label: 'Wire',
-                                shape: mob_01_gpu_wireframe_schema,
-                            },
-                            {
-                                label: 'Color/Wire',
-                                shape: mob_01_gpu_mixed_schema,
-                            },
-                            mob_01_gpu_shadow_variant,
-                            mob_01_gpu_bevel_variant,
-                            mob_01_gpu_bevel_wireframe_variant,
-                            mob_01_gpu_bevel_wireframe_prepare_variant,
-                            mob_01_gpu_bevel_mixed_variant,
-                            mob_01_gpu_bevel_mixed_prepare_variant,
+                            ...[
+                                mob_01_gpu_shadow_variant,
+                                mob_01_gpu_bevel_wireframe_variant,
+                                mob_01_gpu_bevel_wireframe_prepare_variant,
+                                mob_01_gpu_bevel_mixed_variant,
+                                mob_01_gpu_bevel_mixed_prepare_variant,
+                            ].map((variant) => mob_01_gpu_with_bend(variant)),
                         ],
                     })
                 ),

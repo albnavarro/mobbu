@@ -17,13 +17,13 @@ import {
 import { getPreparedGeometry } from './prepare';
 import { triangulateRingGroup } from './triangulate';
 
-const FLOATS_PER_VERTEX = 10;
+export const FLOATS_PER_VERTEX = 10;
 export const VERTEX_STRIDE = FLOATS_PER_VERTEX * 4;
 
 /**
  * Wireframe segment (one instance, expanded to a quad in the vertex shader): start.xyz, end.xyz, nodeIndex.
  */
-const FLOATS_PER_LINE = 7;
+export const FLOATS_PER_LINE = 7;
 export const LINE_STRIDE = FLOATS_PER_LINE * 4;
 
 /**
@@ -57,6 +57,18 @@ const WALL_EPSILON = 1e-4;
  * @property {number} minY
  * @property {number} maxX
  * @property {number} maxY
+ */
+
+/**
+ * Vertices and lines of one shape, in mesh order: what the slicing of the bend works on (`./deform/mesh.js`).
+ *
+ * @typedef {object} ShapeRange
+ * @property {number} nodeIndex
+ * @property {number} first - First vertex.
+ * @property {number} count - Vertices.
+ * @property {boolean} isXray - Lines in the `xray` part of the line buffer.
+ * @property {number} lineFirst - First segment, within its part (depth tested or `xray`).
+ * @property {number} lineCount
  */
 
 /**
@@ -352,9 +364,11 @@ const ORIGIN = { x: 0, y: 0 };
  *     lines: Float32Array;
  *     testedLineCount: number;
  *     xrayLineCount: number;
+ *     shapes: ShapeRange[];
  * }}
  *   Ranges: contiguous vertices of every node (items are emitted in order). Lines: depth tested segments first
- *   (`overlay` / `hidden`), then `xray` segments.
+ *   (`overlay` / `hidden`), then `xray` segments. Shapes: vertices and lines of every shape, for the slicing of the
+ *   bend (`./deform/mesh.js`).
  */
 export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
     /**
@@ -383,6 +397,11 @@ export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
     @type {Map<number, { first: number; count: number }>}
     */
     const ranges = new Map();
+
+    /**
+    @type {ShapeRange[]}
+    */
+    const shapeRanges = [];
 
     /**
      * @param {number} x
@@ -690,6 +709,8 @@ export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
 
             if (!hasSolid && !hasLines) continue;
             const hasWalls = hasSolid && depth > 0;
+            const shapeFirst = data.length / FLOATS_PER_VERTEX;
+            const lineFirst = lineTarget.length / FLOATS_PER_LINE;
 
             /**
              * Levels of every ring: front profile (cap -> wall) and back profile (wall -> cap).
@@ -878,6 +899,15 @@ export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
                     });
                 }
             }
+
+            shapeRanges.push({
+                nodeIndex,
+                first: shapeFirst,
+                count: data.length / FLOATS_PER_VERTEX - shapeFirst,
+                isXray: lineTarget === xrayLines,
+                lineFirst,
+                lineCount: lineTarget.length / FLOATS_PER_LINE - lineFirst,
+            });
         }
 
         ranges.set(nodeIndex, {
@@ -898,5 +928,6 @@ export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
         lines,
         testedLineCount: testedLines.length / FLOATS_PER_LINE,
         xrayLineCount: xrayLines.length / FLOATS_PER_LINE,
+        shapes: shapeRanges,
     };
 };
