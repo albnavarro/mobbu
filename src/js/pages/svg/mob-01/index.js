@@ -1,4 +1,3 @@
-import { MouseTrail } from '@commonComponent/mouse-trail/definition';
 import { Move3D } from '@commonComponent/move-3d/definition';
 import { updateQuickNavState } from '@commonComponent/quick-nav/utils';
 import { htmlObject, MobJs } from '@mobJs';
@@ -104,9 +103,6 @@ export const lettering01 = async () => {
             {
                 className: 'l-background-shape',
                 content: bg,
-            },
-            {
-                component: MouseTrail,
             },
             {
                 component: Move3D,

@@ -7,7 +7,7 @@ import { rdp_gpu_schema } from './data';
  *
  * Valgono solo per questa variante: le altre usano la luce di default.
  *
- * Doc completa: `src/js/component/common/move-3d-gpu/README.md` §3 (luce) e §8 (ombre).
+ * Doc completa: `src/js/component/common/move-3d-gpu/docs/README.md` §3 (luce) e §8 (ombre).
  */
 
 /**

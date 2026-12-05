@@ -106,6 +106,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `shadow`               | `Move3DGPUShadow`                     | `{ enabled: false }`         | Ombre portate tra i solidi (vedi §8).                                                                                                                                                                                                               |
 | `bevel`                | `Move3DGPUBevel`                      | `{ segments: 0 }`            | Bevel di default degli spigoli (vedi §9).                                                                                                                                                                                                           |
 | `prepare`              | `Move3DGPUPrepare`                    | `{}`                         | Preparazione del contorno prima della mesh: `normalize`, `close`, `open`, tutte spente di default (vedi §10).                                                                                                                                       |
+| `taper`                | `Move3DGPUTaper`                      | `{}`                         | Taper di default dei layer: la sezione scala lungo la profondità, spento di default (vedi §12).                                                                                                                                                     |
 | `detail`               | `number` 60..2400                     | `600`                        | Risoluzione delle curve: numero di segmenti sulla larghezza del `viewBox`. Regola la densità di tutta la mesh: cap, pareti, bevel, wireframe. Più basso ⇒ meno triangoli, curve sfaccettate. Default dei nodi: ogni nodo può avere il suo `detail`. |
 | `theme`                | `'light'` \| `'dark'`                 | `'light'`                    | Tema passato alle funzioni colore (vedi §7, _Colori e tema_). Quando cambia la scena viene ricostruita e i colori dell'ambiente ricalcolati.                                                                                                        |
 | `environmentIntensity` | `number`                              | `1`                          | Quanto pesa l'ambiente riflesso (metallo, plastica, vetro).                                                                                                                                                                                         |
@@ -126,7 +127,7 @@ l'API anche quando non ci sono adapter disponibili ("No available adapters").
 | `afterInit`            | `(element) => void`                   | noop                         | Chiamata al mount.                                                                                                                                                                                                                                  |
 | `onUpdate`             | `({ delta, deltaX, deltaY }) => void` | noop                         | Chiamata a ogni frame dell'orbit.                                                                                                                                                                                                                   |
 
-Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`, `prepare`, `detail`) ricostruiscono la scena quando cambiano, come il `bend` dei nodi (§11). Con un bend attivo anche `factor`, `xLimit` e `yLimit` (decidono l'angolo massimo per cui la mesh viene tagliata). Le prop visive
+Le prop di geometria (`svg`, `shape`, `extrude`, `material`, `wireframe`, `bevel`, `prepare`, `taper`, `detail`) ricostruiscono la scena quando cambiano, come il `bend` dei nodi (§11). Con un bend attivo anche `factor`, `xLimit` e `yLimit` (decidono l'angolo massimo per cui la mesh viene tagliata). Le prop visive
 (`perspective`, `ambient`, `lightDirection`, `environmentIntensity`, `skyColor`, `groundColor`, `shadow`) ridisegnano soltanto.
 
 L'SVG viene letto solo quando cambia `svg` (o `prepare.normalize`). Ogni layer viene triangolato alla prima richiesta, una volta per ogni `detail` usato, e poi riusato: cambiare `shape`, `material` o `wireframe` (es. una variante
@@ -217,6 +218,7 @@ Tutte opzionali.
 | `wireframe`           | `Move3DGPUWireframe`       | prop `wireframe` | Vedi §7.                                                                                                           |
 | `bevel`               | `Move3DGPUBevel`           | prop `bevel`     | Vedi §9.                                                                                                           |
 | `prepare`             | `Move3DGPULayerPrepare`    | prop `prepare`   | `close` e `open` del layer (vedi §10).                                                                             |
+| `taper`               | `Move3DGPUTaper`           | prop `taper`     | Sezione che scala lungo la profondità: taper o rigonfiamento (vedi §12).                                           |
 | `bend`                | `Move3DGPUBend \| false`   | —                | Piega il nodo e i suoi discendenti; `false` li esclude dal bend ereditato (vedi §11).                              |
 | `detail`              | `number` 60..2400          | prop `detail`    | Segmenti sulla larghezza del `viewBox` per le curve del layer (vedi §3, _Densità della mesh_).                     |
 | `castShadow`          | `boolean`                  | vedi §8          | Il nodo proietta ombra (solo con `shadow.enabled`).                                                                |
@@ -341,6 +343,7 @@ profondità.
 | `opacity`       | `1`         | Opacità delle linee.                                                                                                                                                                                                              |
 | `cornerAngle`   | `40`        | Gradi (1..180): rotazione minima del contorno che riceve uno spigolo verticale. Più basso ⇒ spigoli anche sugli angoli più aperti (es. `20` ⇒ angoli interni fino a 160°). Troppo basso e le curve ampie si riempiono di spigoli. |
 | `intersections` | `false`     | Solo `overlay` / `hidden`: linea dove il solido entra in un altro solido (es. un layer che ruotando affonda in quello dietro). Vedi sotto.                                                                                        |
+| `silhouette`    | `false`     | Solo `overlay` / `hidden`: linea sulla sagoma del solido, dove una parete vista di taglio finisce su qualcosa di più lontano. Il contorno delle pareti curve (taper, bend, forme curve), che nessuno spigolo segue. Vedi sotto.   |
 
 | `mode`      | Solido                                 | Linee                                                  |
 | ----------- | -------------------------------------- | ------------------------------------------------------ |
@@ -378,6 +381,18 @@ profondità.
       del wireframe.
     - Costo solo se almeno un nodo opaco o `hidden` la attiva: una texture in più (id per campione, +8 byte per
       pixel del canvas), il render diviso in tre passaggi (solidi, linee a tutto schermo, vetro e wireframe).
+- **Linee di sagoma** (`silhouette: true`, `SILHOUETTE.md`): stesso passaggio a tutto schermo delle intersezioni.
+  Su un prisma dritto la sagoma cade sempre su uno spigolo (contorno davanti o dietro, spigolo verticale); su una
+  parete curva (taper, bend, contorni curvi) la sagoma si sposta sulla parete con la vista e nessuno spigolo la segue:
+  senza questa linea un lato resta aperto ruotando.
+    - Una linea dove una superficie ripida (oltre ~56° dallo schermo) finisce su qualcosa di più lontano: lo sfondo, un
+      altro nodo, un'altra parte dello stesso nodo. Le facce viste di fronte non la disegnano (lì c'è già il contorno).
+    - Stesso colore, spessore e opacità del wireframe del nodo che finisce.
+    - Dove la sagoma corre accanto a uno spigolo già disegnato (bevel arrotondato, spigoli verticali) le due linee si
+      sovrappongono: la linea risulta circa 1 px più spessa.
+    - Contro lo sfondo la linea sta tutta sul solido (stesso spessore, mezza linea verso l'interno): i pixel dello
+      sfondo non vengono mai cercati.
+    - Costo: quello delle intersezioni, più qualche lettura per pixel dei solidi.
 - Su solidi sottili conviene un numero basso di anelli: con `extrude: 100` e `rings: 20` le linee distano 5 px e si
   confondono.
 - Costo: un segmento per lato del contorno per ogni livello (fronte, retro, anelli). Su contorni molto curvi e con molti
@@ -468,10 +483,10 @@ export const schemaGlass = withWireframe({
 
 Note:
 
-- `intersections` funziona solo con `overlay` / `hidden`: su un layer passato a `xray` o `none` via `byLayer` viene
-  disattivato.
-- Le linee d'intersezione sono un unico passaggio a tutto schermo, dimensionato sul **massimo** `width` tra i nodi
-  che le attivano: un layer con linee spesse aumenta il costo del passaggio per tutti.
+- `intersections` e `silhouette` funzionano solo con `overlay` / `hidden`: su un layer passato a `xray` o `none`
+  via `byLayer` vengono disattivati.
+- Le linee d'intersezione e di sagoma sono un unico passaggio a tutto schermo, dimensionato sul **massimo** `width`
+  tra i nodi che le attivano: un layer con linee spesse aumenta il costo del passaggio per tutti.
 - Cambiare schema a runtime con lo stesso albero (es. da `schema` a `schemaWireframe`) mantiene la posa corrente dei
   nodi: le varianti di `withWireframe` sono pensate per questo.
 
@@ -792,7 +807,59 @@ Scelte, formule, verifica e limiti: `DEFORM.md` (anche il twist, provato e tolto
 
 ---
 
-## 12. Esempio completo
+## 12. Taper
+
+```js
+taper: { mode: 'taper', scale: 0.6, curve: 's', center: 0.3, segments: 8 }
+```
+
+La sezione del solido scala lungo la profondità, la **faccia frontale non si muove mai**: visto di fronte il disegno è
+quello di sempre, cambiano le pareti. Ogni forma scala attorno al centro del **proprio** box (le lettere di un layer
+non scivolano verso il centro del layer). Statico: calcolato una volta con la mesh, non si anima con l'orbit. Spento di
+default (`scale: 1`).
+
+Due modi, a esclusione:
+
+- **`taper`**: dal fronte (scala 1) al retro (scala `scale`). `curve: 'linear'` pareti dritte, `'s'` partenza e arrivo
+  morbidi (la parete esce dritta dalle facce) con il cambio a metà in `center`.
+- **`bulge`**: fronte e retro restano a scala 1, in `center` la sezione vale `scale` lungo un arco: sopra 1 una botte
+  (effetto rotondità), sotto 1 una clessidra.
+
+| Chiave     | Default    | Descrizione                                                                                                                                                                         |
+| ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`     | `'taper'`  | `'taper'` \| `'bulge'`.                                                                                                                                                             |
+| `scale`    | `1`        | 0.05..4. `taper`: scala del retro. `bulge`: scala in `center`. 1 = spento.                                                                                                          |
+| `curve`    | `'linear'` | Solo `taper`: `'linear'` \| `'s'`.                                                                                                                                                  |
+| `center`   | `0.5`      | 0..1 lungo la profondità, dal fronte al retro (limitato a 0.05..0.95). Flesso della S o picco dell'arco: 0.5 simmetrico, altrimenti attacco e decay diversi. Non usato da `linear`. |
+| `segments` | `8`        | Fasce lungo la profondità per le curve (1..64): più fasce, parete più liscia. `linear` non ne ha bisogno.                                                                           |
+
+```js
+import { withTaper } from '@commonComponent/move-3d-gpu/utils';
+
+// Tutti i layer arrotondati, la lettera d resta dritta.
+const rounded = withTaper({
+    shape: schema,
+    taper: { mode: 'bulge', scale: 1.25 },
+    byLayer: { letter_d: { scale: 1 } },
+});
+```
+
+Esempio: `src/js/pages/svg/rdp-gpu/data-taper.js`, variante _Wire/Bevel/Taper_ con il taper solo su `letter_d`,
+`letter_r` e `letter_p` (`withLayerProps`) e le tre configurazioni (lineare, S, bulge) pronte da scambiare.
+
+- **Con il bevel**: il bevel scala con la sezione (sul retro con `taper`, mai sulle facce con `bulge`).
+- **Con il bend**: prima il taper, poi il bend piega il solido già rastremato.
+- **`scale` sopra 1**: la forma esce dal suo contorno; forme vicine dello stesso layer possono compenetrarsi. Il volume
+  delle ombre usa il box reale.
+- **Costo** (rdp e mob-01): `linear` nessun vertice in più. Le curve moltiplicano i vertici delle pareti per
+  `segments`: senza bevel ~×8 la scena a `segments: 8`, con bevel ~×2.8; costruzione in Node ~90–250 ms invece di
+  ~20–125.
+
+Scelte, formule, verifica e limiti: `TAPER.md`.
+
+---
+
+## 13. Esempio completo
 
 ```js
 /**
@@ -843,7 +910,7 @@ export const schema = [
 
 ---
 
-## 13. Problemi comuni
+## 14. Problemi comuni
 
 | Sintomo                         | Causa / soluzione                                                                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,5 +1,4 @@
 import { isWebGpuAvailable } from '@commonComponent/move-3d-gpu/gpu/renderer';
-import { MouseTrail } from '@commonComponent/mouse-trail/definition';
 import { OnlyTablet } from '@commonComponent/only-tablet/definition';
 import { updateQuickNavState } from '@commonComponent/quick-nav/utils';
 import { H1Standalone } from '@commonComponent/typography/h1-standalone/definition';
@@ -15,6 +14,7 @@ import {
     rdp_gpu_bevel_mixed_prepare_variant,
 } from './data-bevel';
 import { rdp_gpu_with_bend } from './data-deform';
+import { rdp_gpu_taper_variant } from './data-taper';
 
 export const rdpGpu = async () => {
     const { data: bg } = await loadTextContent({
@@ -88,9 +88,6 @@ export const rdpGpu = async () => {
                 content: bg,
             },
             {
-                component: MouseTrail,
-            },
-            {
                 component: Move3DGpuVariants,
                 modules: MobJs.staticProps(
                     /** @type {import('@pagesComponent/svg/move-3d-gpu-variants/type').Move3DGpuVariants['props']} */ ({
@@ -112,6 +109,7 @@ export const rdpGpu = async () => {
                                 rdp_gpu_bevel_wireframe_prepare_variant,
                                 rdp_gpu_bevel_mixed_variant,
                                 rdp_gpu_bevel_mixed_prepare_variant,
+                                rdp_gpu_taper_variant,
                             ].map((variant) => rdp_gpu_with_bend(variant)),
                         ],
                     })

@@ -24,7 +24,11 @@
  * Intersection lines (`material.flags.x` = 1): the solids also write their node id (`fragmentMainWithId`), then a full
  * screen pass (`intersectionFragmentMain`) draws a line where two nodes meet on screen at the same depth.
  *
- * Deformation (`deforms`, `../DEFORM.md` §4): bend of the local position and normal before the model matrix
+ * Silhouette lines (`material.flags.y` = 1, same pass, `../docs/SILHOUETTE.md`): a line where a steep surface ends on
+ * something farther (background, another node, a part of the same node): the outline of curved walls (taper, bend,
+ * curved outlines), that no edge of the mesh follows.
+ *
+ * Deformation (`deforms`, `../docs/DEFORM.md` §4): bend of the local position and normal before the model matrix
  * (`deformVertex`), in the solids, the shadow pass and the wireframe. A node without deformation (zeros) takes the
  * path without them. JS twin: `deform/point.js`.
  */
@@ -34,6 +38,8 @@ const TAU = 6.2831853;
 
 struct Uniforms {
     viewProjection: mat4x4f,
+    // xyz: direction, w: silhouette lines in the intersection pass (any node): 0 off, otherwise how far (device px) a
+    // pixel looks for a silhouette on the background (the whole width of the widest line).
     lightDirection: vec4f,
     params: vec4f,
     // Environment reflected by specular materials (rgb, can exceed 1).
@@ -57,7 +63,7 @@ struct Material {
     extra: vec4f,
     // wireframe line color rgb, line width (css px)
     line: vec4f,
-    // intersection lines 0 / 1, unused, unused, unused
+    // intersection lines 0 / 1, silhouette lines 0 / 1, unused, unused
     flags: vec4f,
 };
 
@@ -540,6 +546,13 @@ const INTERSECTION_SAMPLES = 4;
 // wireframe.
 const MIN_CROSSING_SLOPE = 0.02;
 
+// Silhouette: min depth slope of the surface that ends (css px of depth per css px on screen, ~56 degrees from the
+// screen): walls seen sideways. Faces looking at the camera end on an outline already drawn by the wireframe.
+const MIN_SILHOUETTE_SLOPE = 1.5;
+
+// Silhouette: min depth gap (css px) between the surface that ends and what is visible behind it.
+const MIN_SILHOUETTE_GAP = 2.0;
+
 // One triangle covering the screen.
 @vertex
 fn fullscreenVertexMain(@builtin(vertex_index) vertexIndex: u32) -> @builtin(position) vec4f {
@@ -571,8 +584,7 @@ fn getDistance(pixel: vec2i, sampleIndex: i32) -> f32 {
  * one in front, continued, would still be in front: no line. Parallel surfaces (no crossing angle) are skipped too,
  * see MIN_CROSSING_SLOPE.
  */
-fn getCrossing(pixel: vec2i, other: vec2i, sampleIndex: i32, idHere: u32) -> vec2u {
-    let idThere = getNodeId(other, sampleIndex);
+fn getCrossing(pixel: vec2i, other: vec2i, sampleIndex: i32, idHere: u32, idThere: u32) -> vec2u {
     if (idThere == 0u || idThere == idHere) {
         return vec2u(0u);
     }
@@ -612,14 +624,86 @@ fn getCrossing(pixel: vec2i, other: vec2i, sampleIndex: i32, idHere: u32) -> vec
 }
 
 /**
+ * Does the surface at front end between front and back (one step), with back behind it?
+ *
+ * The surface must be steep (MIN_SILHOUETTE_SLOPE, measured from the pixel before front, same node) and back
+ * must be background or clearly farther than the surface continued one step: farther by MIN_SILHOUETTE_GAP and by
+ * more than one more step of its own slope, so a smooth surface that just recedes (the depth grows a bit faster at
+ * each step) draws no line.
+ *
+ * near / far: distances of front and back, already read by the caller (far is not used when back is background).
+ * The gap is tested first: on a surface that goes on (almost every pair of pixels) nothing else is read.
+ */
+fn isSilhouette(front: vec2i, back: vec2i, sampleIndex: i32, idFront: u32, idBack: u32, near: f32, far: f32) -> bool {
+    if (idBack != 0u && !(far - near > MIN_SILHOUETTE_GAP)) {
+        return false;
+    }
+
+    let offset = back - front;
+    let before = front - offset;
+    if (getNodeId(before, sampleIndex) != idFront) {
+        return false;
+    }
+
+    let slope = near - getDistance(before, sampleIndex);
+    let stepLength = f32(max(abs(offset.x), abs(offset.y))) / uniforms.viewport.z;
+    if (abs(slope) < MIN_SILHOUETTE_SLOPE * stepLength) {
+        return false;
+    }
+
+    return idBack == 0u || far - (near + slope) > max(MIN_SILHOUETTE_GAP, abs(slope));
+}
+
+/**
+ * Silhouette between two neighbour pixels? x = node that draws the line (the surface that ends, 0 = no line), y = 1
+ * when that surface is on the side of pixel.
+ *
+ * here: distance of pixel.
+ */
+fn getSilhouette(pixel: vec2i, other: vec2i, sampleIndex: i32, idHere: u32, idThere: u32, here: f32) -> vec2u {
+    let endsHere = idHere != 0u && materials[idHere - 1u].flags.y >= 0.5;
+    let endsThere = idThere != 0u && materials[idThere - 1u].flags.y >= 0.5;
+    if (!endsHere && !endsThere) {
+        return vec2u(0u);
+    }
+
+    var there = 0.0;
+    if (idThere != 0u) {
+        there = getDistance(other, sampleIndex);
+    }
+
+    if (endsHere && isSilhouette(pixel, other, sampleIndex, idHere, idThere, here, there)) {
+        return vec2u(idHere, 1u);
+    }
+
+    if (endsThere && isSilhouette(other, pixel, sampleIndex, idThere, idHere, there, here)) {
+        return vec2u(idThere, 0u);
+    }
+
+    return vec2u(0u);
+}
+
+/**
  * Every pixel within half the line width from a crossing is covered, sample by sample (antialiasing from the 4
  * samples). Lines thinner than ~1.5 device px are drawn on one side of the boundary only (the node with the higher
  * id), otherwise both sides would make them 2px.
+ *
+ * Silhouettes (uniforms.lightDirection.w above 0) where no crossing is found: drawn by the surface that ends, the thin
+ * ones on its side.
+ *
+ * Background pixels draw nothing and are skipped at once: they are most of the screen, searching them for the outer
+ * half of a line costs more than everything else (SILHOUETTE.md). A silhouette on the background is drawn whole on
+ * the side of the solid instead: same width, half a line toward the inside.
  */
 @fragment
 fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let pixel = vec2i(position.xy);
     let reach = i32(uniforms.intersection.w);
+
+    let hasSilhouettes = uniforms.lightDirection.w > 0.5;
+
+    // Toward the background the whole width of a silhouette is on this side: a longer search.
+    let outerReach = max(reach, i32(uniforms.lightDirection.w));
 
     var directions = array<vec2i, 4>(vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1));
     var covered = 0.0;
@@ -631,18 +715,40 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             continue;
         }
 
+        var here = 0.0;
+        if (hasSilhouettes) {
+            here = getDistance(pixel, sampleIndex);
+        }
+
         var isCovered = false;
-        for (var distance = 1; distance <= reach && !isCovered; distance++) {
+        for (var distance = 1; distance <= outerReach && !isCovered; distance++) {
             for (var direction = 0; direction < 4 && !isCovered; direction++) {
-                let crossing = getCrossing(pixel, pixel + directions[direction] * distance, sampleIndex, idHere);
+                let other = pixel + directions[direction] * distance;
+                let idThere = getNodeId(other, sampleIndex);
+
+                // Beyond reach only a silhouette on the background is left to find.
+                if (distance > reach && idThere != 0u) {
+                    continue;
+                }
+
+                var crossing = getCrossing(pixel, other, sampleIndex, idHere, idThere);
+                var isOnThisSide = idHere > crossing.y;
+                var isOnBackground = false;
+                if (crossing.x == 0u && hasSilhouettes) {
+                    let silhouette = getSilhouette(pixel, other, sampleIndex, idHere, idThere, here);
+                    crossing.x = silhouette.x;
+                    isOnThisSide = silhouette.y == 1u;
+                    isOnBackground = idThere == 0u;
+                }
+
                 if (crossing.x == 0u) {
                     continue;
                 }
 
                 let halfWidth = materials[crossing.x - 1u].line.w * uniforms.viewport.z * 0.5;
                 let isThin = halfWidth < 0.75;
-                let isInside = f32(distance) <= max(1.0, round(halfWidth));
-                if (isInside && (!isThin || idHere > crossing.y)) {
+                let isInside = f32(distance) <= max(1.0, round(select(halfWidth, halfWidth * 2.0, isOnBackground)));
+                if (isInside && (!isThin || isOnThisSide)) {
                     isCovered = true;
                     if (lineNode == 0u) {
                         lineNode = crossing.x;

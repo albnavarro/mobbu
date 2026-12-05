@@ -30,6 +30,8 @@ export const MATERIAL_STRIDE = FLOATS_PER_MATERIAL * 4;
  * @property {number} opacity
  * @property {number} cornerAngle - Degrees, min turn of the outline that gets a vertical edge.
  * @property {boolean} intersections - Lines where the solid cuts through other solids (`overlay` / `hidden` only).
+ * @property {boolean} silhouette - Lines where a steep surface of the solid ends on something farther (`overlay` /
+ *   `hidden` only).
  */
 
 const WIREFRAME_MODES = new Set(['none', 'overlay', 'hidden', 'xray']);
@@ -170,7 +172,7 @@ export const buildMaterialBuffer = (items) => {
                 ...wireframe.color,
                 wireframe.width,
                 wireframe.intersections ? 1 : 0,
-                0,
+                wireframe.silhouette ? 1 : 0,
                 0,
                 0,
             ],
@@ -253,6 +255,10 @@ export const resolveWireframe = (
         intersections:
             wireframe?.intersections === true &&
             (resolvedMode === 'overlay' || resolvedMode === 'hidden'),
+        // Same screen space pass, same limits.
+        silhouette:
+            wireframe?.silhouette === true &&
+            (resolvedMode === 'overlay' || resolvedMode === 'hidden'),
     };
 };
 
@@ -300,7 +306,7 @@ export const resolveBevel = (bevel) => {
  */
 
 /**
- * Preparation of the outline of a layer (`../PREPARE.md`): both off by default.
+ * Preparation of the outline of a layer (`../docs/PREPARE.md`): both off by default.
  *
  * @param {import('../type').Move3DGPULayerPrepare | undefined} prepare
  * @returns {ResolvedPrepare}

@@ -52,6 +52,10 @@ export const Move3DGPU = MobJs.createComponent(
                 __value: {},
                 __type: 'any',
             },
+            taper: {
+                __value: {},
+                __type: 'any',
+            },
             shadow: {
                 __value: { enabled: false },
                 __type: 'any',

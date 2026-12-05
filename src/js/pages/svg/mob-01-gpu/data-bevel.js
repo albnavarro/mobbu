@@ -6,7 +6,7 @@ import { mob_01_gpu_mixed_schema } from './data-mixed';
  * Varianti "Bevel": tutti i valori del bevel in un posto solo. Albero, profondità e materiali arrivano da `./data.js`,
  * il wireframe da `./data-wireframe.js` e `./data-mixed.js`.
  *
- * Doc completa: `src/js/component/common/move-3d-gpu/README.md` §9 (bevel).
+ * Doc completa: `src/js/component/common/move-3d-gpu/docs/README.md` §9 (bevel).
  */
 
 /**

@@ -11,6 +11,7 @@ import {
 } from './gpu/deform/index';
 import { sliceMesh } from './gpu/deform/mesh';
 import { deformInto, isDeformed } from './gpu/deform/point';
+import { resolveTaper, taperMesh } from './gpu/deform/taper';
 import {
     buildMaterialBuffer,
     resolveBevel,
@@ -55,6 +56,7 @@ const DEFORMED = new Float64Array(6);
  *         | 'wireframe'
  *         | 'bevel'
  *         | 'prepare'
+ *         | 'taper'
  *         | 'castShadow'
  *         | 'receiveShadow'
  *         | 'bend'
@@ -66,6 +68,7 @@ const DEFORMED = new Float64Array(6);
  *     wireframe: import('./gpu/materials').ResolvedWireframe;
  *     bevel: import('./gpu/materials').ResolvedBevel;
  *     prepare: import('./gpu/materials').ResolvedPrepare;
+ *     taper: import('./gpu/deform/taper').ResolvedTaper;
  *     castShadow: boolean;
  *     receiveShadow: boolean;
  *     bend: import('./gpu/deform/index').ResolvedBend;
@@ -213,6 +216,26 @@ export const withPrepare = ({ shape, prepare, byLayer = {} }) => {
 };
 
 /**
+ * Copy of a schema with a taper on every node that has a layer: `taper` is shared, `byLayer` merges per layer overrides
+ * on top of it (e.g. a bulge on one layer only, or `{ scale: 1 }` to leave a layer straight). Every other prop comes
+ * unchanged from `shape`.
+ *
+ * @param {object} params
+ * @param {import('./type').Move3DGPUChildren[]} params.shape
+ * @param {import('./type').Move3DGPUTaper} params.taper
+ * @param {Record<string, import('./type').Move3DGPUTaper>} [params.byLayer]
+ * @returns {import('./type').Move3DGPUChildren[]}
+ */
+export const withTaper = ({ shape, taper, byLayer = {} }) => {
+    return shape.map(({ props, children }) => ({
+        props: props.layer
+            ? { ...props, taper: { ...taper, ...byLayer[props.layer] } }
+            : props,
+        children: withTaper({ shape: children ?? [], taper, byLayer }),
+    }));
+};
+
+/**
  * Color that follows the `theme` prop of Move3DGPU (e.g. a wireframe black on light, white on dark): a color function
  * (`Move3DGPUColor`), resolved when the scene is built and again on every theme change.
  *
@@ -272,6 +295,7 @@ const resolveDetail = (value) =>
  * @param {import('./type').Move3DGPUWireframe} params.wireframe - Default wireframe.
  * @param {import('./type').Move3DGPUBevel} [params.bevel] - Default bevel.
  * @param {import('./type').Move3DGPULayerPrepare} [params.prepare] - Default preparation of the outline.
+ * @param {import('./type').Move3DGPUTaper} [params.taper] - Default taper.
  * @param {number} [params.detail] - Default curve resolution (segments along the viewBox width).
  * @param {import('./type').Move3DGPUTheme} [params.theme] - Theme passed to the color functions.
  * @returns {Move3DGpuNode[]}
@@ -283,6 +307,7 @@ export const flattenShape = ({
     wireframe,
     bevel = {},
     prepare = {},
+    taper = {},
     detail = DEFAULT_DETAIL,
     theme = 'light',
 }) => {
@@ -332,6 +357,7 @@ export const flattenShape = ({
                     wireframe: resolvedWireframe,
                     bevel: resolveBevel(props.bevel ?? bevel),
                     prepare: resolvePrepare(props.prepare ?? prepare),
+                    taper: resolveTaper(props.taper ?? taper),
                     detail: resolveDetail(props.detail ?? detail),
                     castShadow: props.castShadow ?? isVisibleOpaque,
                     receiveShadow: props.receiveShadow ?? true,
@@ -390,11 +416,13 @@ export const flattenShape = ({
  *     testedLineCount: number;
  *     xrayLineCount: number;
  *     intersectionLineWidth: number;
+ *     hasSilhouettes: boolean;
  *     deformSetup: import('./gpu/deform/index').DeformSetup;
  * }}
  *   Solids in contiguous groups: opaque, `hidden` wireframe (depth only), transparent (opacity < 1, one range per
  *   node). `xray` wireframe nodes have no solid (lines and bounds only). `intersectionLineWidth`: widest line (css px)
- *   of the solids that draw intersection lines, 0 = none (opaque and `hidden` solids only: glass writes no depth).
+ *   of the solids that draw intersection or silhouette lines, 0 = none (opaque and `hidden` solids only: glass writes no
+ *   depth). `hasSilhouettes`: one of them draws silhouette lines.
  */
 export const buildSceneMesh = ({
     nodes,
@@ -448,7 +476,7 @@ export const buildSceneMesh = ({
 
     items.sort((a, b) => getGroup(a.nodeIndex) - getGroup(b.nodeIndex));
 
-    const mesh = buildMesh({
+    const builtMesh = buildMesh({
         items,
         svgScale,
         drawingScale,
@@ -457,7 +485,21 @@ export const buildSceneMesh = ({
             y: viewBox.y + viewBox.height / 2,
         },
     });
-    const { bounds } = mesh;
+    const { bounds } = builtMesh;
+
+    /**
+     * Taper (`docs/TAPER.md`), before the bend: the bend slices and bends the tapered solids. Without taper the mesh of
+     * `buildMesh` as it is.
+     */
+    const tapers = new Map(
+        nodes
+            .filter(({ props }) => props.layer && props.taper.isActive)
+            .map(({ index, props }) => [index, props.taper])
+    );
+    const { extents: taperExtents, ...mesh } =
+        tapers.size > 0
+            ? taperMesh({ ...builtMesh, tapers, svgScale })
+            : { ...builtMesh, extents: new Map() };
 
     /**
      * Subtree bounds: children follow parents, so a reverse loop merges children first.
@@ -526,6 +568,7 @@ export const buildSceneMesh = ({
     */
     const shadowCasters = [];
     let intersectionLineWidth = 0;
+    let hasSilhouettes = false;
 
     for (const { nodeIndex } of items) {
         const range = ranges.get(nodeIndex);
@@ -535,9 +578,14 @@ export const buildSceneMesh = ({
         const ownBounds = bounds.get(nodeIndex);
 
         if (ownBounds && props.castShadow && Number.isFinite(ownBounds.minX)) {
+            // A taper above 1 goes out of the flat box.
+            const extent = taperExtents.get(nodeIndex);
             shadowCasters.push({
                 nodeIndex,
-                ...ownBounds,
+                minX: Math.min(ownBounds.minX, extent?.minX ?? Infinity),
+                minY: Math.min(ownBounds.minY, extent?.minY ?? Infinity),
+                maxX: Math.max(ownBounds.maxX, extent?.maxX ?? -Infinity),
+                maxY: Math.max(ownBounds.maxY, extent?.maxY ?? -Infinity),
                 minZ: -props.extrude,
                 // Front cap at z = 0, shapes pushed forward by the paint order (a fraction of px each).
                 maxZ: 1,
@@ -546,11 +594,15 @@ export const buildSceneMesh = ({
 
         const group = getGroup(nodeIndex);
 
-        if ((group === 0 || group === 1) && props.wireframe.intersections) {
+        if (
+            (group === 0 || group === 1) &&
+            (props.wireframe.intersections || props.wireframe.silhouette)
+        ) {
             intersectionLineWidth = Math.max(
                 intersectionLineWidth,
                 props.wireframe.width
             );
+            hasSilhouettes ||= props.wireframe.silhouette;
         }
 
         if (group === 0) {
@@ -592,6 +644,7 @@ export const buildSceneMesh = ({
         testedLineCount,
         xrayLineCount,
         intersectionLineWidth,
+        hasSilhouettes,
         deformSetup,
     };
 };

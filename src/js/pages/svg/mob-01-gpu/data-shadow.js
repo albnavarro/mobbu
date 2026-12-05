@@ -9,7 +9,7 @@ import { mob_01_gpu_schema } from './data';
  *
  * Valori di partenza: gli stessi di `../rdp-gpu/data-shadow.js`.
  *
- * Doc completa: `src/js/component/common/move-3d-gpu/README.md` §3 (luce) e §8 (ombre).
+ * Doc completa: `src/js/component/common/move-3d-gpu/docs/README.md` §3 (luce) e §8 (ombre).
  */
 
 /**

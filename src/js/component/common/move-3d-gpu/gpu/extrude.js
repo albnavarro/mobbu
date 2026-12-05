@@ -60,7 +60,8 @@ const WALL_EPSILON = 1e-4;
  */
 
 /**
- * Vertices and lines of one shape, in mesh order: what the slicing of the bend works on (`./deform/mesh.js`).
+ * Vertices and lines of one shape, in mesh order: what the taper and the slicing of the bend work on
+ * (`./deform/taper.js`, `./deform/mesh.js`).
  *
  * @typedef {object} ShapeRange
  * @property {number} nodeIndex
@@ -69,6 +70,10 @@ const WALL_EPSILON = 1e-4;
  * @property {boolean} isXray - Lines in the `xray` part of the line buffer.
  * @property {number} lineFirst - First segment, within its part (depth tested or `xray`).
  * @property {number} lineCount
+ * @property {number} zOffset - Px: paint order offset of the shape (z of its front cap).
+ * @property {number} depth - Px: extrude of the node (back cap at `zOffset - depth`).
+ * @property {number} centerX - Center of the box of the outline (centered svg units).
+ * @property {number} centerY
  */
 
 /**
@@ -367,8 +372,8 @@ const ORIGIN = { x: 0, y: 0 };
  *     shapes: ShapeRange[];
  * }}
  *   Ranges: contiguous vertices of every node (items are emitted in order). Lines: depth tested segments first
- *   (`overlay` / `hidden`), then `xray` segments. Shapes: vertices and lines of every shape, for the slicing of the
- *   bend (`./deform/mesh.js`).
+ *   (`overlay` / `hidden`), then `xray` segments. Shapes: vertices and lines of every shape, for the taper and the
+ *   slicing of the bend (`./deform/taper.js`, `./deform/mesh.js`).
  */
 export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
     /**
@@ -696,16 +701,21 @@ export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
             if (indices.length === 0) continue;
 
             /**
-             * Bounds (centered svg units).
+             * Bounds (centered svg units): of the node, and of the shape (its center, for the taper).
              */
+            const shapeBounds = createEmptyBounds();
             for (let index = 0; index < positions.length; index += 2) {
                 const x = positions[index] - center.x;
                 const y = positions[index + 1] - center.y;
-                nodeBounds.minX = Math.min(nodeBounds.minX, x);
-                nodeBounds.minY = Math.min(nodeBounds.minY, y);
-                nodeBounds.maxX = Math.max(nodeBounds.maxX, x);
-                nodeBounds.maxY = Math.max(nodeBounds.maxY, y);
+                shapeBounds.minX = Math.min(shapeBounds.minX, x);
+                shapeBounds.minY = Math.min(shapeBounds.minY, y);
+                shapeBounds.maxX = Math.max(shapeBounds.maxX, x);
+                shapeBounds.maxY = Math.max(shapeBounds.maxY, y);
             }
+            nodeBounds.minX = Math.min(nodeBounds.minX, shapeBounds.minX);
+            nodeBounds.minY = Math.min(nodeBounds.minY, shapeBounds.minY);
+            nodeBounds.maxX = Math.max(nodeBounds.maxX, shapeBounds.maxX);
+            nodeBounds.maxY = Math.max(nodeBounds.maxY, shapeBounds.maxY);
 
             if (!hasSolid && !hasLines) continue;
             const hasWalls = hasSolid && depth > 0;
@@ -907,6 +917,10 @@ export const buildMesh = ({ items, center, svgScale, drawingScale }) => {
                 isXray: lineTarget === xrayLines,
                 lineFirst,
                 lineCount: lineTarget.length / FLOATS_PER_LINE - lineFirst,
+                zOffset: paintOrder * PAINT_ORDER_STEP,
+                depth,
+                centerX: (shapeBounds.minX + shapeBounds.maxX) / 2,
+                centerY: (shapeBounds.minY + shapeBounds.maxY) / 2,
             });
         }
 

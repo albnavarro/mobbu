@@ -1,5 +1,4 @@
 import { isWebGpuAvailable } from '@commonComponent/move-3d-gpu/gpu/renderer';
-import { MouseTrail } from '@commonComponent/mouse-trail/definition';
 import { OnlyTablet } from '@commonComponent/only-tablet/definition';
 import { updateQuickNavState } from '@commonComponent/quick-nav/utils';
 import { H1Standalone } from '@commonComponent/typography/h1-standalone/definition';
@@ -86,9 +85,6 @@ export const mob01Gpu = async () => {
             {
                 className: 'l-background-shape',
                 content: bg,
-            },
-            {
-                component: MouseTrail,
             },
             {
                 component: Move3DGpuVariants,

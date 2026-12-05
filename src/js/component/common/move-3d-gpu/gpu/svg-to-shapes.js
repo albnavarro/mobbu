@@ -469,10 +469,10 @@ const getElementStyle = (element, inherited, readStyle) => {
 const NOISE_FRACTION = 1e-3;
 
 /**
- * Contours of a shape ready for the triangulation. Normalization (`prepare.normalize`, `../PREPARE.md`): self crossing
- * paths and overlapping subpaths rebuilt as the outline of the area the fill rule fills, before the triangulation
- * (afterwards outer rings and holes are already decided by a probe point, unreliable on a broken path). `'auto'`
- * touches only the shapes that cross themselves.
+ * Contours of a shape ready for the triangulation. Normalization (`prepare.normalize`, `../docs/PREPARE.md`): self
+ * crossing paths and overlapping subpaths rebuilt as the outline of the area the fill rule fills, before the
+ * triangulation (afterwards outer rings and holes are already decided by a probe point, unreliable on a broken path).
+ * `'auto'` touches only the shapes that cross themselves.
  *
  * @param {number[][]} contours
  * @param {'nonzero' | 'evenodd'} fillRule

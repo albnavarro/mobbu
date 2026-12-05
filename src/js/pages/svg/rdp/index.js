@@ -4,7 +4,6 @@ import { htmlObject, MobJs } from '@mobJs';
 import { parseSvg } from '@utils/parse-svg';
 import { loadTextContent } from '@utils/utils';
 import { rdp_01_scehema } from './data';
-import { MouseTrail } from '@commonComponent/mouse-trail/definition';
 import { H1Standalone } from '@commonComponent/typography/h1-standalone/definition';
 import { MobMotionCore } from '@mobMotion';
 import { OnlyTablet } from '@commonComponent/only-tablet/definition';
@@ -90,9 +89,6 @@ export const rdp = async () => {
             {
                 className: 'l-background-shape',
                 content: bg,
-            },
-            {
-                component: MouseTrail,
             },
             {
                 component: Move3D,

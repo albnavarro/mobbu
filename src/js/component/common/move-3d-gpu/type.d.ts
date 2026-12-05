@@ -105,6 +105,14 @@ export interface Move3DGPUWireframe {
      * the depth of the visible surfaces: only the visible part of the cut, glass excluded.
      */
     intersections?: boolean;
+
+    /**
+     * Default false, `overlay` / `hidden` only: line on the silhouette of the solid, where a surface seen sideways ends
+     * on something farther (background, another solid, a part of the same solid). The outline of curved walls (taper,
+     * bend, curved shapes) that no edge follows. Same color, width and opacity of the other lines, computed on screen
+     * as `intersections` (`docs/SILHOUETTE.md`).
+     */
+    silhouette?: boolean;
 }
 
 /**
@@ -217,6 +225,44 @@ export interface Move3DGPUPrepare extends Move3DGPULayerPrepare {
      * - `true`: every shape (micro edges below the precision of the grid are dropped)
      */
     normalize?: 'auto' | boolean;
+}
+
+/**
+ * Taper (`TAPER.md`): the section of the solid scales along the depth, the front face never moves (the drawing seen
+ * from the front stays the same). Every shape scales around the center of its own box: no shape slides toward the
+ * center of the layer. Static: computed once with the mesh. Off by default (`scale: 1`).
+ */
+export interface Move3DGPUTaper {
+    /**
+     * Default `taper`. The two modes exclude each other.
+     * - `taper`: from the front (scale 1) to the back (scale `scale`), along `curve`.
+     * - `bulge`: front and back stay at scale 1, the section reaches `scale` at `center` along an arc: above 1 a barrel
+     *   (roundness), below 1 an hourglass.
+     */
+    mode?: 'taper' | 'bulge';
+
+    /**
+     * Default 1 (off), 0.05..4. `taper`: scale of the back face. `bulge`: scale at `center`.
+     */
+    scale?: number;
+
+    /**
+     * Mode `taper` only, default `linear`. `s`: smooth start and end (the wall leaves the faces straight), the change is
+     * half done at `center`.
+     */
+    curve?: 'linear' | 's';
+
+    /**
+     * 0..1 along the depth from the front to the back (limited to 0.05..0.95), default 0.5. Inflection of the `s` curve
+     * or peak of the `bulge` arc: 0.5 symmetric, otherwise a different attack and decay. Not used by `linear`.
+     */
+    center?: number;
+
+    /**
+     * Bands along the depth for the curves (1..64), default 8: more bands, smoother wall, but the vertices of the walls
+     * grow by the same factor. `linear` needs none (the walls stay flat).
+     */
+    segments?: number;
 }
 
 /**
@@ -340,6 +386,11 @@ export interface Move3DGPUNodeProps {
     prepare?: Move3DGPULayerPrepare;
 
     /**
+     * Fallback to the component `taper` prop.
+     */
+    taper?: Move3DGPUTaper;
+
+    /**
      * Curve resolution of the layer: segments along the viewBox width, 60..2400. Fallback to the component `detail`
      * prop.
      */
@@ -409,6 +460,10 @@ export interface Move3DGPUType {
         wireframe: Move3DGPUWireframe;
         bevel: Move3DGPUBevel;
         prepare: Move3DGPUPrepare;
+        /**
+         * Default taper of the layers (a node `taper` replaces it), default off.
+         */
+        taper: Move3DGPUTaper;
         /**
          * Curve resolution: segments along the viewBox width, 60..2400, default 600. Sets the density of the whole mesh:
          * caps, walls, bevel, wireframe. Lower: fewer triangles, faceted curves.

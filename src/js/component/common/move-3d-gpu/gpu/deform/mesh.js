@@ -13,6 +13,9 @@ import { sliceSegments, sliceTriangles } from './slice';
  * triangle edges they lie on). A spherical bend cuts with two families (x, then y): the second pass cuts the output of
  * the first, still without cracks (a shared edge is split into the very same pieces on both sides).
  *
+ * The taper (`./taper.js`, `docs/TAPER.md`) uses the same pass with planes `z = constant` given per shape
+ * (`getShapeSlicing`), before the bend: the shapes ranges of the output feed the slicing of the bend.
+ *
  * Buffers (`./float-buffer.js`): the output is written straight into float32 buffers, the shapes of the nodes without
  * bend are copied in one block. The result of a family that is not the last one stays in float64: the next family cuts
  * the exact values, rounded only at the end.
@@ -23,14 +26,26 @@ import { sliceSegments, sliceTriangles } from './slice';
  */
 
 /**
- * @typedef {object} SliceFamily
+ * Evenly spaced planes across a direction of the xy plane (bend): the values cover the range of the shape.
+ *
+ * @typedef {object} UniformSliceFamily
  * @property {[number, number]} direction - Unit vector.
  * @property {number} origin - Svg units: position of the origin line along `direction`.
  * @property {number} spacing - Svg units between two planes.
  */
 
 /**
- * Families of planes of a node, applied in order: one for a cylinder, two for a sphere.
+ * Planes given as they are (taper: planes `z = constant` of one shape, `./taper.js`).
+ *
+ * @typedef {import('./slice').SlicePlanes} ExplicitSliceFamily
+ */
+
+/**
+ * @typedef {UniformSliceFamily | ExplicitSliceFamily} SliceFamily
+ */
+
+/**
+ * Families of planes of a node (or of a shape), applied in order: one for a cylinder, two for a sphere.
  *
  * @typedef {SliceFamily[]} NodeSlicing
  */
@@ -78,20 +93,13 @@ const extendRange = (
 };
 
 /**
- * One shape cut by one family of planes, appended to `outVertices` and `outLines`. The planes cover the range of the
- * shape along the direction (vertices and segments).
+ * Planes of a uniform family covering the range of the shape along the direction (vertices and segments).
  *
  * @param {ShapeData} shape
- * @param {SliceFamily} family
- * @param {import('./float-buffer').FloatBuffer} outVertices
- * @param {import('./float-buffer').FloatBuffer} outLines
+ * @param {UniformSliceFamily} family
+ * @returns {import('./slice').SlicePlanes}
  */
-const sliceShape = (
-    shape,
-    { direction, origin, spacing },
-    outVertices,
-    outLines
-) => {
+const getFamilyPlanes = (shape, { direction, origin, spacing }) => {
     const range = { min: Infinity, max: -Infinity };
     extendRange(
         shape.vertices,
@@ -111,13 +119,22 @@ const sliceShape = (
         2
     );
 
-    /**
-    @type {import('./slice').SlicePlanes}
-    */
-    const planes = {
+    return {
         axis: [direction[0], direction[1], 0],
         values: getUniformPlanes({ origin, spacing, ...range }),
     };
+};
+
+/**
+ * One shape cut by one family of planes, appended to `outVertices` and `outLines`.
+ *
+ * @param {ShapeData} shape
+ * @param {SliceFamily} family
+ * @param {import('./float-buffer').FloatBuffer} outVertices
+ * @param {import('./float-buffer').FloatBuffer} outLines
+ */
+const sliceShape = (shape, family, outVertices, outLines) => {
+    const planes = 'axis' in family ? family : getFamilyPlanes(shape, family);
 
     sliceTriangles({
         data: shape.vertices,
@@ -142,6 +159,8 @@ const sliceShape = (
  * @param {number} params.testedLineCount
  * @param {ShapeRange[]} params.shapes - In mesh order.
  * @param {Map<number, NodeSlicing>} params.slicing - Bent nodes only.
+ * @param {(shape: ShapeRange) => NodeSlicing | undefined} [params.getShapeSlicing] - Families of one shape, replaces
+ *   `slicing` (taper: planes of the depth of the shape). Undefined or empty: the shape is copied.
  * @returns {{
  *     vertices: Float32Array;
  *     vertexCount: number;
@@ -149,7 +168,9 @@ const sliceShape = (
  *     lines: Float32Array;
  *     testedLineCount: number;
  *     xrayLineCount: number;
+ *     shapes: ShapeRange[];
  * }}
+ *   `shapes`: the ranges of the input shapes in the output (same order).
  */
 export const sliceMesh = ({
     vertices,
@@ -157,6 +178,7 @@ export const sliceMesh = ({
     testedLineCount,
     shapes,
     slicing,
+    getShapeSlicing = (shape) => slicing.get(shape.nodeIndex),
 }) => {
     // The cuts add vertices: room for half as many again, doubled when it is not enough.
     const outVertices = createFloatBuffer(
@@ -180,14 +202,20 @@ export const sliceMesh = ({
     */
     const ranges = new Map();
 
+    /**
+    @type {ShapeRange[]}
+    */
+    const outShapes = [];
+
     for (const shape of shapes) {
-        const nodeSlicing = slicing.get(shape.nodeIndex);
+        const nodeSlicing = getShapeSlicing(shape);
         const lineTarget = shape.isXray ? outXray : outTested;
         const lineFirst =
             shape.lineFirst + (shape.isXray ? testedLineCount : 0);
         const vertexStart = outVertices.length / FLOATS_PER_VERTEX;
+        const lineStart = lineTarget.length / FLOATS_PER_LINE;
 
-        if (nodeSlicing) {
+        if (nodeSlicing && nodeSlicing.length > 0) {
             /**
             @type {ShapeData}
             */
@@ -244,6 +272,14 @@ export const sliceMesh = ({
         };
         range.count += outVertices.length / FLOATS_PER_VERTEX - vertexStart;
         ranges.set(shape.nodeIndex, range);
+
+        outShapes.push({
+            ...shape,
+            first: vertexStart,
+            count: outVertices.length / FLOATS_PER_VERTEX - vertexStart,
+            lineFirst: lineStart,
+            lineCount: lineTarget.length / FLOATS_PER_LINE - lineStart,
+        });
     }
 
     const outLines = new Float32Array(outTested.length + outXray.length);
@@ -260,5 +296,6 @@ export const sliceMesh = ({
         lines: outLines,
         testedLineCount: outTested.length / FLOATS_PER_LINE,
         xrayLineCount: outXray.length / FLOATS_PER_LINE,
+        shapes: outShapes,
     };
 };

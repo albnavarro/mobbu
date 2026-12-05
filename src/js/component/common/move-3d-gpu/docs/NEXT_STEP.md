@@ -160,3 +160,53 @@ Da fare:
 - Decidere se la versione leggera dell'ereditarietà basta: con le rotazioni dello schema i pezzi finiscono fino a
   ~100 px (60°) / ~200 px (120°) da dove li metterebbe la versione completa, senza strappi (`DEFORM.md` §7). Se si
   vuole la completa: una matrice per nodo al posto dello scarto (`DEFORM.md` §6, fase eventuale).
+
+# Step 8 (fatto, da provare nel browser)
+
+**Taper** (`TAPER.md`, README §12): prop `taper` dei layer (fallback alla prop del componente, helper `withTaper`). La
+sezione scala lungo la profondità, la faccia frontale resta ferma, ogni forma scala attorno al centro del proprio box.
+Due modi a esclusione: `taper` (retro a `scale`, `curve` lineare o a S con flesso in `center`) e `bulge` (fronte e
+retro a 1, `scale` in `center` lungo un arco: botte o clessidra). Statico, sulla CPU alla costruzione, prima del bend:
+nessuna modifica allo shader.
+
+Verifica in Node: impronta identica senza taper (20 configurazioni, bend compreso), profili e normali esatti, taglio
+senza crepe, render coerenti (`TAPER.md` §5). Costo: `linear` nessun vertice in più; le curve moltiplicano le pareti
+per `segments` (default 8): ×8 senza bevel, ×2.8 con bevel. Variante di prova: solo rdp-gpu, _Wire/Bevel/Taper_
+(`data-taper.js`), taper solo su `letter_d`, `letter_r` e `letter_p` (gli unici layer con un'estrusione profonda).
+
+Prima prova nel browser (rdp, `letter_d` / `letter_r` / `letter_p`): il `taper` con `scale` sotto 1 allunga i solidi
+in modo ottico (prospettiva forzata, z identiche: `TAPER.md` §6), il `bulge` è risultato il più coerente.
+
+Da fare:
+
+- Prove nel browser: valori di `scale` e `center`, `segments` necessari per una parete liscia sui layer profondi,
+  bulge su tutto il disegno o su layer scelti.
+- Se il costo delle curve senza bevel pesasse: fasce adattive alla profondità del layer (meno fasce sui layer sottili).
+- Possibile ottimizzazione (non fatta, per tenere il taper isolato): **pareti generate già a fasce**. Oggi `buildMesh`
+  fa la parete come un quad e il taper la taglia per triangolo: ogni quad diventa `4·segments − 2` triangoli invece di
+  `2·segments` (a `segments: 8` le pareti fanno ×15 invece di ×8; misurato su una scena sintetica senza bevel, 108k →
+  1,62M vertici di parete). Solo per le curve, `linear` non cambia; con il bevel il guadagno è minore (non misurato
+  sulle scene reali).
+    - Come: un parametro generico per item in `buildMesh`, es. `wallCuts: number[]` (profondità normalizzate, vuoto di
+      default, stesso concetto di `wireframe.rings`): `pushBand` una volta per fascia. I tagli restano calcolati in
+      `taper.js` (`getTaperCuts`), `extrude.js` non conosce il taper. Vuoto ⇒ impronta identica a oggi.
+    - Il taglio di `sliceMesh` resta per le fasce del bevel: due meccanismi invece di uno.
+    - Punto delicato: i vertici delle fasce e i piani del taglio devono coincidere al bit (float32, stessa
+      espressione `zOffset − t × depth`), altrimenti il taglio lascia schegge sui bordi delle fasce.
+    - Da fare solo se il costo delle curve pesa nelle scene reali (molti layer con `bulge`, `segments` alti).
+
+# Step 9 (fatto)
+
+**Linee di sagoma** (`wireframe.silhouette`).
+
+Emerso dalle prove del taper in wireframe: con un `bulge` a clessidra, ruotando, un lato del solido restava senza
+linea. La sagoma di una parete curva si sposta con la vista e nessuno spigolo della mesh la segue. Soluzione sullo
+schermo, nel passaggio delle intersezioni (`SILHOUETTE.md`): una linea dove una superficie ripida finisce su qualcosa
+di più lontano. Vale per taper, bend e contorni curvi.
+
+Verifica in Node (Dawn): spento, 8 render (rdp e mob, Wire/Bevel/Correction con e senza bend, due pose) identici byte
+per byte a prima; acceso, linee nuove sulle pareti curve, nessuna linea sulle superfici lisce. Variante di prova:
+_Wire/Bevel/Taper_ di rdp-gpu, con `silhouette` su tutti i layer.
+
+Prova nel browser (rdp, _Wire/Bevel/Taper_, bulge a clessidra in orbita): tutte le linee presenti, senza sbavature.
+Soglie confermate così come sono (`MIN_SILHOUETTE_SLOPE` 1.5, `MIN_SILHOUETTE_GAP` 2 px).

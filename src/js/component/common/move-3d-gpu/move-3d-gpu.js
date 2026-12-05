@@ -95,7 +95,12 @@ export const Move3DGPUFunction = ({
     let hasPrepare = false;
 
     /**
-     * Relative scale change that rebuilds a beveled mesh.
+     * A tapered scene depends on the scale too: its normals are in px (`gpu/deform/taper.js`).
+     */
+    let hasTaper = false;
+
+    /**
+     * Relative scale change that rebuilds a beveled (or tapered) mesh.
      */
     const BEVEL_REBUILD_THRESHOLD = 0.005;
     let isRenderScheduled = false;
@@ -374,7 +379,7 @@ export const Move3DGPUFunction = ({
      */
     const isMeshStale = () =>
         meshScale === 0 ||
-        (hasBevel &&
+        ((hasBevel || hasTaper) &&
             Math.abs(svgScale - meshScale) >
                 meshScale * BEVEL_REBUILD_THRESHOLD) ||
         ((hasBevel || hasPrepare) && getDrawingScale() !== meshDrawingScale);
@@ -451,6 +456,7 @@ export const Move3DGPUFunction = ({
             wireframe: proxi.wireframe,
             bevel: proxi.bevel,
             prepare: proxi.prepare,
+            taper: proxi.taper,
             detail: proxi.detail,
             theme: proxi.theme,
         });
@@ -478,8 +484,8 @@ export const Move3DGPUFunction = ({
         }
 
         /**
-         * A beveled scene waits for `updateSize` (always called right after): the scale may change with a new svg, the
-         * mesh would be built twice.
+         * A beveled (or tapered) scene waits for `updateSize` (always called right after): the scale may change with a
+         * new svg, the mesh would be built twice.
          */
         hasBevel = nodes.some(
             ({ props }) => props.bevel.segments > 0 && props.bevel.radius > 0
@@ -487,8 +493,11 @@ export const Move3DGPUFunction = ({
         hasPrepare = nodes.some(
             ({ props }) => props.prepare.close > 0 || props.prepare.open > 0
         );
+        hasTaper = nodes.some(
+            ({ props }) => props.layer && props.taper.isActive
+        );
         meshScale = 0;
-        if (!hasBevel) uploadMesh();
+        if (!hasBevel && !hasTaper) uploadMesh();
 
         nodeLerps = nodes.map((node) => {
             const lerp = MobTween.createLerp({
@@ -750,6 +759,7 @@ export const Move3DGPUFunction = ({
         watch(() => proxi.wireframe, rebuildScene);
         watch(() => proxi.bevel, rebuildScene);
         watch(() => proxi.prepare, rebuildScene);
+        watch(() => proxi.taper, rebuildScene);
         watch(() => proxi.detail, rebuildScene);
         watch(() => proxi.theme, rebuildScene);
 

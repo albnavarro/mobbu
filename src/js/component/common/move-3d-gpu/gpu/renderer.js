@@ -86,8 +86,9 @@ const TEXTURE_USAGE_RENDER_ATTACHMENT = 0x10;
  *     testedLineCount: number;
  *     xrayLineCount: number;
  *     intersectionLineWidth: number;
- * }) => void} setMesh - `intersectionLineWidth` (css px, 0 = off): widest intersection line, the pass runs only when
- *   it is above 0.
+ *     hasSilhouettes?: boolean;
+ * }) => void} setMesh - `intersectionLineWidth` (css px, 0 = off): widest intersection / silhouette line, the pass
+ *   runs only when it is above 0. `hasSilhouettes`: the pass looks for silhouettes too.
  * @property {(width: number, height: number, pixelRatio: number) => void} resize
  * @property {(arg0: {
  *     viewProjection: Float32Array;
@@ -709,6 +710,11 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
     let intersectionLineWidth = 0;
 
     /**
+     * Silhouette lines in the intersection pass (see setMesh).
+     */
+    let hasSilhouettes = false;
+
+    /**
     @type {GPUBuffer | null}
     */
     let lineBuffer = null;
@@ -907,10 +913,12 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             testedLineCount: testedLines,
             xrayLineCount: xrayLines,
             intersectionLineWidth: intersectionWidth,
+            hasSilhouettes: silhouettes = false,
         }) => {
             if (isDestroyed) return;
 
             intersectionLineWidth = intersectionWidth;
+            hasSilhouettes = silhouettes;
             if (intersectionLineWidth <= 0) releaseNodeIds();
 
             opaqueVertexCount = opaqueCount;
@@ -1015,11 +1023,21 @@ export const createRenderer = async ({ canvas, onDeviceLost }) => {
             )
                 return;
 
-            // Every vec4 below has an unused 4th float, left to 0.
+            // Unused 4th floats of the vec4 below are left to 0. lightDirection.w: silhouettes, 0 = off, otherwise the
+            // reach (device px) toward the background, where the whole width of the line is on the solid.
             uniformData.set(viewProjection, 0);
             uniformData[16] = lightDirection[0];
             uniformData[17] = lightDirection[1];
             uniformData[18] = lightDirection[2];
+            uniformData[19] = hasSilhouettes
+                ? Math.min(
+                      MAX_INTERSECTION_REACH,
+                      Math.max(
+                          1,
+                          Math.round(intersectionLineWidth * viewport[2])
+                      )
+                  )
+                : 0;
             uniformData[20] = scale;
             uniformData[21] = ambient;
             uniformData[22] = environmentIntensity;
