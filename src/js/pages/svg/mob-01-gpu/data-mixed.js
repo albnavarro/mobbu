@@ -1,4 +1,4 @@
-import { byTheme, withWireframe } from '@commonComponent/move-3d-gpu/utils';
+import { byTheme, withWireframe } from '@utils/svg-3d-gpu';
 import { mob_01_gpu_schema } from './data';
 
 /**

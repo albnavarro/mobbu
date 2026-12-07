@@ -9,6 +9,13 @@ Esempi d'uso:
 - `src/js/pages/svg/rdp-gpu/` (`#rdp-01-gpu`)
 - `src/js/pages/svg/mob-01-gpu/` (`#mob-01-gpu`)
 
+**Dove sta il codice.** La costruzione e il rendering della scena (SVG → solidi → WebGPU) sono la libreria
+`src/js/utils/svg-3d-gpu/` (`@utils/svg-3d-gpu`, API e struttura nel suo `docs/README.md`). Questo componente aggiunge
+solo l'**orbit**: puntatore, drag, scroll, spring, e il calcolo di profondità, rotazione e bend di ogni nodo
+(`utils.js`). I percorsi `gpu/...` e `scene/...` citati qui sotto sono relativi alla cartella della libreria, come i
+documenti tecnici (`BEVEL.md`, `PREPARE.md`, `DEFORM.md`, `TAPER.md`, `SILHOUETTE.md`, `INTERSECTIONS.md`, `WEBGL.md`)
+che stanno nel suo `docs/`.
+
 ---
 
 ## 1. Preparare l'SVG (Inkscape)
@@ -67,7 +74,7 @@ serve posizionare i layer nello schema.
 
 ```js
 import { Move3DGPU } from '@commonComponent/move-3d-gpu/definition';
-import { isWebGpuAvailable } from '@commonComponent/move-3d-gpu/gpu/renderer';
+import { isWebGpuAvailable } from '@utils/svg-3d-gpu';
 
 const hasWebGpu = await isWebGpuAvailable();
 if (!hasWebGpu) {
@@ -156,12 +163,12 @@ al limite). Costo misurato su rdp e mob-01 con bevel (triangoli, costruzione in 
 `detail: 300` sui layer piccoli o lontani e il default sugli altri. Un layer usato da due nodi con `detail` diversi viene
 triangolato due volte.
 
-Per applicarlo a uno schema esistente senza riscriverlo, `withDetail` (da `@commonComponent/move-3d-gpu/utils`) copia
+Per applicarlo a uno schema esistente senza riscriverlo, `withDetail` (da `@utils/svg-3d-gpu`) copia
 l'albero e imposta `detail` su ogni nodo con `layer`: `detail` vale per tutta la shape, `byLayer` lo sovrascrive layer
 per layer. Senza `detail` restano i valori dello schema (o la prop del componente) sui layer non elencati.
 
 ```js
-import { withDetail } from '@commonComponent/move-3d-gpu/utils';
+import { withDetail } from '@utils/svg-3d-gpu';
 
 const schemaLowPoly = withDetail({
     shape: schema,
@@ -369,9 +376,10 @@ profondità.
   anche a 1 px davanti nasconde le linee. Sulle pareti viste di taglio la spinta cresce con l'inclinazione e copre lo
   spessore della linea, che quindi non si assottiglia ruotando. Linee molto spesse (oltre ~4 px di schermo per lato) su
   pareti quasi di taglio possono assottigliarsi un po'.
-- **Linee d'intersezione** (`intersections: true`): calcolate sullo schermo, non sulla geometria. I solidi scrivono
-  anche l'id del nodo per pixel, poi un passaggio a tutto schermo disegna una linea dove due nodi si incontrano alla
-  stessa profondità con un angolo tra le superfici. Dove un nodo copre l'altro (distanza in profondità) o dove due
+- **Linee d'intersezione** (`intersections: true`, `INTERSECTIONS.md`): calcolate sullo schermo, non sulla
+  geometria. I solidi vengono disegnati una volta in più scrivendo solo l'id del nodo per campione, con una profondità
+  propria senza depth bias (segue le superfici vere, anche le facce del bevel), poi un passaggio a tutto schermo
+  disegna una linea dove due nodi si incontrano alla stessa profondità con un angolo tra le superfici. Dove un nodo copre l'altro (distanza in profondità) o dove due
   superfici parallele si toccano (es. un layer appoggiato su un altro: lì c'è già il contorno) non disegna nulla.
     - Stesso colore, spessore e opacità del wireframe del nodo. Basta che uno dei due nodi la abbia attiva; se ce
       l'hanno entrambi vale quello con indice minore.
@@ -379,8 +387,11 @@ profondità.
       solido).
     - Antialiasing dai 4 campioni del multisampling: a densità 1 le linee sottili sono un po' meno nitide di quelle
       del wireframe.
-    - Costo solo se almeno un nodo opaco o `hidden` la attiva: una texture in più (id per campione, +8 byte per
-      pixel del canvas), il render diviso in tre passaggi (solidi, linee a tutto schermo, vetro e wireframe).
+    - Costo solo se almeno un nodo opaco o `hidden` la attiva: due texture in più (id e profondità per campione, +24
+      byte per pixel del canvas), i solidi elaborati due volte, un passaggio in più per gli id prima di quello
+      principale (dove le linee a tutto schermo sono disegnate tra i solidi e vetro + wireframe).
+    - Con `overlay` la linea segue l'incrocio vero, come gli spigoli del wireframe; il confine tra i colori dei due
+      solidi segue invece il depth bias: su incroci molto radenti i due possono distare qualche px.
 - **Linee di sagoma** (`silhouette: true`, `SILHOUETTE.md`): stesso passaggio a tutto schermo delle intersezioni.
   Su un prisma dritto la sagoma cade sempre su uno spigolo (contorno davanti o dietro, spigolo verticale); su una
   parete curva (taper, bend, contorni curvi) la sagoma si sposta sulla parete con la vista e nessuno spigolo la segue:
@@ -402,7 +413,7 @@ profondità.
 
 La prop `wireframe` del componente è solo il **default** dei nodi che non ne hanno uno: ogni nodo può avere il suo
 `wireframe` (`props.wireframe ?? wireframe`), risolto e disegnato per nodo. Per non duplicare lo schema,
-`withWireframe` (da `@commonComponent/move-3d-gpu/utils`) ne crea una **variante**: copia l'albero e, su ogni nodo con
+`withWireframe` (da `@utils/svg-3d-gpu`) ne crea una **variante**: copia l'albero e, su ogni nodo con
 `layer`, applica gli override. Profondità, rotazioni e materiali restano definiti solo nello schema originale.
 
 | Parametro      | Descrizione                                                                                                    |
@@ -437,7 +448,7 @@ Regole:
 Esempi:
 
 ```js
-import { withWireframe } from '@commonComponent/move-3d-gpu/utils';
+import { withWireframe } from '@utils/svg-3d-gpu';
 import { schema } from './data';
 
 // Disegno tecnico: linee nascoste, più anelli sul solido più spesso.
@@ -495,10 +506,10 @@ Note:
 Ogni colore del componente (`wireframe.color`, `skyColor`, `groundColor`, tipo `Move3DGPUColor`) può essere una
 **funzione** `({ theme }) => colore`, eseguita quando la configurazione viene letta (costruzione della scena,
 aggiornamento dell'ambiente) con il valore della prop `theme`. Lo schema resta una costante: cambia solo il risultato
-della funzione. `byTheme` (da `@commonComponent/move-3d-gpu/utils`) è la forma breve:
+della funzione. `byTheme` (da `@utils/svg-3d-gpu`) è la forma breve:
 
 ```js
-import { byTheme, withWireframe } from '@commonComponent/move-3d-gpu/utils';
+import { byTheme, withWireframe } from '@utils/svg-3d-gpu';
 
 export const schemaWireframe = withWireframe({
     shape: schema,
@@ -543,7 +554,7 @@ Per nodo (`castShadow` / `receiveShadow`):
   wireframe no. Con `castShadow: true` un nodo di vetro proietta un'ombra piena, uno `hidden` diventa uno schermo
   invisibile che fa ombra.
 - Ricevono tutti di default, vetro compreso. Le linee del wireframe non ricevono.
-- **Variante con ombre di uno schema**: `withLayerProps` (da `@commonComponent/move-3d-gpu/utils`) copia lo schema e
+- **Variante con ombre di uno schema**: `withLayerProps` (da `@utils/svg-3d-gpu`) copia lo schema e
   applica props per layer (`castShadow`, `receiveShadow`, `material`, ...) senza duplicarlo. Esempio con luce e ombre
   in un solo file: `src/js/pages/svg/rdp-gpu/data-shadow.js`.
 
@@ -638,7 +649,7 @@ Wireframe con bevel: il contorno frontale / posteriore segue la faccia ridotta, 
 del bevel (nessuna ripetuta), i `rings` vengono distribuiti solo sulla parte dritta della parete, gli spigoli verticali
 seguono il profilo.
 
-- **Variante con bevel di uno schema**: `withBevel` (da `@commonComponent/move-3d-gpu/utils`) applica lo stesso bevel a
+- **Variante con bevel di uno schema**: `withBevel` (da `@utils/svg-3d-gpu`) applica lo stesso bevel a
   tutti i layer, `byLayer` lo cambia per layer (es. `{ letter_d: { segments: 0 } }` per toglierlo). Esempio:
   `src/js/pages/svg/rdp-gpu/data-bevel.js`.
 - **Costo**: ogni faccia del profilo aggiunge una fascia di triangoli lungo tutto il contorno (con `segments: 3` circa
@@ -693,7 +704,7 @@ dell'SVG.
 | `open`      | `0`     | Px con il disegno a `maxWidth`. Apertura: angoli convessi arrotondati con raggio `open`, parti e ponti più sottili di `2 × open` tolti: una forma può spezzarsi in più pezzi o sparire.                                                      |
 
 - **Per layer**: `close` e `open` valgono anche come prop del nodo (sostituiscono il valore del componente).
-  `withPrepare` (da `@commonComponent/move-3d-gpu/utils`) applica la stessa preparazione a tutti i layer, `byLayer` la
+  `withPrepare` (da `@utils/svg-3d-gpu`) applica la stessa preparazione a tutti i layer, `byLayer` la
   cambia per layer. Esempio: `src/js/pages/svg/rdp-gpu/data-bevel.js`.
 - **Ordine**: normalizzazione (parsing) → apertura → chiusura → bevel. Con entrambe, un ponte tolto dall'apertura può
   essere ricucito da una chiusura grande rispetto al vuoto che ha lasciato.
@@ -763,10 +774,7 @@ deformazione avviene nel vertex shader a ogni frame (solidi, wireframe, ombre). 
 nulla.
 
 ```js
-import {
-    withLayerProps,
-    withRootProps,
-} from '@commonComponent/move-3d-gpu/utils';
+import { withLayerProps, withRootProps } from '@utils/svg-3d-gpu';
 
 // Tutto il disegno: bend sul nodo di root, i discendenti lo ereditano.
 const bent = withRootProps({
@@ -834,7 +842,7 @@ Due modi, a esclusione:
 | `segments` | `8`        | Fasce lungo la profondità per le curve (1..64): più fasce, parete più liscia. `linear` non ne ha bisogno.                                                                           |
 
 ```js
-import { withTaper } from '@commonComponent/move-3d-gpu/utils';
+import { withTaper } from '@utils/svg-3d-gpu';
 
 // Tutti i layer arrotondati, la lettera d resta dritta.
 const rounded = withTaper({

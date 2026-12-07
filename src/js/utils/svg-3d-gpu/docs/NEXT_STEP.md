@@ -20,7 +20,7 @@ Risultato: `PREPARE.md`. Decisioni prese:
 
 Implementare la micro-libreria (`gpu/polygon/`) e la preparazione dei path, ripartendo da `PREPARE.md` §5.
 
-Risultato: `gpu/polygon/`, `gpu/prepare.js`, prop `prepare` (README §10). Verifica in Node (`PREPARE.md` §7): impronta
+Risultato: `gpu/polygon/`, `gpu/prepare.js`, prop `prepare` (README di Move3DGPU §10). Verifica in Node (`PREPARE.md` §7): impronta
 identica alla baseline con `prepare` spento e con `normalize: 'auto'`; con `close` / `open` ogni gruppo ha il bevel,
 0 incroci tra i livelli, attacchi in calo (0 con `close`); render PNG headless coerenti.
 Esempio (spento) in `src/js/pages/svg/rdp-gpu/data-bevel.js`.
@@ -75,7 +75,7 @@ delle strisce nella pagina rdp, `O_block` e `M2_block` in mob-01) e commit.
 # Step 6 (fatto)
 
 Densità della mesh configurabile: prop `detail` (segmenti sulla larghezza del `viewBox`, 60..2400, default 600) sul
-componente e per nodo, helper `withDetail` per le varianti (README §3, _Densità della mesh_).
+componente e per nodo, helper `withDetail` per le varianti (README di Move3DGPU §3, _Densità della mesh_).
 
 Risultato: i layer vengono letti e triangolati alla prima richiesta, una volta per ogni `detail` usato
 (`parsedSvg.getLayer(id, detail)` in `gpu/svg-to-shapes.js`); le misure legate alla risoluzione (angoli del wireframe,
@@ -92,7 +92,7 @@ ancora misurati.
 
 Colori legati al tema (dark mode): ogni `Move3DGPUColor` (`wireframe.color`, `skyColor`, `groundColor`) può essere una
 funzione `({ theme }) => colore`, eseguita quando la configurazione viene letta (`resolveColor` in `flattenShape` e in
-`updateEnvironment`). Helper `byTheme({ light, dark })` in `utils.js` (README §7, _Colori e tema_).
+`setOptions` di `create-scene.js`). Helper `byTheme({ light, dark })` in `scene/schema.js` (README di Move3DGPU §7, _Colori e tema_).
 
 - Prop `theme` (`'light' | 'dark'`, default `'light'`) su Move3DGPU: quando cambia ricostruisce la scena e ricalcola
   i colori dell'ambiente. Il componente non conosce gli store dell'app.
@@ -109,7 +109,7 @@ materiali (`buildMaterialBuffer`) invece di rifare mesh e bevel.
 
 # Step 7 (fatto, da provare nel browser)
 
-Deformazione **bend** (`DEFORM.md`, README §11): prop `bend` dei nodi, ereditata dai discendenti (versione leggera,
+Deformazione **bend** (`DEFORM.md`, README di Move3DGPU §11): prop `bend` dei nodi, ereditata dai discendenti (versione leggera,
 scarto per nodo), nessuna prop del componente: per tutto il disegno va sul nodo di root (`withRootProps`). Taglio della
 mesh dopo `buildMesh` (`gpu/deform/`), deformazione nel vertex shader (solidi, wireframe, ombre), gemello JS per
 l'ordine del vetro e il volume delle ombre. Impronta identica senza bend.
@@ -163,7 +163,7 @@ Da fare:
 
 # Step 8 (fatto, da provare nel browser)
 
-**Taper** (`TAPER.md`, README §12): prop `taper` dei layer (fallback alla prop del componente, helper `withTaper`). La
+**Taper** (`TAPER.md`, README di Move3DGPU §12): prop `taper` dei layer (fallback alla prop del componente, helper `withTaper`). La
 sezione scala lungo la profondità, la faccia frontale resta ferma, ogni forma scala attorno al centro del proprio box.
 Due modi a esclusione: `taper` (retro a `scale`, `curve` lineare o a S con flesso in `center`) e `bulge` (fronte e
 retro a 1, `scale` in `center` lungo un arco: botte o clessidra). Statico, sulla CPU alla costruzione, prima del bend:

@@ -1,4 +1,4 @@
-import { isWebGpuAvailable } from '@commonComponent/move-3d-gpu/gpu/renderer';
+import { isWebGpuAvailable } from '@utils/svg-3d-gpu';
 import { OnlyTablet } from '@commonComponent/only-tablet/definition';
 import { updateQuickNavState } from '@commonComponent/quick-nav/utils';
 import { H1Standalone } from '@commonComponent/typography/h1-standalone/definition';

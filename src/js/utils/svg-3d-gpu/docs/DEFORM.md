@@ -16,7 +16,10 @@ provato nel browser e tolto (§10).
 - **Ereditarietà in versione leggera.** A ogni discendente arriva solo il suo spostamento rispetto al proprietario del
   bend, non una matrice: esatto per i figli che si spostano, approssimato per quelli che ruotano (§4). La versione
   completa, con le matrici, si fa solo se l'approssimazione si vede sui disegni veri (§6, fase eventuale).
-- **Animato con l'orbit.** Ha un `range`, come la rotazione dei nodi: `angle + range × delta / factor`.
+- **Animato con l'orbit.** Ha un `range`, come la rotazione dei nodi: `angle + range × delta / factor`. Dopo
+  l'estrazione della libreria (`README.md` di questa cartella, §4) la formula è di Move3DGPU
+  (`component/common/move-3d-gpu/utils.js`): la libreria legge l'angolo del frame da `NodeValues.bend` e riceve
+  `angoloMax` (§3) da `getMaxBendAngle`. Un'altra interazione dà a `range` il significato che vuole.
 - **Collisioni a carico dello schema.** Un nodo piegato può entrare in un nodo vicino, come oggi con le rotazioni: lo
   evita chi scrive lo schema, oppure lo si mostra con `wireframe.intersections`.
 - **Completamente opzionale.** Spento di default. Senza `bend` nessun taglio della mesh e impronta identica.
@@ -112,14 +115,15 @@ Modulo `gpu/deform/slice.js`, geometria pura.
 - Normale: `direction` (nel piano XY). Passo: `L × step / angoloMax`, a partire dalla linea d'origine, in unità SVG
   (non dipende dalla scala).
 - `angoloMax = min(max, |angle| + |range| × deltaMax / factor)`, con `deltaMax = hypot(xLimit, yLimit)`. La mesh si
-  taglia **una volta** per l'angolo più grande raggiungibile.
+  taglia **una volta** per l'angolo più grande raggiungibile. È la `getMaxBendAngle` che Move3DGPU passa a
+  `buildSceneMesh`; senza, la libreria usa `getStaticMaxBendAngle` (`min(max, |angle|)`, bend fermo).
 - I piani sono definiti nello spazio del proprietario. I figli condividono le coordinate dell'SVG, quindi i loro tagli
   cadono sugli stessi piani. Un figlio spostato con `offsetX` / `offsetY` ha i tagli fuori allineamento: non è un
   errore, i piani sono solo densità di campionamento.
 
 ### Dove entra nel flusso
 
-Dopo `buildMesh` (`gpu/extrude.js`), in `buildSceneMesh` (`utils.js`): `sliceMesh` (`gpu/deform/mesh.js`) ripassa la
+Dopo `buildMesh` (`gpu/extrude.js`), in `buildSceneMesh` (`scene/mesh.js`): `sliceMesh` (`gpu/deform/mesh.js`) ripassa la
 mesh forma per forma, taglia solo le forme dei nodi piegati e ricostruisce i range dei nodi e la divisione delle linee
 (con depth test / `xray`). `buildMesh` registra soltanto dove inizia e finisce ogni forma (`shapes`), la sua geometria
 non cambia. I `bounds` restano quelli della forma in piano (§5). Senza bend `sliceMesh` non viene chiamata.
@@ -237,7 +241,7 @@ Fasi, tutte fatte (la fase eventuale no, da decidere con le misure di §7):
 
 1. **`slice.js`.** Taglio di triangoli e segmenti. Test in Node su mesh sintetiche e su rdp / mob-01: area conservata,
    lati condivisi con punti identici, nessun triangolo degenere, ingresso restituito invariato senza piani.
-2. **Prop.** `Move3DGPUBend` in `type.d.ts`, risoluzione con default e limiti in `gpu/deform/index.js` (sul modello di
+2. **Prop.** `Svg3DBend` in `type.d.ts`, risoluzione con default e limiti in `gpu/deform/index.js` (sul modello di
    `resolveBevel` in `gpu/materials.js`), proprietari del bend lungo l'albero.
 3. **Bend su un nodo solo.** Piani lungo `direction`, `deformVertex` nello shader (solidi, ombre, linee), box e linea
    d'origine, valore animato in `moveNodes`.
@@ -245,7 +249,7 @@ Fasi, tutte fatte (la fase eventuale no, da decidere con le misure di §7):
    discendenti, scarto per nodo aggiornato a ogni frame.
 5. **Contorno.** Gemello JS: centro piegato per l'ordine del vetro, volume delle ombre.
 6. **Verifica** (§7).
-7. **Doc.** Paragrafo nel README (§11), `NEXT_STEP.md`, variante di test in rdp-gpu e mob-01-gpu.
+7. **Doc.** Paragrafo nel README di Move3DGPU (§11), `NEXT_STEP.md`, variante di test in rdp-gpu e mob-01-gpu.
 
 **Fase eventuale: bend ereditato completo.** Solo se nelle prove i figli ruotati si staccano in modo visibile dalla
 superficie curva. Una matrice per nodo al posto dello scarto (§4), composta dal proprietario al nodo lungo l'albero

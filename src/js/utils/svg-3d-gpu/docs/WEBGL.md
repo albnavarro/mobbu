@@ -19,9 +19,9 @@ Tutto il resto (parser, triangolazione, extrude, bevel, `polygon/`, preparazione
 lavora sulla CPU e produce `Float32Array` indipendenti dall'API grafica. La geometria, e quindi l'impronta della mesh,
 resta identica per costruzione.
 
-Il contratto è già isolato: `Move3DGpuRenderer` espone `setMesh`, `resize`, `render`, `destroy`, e `createRenderer`
+Il contratto è già isolato: `Svg3DRenderer` espone `setMesh`, `resize`, `render`, `destroy`, e `createRenderer`
 restituisce `null` se WebGPU manca. Il fallback sarebbe un `createRendererGl()` con la stessa interfaccia, provato in
-`initRenderer` (`move-3d-gpu.js`) prima di `proxi.isUnsupported = true`. Il device lost corrisponde a
+`createRendererInstance` (`create-scene.js`) prima di `onUnsupported`. Il device lost corrisponde a
 `webglcontextlost` / `webglcontextrestored`, sullo stesso contatore `rendererRestores`.
 
 **Target: WebGL2.** WebGL1 non ha nel core texture intere, MRT e istanze.
@@ -83,7 +83,7 @@ Opzioni:
 
 1. Ricontrollare la copertura WebGPU (§5): se il fallback serve ancora.
 2. Partire dal livello **ridotto**: nuovo `gpu/renderer-gl.js` + `gpu/shader-gl.js`, stessa interfaccia
-   `Move3DGpuRenderer`, scelta in `initRenderer`.
+   `Svg3DRenderer`, scelta in `createRendererInstance` (`create-scene.js`).
 3. In ordine: data texture per nodo → opachi + MSAA → clip space e bias → trasparenti → wireframe → ombre → bend.
 4. Verifica visiva affiancata WebGPU / WebGL2 sulle pagine mob-01-gpu e rdp-gpu.
 5. Solo dopo, valutare le linee d'intersezione (§3).

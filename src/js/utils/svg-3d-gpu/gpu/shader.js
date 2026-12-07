@@ -21,8 +21,9 @@
  * Wireframe: every segment is one instance expanded to a screen space quad (`lineVertexMain`), width in css px, color
  * and opacity from `material.line` / `material.extra.y`.
  *
- * Intersection lines (`material.flags.x` = 1): the solids also write their node id (`fragmentMainWithId`), then a full
- * screen pass (`intersectionFragmentMain`) draws a line where two nodes meet on screen at the same depth.
+ * Intersection lines (`material.flags.x` = 1): the solids are drawn once more, writing only their node id and depth
+ * without depth bias (`nodeIdFragmentMain`), then a full screen pass (`intersectionFragmentMain`) draws a line where
+ * two nodes meet on screen at the same depth.
  *
  * Silhouette lines (`material.flags.y` = 1, same pass, `../docs/SILHOUETTE.md`): a line where a steep surface ends on
  * something farther (background, another node, a part of the same node): the outline of curved walls (taper, bend,
@@ -32,7 +33,7 @@
  * (`deformVertex`), in the solids, the shadow pass and the wireframe. A node without deformation (zeros) takes the
  * path without them. JS twin: `deform/point.js`.
  */
-export const MOVE_3D_GPU_SHADER = /* wgsl */ `
+export const SVG_3D_SHADER = /* wgsl */ `
 const PI = 3.14159265;
 const TAU = 6.2831853;
 
@@ -367,27 +368,13 @@ fn fragmentDepthOnly() -> @location(0) vec4f {
     return vec4f(0.0);
 }
 
-// Same two passes when intersection lines are on: the node id goes to a second target.
-struct SolidOutput {
-    @location(0) color: vec4f,
-    // Node index + 1, 0 = background.
-    @location(1) nodeId: u32,
-};
-
+/**
+ * Node id pass, only when intersection lines are on: every solid (opaque and 'hidden') writes its node index + 1
+ * (0 = background) into a target of its own, with a depth buffer of its own and no depth bias (see sceneDepth).
+ */
 @fragment
-fn fragmentMainWithId(input: VertexOutput) -> SolidOutput {
-    var output: SolidOutput;
-    output.color = shadeOpaque(input);
-    output.nodeId = input.nodeIndex + 1u;
-    return output;
-}
-
-@fragment
-fn fragmentDepthOnlyWithId(input: VertexOutput) -> SolidOutput {
-    var output: SolidOutput;
-    output.color = vec4f(0.0);
-    output.nodeId = input.nodeIndex + 1u;
-    return output;
+fn nodeIdFragmentMain(input: VertexOutput) -> @location(0) u32 {
+    return input.nodeIndex + 1u;
 }
 
 /**
@@ -534,8 +521,14 @@ fn lineFragmentMain(input: LineOutput) -> @location(0) vec4f {
 
 // ---------- intersection lines ----------
 
-// Written by the opaque / hidden solids, read here (multisampled: one value per sample, as the color target).
+// Written by the node id pass (nodeIdFragmentMain), read here (multisampled: one value per sample, as the color target).
 @group(0) @binding(3) var nodeIds: texture_multisampled_2d<u32>;
+
+// Depth of the node id pass, not the one of the color pass: there the solids are pushed back by the depth bias
+// (renderer.js, SOLID_DEPTH_BIAS) so that the wireframe stays on top, much more on steep surfaces (bevel faces, walls)
+// than on the faces looking at the camera. The bias moves the boundary between two nodes that cross at a small angle
+// a few px away from the real crossing: out of step with the wireframe (exact), or with no line at all (gaps on the
+// bevel faces). Without bias, ids and depths follow the real surfaces (../docs/INTERSECTIONS.md).
 @group(0) @binding(4) var sceneDepth: texture_depth_multisampled_2d;
 
 // SAMPLE_COUNT in renderer.js.

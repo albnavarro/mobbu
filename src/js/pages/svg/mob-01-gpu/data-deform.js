@@ -1,7 +1,4 @@
-import {
-    withLayerProps,
-    withRootProps,
-} from '@commonComponent/move-3d-gpu/utils';
+import { withLayerProps, withRootProps } from '@utils/svg-3d-gpu';
 
 /**
  * Bend (`DEFORM.md`, README §11) applicato a tutte le varianti della pagina, senza cambiarne la label.

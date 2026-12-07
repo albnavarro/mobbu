@@ -5,7 +5,7 @@ import {
     DEFAULT_GROUND_COLOR,
     DEFAULT_LIGHT_DIRECTION,
     DEFAULT_SKY_COLOR,
-} from './gpu/materials';
+} from '@utils/svg-3d-gpu';
 import { Move3DGPUFunction } from './move-3d-gpu';
 
 /**

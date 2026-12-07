@@ -4,7 +4,9 @@ import { DEFORM_FLOATS } from './point';
  * Bend of the solids (`DEFORM.md`): the slab wraps around a cylinder, or a sphere with `direction: 'both'`. Off by default: without it no slicing, no data,
  * the mesh and the frame of today.
  *
- * - Resolution of the prop (defaults, limits) and value of the animated angle (`angle + range × delta / factor`).
+ * - Resolution of the prop (defaults, limits), value at rest. The animated angle (`NodeValues.bend`) and its largest
+ *   value (`getMaxBendAngle` of `getDeformSetup`) come from the component that moves the scene: the formula with
+ *   `range` is its own (Move3DGPU: `angle + range × delta / factor`).
  * - Owners: a bend bends its node and every descendant as one space (`DEFORM.md` §2, _Ereditarietà_). A descendant
  *   with its own bend replaces the inherited one for its subtree. On the root node: the whole drawing.
  * - Per frame data of the shader (`computeDeforms`), see `./point.js` for the layout.
@@ -25,7 +27,7 @@ const MAX_STEP = 90;
 const MAX_BEND_ANGLE = 360;
 
 /**
- * @typedef {import('../../type').Move3DGPUDeformOrigin} DeformOrigin
+ * @typedef {import('../../type').Svg3DDeformOrigin} DeformOrigin
  */
 
 /**
@@ -33,7 +35,7 @@ const MAX_BEND_ANGLE = 360;
  * @property {boolean} isActive - `angle` or `range` not 0.
  * @property {boolean} isExcluded - `bend: false`: the node and its subtree leave the inherited bend.
  * @property {number} angle - Degrees of curvature on the whole reference length.
- * @property {number} range - Degrees added by the orbit.
+ * @property {number} range - Degrees added by the interaction (its formula belongs to the component).
  * @property {number} direction - Degrees from the horizontal (css: clockwise on screen), 0 when spherical.
  * @property {boolean} isSpherical - `direction: 'both'`: the slab wraps around a sphere.
  * @property {DeformOrigin} origin - Fixed line: only its position along `direction` counts. Spherical: fixed point.
@@ -69,7 +71,7 @@ const resolveOrigin = (origin) => {
 };
 
 /**
- * @param {import('../../type').Move3DGPUBend['direction']} direction
+ * @param {import('../../type').Svg3DBend['direction']} direction
  * @returns {number}
  */
 const resolveDirection = (direction) => {
@@ -78,7 +80,7 @@ const resolveDirection = (direction) => {
     if (typeof direction === 'number' && Number.isFinite(direction))
         return direction;
 
-    console.warn(`Move3DGPU: unknown bend direction "${direction}"`);
+    console.warn(`svg-3d-gpu: unknown bend direction "${direction}"`);
     return 0;
 };
 
@@ -86,7 +88,7 @@ const resolveDirection = (direction) => {
  * `false` excludes the node (and its descendants without a bend of their own) from the inherited bend, e.g. a
  * background far behind the axis of the cylinder, which would turn inside out.
  *
- * @param {import('../../type').Move3DGPUBend | false} [value]
+ * @param {import('../../type').Svg3DBend | false} [value]
  * @returns {ResolvedBend}
  */
 export const resolveBend = (value) => {
@@ -117,34 +119,24 @@ export const resolveBend = (value) => {
 };
 
 /**
- * Animated value of the bend: `angle + range × delta / factor`, within `±max`.
+ * Value of the bend at rest: `angle`, within `±max`. The component that moves the scene animates it from here
+ * (`NodeValues.bend`, e.g. Move3DGPU adds `range × delta / factor`).
  *
  * @param {ResolvedBend} bend
- * @param {number} delta - Orbit distance (as the rotation of the nodes).
- * @param {number} factor
  * @returns {number} Degrees, 0 when off.
  */
-export const getBendAngle = (bend, delta, factor) => {
-    if (!bend.isActive) return 0;
-    const value = bend.angle + (bend.range * delta) / factor;
-    return Math.min(bend.max, Math.max(-bend.max, value));
-};
+export const getRestBendAngle = (bend) =>
+    bend.isActive ? Math.min(bend.max, Math.max(-bend.max, bend.angle)) : 0;
 
 /**
- * Largest absolute value the bend can reach: the slicing is sized on it.
+ * Largest absolute value of a bend that does not move (`range` not used): the default of `getMaxBendAngle` in
+ * `getDeformSetup` / `buildSceneMesh`. A component that animates the bend passes its own.
  *
  * @param {ResolvedBend} bend
- * @param {number} maxDelta - Largest orbit distance (`hypot(xLimit, yLimit)`).
- * @param {number} factor
  * @returns {number} Degrees.
  */
-export const getMaxBendAngle = (bend, maxDelta, factor) => {
-    return bend.isActive
-        ? Math.min(
-              bend.max,
-              Math.abs(bend.angle) + (Math.abs(bend.range) * maxDelta) / factor
-          )
-        : 0;
+export const getStaticMaxBendAngle = (bend) => {
+    return bend.isActive ? Math.min(bend.max, Math.abs(bend.angle)) : 0;
 };
 
 /**
@@ -186,7 +178,7 @@ export const getBoxPoint = (bounds, origin) => {
  * Bend owner of every node: the first of the node itself and its ancestors with an active bend. A node with
  * `bend: false` has no owner and passes none to its descendants (a descendant with its own bend owns its subtree).
  *
- * @param {import('../../utils').Move3DGpuNode[]} nodes - Parents first.
+ * @param {import('../../scene/nodes').SceneNode[]} nodes - Parents first.
  * @returns {number[]} Node index or `NO_OWNER`.
  */
 export const getBendOwners = (nodes) => {
@@ -213,7 +205,7 @@ export const getBendOwners = (nodes) => {
  * `initialDepth`) from the owner (excluded) to the node. The rotations in between are left out (light inheritance,
  * `DEFORM.md` §4).
  *
- * @param {import('../../utils').Move3DGpuNode[]} nodes
+ * @param {import('../../scene/nodes').SceneNode[]} nodes
  * @param {number} node
  * @param {number} owner
  * @returns {{ x: number; y: number; z: number }}
@@ -338,11 +330,11 @@ export const createEmptyDeformSetup = () => ({
  * Static data of the bend and slicing of the bent nodes, once the mesh and the bounds are known.
  *
  * @param {object} params
- * @param {import('../../utils').Move3DGpuNode[]} params.nodes
+ * @param {import('../../scene/nodes').SceneNode[]} params.nodes
  * @param {import('../extrude').Bounds[]} params.subtreeBounds - Node and descendants, by node index.
  * @param {import('./mesh').ShapeRange[]} params.shapes
- * @param {number} params.maxDelta
- * @param {number} params.factor
+ * @param {(bend: ResolvedBend) => number} params.getMaxBendAngle - Largest absolute angle (degrees) the bend of an
+ *   owner can reach while the scene moves: the slicing is sized on it.
  * @param {number} params.svgScale - Only for the warning on a bend tighter than the thickness.
  * @returns {{ setup: DeformSetup; slicing: Map<number, import('./mesh').NodeSlicing> }}
  */
@@ -350,8 +342,7 @@ export const getDeformSetup = ({
     nodes,
     subtreeBounds,
     shapes,
-    maxDelta,
-    factor,
+    getMaxBendAngle,
     svgScale,
 }) => {
     const setup = createEmptyDeformSetup();
@@ -379,7 +370,7 @@ export const getDeformSetup = ({
             nodes[owner].props.bend,
             subtreeBounds[owner]
         );
-        const maxAngle = getMaxBendAngle(frame.bend, maxDelta, factor);
+        const maxAngle = getMaxBendAngle(frame.bend);
         if (maxAngle === 0 || frame.length === 0) continue;
 
         setup.bendFrames.set(owner, frame);
@@ -391,7 +382,7 @@ export const getDeformSetup = ({
         const cornerAngle = (maxAngle * frame.reach) / frame.length;
         if (cornerAngle > 180)
             console.warn(
-                `Move3DGPU: spherical bend of "${nodes[owner].props.layer || owner}" reaches ${cornerAngle.toFixed(0)}° at the corners (over 180°), the shape overlaps itself: lower \`max\``
+                `svg-3d-gpu: spherical bend of "${nodes[owner].props.layer || owner}" reaches ${cornerAngle.toFixed(0)}° at the corners (over 180°), the shape overlaps itself: lower \`max\``
             );
     }
 
@@ -409,7 +400,7 @@ export const getDeformSetup = ({
                 (frame.length * svgScale) / (maxAngle * DEGREES_TO_RADIANS);
             if (radius <= extrude)
                 console.warn(
-                    `Move3DGPU: bend radius (${radius.toFixed(0)}px) below the thickness of "${node.props.layer || node.index}" (${extrude}px), the solid turns inside out`
+                    `svg-3d-gpu: bend radius (${radius.toFixed(0)}px) below the thickness of "${node.props.layer || node.index}" (${extrude}px), the solid turns inside out`
                 );
         }
 
@@ -426,7 +417,7 @@ export const getDeformSetup = ({
  * with the offset of the node in the space of the owner (`getOwnerOffset`).
  *
  * @param {object} params
- * @param {import('../../utils').Move3DGpuNode[]} params.nodes
+ * @param {import('../../scene/nodes').SceneNode[]} params.nodes
  * @param {DeformSetup} params.setup
  * @param {number} params.scale - Svg units -> px.
  * @param {Float32Array} params.out

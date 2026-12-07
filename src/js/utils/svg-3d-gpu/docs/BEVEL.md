@@ -1,6 +1,6 @@
 # Bevel: scelte di progetto
 
-Note per chi rimette mano al bevel. Il **come si usa** è nel `README.md` (§9); qui c'è il **perché**: le scelte, gli
+Note per chi rimette mano al bevel. Il **come si usa** è nel README di Move3DGPU (§9); qui c'è il **perché**: le scelte, gli
 approcci scartati, i limiti noti e come verificare una modifica. Il codice dice cosa fa, non cosa è già stato provato
 e perché non funzionava.
 
@@ -16,7 +16,7 @@ della cache e le correzioni della misura (`MEASURE_CORRECTIONS`: `facing`, `smoo
 ordine con lo stesso contesto della misura (`MeasureContext` in `bevel-measure.js`: miter, lunghezze dei lati, griglia e
 raggi, calcolati una volta per anello). `cut` resta una riga del flusso: cambia l'anello, non solo la misura. Con la regola unica degli angoli (§3.9) `remeasure` e `cleanup` sono state tolte
 e `flatSides` è diventata un passo del flusso (§5). In testa a ogni correzione: problema,
-caso guida, rimedio, come toglierlo. La tabella completa dei file è nel `README.md` (§9). Il refactor in moduli è stato
+caso guida, rimedio, come toglierlo. La tabella completa dei file è nel README di Move3DGPU (§9). Il refactor in moduli è stato
 verificato con l'impronta della geometria (§8): identica.
 
 ---
@@ -302,7 +302,7 @@ differenza visibile su `letter_r` e `letter_r_fill` a 30 px: tolta.
       angoli convessi.
 
     Il bevel riceve la geometria preparata. L'unico legame: gli archi della chiusura non sono attacchi
-    (`findJunctions`, `CLOSE_ARC_RATIO`): con `close` attivo gli attacchi di mob-01 e rdp scendono a 0. Uso: README §10.
+    (`findJunctions`, `CLOSE_ARC_RATIO`): con `close` attivo gli attacchi di mob-01 e rdp scendono a 0. Uso: README di Move3DGPU §10.
     Scelte, verifica e limiti: **`PREPARE.md`** §7.
 
 ## 7. Consigli per chi disegna l'SVG
@@ -317,7 +317,7 @@ differenza visibile su `letter_r` e `letter_r_fill` a 30 px: tolta.
 Senza browser, in Node (vedi anche la memoria `move-3d-gpu-headless-render`):
 
 1. **Impronta della geometria** prima e dopo: bundle con esbuild (`--tsconfig` del progetto) di `parseSvgLayers` +
-   `flattenShape` + `buildSceneMesh` (`utils.js`; i layer arrivano da `parsedSvg.getLayer(id, detail)`, con il loro
+   `flattenShape` + `buildSceneMesh` (`scene/nodes.js`, `scene/mesh.js`; i layer arrivano da `parsedSvg.getLayer(id, detail)`, con il loro
    `segmentLength`), `DOMParser` da linkedom, poi l'hash (sha1) di `vertices` e
    `lines` per più configurazioni (raggi, `side`, `shading`, wireframe, `extrude`, scale diverse, ogni correzione
    accesa e spenta) su

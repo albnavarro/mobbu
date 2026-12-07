@@ -17,7 +17,7 @@ import {
     DEFAULT_AMBIENT,
     DEFAULT_ENVIRONMENT_INTENSITY,
     DEFAULT_LIGHT_DIRECTION,
-} from '@commonComponent/move-3d-gpu/gpu/materials';
+} from '@utils/svg-3d-gpu';
 
 /**
  * One button per variant, the active one highlighted.

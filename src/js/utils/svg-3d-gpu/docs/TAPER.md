@@ -18,7 +18,7 @@ geometria identica a oggi quando la funzione è spenta.
   scivola verso il centro del layer.
 - **Completamente opzionale.** Spento di default (`scale: 1`): senza taper la mesh è quella di `buildMesh`, identica.
 
-Stato: **implementato**. Uso: README §12.
+Stato: **implementato**. Uso: README di Move3DGPU §12.
 
 ---
 
@@ -55,7 +55,7 @@ n' = normalize(n.xy / s, n.z − ds/dz × (q · n.xy) / s)
 ```
 
 Esatta, non un'approssimazione. Per questo una scena con taper si ricostruisce quando la scala cambia oltre la soglia
-del bevel (`isMeshStale`, `move-3d-gpu.js`).
+del bevel (`isMeshStale`, `create-scene.js`).
 
 Vale anche sui bordi delle facce (`t = 0`, `t = 1`): la parete ne esce con la pendenza del profilo (`linear` e `bulge`
 non hanno pendenza 0 sulle facce). I cap hanno normale `(0, 0, ±1)`: senza componente orizzontale non c'è nulla da
@@ -145,5 +145,6 @@ Con il bend il taper lineare aggiunge vertici: le pareti inclinate attraversano 
 | `gpu/deform/taper.js` | `resolveTaper`, `getTaperProfile`, `getTaperCuts`, `taperInto`, `taperMesh`.                         |
 | `gpu/deform/mesh.js`  | `sliceMesh`: famiglie di piani espliciti per forma (`getShapeSlicing`), range delle forme in uscita. |
 | `gpu/extrude.js`      | `ShapeRange`: `zOffset`, `depth`, centro del box della forma.                                        |
-| `utils.js`            | `withTaper`, `taperMesh` in `buildSceneMesh` prima del bend, box dei caster.                         |
-| `move-3d-gpu.js`      | `hasTaper`: ricostruzione al cambio di scala, watcher della prop.                                    |
+| `scene/schema.js`     | `withTaper`.                                                                                         |
+| `scene/mesh.js`       | `taperMesh` in `buildSceneMesh` prima del bend, box dei caster.                                      |
+| `create-scene.js`     | `hasTaper`: ricostruzione al cambio di scala.                                                        |

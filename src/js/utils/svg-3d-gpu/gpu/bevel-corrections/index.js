@@ -9,7 +9,7 @@ import { smoothMeasure } from './smooth-measure';
  * A new correction:
  *
  * 1. Its module in this folder (header: problem, case, fix, off).
- * 2. Its flag in `Move3DGPUBevelCorrections` (`../../type.d.ts`) and in `DEFAULT_BEVEL_CORRECTIONS` (the type check asks
+ * 2. Its flag in `Svg3DBevelCorrections` (`../../type.d.ts`) and in `DEFAULT_BEVEL_CORRECTIONS` (the type check asks
  *    for it).
  * 3. A correction of the measure: an entry in `MEASURE_CORRECTIONS`, nothing else. Anything else (as `./cut.js`, which
  *    changes the ring): its own line in the flow.
@@ -18,7 +18,7 @@ import { smoothMeasure } from './smooth-measure';
 /**
  * Every flag resolved (`resolveBevelCorrections`).
  *
- * @typedef {Required<import('../../type').Move3DGPUBevelCorrections>} BevelCorrections
+ * @typedef {Required<import('../../type').Svg3DBevelCorrections>} BevelCorrections
  */
 
 /**
@@ -56,7 +56,7 @@ export const MEASURE_CORRECTIONS = [
 /**
  * `true` / `false`: all on / off. An object: the named ones on / off, the others keep their default.
  *
- * @param {import('../../type').Move3DGPUBevel['corrections']} corrections
+ * @param {import('../../type').Svg3DBevel['corrections']} corrections
  * @returns {BevelCorrections}
  */
 export const resolveBevelCorrections = (corrections) => {

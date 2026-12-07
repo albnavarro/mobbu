@@ -21,7 +21,7 @@ tolta (`BEVEL.md` §5). Vincoli: niente Clipper2 né altre dipendenze, ogni truc
 - **Chiusura e apertura si scelgono layer per layer.** L'apertura toglie materiale e cambia il disegno, quindi si
   decide caso per caso quando usarla.
 
-Stato: **implementata** (step 2). Uso: README §10. Scelte tecniche, verifica e limiti: §7.
+Stato: **implementata** (step 2). Uso: README di Move3DGPU §10. Scelte tecniche, verifica e limiti: §7.
 
 ---
 
@@ -188,7 +188,7 @@ bevel non serviva più, e appuntiva le strisce più strette di 0.2 × raggio: mo
 
 ### Doc
 
-- README: una sezione `prepare` accanto a §9;
+- README di Move3DGPU: una sezione `prepare` accanto a §9;
 - `BEVEL.md` §6;
 - un esempio commentato in `pages/svg/*-gpu/`.
 

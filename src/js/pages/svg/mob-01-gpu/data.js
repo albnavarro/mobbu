@@ -1,4 +1,4 @@
-import { withDetail } from '@commonComponent/move-3d-gpu/utils';
+import { withDetail } from '@utils/svg-3d-gpu';
 
 /**
  * Same tree of `../mob-01/data.js`: every node references an svg layer id instead of a dom component.

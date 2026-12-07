@@ -75,7 +75,7 @@ export const DEFAULT_LIGHT_DIRECTION = [-0.4, -0.6, 1];
  */
 
 /**
-@type {{ [K in import('../type').Move3DGPUMaterialPreset]: ResolvedMaterial }}
+@type {{ [K in import('../type').Svg3DMaterialPreset]: ResolvedMaterial }}
 */
 const MATERIAL_PRESETS = {
     matte: {
@@ -115,7 +115,7 @@ const MATERIAL_PRESETS = {
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
 /**
- * @param {import('../type').Move3DGPUMaterial | undefined} material
+ * @param {import('../type').Svg3DMaterial | undefined} material
  * @returns {ResolvedMaterial}
  */
 export const resolveMaterial = (material) => {
@@ -124,7 +124,7 @@ export const resolveMaterial = (material) => {
 
     const isKnownPreset = Object.hasOwn(MATERIAL_PRESETS, preset);
     if (!isKnownPreset)
-        console.warn(`Move3DGPU: unknown material preset "${preset}"`);
+        console.warn(`svg-3d-gpu: unknown material preset "${preset}"`);
 
     const base = isKnownPreset
         ? MATERIAL_PRESETS[preset]
@@ -186,7 +186,7 @@ export const buildMaterialBuffer = (items) => {
 /**
  * Context of the color functions when none is given.
  *
- * @type {import('../type').Move3DGPUColorContext}
+ * @type {import('../type').Svg3DColorContext}
  */
 export const DEFAULT_COLOR_CONTEXT = { theme: 'light' };
 
@@ -194,9 +194,9 @@ export const DEFAULT_COLOR_CONTEXT = { theme: 'light' };
  * Environment / wireframe color: `[r, g, b]` (same space of the svg fills, may exceed 1 for a brighter sky), any css
  * color string, or a function of `context` that returns one of them. A value that is not a color gives the fallback.
  *
- * @param {import('../type').Move3DGPUColor} color
+ * @param {import('../type').Svg3DColor} color
  * @param {[number, number, number]} fallback
- * @param {import('../type').Move3DGPUColorContext} [context]
+ * @param {import('../type').Svg3DColorContext} [context]
  * @returns {[number, number, number]}
  */
 export const resolveColor = (
@@ -220,8 +220,8 @@ export const resolveColor = (
 };
 
 /**
- * @param {import('../type').Move3DGPUWireframe | undefined} wireframe
- * @param {import('../type').Move3DGPUColorContext} [context] - Context of a color function.
+ * @param {import('../type').Svg3DWireframe | undefined} wireframe
+ * @param {import('../type').Svg3DColorContext} [context] - Context of a color function.
  * @returns {ResolvedWireframe}
  */
 export const resolveWireframe = (
@@ -230,7 +230,7 @@ export const resolveWireframe = (
 ) => {
     const mode = wireframe?.mode ?? 'none';
     if (!WIREFRAME_MODES.has(mode))
-        console.warn(`Move3DGPU: unknown wireframe mode "${mode}"`);
+        console.warn(`svg-3d-gpu: unknown wireframe mode "${mode}"`);
 
     const resolvedMode = WIREFRAME_MODES.has(mode)
         ? /** @type {WireframeMode} */ (mode)
@@ -276,7 +276,7 @@ export const resolveWireframe = (
 const MAX_BEVEL_SEGMENTS = 8;
 
 /**
- * @param {import('../type').Move3DGPUBevel | undefined} bevel
+ * @param {import('../type').Svg3DBevel | undefined} bevel
  * @returns {ResolvedBevel}
  */
 export const resolveBevel = (bevel) => {
@@ -284,7 +284,7 @@ export const resolveBevel = (bevel) => {
     const radius = Number(bevel?.radius ?? 0) || 0;
     const side = bevel?.side ?? 'all';
     if (!['all', 'front', 'back'].includes(side))
-        console.warn(`Move3DGPU: unknown bevel side "${side}"`);
+        console.warn(`svg-3d-gpu: unknown bevel side "${side}"`);
 
     return {
         segments: Math.min(MAX_BEVEL_SEGMENTS, Math.max(0, segments)),
@@ -308,7 +308,7 @@ export const resolveBevel = (bevel) => {
 /**
  * Preparation of the outline of a layer (`../docs/PREPARE.md`): both off by default.
  *
- * @param {import('../type').Move3DGPULayerPrepare | undefined} prepare
+ * @param {import('../type').Svg3DLayerPrepare | undefined} prepare
  * @returns {ResolvedPrepare}
  */
 export const resolvePrepare = (prepare) => ({
@@ -319,13 +319,13 @@ export const resolvePrepare = (prepare) => ({
 /**
  * Normalization of self crossing paths at parsing (component `prepare.normalize`): off by default.
  *
- * @param {import('../type').Move3DGPUPrepare['normalize']} normalize
+ * @param {import('../type').Svg3DPrepare['normalize']} normalize
  * @returns {false | 'auto' | true}
  */
 export const resolveNormalize = (normalize) => {
     if (normalize === undefined || normalize === false) return false;
     if (normalize === true || normalize === 'auto') return normalize;
-    console.warn(`Move3DGPU: unknown prepare.normalize "${normalize}"`);
+    console.warn(`svg-3d-gpu: unknown prepare.normalize "${normalize}"`);
     return false;
 };
 
@@ -343,7 +343,7 @@ const MIN_SHADOW_MAP_SIZE = 256;
 const MAX_SHADOW_MAP_SIZE = 4096;
 
 /**
- * @param {import('../type').Move3DGPUShadow | undefined} shadow
+ * @param {import('../type').Svg3DShadow | undefined} shadow
  * @returns {ResolvedShadow}
  */
 export const resolveShadow = (shadow) => {

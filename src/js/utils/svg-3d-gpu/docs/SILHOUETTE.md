@@ -11,12 +11,12 @@ la vista. Con un taper a clessidra, un bend o un contorno curvo, ruotando, un la
   futura senza saperne nulla. Scartati gli spigoli di sagoma geometrici (per ogni spigolo le due facce adiacenti, linea
   dove una guarda la camera e l'altra no): esatti, ma con le pareti tagliate in fasce sono milioni di spigoli da tenere
   in un buffer.
-- **Nel passaggio delle intersezioni.** Usa gli stessi dati (id del nodo e profondità per campione), lo stesso
-  spessore, colore e opacità del wireframe del nodo.
+- **Nel passaggio delle intersezioni.** Usa gli stessi dati (id del nodo e profondità per campione, dal passaggio
+  degli id senza depth bias: `INTERSECTIONS.md`), lo stesso spessore, colore e opacità del wireframe del nodo.
 - **Opzionale, per nodo.** Spento: pixel identici a prima (stessi passaggi, stessa logica).
 - **Lo sfondo non si cerca mai.** Contro lo sfondo la linea sta tutta sul solido (§2).
 
-Stato: **implementato**. Uso: README §7.
+Stato: **implementato**. Uso: README di Move3DGPU §7.
 
 ---
 
@@ -93,5 +93,5 @@ Render in Node (Dawn, PNG), scene di rdp e mob-01.
   wireframe (§2): dove le due si incontrano lo scarto è di mezza linea.
 - **Spessore massimo.** La ricerca arriva al massimo a 4 px del dispositivo (`MAX_INTERSECTION_REACH`): una sagoma
   contro lo sfondo più larga di così viene troncata.
-- **Costo.** Quello delle intersezioni (texture degli id, render in tre passaggi), più qualche lettura per pixel dei
-  solidi (§2); lo sfondo non costa nulla.
+- **Costo.** Quello delle intersezioni (passaggio degli id con texture e profondità proprie, `INTERSECTIONS.md` §4),
+  più qualche lettura per pixel dei solidi (§2); lo sfondo non costa nulla.

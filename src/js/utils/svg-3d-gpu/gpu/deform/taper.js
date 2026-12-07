@@ -58,17 +58,17 @@ const toNumber = (value, fallback) => {
 };
 
 /**
- * @param {import('../../type').Move3DGPUTaper | undefined} taper
+ * @param {import('../../type').Svg3DTaper | undefined} taper
  * @returns {ResolvedTaper}
  */
 export const resolveTaper = (taper) => {
     const mode = taper?.mode ?? 'taper';
     if (mode !== 'taper' && mode !== 'bulge')
-        console.warn(`Move3DGPU: unknown taper mode "${mode}"`);
+        console.warn(`svg-3d-gpu: unknown taper mode "${mode}"`);
 
     const curve = taper?.curve ?? 'linear';
     if (curve !== 'linear' && curve !== 's')
-        console.warn(`Move3DGPU: unknown taper curve "${curve}"`);
+        console.warn(`svg-3d-gpu: unknown taper curve "${curve}"`);
 
     const scale = Math.min(
         MAX_SCALE,

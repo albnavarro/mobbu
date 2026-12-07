@@ -1,4 +1,4 @@
-import { withDetail } from '@commonComponent/move-3d-gpu/utils';
+import { withDetail } from '@utils/svg-3d-gpu';
 
 /**
  * Same tree of `../rdp/data.js` without the shadow layers (`rdp_no_shadow.svg`): every node references an svg layer id

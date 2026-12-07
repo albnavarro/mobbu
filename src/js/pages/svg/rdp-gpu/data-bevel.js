@@ -1,4 +1,4 @@
-import { withBevel, withPrepare } from '@commonComponent/move-3d-gpu/utils';
+import { withBevel, withPrepare } from '@utils/svg-3d-gpu';
 import { rdp_gpu_wireframe_schema } from './data-wireframe';
 import { rdp_gpu_mixed_schema } from './data-mixed';
 

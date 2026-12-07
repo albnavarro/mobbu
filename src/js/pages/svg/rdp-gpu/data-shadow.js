@@ -1,4 +1,4 @@
-import { withLayerProps } from '@commonComponent/move-3d-gpu/utils';
+import { withLayerProps } from '@utils/svg-3d-gpu';
 import { rdp_gpu_schema } from './data';
 
 /**
