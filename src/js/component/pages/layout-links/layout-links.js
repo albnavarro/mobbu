@@ -151,7 +151,7 @@ export const LayoutLinksFunction = ({
                         ? [
                               {
                                   tag: 'span',
-                                  className: `item-label`,
+                                  className: `label`,
                                   content: label,
                               },
                           ]

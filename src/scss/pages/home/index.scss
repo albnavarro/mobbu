@@ -65,17 +65,6 @@ $logo-max-height: calc(((1920 * 800) / 1570) * 1px);
                 animation: reveal 1s forwards;
                 animation-delay: var(--animation-delay);
                 font-size: rem(60);
-
-                &::after {
-                    content: '';
-                    position: absolute;
-                    z-index: -1;
-                    block-size: 1px;
-                    inline-size: 100vw;
-                    background: var(--line);
-                    inset-inline-start: calc(var(--gap-size) * -1);
-                    inset-block-start: rem(24);
-                }
             }
         }
 

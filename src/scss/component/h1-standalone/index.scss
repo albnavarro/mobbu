@@ -24,11 +24,21 @@
 
             @include mq(desktop) {
                 inset-block-start: calc(
-                    100dvh - var(--footer-height) - rem(54)
+                    100dvh - var(--footer-height) - rem(72)
                 );
 
                 &::after {
-                    inset-block-start: rem(24);
+                    inset-block-start: rem(32);
+                }
+            }
+
+            @include mq(xlarge) {
+                inset-block-start: calc(
+                    100dvh - var(--footer-height) - rem(84)
+                );
+
+                &::after {
+                    inset-block-start: rem(38);
                 }
             }
         }
@@ -56,7 +66,11 @@
             text-wrap: nowrap;
 
             @include mq(desktop) {
-                font-size: rem(60);
+                font-size: rem(80);
+            }
+
+            @include mq(xlarge) {
+                font-size: rem(100);
             }
 
             span {
