@@ -383,7 +383,20 @@ Leggere: `INCOERENZE.md`.
   `INCOERENZE.md` §9.
 - App: `route-loader.js` non disabilita più il loader quando una nuova navigazione interrompe il fade-out (contatore
   di navigazione). Non verificato in browser.
-- Da valutare (non corretti): async timeline, con un `delay` più lungo di un giro intero `isOverridden` non è
-  controllato se la timeline è tornata allo stesso indice; in `play()` senza freeMode lo stacca/riattacca di
-  `#currentReject` attorno allo `stop()` interno è fragile.
+- Da valutare (non corretto): async timeline, con un `delay` più lungo di un giro intero `isOverridden` non è
+  controllato se la timeline è tornata allo stesso indice.
 - Suite: 596 test, 595 pass, 1 todo, 0 fail.
+
+### 2026-12-09 — MobMotion: pulizia responsabilità (nessun cambio di comportamento)
+
+- Async timeline: `stop()` = `#transitionToStopped` + `#rejectPromise` + `#resetTweens` (nuovo, privato). `play()`
+  senza freeMode usa `#resetTweens` invece di staccare/riattaccare `#currentReject` attorno a `stop()`.
+- Async timeline: commenti di `play()`/`playReverse()` allineati al codice (`play()` attende gli fps e poi ferma; la
+  catena `#run()` precedente si ferma sul `sessionId`, non su `#isStopped`).
+- Spring e lerp: `#clearPromise()` come nel time tween; onComplete, `immediate`, `clearCurretPromise` e `stop` chiudono
+  la Promise prima di risolverla/rifiutarla.
+- Restano solo annotati: `setupValidation` ignora `fallback` per `deferredNextTick`/`usePassive`/`throttle` (doppia
+  lettura dallo store di MobCore); controlli di `#loopOnDelay` estraibili in un metodo; `getEachByFps` calcolato due
+  volte nello stagger; quattro nomi per lo stesso schema "avvio superato durante l'attesa degli fps" (`#runId`,
+  `#currentPromise`, `#startId`, `#sessionId`).
+- Suite: 596 test, 595 pass, 1 todo, 0 fail (2 esecuzioni); browser 3/3.

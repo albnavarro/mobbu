@@ -13954,10 +13954,9 @@
           for (const item of this.#values) {
             item.fromValue = item.toValue;
           }
-          this.#currentResolve?.();
-          this.#currentPromise = void 0;
-          this.#currentReject = void 0;
-          this.#currentResolve = void 0;
+          const resolve = this.#currentResolve;
+          this.#clearPromise();
+          resolve?.();
           this.#pauseStatus = false;
           this.#isRunning = false;
         };
@@ -14018,9 +14017,7 @@
       this.#values = setRelative(this.#values, this.#relative);
       if (valueIsBooleanAndTrue(immediate, "immediate ")) {
         const resolve = this.#currentResolve;
-        this.#currentPromise = void 0;
-        this.#currentReject = void 0;
-        this.#currentResolve = void 0;
+        this.#clearPromise();
         if (this.#isRunning) this.stop({ updateValues: false });
         this.#values = setFromCurrentByTo(this.#values);
         resolve?.();
@@ -14115,6 +14112,14 @@
       });
     }
     /**
+     * @returns {void}
+     */
+    #clearPromise() {
+      this.#currentPromise = void 0;
+      this.#currentReject = void 0;
+      this.#currentResolve = void 0;
+    }
+    /**
      * AsyncTimeline utils.
      *
      * - We perform a Promise.reject() of the tween. We are sure that the tween can start with a new promise to resolve.
@@ -14128,11 +14133,10 @@
       if (this.#pauseStatus) {
         return;
       }
-      this.#currentReject?.(modules_exports.ANIMATION_STOP_REJECT);
-      this.#currentPromise = void 0;
-      this.#currentReject = void 0;
-      this.#currentResolve = void 0;
+      const reject = this.#currentReject;
+      this.#clearPromise();
       this.#isRunning = false;
+      reject?.(modules_exports.ANIMATION_STOP_REJECT);
     }
     /**
      * @type {import('./type.js').SpringStop}
@@ -14144,12 +14148,9 @@
       if (clearCache)
         for (const { cb } of this.#callbackCache)
           modules_exports.useCache.clean(cb);
-      if (this.#currentReject) {
-        this.#currentReject(modules_exports.ANIMATION_STOP_REJECT);
-        this.#currentPromise = void 0;
-        this.#currentReject = void 0;
-        this.#currentResolve = void 0;
-      }
+      const reject = this.#currentReject;
+      this.#clearPromise();
+      reject?.(modules_exports.ANIMATION_STOP_REJECT);
       this.#isRunning = false;
     }
     /**
@@ -15087,10 +15088,9 @@
           for (const item of this.#values) {
             item.fromValue = item.toValue;
           }
-          this.#currentResolve?.();
-          this.#currentPromise = void 0;
-          this.#currentReject = void 0;
-          this.#currentResolve = void 0;
+          const resolve = this.#currentResolve;
+          this.#clearPromise();
+          resolve?.();
           this.#pauseStatus = false;
           this.#isRunning = false;
         };
@@ -15209,9 +15209,7 @@
       this.#values = setRelative(this.#values, this.#relative);
       if (valueIsBooleanAndTrue(immediate, "immediate ")) {
         const resolve = this.#currentResolve;
-        this.#currentPromise = void 0;
-        this.#currentReject = void 0;
-        this.#currentResolve = void 0;
+        this.#clearPromise();
         if (this.#isRunning) this.stop({ updateValues: false });
         this.#values = setFromCurrentByTo(this.#values);
         resolve?.();
@@ -15224,6 +15222,14 @@
         });
       }
       return this.#currentPromise ?? Promise.resolve();
+    }
+    /**
+     * @returns {void}
+     */
+    #clearPromise() {
+      this.#currentPromise = void 0;
+      this.#currentReject = void 0;
+      this.#currentResolve = void 0;
     }
     /**
      * AsyncTimeline utils.
@@ -15239,11 +15245,10 @@
       if (this.#pauseStatus) {
         return;
       }
-      this.#currentReject?.(modules_exports.ANIMATION_STOP_REJECT);
-      this.#currentPromise = void 0;
-      this.#currentReject = void 0;
-      this.#currentResolve = void 0;
+      const reject = this.#currentReject;
+      this.#clearPromise();
       this.#isRunning = false;
+      reject?.(modules_exports.ANIMATION_STOP_REJECT);
     }
     /**
      * @type {import('./type.js').LerpStop}
@@ -15255,12 +15260,9 @@
       if (clearCache)
         for (const { cb } of this.#callbackCache)
           modules_exports.useCache.clean(cb);
-      if (this.#currentReject) {
-        this.#currentReject(modules_exports.ANIMATION_STOP_REJECT);
-        this.#currentPromise = void 0;
-        this.#currentReject = void 0;
-        this.#currentResolve = void 0;
-      }
+      const reject = this.#currentReject;
+      this.#clearPromise();
+      reject?.(modules_exports.ANIMATION_STOP_REJECT);
       this.#isRunning = false;
     }
     /**
@@ -19078,6 +19080,23 @@
       };
     }
     /**
+     * Stop every tween and bring the timeline back to its initial state ( index, direction, initial data ). It does
+     * not touch the promise of the timeline: stop() rejects it, play() keeps it while it resets the tweens before
+     * running.
+     *
+     * @param {{ clearCache?: boolean }} [options]
+     * @returns {void}
+     */
+    #resetTweens({ clearCache = true } = {}) {
+      for (const { tween: tween2 } of this.#tweenStore) {
+        tween2?.stop?.({ clearCache });
+      }
+      this.#currentTween = [];
+      if (this.#isReverse) this.#revertTween();
+      this.#isReverse = false;
+      if (!this.#freeMode) this.#resetAllTween();
+    }
+    /**
      * @type {import('./type.js').AsyncTimelineSet}
      */
     set(tween2, valuesSet = {}, tweenProps = {}) {
@@ -19408,9 +19427,8 @@
           resolve,
           reject,
           callback: async () => {
-            this.#currentReject = void 0;
-            this.#currentResolve = void 0;
-            this.stop();
+            this.#transitionToStopped();
+            this.#resetTweens();
             this.#currentReject = reject;
             this.#currentResolve = resolve;
             this.#transitionToPlaying();
@@ -19491,13 +19509,7 @@
     stop({ clearCache = true } = {}) {
       this.#transitionToStopped();
       this.#rejectPromise();
-      for (const { tween: tween2 } of this.#tweenStore) {
-        tween2?.stop?.({ clearCache });
-      }
-      this.#currentTween = [];
-      if (this.#isReverse) this.#revertTween();
-      this.#isReverse = false;
-      if (!this.#freeMode) this.#resetAllTween();
+      this.#resetTweens({ clearCache });
     }
     /**
      * @type {import('./type.js').AsyncTimelinePause}

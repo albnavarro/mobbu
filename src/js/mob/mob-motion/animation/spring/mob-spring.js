@@ -315,10 +315,9 @@ export default class MobSpring {
                 /**
                  * On complete
                  */
-                this.#currentResolve?.();
-                this.#currentPromise = undefined;
-                this.#currentReject = undefined;
-                this.#currentResolve = undefined;
+                const resolve = this.#currentResolve;
+                this.#clearPromise();
+                resolve?.();
 
                 /**
                  * TODO: should be removed, problem should be fixed.
@@ -437,9 +436,7 @@ export default class MobSpring {
              * Immediate arrival at the target: the active run ends and its Promise resolves (it is not an explicit stop).
              */
             const resolve = this.#currentResolve;
-            this.#currentPromise = undefined;
-            this.#currentReject = undefined;
-            this.#currentResolve = undefined;
+            this.#clearPromise();
             if (this.#isRunning) this.stop({ updateValues: false });
             this.#values = setFromCurrentByTo(this.#values);
             resolve?.();
@@ -585,6 +582,15 @@ export default class MobSpring {
     }
 
     /**
+     * @returns {void}
+     */
+    #clearPromise() {
+        this.#currentPromise = undefined;
+        this.#currentReject = undefined;
+        this.#currentResolve = undefined;
+    }
+
+    /**
      * AsyncTimeline utils.
      *
      * - We perform a Promise.reject() of the tween. We are sure that the tween can start with a new promise to resolve.
@@ -599,11 +605,10 @@ export default class MobSpring {
             return;
         }
 
-        this.#currentReject?.(MobCore.ANIMATION_STOP_REJECT);
-        this.#currentPromise = undefined;
-        this.#currentReject = undefined;
-        this.#currentResolve = undefined;
+        const reject = this.#currentReject;
+        this.#clearPromise();
         this.#isRunning = false;
+        reject?.(MobCore.ANIMATION_STOP_REJECT);
     }
 
     /**
@@ -622,13 +627,10 @@ export default class MobSpring {
             for (const { cb } of this.#callbackCache)
                 MobCore.useCache.clean(cb);
 
-        // Reject promise
-        if (this.#currentReject) {
-            this.#currentReject(MobCore.ANIMATION_STOP_REJECT);
-            this.#currentPromise = undefined;
-            this.#currentReject = undefined;
-            this.#currentResolve = undefined;
-        }
+        // Explicit stop: the Promise of the active run is rejected.
+        const reject = this.#currentReject;
+        this.#clearPromise();
+        reject?.(MobCore.ANIMATION_STOP_REJECT);
 
         this.#isRunning = false;
     }
