@@ -18182,6 +18182,17 @@
      */
     #activetweenCounter;
     /**
+     * Last step that used each tween ( id from #claimCounter ). A tween whose delay outlasts its group ( Promise.race )
+     * starts late only if no later step used the same tween in the meantime.
+     *
+     * @type {WeakMap<object, number>}
+     */
+    #tweenClaims;
+    /**
+     * @type {number}
+     */
+    #claimCounter;
+    /**
      * @type {boolean}
      */
     #autoSetIsJustCreated;
@@ -18327,6 +18338,8 @@
       this.#isStopped = true;
       this.#sessionId = 0;
       this.#activetweenCounter = 0;
+      this.#tweenClaims = /* @__PURE__ */ new WeakMap();
+      this.#claimCounter = 0;
       this.#autoSetIsJustCreated = false;
       this.#noopSentinelsAdded = false;
       this.#fpsIsInLoading = false;
@@ -18543,12 +18556,15 @@
             });
           }
         };
+        const claimId = ++this.#claimCounter;
+        if (tween2) this.#tweenClaims.set(tween2, claimId);
         return new Promise((mainResolve, mainReject) => {
           const delay = isImmediate ? false : tweenProps?.delay;
           const previousSessionId = this.#sessionId;
           if (delay) {
             const start = modules_exports.getTime();
             const groupIndex = this.#currentIndex;
+            const isReverse = this.#isReverse;
             requestAnimationFrame(() => {
               this.#loopOnDelay({
                 start,
@@ -18556,6 +18572,8 @@
                 lastFrameTime: start,
                 delay,
                 groupIndex,
+                claimId,
+                isReverse,
                 mainReject,
                 mainResolve,
                 previousSessionId,
@@ -18680,6 +18698,8 @@
      * @param {number} param0.lastFrameTime
      * @param {number} param0.delay
      * @param {number} param0.groupIndex
+     * @param {number} param0.claimId
+     * @param {boolean} param0.isReverse
      * @param {(value: any) => void} param0.mainReject
      * @param {(value: any) => void} param0.mainResolve
      * @param {number} param0.previousSessionId
@@ -18693,6 +18713,8 @@
       lastFrameTime,
       delay,
       groupIndex,
+      claimId,
+      isReverse,
       mainReject,
       mainResolve,
       previousSessionId,
@@ -18704,9 +18726,10 @@
       const delta = current - start;
       if (this.#isInPause) deltaTimeOnpause += current - lastFrameTime;
       if (delta - deltaTimeOnpause >= delay || this.#isStopped || this.#isReverseNext) {
-        const currentIndex = this.#currentIndex;
-        const isLate = !this.#freeMode && currentIndex !== groupIndex;
-        if (isLate) {
+        const isLate = this.#currentIndex !== groupIndex;
+        const isOverridden = Boolean(tween2) && this.#tweenClaims.get(tween2) !== claimId;
+        const directionChanged = this.#isReverse !== isReverse || this.#isReverseNext;
+        if (isLate && (isOverridden || directionChanged)) {
           mainReject?.({ reason: "delay overrun" });
           return;
         }
@@ -18733,6 +18756,8 @@
           lastFrameTime: current,
           delay,
           groupIndex,
+          claimId,
+          isReverse,
           mainReject,
           mainResolve,
           previousSessionId,

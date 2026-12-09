@@ -143,7 +143,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "By default, <span class='quote'>play()</span> and <span class='quote'>playReverse()</span> reset tweens to their initial/final values by performing set actions, but without adding them to the timeline (unlike AutoSet, which applies them every cycle). freeMode disables this behavior, so the tweens start from their current value.<br/>Note: <span class='quote'>autoSet</span> is true by default and adds its own set at the start of the timeline, so freeMode has a visible effect only with <span class='quote'>autoSet: false</span>.<br/>In a group without <span class='quote'>waitComplete</span>, a tween whose <span class='quote'>delay</span> is longer than the group is normally discarded; with freeMode it starts anyway."
+                        "content": "By default, <span class='quote'>play()</span> and <span class='quote'>playReverse()</span> reset tweens to their initial/final values by performing set actions, but without adding them to the timeline (unlike AutoSet, which applies them every cycle). freeMode disables this behavior, so the tweens start from their current value.<br/>Note: <span class='quote'>autoSet</span> is true by default and adds its own set at the start of the timeline, so freeMode has a visible effect only with <span class='quote'>autoSet: false</span>."
                     },
                     {
                         "component": "mob-title",
@@ -310,7 +310,7 @@
                         "props": {
                             "style": "medium",
                             "items": [
-                                "<span class='quote'>delay</span>: Besides the native attributes of individual tweens, the new delay attribute is available.<br/> Delay can be used both inside and outside a group. If used inside a group, when the group's promise is already resolved (waitComplete == false), the delay resolves and the corresponding tween will be cancelled."
+                                "<span class='quote'>delay</span>: Besides the native attributes of individual tweens, the new delay attribute is available.<br/> Delay can be used both inside and outside a group. If used inside a group without waitComplete, the delay can outlast the group: the timeline moves on and the tween starts anyway when its delay ends, running alongside the next steps. It is discarded only if, in the meantime, a later step has used the same tween (it would override it), the direction has changed (yoyo, reverseNext) or the timeline has been stopped."
                             ]
                         }
                     },

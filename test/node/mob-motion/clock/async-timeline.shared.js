@@ -410,42 +410,94 @@ export const asyncTimeline = (hz) => {
         });
     }
 
-    // Gruppo senza waitComplete: finisce con il tween più veloce. Un tween con delay più lungo del gruppo viene
-    // scartato (commit 8f202c0aa, "delay overrun"); in freeMode invece parte comunque (decisione 2026-12-09), purché la
-    // timeline sia ancora in corsa quando il delay scade.
-    for (const freeMode of [true, false]) {
-        test(`@${hz}Hz freeMode ${freeMode}: tween con delay più lungo del gruppo ${freeMode ? 'parte comunque' : 'viene scartato'}`, async () => {
-            const fast = MobTween.createTimeTween({
-                data: { x: 0 },
-                duration: 200,
-                ease: 'easeLinear',
-            });
-            const late = MobTween.createTimeTween({
-                data: { y: 0 },
-                duration: 200,
-                ease: 'easeLinear',
-            });
-            const timeline = createTimeline({
-                freeMode,
-                autoSet: false,
-                inheritProps: false,
-                forceFromTo: false,
-            })
-                .createGroup()
-                .goTo(fast, { x: 100 })
-                .goTo(late, { y: 50 }, { delay: 500 })
-                .closeGroup()
-                .goTo(fast, { x: 200 }, { duration: 600 });
-            const played = track(timeline.play());
-            await run(2000);
-            assert.equal(played.state, 'resolved');
-            assert.equal(fast.get().x, 200);
-            assert.equal(late.get().y, freeMode ? 50 : 0);
+    /**
+     * Gruppo senza waitComplete: finisce con il tween più veloce. Un tween con delay più lungo del gruppo parte lo stesso
+     * a delay scaduto, con o senza freeMode (decisione 2026-12-09, dopo la regressione di `timlineMixTest.js` in
+     * mob-project). Viene scartato solo se nel frattempo un passo successivo ha usato lo stesso tween, se la direzione è
+     * cambiata o se la timeline è stata fermata.
+     */
+    const lateGroup = (/** @type {Record<string, any>} */ options = {}) => {
+        const fast = MobTween.createTimeTween({
+            data: { x: 0 },
+            duration: 200,
+            ease: 'easeLinear',
+        });
+        const late = MobTween.createTimeTween({
+            data: { y: 0 },
+            duration: 200,
+            ease: 'easeLinear',
+        });
+        const timeline = createTimeline({
+            autoSet: false,
+            inheritProps: false,
+            forceFromTo: false,
+            ...options,
+        })
+            .createGroup()
+            .goTo(fast, { x: 100 })
+            .goTo(late, { y: 50 }, { delay: 500 })
+            .closeGroup();
+        const destroy = () => {
             timeline.destroy();
             fast.destroy();
             late.destroy();
+        };
+        return { fast, late, timeline, destroy };
+    };
+
+    for (const freeMode of [true, false]) {
+        test(`@${hz}Hz freeMode ${freeMode}: tween con delay più lungo del gruppo parte a delay scaduto`, async () => {
+            const { fast, late, timeline, destroy } = lateGroup({ freeMode });
+            timeline.goTo(fast, { x: 200 }, { duration: 1000 });
+            const played = track(timeline.play());
+            await run(450);
+            // Il gruppo è chiuso (200ms), il passo dopo è in corsa, il delay non è ancora scaduto.
+            assert.equal(late.get().y, 0);
+            assert.ok(fast.get().x > 100);
+            await run(2000);
+            assert.equal(played.state, 'resolved');
+            assert.equal(fast.get().x, 200);
+            assert.equal(late.get().y, 50);
+            destroy();
         });
     }
+
+    test(`@${hz}Hz tween in ritardo: scartato se un passo successivo usa lo stesso tween`, async () => {
+        const { fast, late, timeline, destroy } = lateGroup();
+        // Passo lungo dopo: la timeline è ancora in corsa quando il delay scade.
+        timeline
+            .goTo(late, { y: 10 }, { duration: 100 })
+            .goTo(fast, { x: 200 }, { duration: 1000 });
+        const played = track(timeline.play());
+        await run(2000);
+        assert.equal(played.state, 'resolved');
+        assert.equal(late.get().y, 10);
+        destroy();
+    });
+
+    test(`@${hz}Hz tween in ritardo: scartato se la direzione cambia (reverseNext)`, async () => {
+        const { fast, late, timeline, destroy } = lateGroup();
+        timeline.goTo(fast, { x: 200 }, { duration: 1000 });
+        const played = track(timeline.play());
+        await run(300);
+        timeline.reverseNext();
+        await run(3000);
+        assert.equal(played.state, 'resolved');
+        assert.equal(late.get().y, 0);
+        destroy();
+    });
+
+    test(`@${hz}Hz tween in ritardo: scartato se la timeline viene fermata`, async () => {
+        const { fast, late, timeline, destroy } = lateGroup();
+        timeline.goTo(fast, { x: 200 }, { duration: 1000 });
+        const played = track(timeline.play());
+        await run(300);
+        timeline.stop();
+        await run(2000);
+        assert.equal(played.state, 'rejected');
+        assert.equal(late.get().y, 0);
+        destroy();
+    });
 
     test(`@${hz}Hz destroy: nessun valore dopo`, async () => {
         const { a, log } = create();

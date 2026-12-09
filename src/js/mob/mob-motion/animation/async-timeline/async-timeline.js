@@ -158,6 +158,19 @@ export default class MobAsyncTimeline {
     #activetweenCounter;
 
     /**
+     * Last step that used each tween ( id from #claimCounter ). A tween whose delay outlasts its group ( Promise.race )
+     * starts late only if no later step used the same tween in the meantime.
+     *
+     * @type {WeakMap<object, number>}
+     */
+    #tweenClaims;
+
+    /**
+     * @type {number}
+     */
+    #claimCounter;
+
+    /**
      * @type {boolean}
      */
     #autoSetIsJustCreated;
@@ -319,6 +332,8 @@ export default class MobAsyncTimeline {
         this.#isStopped = true;
         this.#sessionId = 0;
         this.#activetweenCounter = 0;
+        this.#tweenClaims = new WeakMap();
+        this.#claimCounter = 0;
         this.#autoSetIsJustCreated = false;
         this.#noopSentinelsAdded = false;
         this.#fpsIsInLoading = false;
@@ -635,6 +650,12 @@ export default class MobAsyncTimeline {
                 },
             };
 
+            /**
+             * This step uses the tween: a late tween of a previous group must not override it.
+             */
+            const claimId = ++this.#claimCounter;
+            if (tween) this.#tweenClaims.set(tween, claimId);
+
             return new Promise((mainResolve, mainReject) => {
                 const delay = isImmediate ? false : tweenProps?.delay;
                 const previousSessionId = this.#sessionId;
@@ -645,6 +666,7 @@ export default class MobAsyncTimeline {
                 if (delay) {
                     const start = MobCore.getTime();
                     const groupIndex = this.#currentIndex;
+                    const isReverse = this.#isReverse;
 
                     requestAnimationFrame(() => {
                         this.#loopOnDelay({
@@ -653,6 +675,8 @@ export default class MobAsyncTimeline {
                             lastFrameTime: start,
                             delay,
                             groupIndex,
+                            claimId,
+                            isReverse,
                             mainReject,
                             mainResolve,
                             previousSessionId,
@@ -877,6 +901,8 @@ export default class MobAsyncTimeline {
      * @param {number} param0.lastFrameTime
      * @param {number} param0.delay
      * @param {number} param0.groupIndex
+     * @param {number} param0.claimId
+     * @param {boolean} param0.isReverse
      * @param {(value: any) => void} param0.mainReject
      * @param {(value: any) => void} param0.mainResolve
      * @param {number} param0.previousSessionId
@@ -890,6 +916,8 @@ export default class MobAsyncTimeline {
         lastFrameTime,
         delay,
         groupIndex,
+        claimId,
+        isReverse,
         mainReject,
         mainResolve,
         previousSessionId,
@@ -931,19 +959,22 @@ export default class MobAsyncTimeline {
             this.#isReverseNext
         ) {
             /**
-             * Promise.race issue: con un delay troppo lungo un tween può tentare di partire dopo che il proprio gruppo
-             * è già stato risolto e la timeline è avanzata nello step successivo.
+             * Delay longer than the group ( Promise.race, waitComplete: false ): the group is resolved and the timeline
+             * already moved on. The tween still starts ( it outlasts the group, like the other tweens of a race group
+             * ), unless starting it would conflict with the timeline:
              *
-             * Eseguire lo step a questo punto farebbe partire l'azione del gruppo precedente nel contesto del nuovo
-             * gruppo, inquinando lo stato. Abortiamo silenziosamente.
+             * - A later step used the same tween: the late action would override it.
+             * - The direction changed ( yoyo, reverseNext ): the late action belongs to the other direction.
+             *
+             * Stop / new play are rejected by resolveTweenPromise ( sessionId ). Same rule with or without freeMode.
              */
-            /**
-             * In freeMode il controllo è disattivato: freeMode toglie le barriere della timeline, il tween in ritardo
-             * parte comunque.
-             */
-            const currentIndex = this.#currentIndex;
-            const isLate = !this.#freeMode && currentIndex !== groupIndex;
-            if (isLate) {
+            const isLate = this.#currentIndex !== groupIndex;
+            const isOverridden =
+                Boolean(tween) && this.#tweenClaims.get(tween) !== claimId;
+            const directionChanged =
+                this.#isReverse !== isReverse || this.#isReverseNext;
+
+            if (isLate && (isOverridden || directionChanged)) {
                 mainReject?.({ reason: 'delay overrun' });
                 return;
             }
@@ -979,6 +1010,8 @@ export default class MobAsyncTimeline {
                 lastFrameTime: current,
                 delay,
                 groupIndex,
+                claimId,
+                isReverse,
                 mainReject,
                 mainResolve,
                 previousSessionId,

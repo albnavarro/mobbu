@@ -357,3 +357,20 @@ Leggere: `INCOERENZE.md`.
   timeline è ancora in corsa quando il delay scade.
 - Test nuovi in `async-timeline.shared.js` (freeMode true/false), doc `async-timeline.json` aggiornata.
 - Suite: 556 test, 547 pass, 9 todo, 0 fail.
+
+### 2026-12-09 — Async timeline: tween in ritardo fuori dal gruppo (regola unica)
+
+- Regressione segnalata da `timlineMixTest.js` (mob-project), senza freeMode: in un gruppo `waitComplete: false` il tween
+  con `delay` più lungo del gruppo (`tweenBox2`, delay 1000 contro 850ms) non partiva più. Stessa causa della voce
+  precedente: controllo "delay overrun" di `8f202c0aa`, arrivato in mob-project con l'aggiornamento della libreria di
+  oggi (la copia committata lì è dell'11 luglio). Verificato nel clock finto: versione di luglio ruota, `5cbbe3380` e
+  attuale no; resto della timeline identico.
+- Decisione (utente): il tween in ritardo parte sempre a delay scaduto, con o senza freeMode (sostituisce la
+  decisione precedente, solo freeMode). Scartato solo se nel frattempo:
+    - un passo successivo ha usato lo stesso tween (`#tweenClaims`: ogni passo registra un id per tween);
+    - la direzione è cambiata (`#isReverse` diverso, o `reverseNext` in attesa);
+    - la timeline è stata fermata o riavviata (`sessionId`, già in `resolveTweenPromise`).
+- Test in `async-timeline.shared.js`: parte a delay scaduto (freeMode true/false), scartato con stesso tween usato dopo,
+  con `reverseNext`, con `stop()`. Ogni caso verificato contro il codice precedente e contro "nessun controllo".
+  Doc `async-timeline.json` aggiornata (`delay`, `freeMode`).
+- Suite: 592 test, 591 pass, 1 todo, 0 fail.
