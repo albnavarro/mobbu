@@ -13294,23 +13294,29 @@
     slowlestStagger,
     fastestStagger
   }) => {
+    const isOnCompletePerElement = arrayOnStop.length === arrayDefault.length;
     const result = stagger?.grid?.direction === DIRECTION_RADIAL ? getRadial({
       arrayDefault,
-      arrayOnStop,
+      arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
       stagger,
       slowlestStagger,
       fastestStagger
     }) : getDefault({
       arrayDefault,
-      arrayOnStop,
+      arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
       stagger,
       slowlestStagger,
       fastestStagger
     });
     const staggerArray = result.staggerArray;
-    const staggerArrayOnComplete = result.staggerArrayOnComplete;
     const fastestStaggerUpdated = result.fastestStagger;
     const slowlestStaggerUpdated = result.slowlestStagger;
+    const staggerArrayOnComplete = isOnCompletePerElement ? result.staggerArrayOnComplete : arrayOnStop.map((item) => {
+      const { index, frame } = stagger.waitComplete ? slowlestStaggerUpdated : fastestStaggerUpdated;
+      item.index = index;
+      item.frame = frame;
+      return item;
+    });
     return {
       staggerArray,
       staggerArrayOnComplete,
@@ -18937,6 +18943,15 @@
       this.#tweenList.push([{ group: void 0, data: createNoop() }]);
     }
     /**
+     * True if the session started with `sessionId` is still running: no stop() and no new play since.
+     *
+     * @param {number} sessionId
+     * @returns {boolean}
+     */
+    #isSessionActive(sessionId) {
+      return !this.#isStopped && sessionId === this.#sessionId;
+    }
+    /**
      * Reject promise without error in console ( Firefix do not ).
      */
     #rejectPromise() {
@@ -19350,8 +19365,13 @@
         this.#addNoopSentinels();
         if (this.#freeMode) {
           this.#transitionToPlaying();
+          const sessionId = this.#sessionId;
           if (this.#isReverse) this.#revertTween();
           modules_exports.useFrameIndex(() => {
+            if (!this.#isSessionActive(sessionId)) {
+              reject(modules_exports.ANIMATION_STOP_REJECT);
+              return;
+            }
             this.#currentReject = reject;
             this.#currentResolve = resolve;
             this.#run();
@@ -19360,8 +19380,14 @@
         }
         this.playReverse({
           forceYoYo: false,
+          resolve,
+          reject,
           callback: async () => {
+            this.#currentReject = void 0;
+            this.#currentResolve = void 0;
             this.stop();
+            this.#currentReject = reject;
+            this.#currentResolve = resolve;
             this.#transitionToPlaying();
             const tweenPromises = this.#tweenStore.map(({ tween: tween2 }) => {
               const data = tween2.getInitialData();
@@ -19369,8 +19395,7 @@
             });
             try {
               await Promise.all(tweenPromises);
-              this.#currentReject = reject;
-              this.#currentResolve = resolve;
+              if (this.#currentReject !== reject) return;
               this.#run();
             } catch {
             }
@@ -19417,7 +19442,12 @@
           callback: callback2
         };
         this.#loopCounter--;
+        const sessionId = this.#sessionId;
         modules_exports.useFrameIndex(() => {
+          if (!this.#isSessionActive(sessionId)) {
+            currentReject(modules_exports.ANIMATION_STOP_REJECT);
+            return;
+          }
           this.#currentResolve = currentResolve;
           this.#currentReject = currentReject;
           this.#run();

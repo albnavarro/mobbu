@@ -138,10 +138,44 @@ data)` crea un nodo non collegato alla lista e incrementa `size`. Probabilmente 
   `stagger.test.js`: "ogni from (…) scala each sugli fps allo stesso modo" (60/120/30fps per tutti i `from`, griglia,
   radial), "from numerico a 120fps", "from "random" a 120fps" (3 rossi sul codice precedente). Doc invariata: descriveva
   già il comportamento corretto.
-- **Da verificare live**: `#animatedPatternN0` (variante random) su Mac 120Hz: il ritardo deve sembrare uguale a 60Hz.
+- **Verifica live** (2026-12-09, utente): `#animatedPatternN0` (variante random) su Mac 120Hz: ok, ritardo uguale a 60Hz.
 - **Non verificato**: `mob-scroller.js` (~1923) chiama `inzializeStagger` dello scroller tween senza attendere
   `useFps()`: se la misura non è ancora finita lo stagger usa `instantFps` 60 (vale per tutti i `from`, non solo per
   questa voce).
+- **Scroller tween, analisi** (2026-12-09). **Aperto**: da rianalizzare a lavoro finito, per ora resta così (decisione
+  dell'utente).
+    - **Portata**: lo stagger è calcolato una volta sola in `init()`. `loadFps` parte da solo al primo avvio del loop
+      e dura ~0,6s (10 frame di warm-up + almeno 400ms). Il problema riguarda solo uno scroller con stagger
+      inizializzato in quella finestra, quindi la pagina caricata direttamente, su schermi > 60Hz: lo stagger resta
+      stretto (a 120Hz la metà) per tutta la vita dell'istanza. Con la navigazione nell'app la misura è già finita.
+      Non è un errore visibile.
+    - **Scartato: bloccare gli eventi fino alla fine della misura.** Le istanze con stagger sono riconoscibili
+      (`stagger.each > 0`), ma lo scroller segue la posizione, non il tempo. Bloccare lascerebbe gli elementi in uno
+      stato che non corrisponde allo scroll, con un salto allo sblocco, più visibile del difetto. In più si dovrebbe
+      coordinare smooth/horizontal scroller, i figli e il parallax: un nuovo stato e un'attesa nel punto più delicato
+      della libreria.
+    - **Alternativa 1**: lasciare com'è e documentarlo in `stagger.json` (con lo scroller lo stagger usa gli fps
+      disponibili all'`init()`).
+    - **Alternativa 2 (proposta)**: ricalcolo dopo la misura, senza bloccare.
+        - In `init()` lo stagger si calcola subito, come oggi. Se la misura non è finita, alla risoluzione di
+          `MobCore.useFps()` si ricalcola, solo se `instantFps` è cambiato e l'istanza non è stata distrutta (o il
+          `MobScrollerTween` sostituito).
+        - Lo scroll resta attivo per tutto il tempo: dopo il ricalcolo cambia solo l'ampiezza dei ritardi, non lo stato
+          degli elementi. I frame già messi in coda con `useFrameIndex` restano quelli vecchi (al più un passaggio).
+        - **Attenzione**: `MobScrollerTween.inzializeStagger` sostituisce `#callback`/`#callbackCache`/
+          `#callbackOnStop` con gli array restituiti da `setStagger`. Con la griglia l'ordine cambia
+          (`getItemsByRow`, `getRadialArray`), e `setStagger` modifica gli elementi sul posto (`index`, `frame`).
+          Ricalcolare sugli array già riordinati darebbe un risultato sbagliato. Bisogna conservare gli array originali
+          (ordine di `subscribe`) e ripartire da quelli, oppure rendere `setStagger` puro (copie degli elementi).
+          Verificare anche `subscribe`/`unsubscribe` fatti dopo l'`init()`.
+        - Serve sapere se la misura è finita: `loadFps` ha `isFpsReady` privato. Oppure confrontare `instantFps` prima
+          e dopo `await useFps()` (nessuna nuova API).
+        - Stesso schema per il sequencer, se chiamato da uno scroller (`MobMasterSequencer.inzializeStagger`). La sync
+          timeline invece attende già `useFps()`.
+        - **Test** (clock finto): scroller tween con stagger, `init()` prima della fine della misura a 120Hz.
+          Distanze tra gli elementi a 60fps prima e scalate dopo; griglia `row`/`col` e radial con lo stesso ordine
+          prima e dopo il ricalcolo; istanza distrutta prima della fine della misura (nessun ricalcolo); `init()` a
+          misura finita (un solo calcolo).
 
 ### 7. `setDefault` riparte dai default di fabbrica a ogni chiamata
 
@@ -182,8 +216,8 @@ data)` crea un nodo non collegato alla lista e incrementa `size`. Probabilmente 
   768px. Test in `defaults.test.js` (somma delle chiamate, caso `main.js` + `MobPageScroller`, valori non validi, mq,
   preset spring che restano, store di MobCore modificato direttamente): 5 rossi sul codice precedente. Doc:
   `defaults.json` (le chiamate si sommano, i valori non validi sono ignorati).
-- **Da verificare live**: tra 768 e 991px `#scrollerN0` e `#scrollerN1` ora animano; da 992px nessun cambiamento;
-  console senza warning nuovi.
+- **Verifica live** (2026-12-09, utente): ok. Tra 768 e 991px `#scrollerN0` e `#scrollerN1` animano, da 992px nessun
+  cambiamento, console senza warning nuovi.
 
 ## MobCore / MobMotion — clock
 
@@ -237,8 +271,9 @@ data)` crea un nodo non collegato alla lista e incrementa `size`. Probabilmente 
   nuovo `test/node/mob-core/raf/lag.shared.js` (+ `lag-{60,120}hz.test.js`: frame bloccato 300ms, workspace 30s, tab
   nascosta con i due ordini di eventi, tween attraverso un lag), 10 rossi sul codice precedente. Allargate di un frame
   le tolleranze di pause/resume del time tween e di `repeat 3` della sync timeline (il 2% di accelerazione a 60Hz le
-  nascondeva). Da verificare dal vivo su Mac 120Hz: animazioni subito dopo il caricamento, cambio di workspace e di tab
-  durante un'animazione lunga.
+  nascondeva).
+- **Verifica live** (2026-12-09, utente): ok su Mac 120Hz. Animazioni subito dopo il caricamento, cambio di workspace e
+  di tab durante un'animazione lunga.
 
 ### 9. Time tween e sync timeline: due chiamate nello stesso tick, la seconda Promise non si risolve mai — **corretto**
 
@@ -309,7 +344,7 @@ return;`) e `#firstRun`.
     - Spring: tempi invariati. `freeMode` non cambia nessuno dei due casi (agisce solo sul reset dei valori).
     - **Doc**: paragrafo Promise in `docs/data/mob-motion/tween-spring-lerp.json`.
 
-### 10. Stagger con meno `onComplete` che subscriber: TypeError, Promise pendente
+### 10. Stagger con meno `onComplete` che subscriber: TypeError, Promise pendente — **corretto**
 
 - **Dove**: `src/js/mob/mob-motion/animation/utils/stagger/get-default-stagger.js` (ultimo ciclo,
   `staggerArrayOnComplete[i].index = …`) e `set-stagger.js` (`getRadial`, stesso schema). Vale per time tween e spring
@@ -330,6 +365,17 @@ return;`) e `#firstRun`.
 - **Da decidere**: con meno `onComplete` che subscriber, farli scattare alla fine dell'animazione (come senza
   stagger: dopo l'elemento più lento o secondo `waitComplete`) oppure ignorare quelli senza elemento. Documentare in
   ogni caso il comportamento per elemento.
+- **Esito** (2026-12-09, scelta dell'utente: fine dell'animazione): **corretto** in `setStagger` (`set-stagger.js`),
+  condiviso da time tween, spring, lerp, sequencer e scroller tween. Abbinamento per elemento solo se il numero di
+  `onComplete`/`onStop` è uguale a quello dei subscriber. Altrimenti (meno **o più**) nessun abbinamento: tutte le callback
+  prendono il frame in cui l'animazione è considerata completa (quello in cui si risolve la Promise: primo elemento, con
+  `waitComplete` l'ultimo) e scattano un frame dopo, come senza stagger. Nel sequencer e nello scroller tween (nessuna
+  Promise) scattano insieme all'arresto, come senza stagger. Test: in `stagger-clock.shared.js` i `todo` sono diventati
+  la matrice "N onComplete con 4 subscriber" (1 e 6 callback × `waitComplete` × tween/spring × 60/120Hz), 16 rossi sul
+  codice precedente. Doc: paragrafo sullo stagger in `tween-spring-lerp.json` (onComplete) e `sequencer.json` (onStop).
+  Nessun uso nell'app. Non coperto dai test: un `onComplete` aggiunto dopo il primo `goTo` con stagger (stagger già
+  inizializzato, la callback non ha `frame`). Prova a parte (time tween, 1 e 4 callback tardive): ognuna scatta una
+  volta con il valore finale, Promise risolta; l'istante non è abbinato a nessun elemento.
 
 ### 11. Sync timeline con `repeat: 1` (default): la fine può anticipare di mezzo frame, valore finale non esatto — **corretto**
 
@@ -357,7 +403,7 @@ return;`) e `#firstRun`.
   l'istante di fine oscilla di alcuni frame secondo la fase del clock (da -4 a +5 frame a 60Hz), già prima del fix.
   Codice presente dal primo commit della libreria (`a50f91623`).
 
-### 12. Async timeline: `play()` lascia una rejection interna non gestita; un secondo `play()` nella fase iniziale lascia la prima Promise pendente
+### 12. Async timeline: `play()` lascia una rejection interna non gestita; un secondo `play()` nella fase iniziale lascia la prima Promise pendente — **corretto**
 
 - **Dove**: `src/js/mob/mob-motion/animation/async-timeline/async-timeline.js`, `play()` (ramo senza `freeMode`).
 - **Cosa**: `play()` riporta i tween all'inizio con `this.playReverse({ forceYoYo: false, callback })` e non gestisce la
@@ -377,3 +423,19 @@ return;`) e `#firstRun`.
   gestiscono la rejection sovrascrivendo `playReverse` sull'istanza (`createTimeline`).
 - **Correzione candidata**: gestire la Promise del `playReverse` interno (`.catch(() => {})`) e salvare `resolve`/`reject`
   di `play()` subito, rifiutando quelli precedenti in `stop()`.
+- **Esito** (2026-12-09): **corretto** (`async-timeline.js`), in due punti.
+    - `play()` passa `resolve`/`reject` al `playReverse` interno, come già faceva `playFrom`: la Promise propria di
+      `playReverse` non è più usata (nessuna rejection interna). Nella `callback` la Promise di `play()` è staccata solo
+      per lo `stop()` interno e riattaccata **prima** dei `set` iniziali: uno `stop()` o un nuovo `play()` durante i `set`
+      la rifiutano, e dopo i `set` la timeline non parte se la corsa è stata chiusa.
+    - Trovata durante i test una seconda finestra, già presente e più ampia della voce: `playReverse` (quindi anche
+      `play`, `playFrom`, `playFromReverse`) e `play` in `freeMode` installano `resolve`/`reject` e avviano `#run` un
+      frame dopo (`useFrameIndex(…, 1)`). Uno `stop()` o un nuovo `play()` in quel frame non trovava la Promise da
+      rifiutare: restava pendente per sempre (con `stop()` la timeline non partiva, con un nuovo `play()` la Promise
+      vecchia veniva sovrascritta). Ora il callback controlla la sessione (`#isSessionActive`: non fermata, stesso
+      `sessionId`) e altrimenti rifiuta la propria Promise.
+    - Test (`async-timeline.shared.js`, 60 e 120Hz): tolto il workaround che sovrascriveva `playReverse` in
+      `createTimeline`; "nessuna rejection interna non gestita" (con `unhandledRejection`), "play() dopo N frame" e
+      "stop() dopo N frame" con N = 1, 2, 3, 4, 6. Sul codice precedente la rejection interna fa fallire 46 test del
+      file. Non coperti dai test: `playFrom`/`playFromReverse` e `freeMode` interrotti nel primo frame (stesso controllo).
+    - Doc invariata: non descriveva la fase iniziale.

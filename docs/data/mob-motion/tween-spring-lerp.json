@@ -854,6 +854,13 @@
                         "content": "This method may not be the most suitable when working with staggers. On the other hand, using subscribeCache (a dedicated method for staggers) allows you to cancel future renderings if they should not be executed. This method, however, cannot be removed from the rendering queue."
                     },
                     {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "With a stagger, when there is one <span class='quote'>onComplete()</span> callback for each subscriber, callbacks are paired with subscribers by order: each one fires one frame after the last value of its subscriber. With a different number of callbacks (e.g. a single one), they all fire at the end of the animation, one frame after the Promise resolves: after the first element or, with <span class='quote'>waitComplete: true</span>, after the last one."
+                    },
+                    {
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-motion/on-complete.js",

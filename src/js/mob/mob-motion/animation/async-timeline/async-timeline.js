@@ -1256,6 +1256,16 @@ export default class MobAsyncTimeline {
     }
 
     /**
+     * True if the session started with `sessionId` is still running: no stop() and no new play since.
+     *
+     * @param {number} sessionId
+     * @returns {boolean}
+     */
+    #isSessionActive(sessionId) {
+        return !this.#isStopped && sessionId === this.#sessionId;
+    }
+
+    /**
      * Reject promise without error in console ( Firefix do not ).
      */
     #rejectPromise() {
@@ -1854,6 +1864,7 @@ export default class MobAsyncTimeline {
                  * Timeline is already stopped at the top of the method. Start new playing session.
                  */
                 this.#transitionToPlaying();
+                const sessionId = this.#sessionId;
 
                 /**
                  * Normalize this.#isReverse status.
@@ -1864,6 +1875,15 @@ export default class MobAsyncTimeline {
                  * Run one frame after stop to avoid overlap with promise resolve/reject
                  */
                 MobCore.useFrameIndex(() => {
+                    /**
+                     * Stopped or replaced by a new play during this frame: the promise was not yet the current one, so
+                     * stop() could not reject it.
+                     */
+                    if (!this.#isSessionActive(sessionId)) {
+                        reject(MobCore.ANIMATION_STOP_REJECT);
+                        return;
+                    }
+
                     // Set current promise action after stop so is not fired in stop method
                     this.#currentReject = reject;
                     this.#currentResolve = resolve;
@@ -1879,15 +1899,28 @@ export default class MobAsyncTimeline {
 
             /**
              * RUN No free mode
+             *
+             * Resolve/reject of play() are passed to playReverse ( same as playFrom ): during the initial phase they are
+             * the current promise, so a stop() or a new play() rejects this promise. playReverse's own promise is never
+             * used ( it used to be the current one, rejected by the stop() below: unhandled rejection on every play ).
              */
             this.playReverse({
                 forceYoYo: false,
+                resolve,
+                reject,
                 callback: async () => {
                     /**
                      * Need to reset current data after reverse() of tween so use stop() this.#currentIndex is updated
                      * in this.stop() function
+                     *
+                     * Detach the promise of play() so this internal stop() does not reject it, then attach it again
+                     * before the await: a stop() or a new play() while the tweens are set rejects it.
                      */
+                    this.#currentReject = undefined;
+                    this.#currentResolve = undefined;
                     this.stop();
+                    this.#currentReject = reject;
+                    this.#currentResolve = resolve;
                     this.#transitionToPlaying();
 
                     /*
@@ -1903,9 +1936,11 @@ export default class MobAsyncTimeline {
                     try {
                         await Promise.all(tweenPromises);
 
-                        // Set current promise action after stop so is not fired in stop method
-                        this.#currentReject = reject;
-                        this.#currentResolve = resolve;
+                        /**
+                         * Stopped ( or replaced by a new play ) while the tweens were set: promise already rejected.
+                         */
+                        if (this.#currentReject !== reject) return;
+
                         this.#run();
                     } catch {
                         /**
@@ -2000,11 +2035,21 @@ export default class MobAsyncTimeline {
              * When play reverse first loop is virtual So decrement the loop number by 1
              */
             this.#loopCounter--;
+            const sessionId = this.#sessionId;
 
             /*
              * Run one frame after stop to avoid overlap with promise resolve/reject
              */
             MobCore.useFrameIndex(() => {
+                /**
+                 * Stopped or replaced by a new play during this frame: the promise was not yet the current one, so
+                 * stop() could not reject it ( it used to stay pending forever ).
+                 */
+                if (!this.#isSessionActive(sessionId)) {
+                    currentReject(MobCore.ANIMATION_STOP_REJECT);
+                    return;
+                }
+
                 // Set current promise action after stop so is not fired in stop method
                 this.#currentResolve = currentResolve;
                 this.#currentReject = currentReject;

@@ -242,25 +242,38 @@ export const staggerClock = (hz) => {
         tween.destroy();
     });
 
-    // In fondo: il crash di INCOERENZA 10 lascia lo stato di MobCore sporco per i test successivi.
+    /**
+     * INCOERENZA 10: con un numero di `onComplete` diverso dai subscriber le callback non sono abbinate agli elementi:
+     * scattano tutte alla fine, come senza stagger, un frame dopo la risoluzione della Promise (primo elemento, con
+     * `waitComplete` l'ultimo).
+     */
     for (const kind of /** @type {const} */ (['tween', 'spring'])) {
-        test(
-            `@${hz}Hz ${kind}: un solo onComplete con più subscriber`,
-            {
-                todo: 'INCOERENZA 10 (src/js/todo/test-concept/INCOERENZE.md): TypeError in getDefaultStagger, Promise pendente',
-            },
-            async () => {
-                const tween = create(kind, { each: 3 });
-                const { items } = subscribers(tween, 4);
-                /** @type {number[]} */
+        for (const [count, waitComplete] of /** @type {const} */ ([
+            [1, false],
+            [1, true],
+            [6, false],
+            [6, true],
+        ])) {
+            test(`@${hz}Hz ${kind}: ${count} onComplete con 4 subscriber (waitComplete: ${waitComplete}) scattano tutti alla fine`, async () => {
+                const tween = create(kind, { each: 3, waitComplete });
+                const { items, start } = subscribers(tween, 4);
+                /** @type {[number, number][]} */
                 const completes = [];
-                tween.onComplete(({ x }) => completes.push(x));
+                for (let i = 0; i < count; i++)
+                    tween.onComplete(({ x }) =>
+                        completes.push([getNow() - start, x])
+                    );
                 /** @type {unknown[]} */
                 const errors = [];
                 const onError = (/** @type {unknown} */ error) =>
                     errors.push(error);
                 process.on('unhandledRejection', onError);
-                const promise = track(tween.goTo({ x: 100 }));
+                let doneAt = 0;
+                const promise = track(
+                    tween
+                        .goTo({ x: 100 })
+                        .then(() => (doneAt = getNow() - start))
+                );
                 await run(4000);
                 process.off('unhandledRejection', onError);
                 tween.destroy();
@@ -270,8 +283,24 @@ export const staggerClock = (hz) => {
                     items.map(({ last }) => last),
                     [100, 100, 100, 100]
                 );
-                assert.deepEqual(completes, [100]);
-            }
-        );
+                assert.equal(completes.length, count);
+                const reference = waitComplete
+                    ? (items[3].lastAt ?? NaN)
+                    : (items[0].lastAt ?? NaN);
+                for (const [at, x] of completes) {
+                    assert.equal(x, 100);
+                    const delta = at - doneAt;
+                    assert.ok(
+                        delta > 0 && delta <= frameMs + 1,
+                        `onComplete ${delta}ms dopo la Promise`
+                    );
+                    assert.ok(
+                        at - reference > 0 && at - reference <= 2 * frameMs + 1,
+                        `onComplete a ${at}ms, elemento di riferimento a ${reference}ms`
+                    );
+                }
+                assert.equal(pendingFrames(), 0);
+            });
+        }
     }
 };

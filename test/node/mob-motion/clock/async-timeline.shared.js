@@ -4,10 +4,8 @@
  * Due time tween lineari: `a` (x, 200ms) e `b` (y, 300ms). Le durate in ms devono essere le stesse a 60 e 120Hz.
  * `addAsync` si risolve con `MobCore.useFrameIndex` (clock finto), non con `setTimeout` (tempo reale).
  *
- * Ogni `play()` produce una rejection interna non gestita (INCOERENZA 12): `play()` chiama `this.playReverse({ callback
- * })` senza gestirne la Promise. `createTimeline` sovrascrive `playReverse` sull'istanza per gestire e contare solo
- * quelle chiamate interne (con `callback`); il runner di node:test altrimenti attribuisce la rejection al test in corso.
- * Il test `todo` dedicato verifica che non ce ne siano.
+ * `play()` passa la propria Promise al `playReverse` interno (INCOERENZA 12): nessuna rejection interna non gestita, e
+ * uno `stop()` o un nuovo `play()` durante la fase iniziale rifiutano la Promise del `play()` in corso.
  *
  * Spec: docs/data/mob-motion/async-timeline.json, docs/snippets/mob-motion/async-timeline*.
  */
@@ -20,24 +18,29 @@ const { MobTween, MobTimeline } =
     await import('../../../../src/js/mob/mob-motion/index.js');
 const { MobCore } = await import('../../../../src/js/mob/mob-core/index.js');
 
-/** Rejection delle chiamate interne a `playReverse` (INCOERENZA 12). */
-let internalRejections = 0;
-
 /**
  * @param {Record<string, any>} [options]
  */
-const createTimeline = (options = {}) => {
-    const timeline = MobTimeline.createAsyncTimeline({ repeat: 1, ...options });
-    const playReverse = timeline.playReverse.bind(timeline);
-    timeline.playReverse = (/** @type {any} */ props) => {
-        const promise = playReverse(props);
-        if (props?.callback)
-            promise.catch(() => {
-                internalRejections++;
-            });
-        return promise;
-    };
-    return timeline;
+const createTimeline = (options = {}) =>
+    MobTimeline.createAsyncTimeline({ repeat: 1, ...options });
+
+/**
+ * Esegue `fn` raccogliendo le rejection non gestite.
+ *
+ * @param {() => Promise<void>} fn
+ */
+const collectUnhandled = async (fn) => {
+    /** @type {unknown[]} */
+    const errors = [];
+    const onError = (/** @type {unknown} */ error) => errors.push(error);
+    process.on('unhandledRejection', onError);
+    try {
+        await fn();
+        await flush();
+    } finally {
+        process.off('unhandledRejection', onError);
+    }
+    return errors;
 };
 
 /** @param {number} hz */
@@ -456,37 +459,64 @@ export const asyncTimeline = (hz) => {
         assert.equal(log.length, count);
     });
 
-    test(
-        `@${hz}Hz play(): nessuna rejection interna non gestita`,
-        {
-            todo: 'INCOERENZA 12 (src/js/todo/test-concept/INCOERENZE.md): playReverse interno non gestito',
-        },
-        async () => {
-            const { a } = create();
-            const timeline = createTimeline().goTo(a, { x: 100 });
-            const before = internalRejections;
-            track(timeline.play());
+    test(`@${hz}Hz play(): nessuna rejection interna non gestita`, async () => {
+        const { a } = create();
+        const timeline = createTimeline().goTo(a, { x: 100 });
+        /** @type {ReturnType<typeof track> | undefined} */
+        let promise;
+        const errors = await collectUnhandled(async () => {
+            promise = track(timeline.play());
             await run(1000);
-            timeline.destroy();
-            assert.equal(internalRejections - before, 0);
-        }
-    );
+        });
+        const { x } = a.get();
+        timeline.destroy();
+        assert.deepEqual(errors, []);
+        assert.equal(promise?.state, 'resolved');
+        assert.equal(x, 100);
+    });
 
-    test(
-        `@${hz}Hz play() durante la fase iniziale: la Promise precedente viene rifiutata`,
-        {
-            todo: 'INCOERENZA 12 (src/js/todo/test-concept/INCOERENZE.md): la prima Promise resta pendente per sempre',
-        },
-        async () => {
+    /**
+     * Fase iniziale di `play()`: giro immediato di `playReverse` e `set` dei valori iniziali, alcuni frame. Si prova a
+     * più istanti, per cadere in punti diversi della fase.
+     */
+    for (const frames of [1, 2, 3, 4, 6]) {
+        test(`@${hz}Hz play() dopo ${frames} frame: la Promise precedente viene rifiutata, la nuova si risolve`, async () => {
             const { a } = create();
             const timeline = createTimeline().goTo(a, { x: 100 });
-            const first = track(timeline.play());
-            await run(3 * frameMs);
-            const second = track(timeline.play());
-            await run(1500);
+            /** @type {ReturnType<typeof track>[]} */
+            const promises = [];
+            const errors = await collectUnhandled(async () => {
+                promises.push(track(timeline.play()));
+                await run(frames * frameMs);
+                promises.push(track(timeline.play()));
+                await run(1500);
+            });
+            const { x } = a.get();
             timeline.destroy();
-            assert.equal(second.state, 'resolved');
-            assert.equal(first.state, 'rejected');
-        }
-    );
+            assert.deepEqual(errors, []);
+            assert.equal(promises[0].state, 'rejected');
+            assert.equal(promises[1].state, 'resolved');
+            assert.equal(x, 100);
+        });
+
+        test(`@${hz}Hz stop() dopo ${frames} frame: la Promise viene rifiutata, la timeline non parte`, async () => {
+            const { a, log } = create();
+            const timeline = createTimeline().goTo(a, { x: 100 });
+            /** @type {ReturnType<typeof track> | undefined} */
+            let promise;
+            const errors = await collectUnhandled(async () => {
+                promise = track(timeline.play());
+                await run(frames * frameMs);
+                timeline.stop();
+                await run(1000);
+            });
+            timeline.destroy();
+            assert.deepEqual(errors, []);
+            assert.equal(promise?.state, 'rejected');
+            assert.ok(
+                log.every(([, , value]) => value === 0),
+                `valori dopo stop: ${JSON.stringify(log.filter(([, , v]) => v !== 0))}`
+            );
+        });
+    }
 };
