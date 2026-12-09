@@ -14100,9 +14100,9 @@
      * @returns {Promise<any>}
      */
     async #startRaf(resolve, reject) {
-      if (this.#fpsInLoading) return;
       this.#currentResolve = resolve;
       this.#currentReject = reject;
+      if (this.#fpsInLoading) return;
       if (this.#firstRun) {
         this.#fpsInLoading = true;
         await this.#inzializeStagger();
@@ -15173,9 +15173,9 @@
      * @returns {Promise<any>}
      */
     async #startRaf(resolve, reject) {
-      if (this.#fpsInLoading) return;
       this.#currentResolve = resolve;
       this.#currentReject = reject;
+      if (this.#fpsInLoading) return;
       if (this.#firstRun) {
         this.#fpsInLoading = true;
         await this.#inzializeStagger();
@@ -51129,8 +51129,10 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         element.style.opacity = opacity;
         element.style.transform = `scale(${scale})`;
       });
+      let navigationId = 0;
       const unsubscribeBeforeRouteChange = modules_exports2.beforeRouteChange(
         async () => {
+          navigationId++;
           if (proxi.skip) return;
           proxi.isDisable = false;
           await tweenOut.set({ opacity: 1 });
@@ -51138,11 +51140,13 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         }
       );
       const unsubScribeAfterRouteChange = modules_exports2.afterRouteChange(async () => {
+        const currentNavigationId = navigationId;
         try {
           await tweenOut.goTo({ opacity: 0, scale: 0.9 });
         } catch (error) {
           console.log(error);
         }
+        if (currentNavigationId !== navigationId) return;
         proxi.isDisable = true;
       });
       return () => {

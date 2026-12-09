@@ -34,8 +34,15 @@ export const RouteLoaderFunction = ({
             element.style.transform = `scale(${scale})`;
         });
 
+        /**
+         * Id of the last navigation. A new navigation during the fade-out reuses the tween: its Promise then resolves
+         * for the new run, so the fade-out of the previous navigation must not disable the loader.
+         */
+        let navigationId = 0;
+
         const unsubscribeBeforeRouteChange = MobJs.beforeRouteChange(
             async () => {
+                navigationId++;
                 if (proxi.skip) return;
                 proxi.isDisable = false;
 
@@ -45,12 +52,15 @@ export const RouteLoaderFunction = ({
         );
 
         const unsubScribeAfterRouteChange = MobJs.afterRouteChange(async () => {
+            const currentNavigationId = navigationId;
+
             try {
                 await tweenOut.goTo({ opacity: 0, scale: 0.9 });
             } catch (error) {
                 console.log(error);
             }
 
+            if (currentNavigationId !== navigationId) return;
             proxi.isDisable = true;
         });
 

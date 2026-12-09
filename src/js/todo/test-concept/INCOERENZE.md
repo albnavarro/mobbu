@@ -332,6 +332,13 @@ return;`) e `#firstRun`.
       `goTo(…, { immediate: true })` il time tween partiva e finiva su un valore sbagliato (140 invece di 70). Causa:
       l'avvio in attesa degli fps proseguiva anche a corsa chiusa. Ora `#startRaf` (tween, spring, lerp) non parte se
       nel frattempo la Promise è stata chiusa. Test di regressione aggiunti.
+    - **Revisione contro `dev` (stesso giorno)**: spring e lerp, `goTo()` + `stop()` + `goTo()` nello stesso tick al
+      primo avvio: la seconda Promise restava pendente (animazione regolare). Causa: in `#startRaf` il controllo
+      `#fpsInLoading` veniva prima del salvataggio di `resolve`/`reject` (nel time tween era già invertito). Corretto
+      in `mob-spring.js` e `mob-lerp.js`; test in `spring-lerp.shared.js` (rosso sul codice precedente).
+    - **Impatto nell'app**: unico `await` su un time tween che può essere interrotto è `route-loader.js`
+      (`afterRouteChange` attende il fade-out, `beforeRouteChange` della navigazione successiva chiama `set`). Prima e
+      dopo la regola il loader veniva disabilitato a navigazione in corso; corretto con un contatore di navigazione.
     - **`setImmediate()`**: non è un'incoerenza. È pensato per non restituire Promise (a differenza di
       `{ immediate: true }`): serve alla timeline per riportare i valori dei tween a un certo step. In corsa chiude la
       corsa e ne rifiuta la Promise, come uno stop. `goTo(…, { immediate: true })` invece la risolve.

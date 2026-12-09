@@ -313,6 +313,19 @@ export const springLerp = (hz) => {
             tween.destroy();
         });
 
+        // Regressione: al primo avvio (fps in caricamento) `#startRaf` scartava resolve/reject della seconda corsa.
+        test(`@${hz}Hz ${kind}: goTo, stop e goTo nello stesso tick: la seconda Promise si risolve all'arrivo`, async () => {
+            const tween = create();
+            const first = track(tween.goTo({ x: 100 }));
+            tween.stop();
+            const second = track(tween.goTo({ x: 50 }));
+            await run(5000);
+            assert.equal(first.state, 'rejected');
+            assert.equal(second.state, 'resolved');
+            assert.equal(tween.get().x, 50);
+            tween.destroy();
+        });
+
         test(`@${hz}Hz ${kind}: goTo immediate in corsa risolve la Promise della corsa`, async () => {
             const tween = create();
             const state = track(tween.goTo({ x: 100 }));

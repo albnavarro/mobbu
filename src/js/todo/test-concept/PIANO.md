@@ -374,3 +374,16 @@ Leggere: `INCOERENZE.md`.
   con `reverseNext`, con `stop()`. Ogni caso verificato contro il codice precedente e contro "nessun controllo".
   Doc `async-timeline.json` aggiornata (`delay`, `freeMode`).
 - Suite: 592 test, 591 pass, 1 todo, 0 fail.
+
+### 2026-12-09 — Revisione di MobMotion contro `dev`
+
+- Diff di `src/js/mob/mob-motion` con `dev`: modifiche coerenti con le decisioni registrate qui e in `INCOERENZE.md`.
+- Trovato e corretto: spring e lerp, `goTo` + `stop` + `goTo` nello stesso tick al primo avvio, seconda Promise
+  pendente (`#startRaf`, ordine del controllo `#fpsInLoading`). Test in `spring-lerp.shared.js`. Dettagli in
+  `INCOERENZE.md` §9.
+- App: `route-loader.js` non disabilita più il loader quando una nuova navigazione interrompe il fade-out (contatore
+  di navigazione). Non verificato in browser.
+- Da valutare (non corretti): async timeline, con un `delay` più lungo di un giro intero `isOverridden` non è
+  controllato se la timeline è tornata allo stesso indice; in `play()` senza freeMode lo stacca/riattacca di
+  `#currentReject` attorno allo `stop()` interno è fragile.
+- Suite: 596 test, 595 pass, 1 todo, 0 fail.

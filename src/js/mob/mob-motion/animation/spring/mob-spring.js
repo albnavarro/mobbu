@@ -552,9 +552,14 @@ export default class MobSpring {
      * @returns {Promise<any>}
      */
     async #startRaf(resolve, reject) {
-        if (this.#fpsInLoading) return;
+        /**
+         * Save resolve/reject before the fps-loading check: after a stop in the same tick a new call opens a new run
+         * while the first #startRaf is still awaiting the fps. That pending start then runs the animation and
+         * resolves the new promise.
+         */
         this.#currentResolve = resolve;
         this.#currentReject = reject;
+        if (this.#fpsInLoading) return;
 
         if (this.#firstRun) {
             this.#fpsInLoading = true;
