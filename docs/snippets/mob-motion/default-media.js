@@ -11,7 +11,8 @@ MobMotionCore.setDefault({
      *     "tablet": 768,
      *     "desktop": 992,
      *     "large": 1200,
-     *     "xLarge": 1400
+     *     "xLarge": 1600,
+     *     "xxLarge": 1980
      * }
      */
 

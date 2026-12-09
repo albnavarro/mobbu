@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "All default parameters are grouped in an editable object.<br/>This object must be modified before initializing any modules."
+            "content": "All default parameters are grouped in an editable object.<br/>This object must be modified before initializing any modules.<br/>Each call changes only the keys it receives: values set by previous calls are kept. Invalid values are ignored with a warning and the current value is kept."
         },
         {
             "component": "mob-spacer",
@@ -204,7 +204,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "Throttle value in milliseconds, used by scrollTrigger and parallax.<br/>Default: <span class='quote'>100ms</span>"
+            "content": "Throttle value in milliseconds, used by scrollTrigger and parallax.<br/>Default: <span class='quote'>60ms</span>"
         },
         {
             "component": "mob-paragraph",

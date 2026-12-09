@@ -35,15 +35,21 @@ let callback = [];
 let time = getTime();
 
 /**
+ * Tempo del loop non arrotondato: somma dei delta tra i frame (vedi `render`). Parte da 0 al primo frame e non segue
+ * l'orologio di sistema: il tempo perso nei lag e nelle pause non viene recuperato.
+ *
  * @type {number}
  */
-let startTime = 0;
+let loopTime = 0;
 
 /**
- * RawTime accumula il tempo reale del browser.
- *
- * - Nella prima versione il valore di rawTime partiva da 0.
- * - Nella versioen attuale il tempo parte allineato a time.
+ * Oltre questa durata (ms) un frame è considerato un lag (main thread bloccato, cambio di workspace, app in background
+ * senza visibilitychange) e conta come un solo frame. Valore percettivo, costante a qualunque frame rate.
+ */
+const lagThreshold = 100;
+
+/**
+ * Timestamp dell'ultimo frame (tempo reale del browser), per calcolare la durata reale del frame.
  *
  * @type {number}
  */
@@ -55,24 +61,17 @@ let rawTime = getTime();
 let timeElapsed = 0;
 
 /**
- * @type {number}
- */
-let lastTime = 0;
-
-/**
- * @type {number}
- */
-let timeLost = 0;
-
-/**
  * ATTENZIONE: isStopped ha due significati:
  *
  * 1. Tab in background (da handleVisibilityChange)
  * 2. Loop fermo per mancanza di lavoro (da nextTickFn)
  *
+ * Vale true anche prima del primo frame: il primo avvio è trattato come una ripartenza (il tempo dall'import non
+ * conta).
+ *
  * @type {boolean}
  */
-let isStopped = false;
+let isStopped = true;
 
 /**
  * Stable fps
@@ -332,7 +331,6 @@ const nextTickFn = () => {
          * - Avendo una cosa vuota basta resettare currentFrame per poter partire da un counter 0.
          */
         currentFrame = 0;
-        lastTime = time;
         eventStore.quickSetProp('currentFrame', currentFrame);
         handleFrameIndex.resetFiredFrame();
         handleCache.resetFiredFrame();
@@ -345,44 +343,27 @@ const nextTickFn = () => {
  */
 const render = (timestamp) => {
     /**
-     * Update time
+     * Tempo del loop: somma dei delta reali, con due eccezioni.
+     *
+     * - IsStopped (ripartenza del loop o tab tornata visibile): il tempo trascorso non conta.
+     * - Lag oltre `lagThreshold` (main thread bloccato, cambio di workspace del Mac, app in background senza
+     *   visibilitychange): conta come un solo frame. Il tempo perso è assorbito e non recuperato: dal frame successivo
+     *   il tempo torna a scorrere come quello reale, senza accelerazioni né salti successivi.
+     *
+     * Versione precedente: forzava il tempo a `tempo precedente + round(1000 / fps)` finché lo scarto superava 100ms, con velocità
+     * falsata per tutta la sessione del loop (x2 al primo avvio a 120Hz). INCOERENZE §8 in src/js/todo/test-concept.
      */
-    time = timestamp;
-    timeElapsed = time - rawTime;
-
-    if (isStopped) startTime += timeElapsed;
-
-    /**
-     * Default time calculation.
-     */
-    rawTime += timeElapsed;
-    time = Math.round(rawTime - startTime);
-
-    /**
-     * Get frame duration.
-     */
+    timeElapsed = timestamp - rawTime;
+    rawTime = timestamp;
     const frameDuration = Math.round(1000 / fps);
-
-    /**
-     * Compensazione lag non rilevato da visibilitychange.
-     *
-     * Meccanismo: quando rilevato scostamento significativo (>100ms):
-     *
-     * - Applica correzione costante frame-dopo-frame.
-     * - Il delta-time viene mantenuto stabile.
-     * - L'offset rimane fisso fino al reset del loop.
-     *
-     * Priorità: garantire avanzamento fluido delle animazioni piuttosto che sincronizzazione assoluta col tempo di
-     * sistema.
-     *
-     * - Soglia 100ms: valore percettivo, non tecnico.
-     * - Rappresenta il tempo minimo di freeze percepibile dall'utente.
-     * - Costante indipendentemente dal frame rate (30/60/144Hz)
-     */
-    timeLost = Math.abs(time - lastTime - frameDuration);
-    const timeToSubsctract = timeLost > 100 ? timeLost : 0;
-    time -= timeToSubsctract;
-    lastTime = time;
+    let delta = timeElapsed;
+    if (isStopped) {
+        delta = 0;
+    } else if (timeElapsed > lagThreshold) {
+        delta = frameDuration;
+    }
+    loopTime += delta;
+    time = Math.round(loopTime);
 
     /**
      * Update frame counter for fps or reset id tab change.

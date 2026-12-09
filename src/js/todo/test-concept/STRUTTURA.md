@@ -1,0 +1,181 @@
+# Struttura dei test: cartelle, script, convenzioni
+
+Come organizzare e scrivere i test. Layout di §1 deciso il 2026-12-09 (`README.md` §1).
+
+---
+
+## 1. Layout proposto
+
+```
+test/
+├── infra/
+│   ├── node-setup.js        # resolve hook + shim tipi DOM          (da poc/node-setup.mjs)
+│   ├── fake-browser.js      # rAF/performance.now finti, advance, warmup (da poc/fake-browser.mjs)
+│   ├── browser-harness.js   # test/eq/close/settle/frames → __TEST_RESULTS__ (estratto da poc/browser/counter.test.mjs)
+│   ├── mob-js-app.js        # mountApp(): boilerplate di MobJs.inizializeApp per i test
+│   └── browser-runner.js    # esbuild + server + Chrome + CDP, più file  (da poc/browser/run.mjs)
+├── node/                    # gira in Node
+│   ├── mob-core/
+│   │   ├── store/<feature>.test.js
+│   │   ├── utils/<feature>.test.js
+│   │   └── raf/<feature>.test.js       # raf-utils e loop (clock finto)
+│   └── mob-motion/
+│       ├── pure/<feature>.test.js      # calcolo puro: easing, stagger, config
+│       └── clock/                      # animazioni con clock finto, una frequenza per processo:
+│           ├── helpers.js              #   setupClock, track, flush
+│           ├── <feature>.shared.js     #   test parametrizzati su hz
+│           └── <feature>-{60,120}hz.test.js  # <feature>(60) / <feature>(120)
+└── browser/                 # gira in Chrome headless
+    ├── mob-js/<feature>.test.js
+    └── mob-motion/<feature>.test.js    # scroller, parallax, plugin
+```
+
+- `test/` alla radice: separato dal codice delle librerie, nessun rischio che finisca nel bundle di `docs/`.
+- `package.json` ha `"type": "module"` → i `.js` sono già ESM.
+- **Niente lint né typecheck** (decisione 2026-12-09):
+    - `tsconfig.json` non include `test/` e **non va aggiunto**: il language server non carica i test nel
+      programma del progetto. I JSDoc nei test servono solo come aiuto nell'editor.
+    - ESLint copre `**/*.js`: aggiungere `'test/**'` agli `ignores` di `eslint.config.js` allo step 1, altrimenti
+      `npx eslint .` e l'estensione dell'editor li linterebbero (con errori sui globals di Node).
+    - Prettier sì (formattazione al salvataggio). Lo script `npm run format` copre solo `./src/**/*`: per `test/`
+      lanciare `npx prettier --write test/` o estendere lo script.
+    - Se un'API delle librerie cambia nome, nessun typecheck lo segnala nei test: se ne accorge `npm test`, che è la
+      verifica che conta.
+
+## 2. Script npm
+
+```json
+{
+    "test": "npm run test:node && npm run test:browser",
+    "test:node": "node --import ./test/infra/node-setup.js --test \"test/node/**/*.test.js\"",
+    "test:browser": "node test/infra/browser-runner.js \"test/browser/**/*.test.js\""
+}
+```
+
+- `node --test` accetta glob da Node 21.
+- Singolo file: `node --import ./test/infra/node-setup.js --test test/node/mob-core/store/watch.test.js`.
+- Filtro per nome: `--test-name-pattern="computed"`.
+- Watch mode in sviluppo: `--watch` (incluso in Node).
+
+## 3. Setup Node (`infra/node-setup.js`)
+
+Riferimento eseguibile: `test/infra/node-setup.js`.
+
+1. **Resolve hook** (`module.registerHooks`, sincrono, nello stesso thread):
+    - alias di `tsconfig.json → paths` che puntano a codice: `@mobCore`, `@mobCoreUtils`, `@mobJs`, `@mobMotion`,
+      `@mobMotionPlugin`. Gli alias di tipo (`@mobStoreType`, `@mobJsType`, `@mobMotionType`) compaiono solo nei
+      commenti JSDoc: a runtime non servono.
+    - import relativi senza estensione: il codice mescola `./store-map` e `./store-map.js`, `../utils` (cartella →
+      `index.js`). Node ESM li rifiuta: l'hook prova `p`, `p.js`, `p/index.js`.
+2. **Shim dei tipi DOM**: `Element`, `HTMLElement`, `NodeList` come classi vuote. Servono perché
+   `store-type.js:197` li usa come etichette `case` nello switch dei tipi: senza, lo store esplode al primo `set`.
+   `Document` (aggiunto allo step 4) serve a `isElement` (`instanceof Document`), usato da `MobTween.createStaggers`.
+
+Il setup si carica con `--import`, quindi prima di qualunque modulo della libreria.
+
+## 4. Isolamento e stato globale
+
+Le librerie tengono molto stato **a livello di modulo** (Map/Set/let top-level). Elenco completo in
+`MOB-CORE.md` §5 e `MOB-JS.md` §5. Regole:
+
+- **Node**: `node:test` esegue ogni file in un **processo separato** (default `--test-isolation=process`). Un file
+  = stato pulito. Dentro lo stesso file lo stato è condiviso tra i test.
+- **Browser**: il runner apre **una pagina nuova per file**. `MobJs.inizializeApp` si chiama una sola volta per
+  pagina: tutti i test di un file condividono la stessa app.
+- Quindi: **un file per scenario che richiede stato pulito**. Dentro un file, i test devono essere indipendenti
+  dall'ordine oppure dichiarare esplicitamente la sequenza (es. `count: 2` poi `count: 3` nel POC).
+- `loadFps()` misura gli fps **una volta per processo/pagina** (`load-fps.js`, `isFpsReady`): il primo tween di un
+  file paga il warm-up, i successivi no. In Node chiamare `warmup()` nel setup del file per rendere i test
+  indipendenti dall'ordine (`MOB-MOTION.md` §2).
+
+## 5. Convenzioni
+
+- **Nome file**: `<feature>.test.js`, in kebab-case, una feature per file (`watch.test.js`, `computed.test.js`).
+- **Titolo del test**: descrive il comportamento atteso, non l'implementazione
+  (`"watch con wait riceve solo l'ultimo valore del loop"`).
+- **Fonte della specifica**: ogni file indica in testa da dove viene il comportamento atteso:
+    ```js
+    /** Spec: src/js/mob/mob-core/store/readme.md §Watch, docs/data/mob-core/store.json */
+    ```
+- **Asserzioni**: solo `node:assert/strict` in Node; in browser `eq`/`close`/`ok` dell'harness. Niente snapshot:
+  i valori attesi si scrivono esplicitamente.
+- **Numeri in virgola mobile**: confronto con tolleranza (`close(actual, expected, eps)`), mai `===` su valori
+  intermedi di un'animazione. Il valore **finale** invece deve essere esatto.
+- **Tempo**: mai `setTimeout(…, 300)` "per sicurezza". In Node clock finto (`advance`), in browser `settle()`.
+  `setTimeout(0)` è lecito solo per attendere `useNextLoop` dello store (`MOB-CORE.md` §4).
+- **API pubbliche prima**: si testa quello che usa l'app (`MobCore.createStore`, `MobTween.*`, `MobJs.*`). Le
+  strutture interne (`storeMap`, `MobJsInternal.*`) solo per i test di memoria/leak.
+- **Non modificare le librerie per renderle testabili** senza chiedere: se un modulo non è testabile così com'è,
+  si annota e si chiede.
+
+## 6. Template: test Node
+
+```js
+/** Spec: src/js/mob/mob-core/store/readme.md §Watch */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mobStore } from '../../../../src/js/mob/mob-core/store/index.js';
+
+const nextLoop = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('watch con wait riceve solo l’ultimo valore del loop', async () => {
+    const store = mobStore({ count: 0 });
+    const calls = [];
+    store.watch('count', (value) => calls.push(value), { wait: true });
+    store.set('count', 1);
+    store.set('count', 2);
+    assert.deepEqual(calls, []);
+    await nextLoop();
+    assert.deepEqual(calls, [2]);
+    store.destroy();
+});
+```
+
+(Il comportamento esatto di `wait` va verificato contro il codice di `fire-queque.js` quando si scrive il test:
+qui è solo la forma.)
+
+## 7. Template: test browser
+
+Il file gira **nel browser** (bundle esbuild con gli alias di `tsconfig.json`). L'harness raccoglie i risultati,
+`done()` li pubblica per il runner.
+
+```js
+/** Spec: docs/data/mob-js/bind-text.json */
+import { MobJs, htmlObject } from '@mobJs';
+import { test, eq, settle, done } from '../../infra/browser-harness.js';
+import { mountApp } from '../../infra/mob-js-app.js';
+
+const Counter = MobJs.createComponent({/* ... */});
+
+await mountApp({
+    components: [Counter],
+    layout: () => htmlObject({ component: Counter }),
+});
+
+await test('bindText riflette lo stato', async () => {
+    /* ... */
+    await settle();
+    eq(document.querySelector('.value')?.textContent, 'count: 1');
+});
+
+done();
+```
+
+## 8. Quando un test fallisce
+
+Tre casi, da distinguere **prima** di toccare qualcosa:
+
+1. **Il test è sbagliato** (API usata male, tempi non rispettati): si corregge il test. Nel POC: le proprietà
+   avanzate vogliono il prefisso `__` (`__value`, `__type`), non `value`/`type`.
+2. **Comportamento voluto ma non documentato**: si chiede conferma all'utente, poi il test lo **fissa** con un
+   titolo esplicito. Nel POC: `delegateEvents` esegue un solo evento per tick (`MOB-JS.md` §4).
+3. **Bug o incoerenza della libreria**: non si corregge la libreria e non si scrive un test che "accetta" il bug.
+   Si scrive il test con il comportamento atteso marcato `{ todo: 'INCOERENZA <n> (src/js/todo/test-concept/INCOERENZE.md): …' }`
+   e si aggiunge la voce `<n>` in `INCOERENZE.md`. Le voci si verificano con l'utente a lavoro finito (step 9 del
+   piano), non durante gli step.
+
+Se codice e documentazione divergono **fa testo il codice** (decisione 2026-12-09): il test fissa il comportamento
+del codice e nello stesso step si **aggiorna la documentazione** (`readme.md` della libreria, `docs/data/**/*.json`,
+`docs/snippets/**`). Termini come "immediately" nella doc sono approssimazioni: vanno resi precisi, non presi alla
+lettera. Se il comportamento del codice sembra un bug, vale il caso 3. Esempi già sistemati:
+`watch({ immediate })`, snippet di `useNextLoop`, refuso `myProp` di `emitAsync` (`MOB-CORE.md` §1).

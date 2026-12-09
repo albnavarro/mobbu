@@ -1,0 +1,160 @@
+# MobJs: test nel browser reale
+
+MobJs è una libreria di componenti client-side basata su custom elements: si testa **solo** in Chrome headless
+reale, pilotato via CDP. Niente DOM simulato (`STRATEGIA.md` §3).
+
+---
+
+## 1. Perché non in Node
+
+- **Non è nemmeno importabile in Node**: `route/dom-ref/root.js` esegue `let root = document.createElement('div')`
+  all'import. Anche `web-component/*.js` fanno `customElements.define(..., class extends HTMLElement)`.
+- Il cuore del funzionamento è `connectedCallback` dei custom element (`mob-js/doc/README.md`, "Perché i
+  custom-component?"): i componenti si registrano da soli quando entrano nel DOM. Va verificato con un parser e un
+  ciclo di vita reali.
+- Usa `WeakMap`/`WeakRef` sui nodi, `isConnected`, `CSS.escape`, `popover`, eventi delegati sul root.
+
+## 2. Runner (CDP)
+
+Riferimento eseguibile: `test/infra/browser-runner.js`. Flusso:
+
+1. **Bundle** del file di test con `esbuild` (`bundle: true`, `format: 'esm'`, `sourcemap: 'inline'`,
+   `tsconfig: tsconfig.json` → risolve `@mobJs`, `@mobCore`, `@mobMotion` e gli import senza estensione) in una
+   cartella temporanea di sistema.
+2. **Server http statico** su porta casuale (`listen(0)`): `index.html` con `<div id="root">` + `bundle.js`.
+3. **Chrome**: `--headless=new --remote-debugging-port=0 --user-data-dir=<tmp>`. L'URL `ws://` si legge da stderr
+   (`DevTools listening on ws://…`). Path da `CHROME_PATH`, default
+   `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
+4. **CDP** con il `WebSocket` nativo di Node: `Target.createTarget` → `Target.attachToTarget { flatten: true }`
+   (si ottiene `sessionId`) → `Runtime.enable` → `Page.navigate`.
+5. **Risultati**: polling ogni 100ms di `Runtime.evaluate('JSON.stringify(globalThis.__TEST_RESULTS__)')`, timeout
+   10s. `Runtime.exceptionThrown` e `console.error` della pagina vengono stampati.
+6. Exit code 1 se un test fallisce, se non arrivano risultati o se la lista è vuota.
+
+Tempo del POC: ~1s in totale, avvio di Chrome compreso.
+
+**Da aggiungere per la versione definitiva** (step 1 del piano):
+
+- più file: un solo Chrome, **una pagina (target) nuova per file**, file in sequenza, poi `Target.closeTarget`;
+- bundle di tutti i file in una sola chiamata esbuild (`entryPoints` multipli, `outdir`);
+- errore non gestito nella pagina = file fallito (oggi viene solo stampato);
+- viewport fissa (`Emulation.setDeviceMetricsOverride`) per i test di layout/scroll;
+- filtro da riga di comando (file o pattern).
+
+## 3. Quando il DOM è aggiornato
+
+Ogni modulo usa un meccanismo diverso; un test deve attendere quello giusto. Mappa ricavata dal codice
+(2026-12-09):
+
+| Cosa                                                           | Meccanismo                                                                            | Dove                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queque` è vuota, ciclando con `awaitNextLoop` | `queque/tick.js`, `queque/readme.md`                                      |
+| `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                            | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
+| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                   | `modules/bind-effetc/index.js:256-312`                                    |
+| `bindProps`                                                    | `useNextLoop`                                                                         | `modules/bind-props/index.js:280`                                         |
+| `repeat` (watch)                                               | `useNextLoop(async …)`                                                                | `modules/repeater/watch/index.js:319`                                     |
+| `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                | `modules/invalidate/action/initialize/inizialize-invalidate-watch.js:106` |
+| eventi delegati                                                | `await tick()` prima del callback                                                     | `modules/delegate-events/index.js`                                        |
+
+Helper `settle()` (nel POC): `await MobJs.tick()` + 2 `requestAnimationFrame`. Verificato per `bindText`. Se un
+caso richiede di più (repeat annidati, invalidate con componenti figli), **estendere `settle` in modo
+documentato** (es. `tick` → frame → `tick`), mai con un `setTimeout` a millisecondi.
+
+## 4. Trappole trovate nel POC
+
+- **Il `wrapper` di `inizializeApp` deve restituire markup prodotto da `htmlObject`**: una stringa HTML grezza
+  (`'<div id="content"></div>'`) è finita nel DOM come testo (`&lt;div…`) e l'app non ha montato nulla.
+- **`delegateEvents` esegue un solo evento per tick** (`modules/delegate-events/index.js`, ~riga 133:
+  `if (!force && !getFireEvent()) return;` + `preventFireEvent()` … `allowFireEvent()` nel `finally`). Due `click()`
+  sincroni → una sola esecuzione. È voluto (serializza gli eventi a fine tick). Il suffisso `:FORCE` nel nome
+  dell'evento (`FORCE_EVENT`, riga 16) salta il blocco. I test devono fare `click` → `settle()` → `click`.
+- **`inizializeApp` esce in silenzio** se `contentId` manca o `rootId` non trova l'elemento
+  (`initialize-app/index.js`): nessun errore, nessun `afterInit`. Il runner lo vede come timeout.
+- `afterInit` è il punto d'ingresso naturale dei test: l'app è montata, la prima rotta caricata.
+- Le prop di stato del componente usano la sintassi avanzata dello store (`__value`, `__type`): vedi
+  `MOB-CORE.md` §3.
+
+## 5. Stato globale e test di memoria
+
+Stato a livello di modulo (grep 2026-12-09), tutto vivo per la durata della pagina:
+
+- componenti: `componentMap`, `instanceMap`, `nonPersisitentComponentSet`, `availableComponentTag`,
+  `availableComponent`, `weakElementMap`, `componentListMap`, `defaultComponent`;
+- moduli: `tempDelegateEventMap`, `eventDelegationMap`, `eventTargetRefs`, `activeHandlers`, `eventToAdd`,
+  `eventRegistered`, `bindPropsMap`, `bindComponentTobindId`, `staticPropsMap`, `bindEffectMap`,
+  `bindTextToInitializeMap`, `bindTextPlaceholderMap`, `bindObjectToInitializeMap`, `bindObjectPlaceholderMap`,
+  `bindEventMap`, `onMountCallbackMap`, `slotPlaceholder`, `userPlaceholder`, `shouldFireEvent`;
+- repeat/invalidate: `repeatIdHostMap`, `repeatIdsMap`, `repeatInstancesMap`, `activeRepeatMap`,
+  `currentRepeaterValueMap`, `invalidateIdHostMap`, `invalidateIdsMap`, `invalidateInstancesMap`;
+- code: `queque`, `repeaterQueque`, `invalidateQueque`;
+- router: `routeList`, `indexPage`, `pageNotFound`, hash correnti/precedenti, `isFirstAppLoad`, `root`,
+  `DOMContentElement`, `scrolMap`, page transition, redirect, `basePageName`.
+
+**`MobJsInternal`** (`mob-js/internal.js`, esportato da `@mobJs`) espone gran parte di queste strutture: è la base
+dei **test di memoria**. Schema: misurare le size → montare/smontare (cambio rotta, `remove`, repeat che svuota) →
+`settle()` → le size devono tornare al valore iniziale. Fonte: `docs/data/mob-js/memory-management.json` e
+l'overlay di debug dell'app (`src/js/component/common/debug/`), che legge le stesse mappe.
+
+Conseguenza per l'isolamento: `inizializeApp` si chiama **una volta per pagina** → una pagina per file
+(`STRUTTURA.md` §4). Per scenari diversi nello stesso file si usano rotte diverse (`MobJs.loadUrl`).
+
+## 6. API e fonti della specifica
+
+Pubblica (`mob-js/modules.js`): `createComponent`, `useComponent`, `inizializeApp`, `tick`, `loadUrl`,
+`mainStore`, `getTree`, `getChildrenIdByName`, `getParentIdById`, `removeAndDestroyById`, `getStateById`,
+`getStateByName`, `setStateById`, `setStateByName`, `updateStateByName`, `watchById`, `getPropsFromParent`,
+`staticProps`, `getRoot`, `getPageTree`, `getPageTreeFromPath`, `getPagePath`, `getDebugMode`; più `htmlObject`,
+`htmlString`.
+
+Parametri della funzione componente (`type.d.ts`): `id`, `key`, `getProxi`, `getSelfProxi`, `getState`,
+`setState`, `updateState`, `watch`, `watchParent`, `computed`, `emit`, `emitAsync`, `freezeProp`, `unFreezeProp`,
+`bindProps`, `bindText`, `bindObject`, `bindEffect`, `bindEvents`, `delegateEvents`, `bindStore`, `staticProps`,
+`invalidate`, `repeat`, `setRef`, `getRef`, `getRefs`, `onMount`, `getChildren`, `getParentId`, `remove`,
+`renderComponent`, `addMethod`, `unBind`, `debug`.
+
+Fonti: `docs/data/mob-js/*.json` (una per argomento: `component`, `initialization`, `html-object`, `bind-*`,
+`delegate-events`, `repeat`, `invalidate`, `invalidate-vs-repeater`, `slot`, `routing`, `tick`, `memory-management`,
+`watch`, `watch-parent`, `computed`, `emit`, `emit-async`, `freeze-prop`, `unfreeze-prop`, `static-props`, `refs`,
+`on-mount`, `remove`, `remove-dom`, `get-children`, `get-parent-id`, `instance-name`, `methods`,
+`use-method-by-name`, `use-method-array-by-name`, `set-state*`, `update-state*`, `get-state`, `get-proxi`,
+`unbind`, `web-component`, `attributes`, `data-attribute`, `runtime`, `debug`…), `mob-js/README.md`,
+`mob-js/doc/README.md`, `mob-js/queque/readme.md`, `mob-js/modules/repeater/improvment.md`.
+
+I componenti `benchmark` e `matrioska` del sito (`src/js/component/pages/`) sono già scenari complessi di
+repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione.
+
+## 7. Checklist
+
+**Base**
+
+- [ ] `inizializeApp`: wrapper, rotta index, `pageNotFound`, `afterInit`, `componentDefaultProps`.
+- [ ] `createComponent` + `useComponent`, tag, stato iniziale, `htmlObject`/`htmlString`, `attributes`.
+- [ ] `onMount` (e funzione di cleanup restituita), `setRef`/`getRef`/`getRefs`.
+- [ ] stato: `setState`, `updateState`, `getState`, proxi (`getProxi`/`getSelfProxi`), `watch`, `computed`.
+- [ ] `freezeProp`/`unFreezeProp`, `emit`/`emitAsync`.
+
+**Binding**
+
+- [ ] `bindText`, `bindObject`, `bindEffect` (classi/stili), `bindProps` (padre → figlio).
+- [ ] `bindEvents` vs `delegateEvents` (un evento per tick, `:FORCE`).
+- [ ] `bindStore` (store esterni nel componente), `unBind`.
+- [ ] `staticProps`, `getPropsFromParent`.
+
+**Struttura**
+
+- [ ] `repeat` senza key, con key (riordino, inserimento, rimozione), annidati.
+- [ ] `invalidate`, annidati; `invalidate` vs `repeat`.
+- [ ] `slot`, componenti utente, `instanceName`, `getChildren`, `getParentId`, `watchParent`, `getTree`.
+- [ ] metodi per nome: `addMethod`, `useMethodByName`, `useMethodArrayByName`, `setStateByName`…
+
+**Ciclo di vita e memoria**
+
+- [ ] `remove`, `removeAndDestroyById`, rimozione DOM esterna.
+- [ ] cambio rotta: componenti della pagina precedente distrutti, mappe di `MobJsInternal` tornate alla size
+      iniziale.
+- [ ] repeat che svuota la lista: nessun residuo in `repeatInstancesMap`, `eventDelegationMap`, ecc.
+
+**Router**
+
+- [ ] `loadUrl`, hash con parametri, `redirect`, `pageNotFound`, `beforePageTransition`/`pageTransition`,
+      `restoreScroll`, titolo pagina (`basePageName`).

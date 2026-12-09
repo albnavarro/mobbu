@@ -1,0 +1,175 @@
+# MobMotion: test delle animazioni
+
+Libreria quasi tutta di calcolo: la maggior parte dei file non tocca il DOM e si testa in Node con un **clock
+finto**. Il resto (scroller, plugin) va nel browser.
+
+---
+
+## 1. API pubblica
+
+Da `src/js/mob/mob-motion/index.js`: `MobMotionCore`, `MobTween`, `MobTimeline`, `MobScroll` (+ plugin da
+`plugin/index.js`).
+
+| Modulo                        | Export                                                                                                                               | Metodi principali                                                                                                                                                                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tween.js` (`MobTween`)       | `createTimeTween`, `createSpring`, `createLerp`, `createSequencer`, `createMasterSequencer`, `createScrollerTween`, `createStaggers` | tween/spring/lerp: `goTo`, `goFrom`, `goFromTo`, `set`, `setImmediate`, `stop`, `pause`, `resume`, `subscribe`, `subscribeCache`, `onComplete`, `get`, `getFrom`, `getTo`, `setData`, `resetData`, `updateEase` (tween), `updateConfig`/`updateConfigProp` (spring), `destroy` |
+|                               |                                                                                                                                      | sequencer: `goTo`, `goFrom`, `goFromTo`, `add`, `label`, `draw`, `setDuration`, `getDuration`, `setStretchFactor`, `subscribe`, `subscribeCache`, `onStop`, `destroy`                                                                                                          |
+| `timeline.js` (`MobTimeline`) | `createAsyncTimeline`, `createSyncTimeline`                                                                                          | async: `goTo`, `goFrom`, `goFromTo`, `set`, `add`, `addAsync`, `createGroup`/`closeGroup`, `label`, `get`, `isActive`/`isPaused`/`isSuspended`, `getDirection`, `pause`, `resume`, `suspend`, `stop`, `reverseNext`, `onComplete`, `onLoopEnd`                                 |
+|                               |                                                                                                                                      | sync: `play`, `playFrom`, `playReverse`, `playFromReverse`, `reverse`, `pause`, `resume`, `stop`, `setDuration`, `getTime`, `onUpdate`, `onComplete`, `onLoopEnd`                                                                                                              |
+| `scroller.js` (`MobScroll`)   | `createParallax`, `createScrollTrigger`                                                                                              | DOM: browser                                                                                                                                                                                                                                                                   |
+| `core.js` (`MobMotionCore`)   | `setDefault`, `printDefault`, `getDefault`, `mq`, `useVelocity`, `clamp`                                                             | `mq` e `useVelocity` sono DOM                                                                                                                                                                                                                                                  |
+
+Easing: `animation/tween/tween-config.js`. Config delle spring: `animation/spring/spring-config.js`.
+
+Fonti della specifica: `docs/data/mob-motion/*.json` (`tween-spring-lerp`, `sequencer`, `stagger`,
+`create-stagger`, `async-timeline`, `sync-timeline`, `parallax`, `scroll-trigger`, `defaults`, `utils`) e
+`docs/data/plugin/*.json`.
+
+## 2. Clock finto (`fake-browser`)
+
+Riferimento eseguibile: `test/infra/fake-browser.js`, `test/node/mob-motion/clock/helpers.js` (`setupClock`, `track`,
+`flush`), `test/node/mob-motion/clock/time-tween.shared.js`.
+
+**Cosa sostituisce**
+
+- `requestAnimationFrame` / `cancelAnimationFrame`: una coda che avanza **solo** quando il test chiama `advance`.
+- `performance.now()`: via `Object.defineProperty(globalThis.performance, 'now', …)`. Il loop usa
+  `getTime()` (`mob-core/events/raf-utils/time.js`) che legge `globalThis.performance.now()`.
+- `addEventListener`/`removeEventListener` su `globalThis` (un `EventTarget`) e un `document` minimo
+  (`visibilityState: 'visible'`): servono perché `handle-frame.js` **all'import** registra `visibilitychange` e
+  `catchAnimationReject`.
+
+**Ordine di import**: `fake-browser` va caricato **prima** di qualunque modulo che importi `handle-frame.js`
+(tutto MobMotion, il barrel `@mobCore`). Nel POC: `import { advance } from './fake-browser.mjs'` e poi
+`await import(...mob-motion/index.js)`. Nell'infrastruttura definitiva si può aggiungere con un secondo `--import`
+solo per `test/node/mob-motion/**`.
+
+**`advance(ms, hz)`**: per ogni frame avanza il tempo di `1000/hz`, esegue i callback in coda, poi attende un
+`setTimeout(0)`.
+
+- **Usare `setTimeout(0)`, non `setImmediate`.** Con `deferredNextTick` il loop rimanda il next tick con
+  `useNextLoop` (`setTimeout(0)`, `handle-frame.js` ~480) e solo dopo richiede il frame successivo. Con
+  `setImmediate` il next tick può arrivare dopo il frame successivo e il loop si ferma: nel primo POC uscivano solo
+  4 frame.
+- `hz` parametrico: **60** (Linux) e **120** (Mac ProMotion). I bug "solo su Mac" del loop dipendono dagli fps:
+  testare sempre entrambe le frequenze quando il comportamento è legato al tempo.
+
+**Warm-up degli fps**: il primo `goTo` di un time tween attende `MobCore.useFps()` (`mob-time-tween.js:394`).
+`loadFps` (`load-fps.js`) consuma frame di warm-up più una finestra di misura, **una volta per processo**
+(`isFpsReady`). Conseguenze:
+
+- il primo test del file deve avanzare molto più della durata dell'animazione (il POC usa 3000ms per un tween di
+  500ms);
+- i test successivi no → ordine-dipendente. Soluzione per l'infrastruttura: `warmup(hz)` nel setup del file, che
+  chiama `MobCore.useFps()` e fa `advance` finché si risolve. Da quel momento ogni test parte "a regime".
+- `useFps` misura gli fps dai delta del clock finto: a 120Hz `instantFps` sarà ~120. Un file che vuole testare
+  entrambe le frequenze deve farlo in **processi diversi** (due file, o un file parametrizzato via variabile
+  d'ambiente), perché la misura resta quella del primo warm-up.
+
+**Regole emerse allo step 5**
+
+- `setupClock(hz)` nel `before`: warmup degli fps e loop tenuto acceso oltre i 2000ms del primo avvio
+  (`firstRunDuration`, in cui `fps` vale `instantFps`). Il primo avvio in sé è testato in `test/node/mob-core/raf/`
+  (INCOERENZE §8, corretta).
+- Ogni Promise che può essere rifiutata va passata a `track()`: in Node una rejection `animationStop` non gestita fa
+  fallire il test in corso. L'async timeline ne produce una interna a ogni `play()` (§12): vedi `createTimeline` in
+  `async-timeline.shared.js`.
+- I subscriber ricevono i valori con `useFrame`: un frame dopo il calcolo. `unsubscribe` e `stop` lasciano passare
+  il valore del frame già in coda.
+- Stagger: `MobCore.store.quickSetProp('instantFps', hz)` dopo `setupClock`, altrimenti `each` resta scalato a 60.
+- Spring e lerp integrano per frame: l'invarianza si verifica contro traiettorie di riferimento con tolleranza, non
+  per uguaglianza.
+- `pendingFrames()` (`fake-browser.js`) dice se il loop è fermo.
+
+**Risultati del POC** (tween lineare 0→100, 500ms): 32 valori a 60Hz, 62 a 120Hz, ultimo valore esattamente 100,
+sequenza monotona, Promise di `goTo` risolta.
+
+## 3. File puri vs DOM
+
+Classificazione per uso **diretto** di `window`, `document`, `getComputedStyle`, `HTMLElement`, `matchMedia`,
+`getBoundingClientRect`, `offsetWidth`, `style.` (grep, 2026-12-09). "Puro" = testabile in Node con `fake-browser`.
+
+**Puri (Node)**
+
+- `animation/tween/*`, `animation/spring/*`, `animation/lerp/*`
+- `animation/sequencer/*` (sequencer, master sequencer, create-stagger, insert/merge/order rows, sync-actions…)
+- `animation/async-timeline/*`, `animation/sync-timeline/*`
+- `animation/utils/**`, compreso `tween-action/tween-validation.js`: le sue due funzioni DOM
+  (`domNodeIsValidAndReturnElOrWin`, `domNodeIsValidAndReturnNull`, ~riga 715) usano `document.querySelector` ma
+  sono importate solo da `mob-scroller.js`. Il resto del file è validazione pura (con lo shim di
+  `STRUTTURA.md` §3 per `Element`).
+- `animation/scroller/`: `mob-scroller-tween.js`, `mob-scroller-utils.js`, `mob-scroller-pin-utils.js`,
+  `mob-scroller-emitter.js`, `mob-scroller-constant.js`, `get-constant-from-regex.js`, `warning.js`
+- `utils/functions-utils.js`, `utils/merge-deep.js`
+- `core.js` (tranne `mq`, `useVelocity`), `setup.js`
+
+**DOM (browser)**
+
+- `animation/scroller/mob-scroller.js`, `mob-scroller-pin.js`, `mob-scroller-marker.js`
+- `event/velocity-utils/handle-velocity.js` (`useVelocity`)
+- `utils/media-manager.js` (`mq`)
+- tutti i plugin: `body-scroll`, `horizontal-scroller`, `mouse-parallax`, `page-scroll`, `slide`,
+  `smooth-scroller`. Attenzione: `plugin/page-scroll/page-scroller.js` legge `window.innerHeight`/`scrollY`
+  **all'import** (top-level `let`): non importare `plugin/index.js` in Node.
+
+Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-velocity.js` (molti `let`),
+`page-scroller.js`, `body-scroll.js`. Più il loop rAF di MobCore (`handle-frame.js`: `callback`, `fps`,
+`isFrameRuning`, `isStopped`, `realFps`…, `handle-cache.js`, `handle-frame-index.js`, `load-fps.js`).
+
+## 4. Cosa asserire
+
+- **Valore finale esatto** (`===`) e Promise risolta.
+- **Valori intermedi con tolleranza**: per un easing noto, valore al tempo `t` ≈ `ease(t/duration)` entro `eps`.
+- **Monotonìa** per easing monotoni; overshoot atteso per `easeOutBack`/spring.
+- **Numero di frame** ≈ `duration * hz / 1000` (± qualche frame di avvio): rileva frame persi/doppi.
+- **Invarianza rispetto agli Hz**: a 60 e 120Hz il valore allo stesso tempo deve coincidere entro tolleranza; la
+  durata reale non deve dipendere dagli fps.
+- **Interruzioni**: `stop` rigetta/risolve la Promise come documentato; `pause`/`resume` riprendono dal punto
+  giusto; un nuovo `goTo` durante un'animazione riparte dal valore corrente.
+- **Callback**: ordine di `subscribe`, `onComplete`, `onStop`; `subscribeCache` con stagger.
+- **Determinismo**: stessa sequenza → stessi valori a ogni esecuzione.
+
+## 5. Checklist
+
+**Calcolo puro (nessun clock)**
+
+- [x] easing di `tween-config.js`: estremi `f(0)=0`, `f(1)=1`, alcuni valori intermedi noti.
+- [x] `clamp` e utility di `animation-utils.js`.
+- [x] `merge-deep.js`, `functions-utils.js`.
+- [x] stagger (`stagger-costant.js`): `get-default-stagger`, `get-radial-stagger`, `type` (`equal`, `start`,
+      `end`, `center`), `each`, `waitComplete`, griglia (`col`, `row`, `direction`: `col`/`row`/`radial`), `from`
+      (`start`, `end`, `center`, `edges`, `random`, indice, `{x,y}`) → ordine/ritardi attesi. `random` va
+      testato per proprietà (permutazione valida), non per valori.
+- [x] spring config: preset di `spring-config.js`.
+- [x] sequencer: `draw` a progressi noti (0, 0.5, 1) senza rAF; `add`, `label`, `setStretchFactor`.
+- [x] `setDefault`/`getDefault`/`printDefault`.
+
+**Con clock finto (60 e 120Hz)**
+
+- [x] time tween: `goTo`, `goFrom`, `goFromTo`, `set`, `setImmediate`, `stop`, `pause`/`resume`, `updateEase`,
+      cambio di destinazione in corsa, `destroy`.
+- [x] spring: arrivo a riposo, `updateConfig`, `updateConfigProp`, stop.
+- [x] lerp: convergenza, `stop`.
+- [x] stagger su tween/spring: `subscribeCache`, ordine e ritardi.
+- [x] sync timeline: `play`, `playReverse`, `reverse`, `pause`, `resume`, `getTime`, loop/yoyo, `onLoopEnd`.
+- [x] async timeline: `add`, `addAsync`, gruppi, `label`, `reverseNext`, `suspend`, `stop`, loop.
+- [ ] master sequencer e scroller tween pilotati a mano (`draw`/progressi).
+- [x] MobCore raf-utils: `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, stop del loop
+      quando la coda è vuota, `deferredNextTick`.
+
+**Browser**
+
+- [ ] `createScrollTrigger`, `createParallax` (viewport fissata, scroll programmatico).
+- [ ] pin, marker.
+- [ ] `mq`, `useVelocity`.
+- [ ] plugin: smooth-scroller (vedi le note di memoria sul trackpad/snap), horizontal-scroller, page-scroll,
+      body-scroll, mouse-parallax, slide.
+
+## 6. Trappole
+
+- `fake-browser` prima di tutto (import-time side effects di `handle-frame.js`).
+- `setTimeout(0)` tra i frame, non `setImmediate`.
+- Warm-up fps: una volta per processo, misurato sulla frequenza del primo `advance`.
+- Non importare `plugin/index.js` in Node (`page-scroller.js` legge `window` all'import).
+- Un `goTo` non awaited che resta pendente a fine file tiene vivo il processo solo se ci sono timer reali: con il
+  clock finto no, ma chiamare comunque `destroy()`.

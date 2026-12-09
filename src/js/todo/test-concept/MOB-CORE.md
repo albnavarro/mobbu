@@ -1,0 +1,177 @@
+# MobCore: test dello store (e del resto)
+
+Priorità della libreria: **lo store** (`src/js/mob/mob-core/store/`), che è anche il motore di reattività di MobJs.
+Il resto di MobCore è in §8.
+
+---
+
+## 1. Fonti della specifica
+
+- `src/js/mob/mob-core/store/readme.md`: documentazione tecnica completa, sezione per metodo (righe: Watch 529,
+  Emit 583, Emit async 599, Computed 638, BindStore 750, quickSetProp 820, Map/Set 828, Destroy 864).
+- `docs/data/mob-core/store.json`: documentazione del sito (scritta a mano, versionata).
+- `src/js/mob/mob-core/store/type.d.ts`: firme dei metodi e opzioni.
+
+Fa testo il codice (`README.md` §1). Divergenze trovate e **già corrette nella doc** il 2026-12-09:
+
+- `readme.md` §"useNextLoop implementation" mostrava `forEach` + `clear()` **dopo** l'esecuzione; `utils/next-tick.js`
+  copia la coda e la svuota **prima** di eseguirla (un `useNextLoop` chiamato dentro un callback finisce nel loop
+  successivo). Snippet del readme allineato al codice.
+- §"Emit async": l'esempio dichiarava `prop` ma usava `myProp`. Corretto in `readme.md`,
+  `docs/snippets/mob-core/emit-async.js`, `docs/snippets/mob-core/emit-async-proxi.js`.
+- `watch(..., { immediate: true })`: la doc diceva "Triggers the initial callback immediately"; il codice
+  (`store/index.js:199`) fa `useNextLoop(() => emit(prop))`, quindi è **asincrono** (fine del loop corrente) e,
+  passando da `emit`, fa scattare **tutti** i watcher della prop, non solo quello appena registrato. Verificato:
+  subito dopo `watch` le chiamate sono `[]`. Descrizione aggiornata in `readme.md` e `docs/data/mob-core/store.json`.
+
+## 2. Caricare lo store in Node
+
+- **Importare `store/index.js` direttamente** (`mobStore`), non il barrel `mob-core/index.js` né `modules.js`.
+  Il barrel importa `events/raf-utils/handle-frame.js`, che **all'import** esegue un IIFE: `loadFps()`,
+  `handleVisibilityChange(...)` (registra `visibilitychange` su `globalThis`, `handle-frame.js:515`),
+  `catchAnimationReject()`. In Node nudo esplode con `globalThis.addEventListener is not a function`.
+  `MobCore.createStore` è solo `return mobStore(data)` (`modules.js`), quindi testare `mobStore` equivale.
+- **Shim** `Element`/`HTMLElement`/`NodeList` (`STRUTTURA.md` §3): `store-type.js:197` li usa come `case`.
+- **Gli import dello store** sono tutti relativi o `@mobCore`/`@mobStoreType`/`@mobJsType` (questi ultimi due solo
+  in JSDoc): coperti dal resolve hook.
+- Dipendenze interne non-store usate a runtime: `getUnivoqueId` (`../utils`), `useNextLoop` (`../utils/next-tick`).
+  Nessuna tocca il DOM.
+
+Se un giorno serve testare `MobCore.*` dal barrel in Node, basta importare prima `fake-browser` (`MOB-MOTION.md`
+§2): con quello il barrel si carica (verificato importando `mob-motion/index.js`).
+
+## 3. API
+
+Metodi restituiti da `mobStore()` (`store/index.js`):
+
+`getId`, `bindStore`, `get`, `getProp`, `set`, `update`, `getProxi`, `getSelfProxi`, `getBoundedProxi`,
+`quickSetProp`, `watch`, `computed`, `emit`, `emitAsync`, `setProxiReadOnlyProp`, `getValidation`, `debug`,
+`debugStore`, `debugValidate`, `destroy`.
+
+Dichiarazione delle prop:
+
+- semplice: `{ count: 0 }`
+- avanzata (serve almeno `__value`): `__value`, `__type`, `__transform`, `__validate`, `__skipEqual` (default
+  `true`), `__strict` (default `false`). **Il prefisso `__` è obbligatorio**: `{ value, type }` viene trattato come
+  oggetto semplice (errore fatto nel primo POC).
+- `__type`: costruttori (`Number`, `String`, `Boolean`, `Array`, `Object`, `Function`, `Map`, `Set`, `Element`,
+  `HTMLElement`, `NodeList`) o stringhe equivalenti, `'any'`.
+- oggetti annidati: ogni chiave può essere una prop avanzata; `set('obj', { prop: 10 })` fa merge.
+
+## 4. Semantica temporale (fondamentale per i test)
+
+| Operazione                               | Quando scattano i callback                                                                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set` / `update` → `watch` senza opzioni | **Sincrono**, dentro `set`. Riceve `(new, old, validation)`.                                                                                                                          |
+| `watch` con `{ wait: true }`             | Loop successivo (`useNextLoop` = `setTimeout(0)`), **una volta**, con l'ultimo valore. Verificato: `set(1); set(2)` → `[]` subito, `[[2, 0]]` dopo il loop.                           |
+| `watch` con `{ immediate: true }`        | Fine del loop corrente (`useNextLoop`), via `emit`: scattano tutti i watcher della prop (§1).                                                                                         |
+| `computed`                               | Ricalcolo al loop successivo. Il valore iniziale è calcolato subito alla dichiarazione.                                                                                               |
+| `emit(prop)`                             | Sincrono, tutti i watcher della prop.                                                                                                                                                 |
+| `emitAsync(prop)`                        | Restituisce una Promise che attende i watcher async.                                                                                                                                  |
+| `set(..., { emit: false })`              | Nessun watcher; i computed collegati non scattano.                                                                                                                                    |
+| `quickSetProp`                           | Salta validazione/transform/strict, **ma fa scattare i watch**. Verificato: con `__strict` + `__validate: v > 0`, `quickSetProp('count', -5)` → valore `-5`, watch chiamato con `-5`. |
+
+Per attendere `useNextLoop` in un test: `await new Promise((r) => setTimeout(r, 0))`. Se un callback a sua volta
+accoda un altro `useNextLoop` (computed a cascata), serve un loop per livello: usare un helper
+`nextLoop(n)`.
+
+Altre regole verificate:
+
+- prop target di un `computed` è **bloccata**: `set('sum', 99)` viene ignorato (valore invariato).
+- `destroy()` → i watcher non scattano più.
+- Nessun `try/catch` attorno ai callback utente, per scelta ("architectural note" del readme): un errore in un
+  callback deve propagare. Va testato come tale.
+
+## 5. Stato globale (isolamento)
+
+Stato a livello di modulo in MobCore, condiviso da tutti gli store dello stesso processo:
+
+| File                        | Stato                               | Note per i test                                                                                                  |
+| --------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `store/store-map.js:6`      | `storeMap` (export)                 | Tutte le istanze per id. **Utile per i test di leak**: dopo `destroy()` la size deve tornare al valore iniziale. |
+| `store/fire-queque.js:6`    | `waitMap`                           | Watch con `wait` in attesa. Pulita in `removeIdFromWaitMap` al destroy.                                          |
+| `store/current-key.js`      | `current_computed_keys`, `isActive` | Rilevamento automatico delle dipendenze via proxi.                                                               |
+| `utils/next-tick.js:4`      | coda `useNextLoop`                  |                                                                                                                  |
+| `utils/next-microtask.js:4` | coda `useMicrotask`                 |                                                                                                                  |
+| `events/raf-utils/*`        | loop rAF, fps, cache, frame index   | Vedi `MOB-MOTION.md` §2.                                                                                         |
+| `events/*/handle-*.js`      | `callbacks` Map + `isInitialized`   | Handler DOM: un listener globale per tipo.                                                                       |
+
+Un file di test = un processo (`STRUTTURA.md` §4), quindi basta non dipendere dall'ordine dentro il file e
+chiamare `destroy()` sugli store creati.
+
+## 6. Checklist test store
+
+Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
+
+**Dichiarazione e lettura**
+
+- [x] prop semplici e avanzate; `get()`, `getProp()`; oggetti annidati.
+- [x] `__type` per ogni tipo supportato (costruttore e stringa); `'any'`.
+- [x] `__transform` applicato prima della validazione.
+- [x] `__validate` non-strict: valore aggiornato, `validation` passata al watch e leggibile con `getValidation`.
+- [x] `__strict`: blocca l'aggiornamento se la validazione fallisce.
+- [x] `__skipEqual` (default `true`): stesso valore → nessun watch; `false` → watch.
+- [x] tipo sbagliato senza strict: cosa succede (warning + valore?) → verificare e fissare.
+
+**Scrittura**
+
+- [x] `set` con merge su oggetti annidati.
+- [x] `update(prop, fn)` e opzione `clone`.
+- [x] `set(..., { emit: false })`.
+- [x] `quickSetProp`.
+- [x] Map/Set: mutazione + `emit`, `update` con `clone: true`, `__skipEqual: false`.
+
+**Reattività**
+
+- [x] `watch` sincrono, `(new, old, validation)`; unsubscribe.
+- [x] più watcher sulla stessa prop (supportato per scelta, readme §Watch).
+- [x] `wait: true` (un solo callback con l'ultimo valore).
+- [x] `immediate: true`: nessuna chiamata sincrona; dopo il loop chiamata con il valore corrente; scattano anche
+      gli altri watcher della prop (§1).
+- [x] `watch` con proxi `() => proxi.prop`.
+- [x] `emit`, `emitAsync` (attende i watcher async).
+- [x] `computed`: dipendenze esplicite (stringhe), via proxi (autodetect), proxi con dipendenze esplicite.
+- [x] `computed` a cascata.
+- [x] `computed` blocca il `set` manuale del target.
+
+**Proxi**
+
+- [x] `getProxi`: lettura e scrittura (= `set`).
+- [x] `getSelfProxi` vs `getBoundedProxi` vs `getProxi` (con store collegati).
+- [x] `setProxiReadOnlyProp`: scrittura via proxi bloccata.
+
+**Più store**
+
+- [x] `bindStore`: `get`, proxi in lettura, `watch`, `computed`, `emit`, `emitAsync` su prop dello store collegato.
+- [x] ordine di destroy (chi fa bind va distrutto prima): cosa succede nell'ordine sbagliato → fissare.
+
+**Ciclo di vita e memoria**
+
+- [x] `destroy()`: nessun watcher, nessun computed, `storeMap` torna alla size iniziale, `waitMap` ripulita.
+- [x] `getId` univoco tra istanze.
+- [x] errore in un callback: propaga (nessun try/catch).
+
+**Debug** (bassa priorità)
+
+- [x] `debug`, `debugStore`, `debugValidate` non lanciano e non mutano lo stato.
+
+## 7. Trappole
+
+- Le prop avanzate vogliono **`__`**: `{ value: 0, type: Number }` non è una prop avanzata.
+- Mai importare il barrel `@mobCore` in un test Node dello store senza `fake-browser`.
+- `useNextLoop` è `setTimeout(0)`: `await Promise.resolve()` **non basta** (è una microtask).
+
+## 8. Il resto di MobCore
+
+| Modulo                                                                                                 | Dove                                | Priorità                         |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------- | -------------------------------- |
+| `throttle`, `debounce` (`events/throttle.js`, `events/debounce.js`)                                    | Node, con `node:test` `mock.timers` | media                            |
+| `LinkedList` (`data-set/linked-list/`)                                                                 | Node, puro                          | media                            |
+| `useNextLoop`, `useMicrotask` (`utils/`)                                                               | Node                                | media (base di tutto lo store)   |
+| `checkEquality`, `cloneObj` (`store/`)                                                                 | Node, puro                          | alta (usati da skipEqual/update) |
+| `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, `useFps` (`events/raf-utils/`) | Node con `fake-browser`             | media: vedi `MOB-MOTION.md` §2   |
+| Handler DOM: scroll, resize, mouse, pointer, visibility, esc, tab, load                                | Browser                             | bassa                            |
+| `utils/index.js` (offset, `getComputedStyle`, `elementFromPoint`, viewport)                            | Browser                             | bassa                            |
+
+`node:test` ha `mock.timers` (`setTimeout`, `setInterval`, `Date`) incluso: utile per `debounce`/`throttle`
+senza attese reali.

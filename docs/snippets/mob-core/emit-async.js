@@ -20,5 +20,5 @@ myStore.watch('prop', async (value) => {
     console.log(valueParsed);
 });
 
-myStore.set('myProp', 'test', { emit: false });
-await myStore.emitAsync('myProp');
+myStore.set('prop', 'test', { emit: false });
+await myStore.emitAsync('prop');

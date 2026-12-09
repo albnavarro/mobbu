@@ -564,7 +564,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Status checkers: <span class='quote'>isActive()</span> - <span class='quote'>isSuspended()</span> - <span class='quote'>getDirection()</span> - <span class='quote'>getTime()</span>"
+                        "content": "Status checkers: <span class='quote'>isActive()</span> - <span class='quote'>isPaused()</span> - <span class='quote'>getDirection()</span> - <span class='quote'>getTime()</span>"
                     },
                     {
                         "component": "mob-snippet",

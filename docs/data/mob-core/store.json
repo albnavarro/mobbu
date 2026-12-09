@@ -157,7 +157,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "When using a <span class='quote'>controlled object</span> but nesting it more than two levels deep, the data will be added to the store, but its validation status will automatically be set to false."
+                        "content": "When using a <span class='quote'>controlled object</span> but nesting it more than two levels deep (any plain object as the value of a property of the group, unless the property is <span class='quote'>any</span>), a warning is logged and its validation status is set to false: at definition the data is still added to the store, with <span class='quote'>set</span>/<span class='quote'>update</span> the new value is rejected and the previous one is kept. Arrays are allowed."
                     },
                     {
                         "component": "mob-snippet",
@@ -334,7 +334,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Transformation function that processes values before validation."
+                        "content": "Transformation function <span class='quote'>(value, previousValue)</span> that processes values before type check and validation.<br />It is not applied to the initial <span class='quote'>__value</span>."
                     },
                     {
                         "component": "mob-spacer",
@@ -394,7 +394,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "When <span class='quote'>true</span>, the validation function acts as a blocker - the property updates only if validation succeeds.<br />Default: <span class='quote'>false</span>."
+                        "content": "When <span class='quote'>true</span>, the validation function acts as a blocker - the property updates only if validation succeeds.<br />The initial <span class='quote'>__value</span> is always set: if it fails validation, only a warning is logged.<br />Default: <span class='quote'>false</span>."
                     },
                     {
                         "component": "mob-spacer",
@@ -790,7 +790,7 @@
                             "dots": false,
                             "items": [
                                 "<span class='quote'>emit</span>: &nbsp;Performs silent updates (bypasses reactivity, no callbacks triggered).<br/> Default: <span class='quote'>true</span>.",
-                                "<span class='quote'>clone</span>: &nbsp;Creates a copy of original data.<br/> Default: <span class='quote'>false</span>."
+                                "<span class='quote'>clone</span>: &nbsp;Passes the callback a shallow copy of the current value (Map, Set, object, array): top-level mutations do not touch the original, nested objects are still shared.<br/> Default: <span class='quote'>false</span>."
                             ]
                         }
                     },
@@ -970,7 +970,7 @@
                             "dots": false,
                             "items": [
                                 "<span class='quote'>wait</span>: &nbsp;Defers callback execution until the current JavaScript event loop completes, using the latest value.<br />Only effective when emit-async is not used.<br/> Default: <span class='quote'>false</span>.",
-                                "<span class='quote'>immediate</span>: &nbsp;Triggers the initial callback immediately on subscription.<br />Default: <span class='quote'>false</span>."
+                                "<span class='quote'>immediate</span>: &nbsp;Triggers the initial callback with the current value right after subscription, at the end of the current JavaScript event loop.<br />It performs an <span class='quote'>emit</span> of the prop, so every watcher of the prop is fired, not only the new one.<br />Default: <span class='quote'>false</span>."
                             ]
                         }
                     },
@@ -1143,7 +1143,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Computed properties automatically update when their dependencies (store properties) change. These values are recalculated in the JavaScript event loop. Key behaviors: <ul> <li>Batch processing: Multiple dependency changes trigger a single recomputation</li> <li>Initial values are determined during initialization using current dependency states</li> </ul>"
+                        "content": "Computed properties automatically update when their dependencies (store properties) change. These values are recalculated in the JavaScript event loop. Key behaviors: <ul> <li>Batch processing: Multiple dependency changes trigger a single recomputation</li> <li>Initial values are determined during initialization using current dependency states (synchronously)</li> <li>Watchers of the target prop fire at the end of the current event loop with the initial value, then after every recomputation that changes it</li> </ul>"
                     },
                     {
                         "component": "mob-spacer",

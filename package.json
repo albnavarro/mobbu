@@ -9,7 +9,10 @@
         "dev": "npm run development",
         "serve": "npm run developmentExperimental",
         "build": "npm run buildProject",
-        "format": "npx prettier --write ./src/**/*"
+        "format": "npx prettier --write ./src/**/*",
+        "test": "npm run test:node && npm run test:browser",
+        "test:node": "node --import ./test/infra/node-setup.js --test \"test/node/**/*.test.js\"",
+        "test:browser": "node test/infra/browser-runner.js \"test/browser/**/*.test.js\""
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",

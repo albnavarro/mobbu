@@ -1,1 +1,1 @@
-await myStore.emitAsync(() => proxi.myProp);
+await myStore.emitAsync(() => proxi.prop);

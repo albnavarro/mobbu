@@ -937,8 +937,12 @@ export default class MobAsyncTimeline {
              * Eseguire lo step a questo punto farebbe partire l'azione del gruppo precedente nel contesto del nuovo
              * gruppo, inquinando lo stato. Abortiamo silenziosamente.
              */
+            /**
+             * In freeMode il controllo è disattivato: freeMode toglie le barriere della timeline, il tween in ritardo
+             * parte comunque.
+             */
             const currentIndex = this.#currentIndex;
-            const isLate = currentIndex !== groupIndex;
+            const isLate = !this.#freeMode && currentIndex !== groupIndex;
             if (isLate) {
                 mainReject?.({ reason: 'delay overrun' });
                 return;

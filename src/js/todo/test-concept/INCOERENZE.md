@@ -1,0 +1,379 @@
+# Incoerenze trovate dai test
+
+Comportamenti del codice che sembrano bug o incoerenze, trovati scrivendo i test. **Non si correggono durante il
+lavoro sui test**: si annotano qui e si verificano uno per uno a lavoro finito (decisione 2026-12-09).
+
+Per ogni voce: il test `todo` che la riproduce (descrive il comportamento atteso, oggi fallisce). Quando una voce è
+decisa:
+
+- **bug corretto** nella libreria → togliere `todo` dal test, che deve passare;
+- **comportamento voluto** → riscrivere il test perché fissi il comportamento attuale, aggiornare la doc se serve;
+- in entrambi i casi segnare qui esito e data.
+
+Per vedere i `todo` aperti: `npm run test:node 2>&1 | grep '# INCOERENZA'`. Il messaggio del `todo` inizia con
+`INCOERENZA <n> (src/js/todo/test-concept/INCOERENZE.md):`.
+
+---
+
+## MobCore — store
+
+### 1. Array letti via proxi non congelati
+
+- **Dove**: `src/js/mob/mob-core/store/store-proxi.js`, `shouldFreeze` (trap `get`).
+- **Cosa**: `shouldFreeze` usa `checkType(Object, value)`, falso per gli array. Il ramo
+  `Array.isArray(value) ? Object.freeze([...value]) : …` non è mai raggiunto.
+- **Effetto**: `proxi.list.push(2)` muta l'array dello store senza watch né computed. Gli oggetti invece sono
+  restituiti come copie congelate (mutazione → `TypeError`).
+- **Test**: `test/node/mob-core/store/proxi.test.js` → "array letti via proxi sono copie congelate".
+- **Analisi** (2026-12-09): intento esplicito fin dal commit d'origine `6d12d558d` (solo Map/Set esclusi), dal
+  commento in `shouldFreeze` ("Congela solo Array e Object normali"), dal ramo `Array.isArray` già presente e dalla doc
+  (readme §GetProxi, `docs/data/mob-core/store.json`: "array or object … frozen copy"). MobJs non legge mai dal
+  proxi (usa `store.get()` e i valori del watch) e non muta array di stato in place: la correzione tocca solo il
+  codice applicativo. Nell'app nessuna mutazione in place di array letti via proxi; due `bindProps` passano array
+  (`SearchOverlaySuggestion.list`, `DynamicListRepeater.data`), entrambi con `__type: Array` → confronto per
+  contenuto, nessun watch in più nonostante la copia nuova a ogni lettura. Nessuna lettura di array via proxi dentro
+  cicli (costo della copia trascurabile).
+- **Esito** (2026-12-09): **corretto**. `shouldFreeze` include gli array (`checkType(Object) || checkType(Array)`).
+  Test di regressione in `proxi.test.js` (verificati rossi sul codice precedente). Doc invariata: descriveva già il
+  comportamento corretto. Da tenere presente: una prop **senza `__type`** che riceve un array letto dal proxi lo
+  confronta con `===`, quindi la copia fa scattare il watch a ogni assegnazione.
+- **Verifica live** (2026-12-09, utente, `npm run dev`): ricerca/suggerimenti, `#dynamic-list`, debug overlay,
+  move-3d, scroll-to: tutto regolare, nessun errore in console.
+
+### 2. Prop inesistente senza warning (`watch`; `getProp`/`emit`/`emitAsync` con `bindStore`)
+
+- **Dove**: `src/js/mob/mob-core/store/store-watch.js`, `watchEntryPoint`.
+- **Cosa**: se la prop non è nello store, il codice la cerca negli store collegati; senza `bindStore` l'id trovato è
+  `''`, `watchMobStore` non trova lo stato e restituisce un no-op. `storeWatchWarning` (in `subscribeWatch`) non è
+  raggiungibile per questo caso.
+- **Effetto**: un refuso nel nome della prop passa in silenzio; `set`, `emit`, `getProp` invece avvisano.
+- **Test**: `test/node/mob-core/store/watch.test.js` → "watch su una prop inesistente: warning".
+- **Analisi** (2026-12-09): il problema era più ampio. `watch`, `getProp`, `emit`, `emitAsync` cercano la prop
+  nello store e poi negli store collegati; se non la trovano proseguono con id `''` ed escono in silenzio. `watch`
+  sempre, gli altri tre solo con `bindStore` (caso frequente in MobJs: `mainStore`, store globali). In più ogni `watch`
+  su prop mancante aggiungeva una funzione vuota a `unsubscribeBindInstance` (liberata solo al `destroy`). In MobJs le
+  chiavi osservate vengono da stringhe dell'utente o dall'autodetect del proxi del componente (prop collegate
+  incluse): una chiave mancante è sempre un errore dell'utente. L'app collega gli store globali con `bindStore` e non
+  legge proxi globali nei binding: nessun warning nuovo atteso.
+- **Esito** (2026-12-09): **corretto**. Nei quattro entry point, se nessuno store (proprio o collegato) ha la prop:
+  warning esistente (`storeWatchWarning`, `storeGetPropWarning`, `storeEmitWarning`) e uscita neutra (`watch` → unsubscribe
+  vuoto non registrato, `getProp` → `undefined`, `emitAsync` → `{ success: false }`). Test:
+  `test/node/mob-core/store/missing-prop.test.js` (matrice 5 metodi × con/senza `bindStore` + accumulo; 7 rossi sul
+  codice precedente). Nota non corretta: `emitAsync` su store distrutto restituisce `''` invece di
+  `{ success: false }`.
+- **Verifica live** (2026-12-09, utente, `npm run dev`): nessun warning nuovo in console.
+
+### 3. Profondità degli oggetti: dichiarazione vs `set`
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj` (controllo `dataDepth > 1`);
+  `store-utils.js`, `getDataRecursive` (dichiarazione).
+- **Cosa**: alla dichiarazione un oggetto dentro un gruppo (`{ group: { inner: { deep: 1 } } }`) dà warning di
+  profondità. Con `set('group', { x: { a: 1 } })` lo stesso livello è accettato; viene rifiutato solo da
+  `{ x: { a: { b: 1 } } }` in su.
+- **Effetto**: un gruppo può ricevere via `set` una sotto-chiave oggetto che in dichiarazione non sarebbe ammessa.
+- **Test**: `test/node/mob-core/store/write.test.js` → "sotto-chiave con oggetto di un livello".
+- **Analisi** (2026-12-09): regola documentata (readme §"Default (controlled) object"): massimo due livelli (prop
+  dello store + chiavi del gruppo); oltre, warning e validation `false`. Il controllo in `setObj` era
+  `maxDepth(value) > 1`: un oggetto di un livello (terzo livello effettivo) passava in silenzio con `set` e con
+  validation `true` in dichiarazione. Scanner dei blocchi `state:`/`props:`/`createStore(` in `src/js` (verificato su
+  un file di prova): nessuna dichiarazione coinvolta; i dati delle forme Move3D arrivano al gruppo `component` di
+  `Move3DItem`, la cui sotto-chiave `props` è `'any'` (controllo saltato).
+- **Esito** (2026-12-09): **corretto**. `setObj` rifiuta qualunque oggetto semplice come valore di una sotto-chiave
+  non `'any'` (`dataDepth === 0` per passare; gli array restano ammessi). Dichiarazione: dato aggiunto, validation
+  `false`, warning. `set`: rifiutato, validation `false`, warning. Test in `write.test.js` e `declaration.test.js`
+  (2 rossi sul codice precedente). Doc precisata (readme, `docs/data/mob-core/store.json`).
+
+### 4. `deepClone` non usato
+
+- **Dove**: `src/js/mob/mob-core/store/clone-obj.js`.
+- **Cosa**: `deepClone` non è importato da nessun modulo di `src/` (né esportato da `MobCore`). `update` con
+  `clone: true` usa `cloneValueOrGet` (`store-utils.js`), che è una copia **superficiale**.
+- **Effetto**: codice morto; la doc di `update` ("Creates a copy of original data") non dice che la copia è
+  superficiale.
+- **Test**: `test/node/mob-core/utils/equality-clone.test.js` testa `deepClone` (verde) e `cloneValueOrGet`
+  (superficiale, verde). Nessun `todo`: da decidere se rimuovere `deepClone`, usarlo, o precisare la doc.
+- **Esito** (2026-12-09): `deepClone` resta nel codice, non usato per ora (decisione dell'utente). Doc di `update`
+  precisata: `clone` è una copia superficiale (`store/readme.md`, `docs/data/mob-core/store.json`).
+
+## MobCore — utility
+
+### 5. `LinkedList`: i nodi rimossi restano validi
+
+- **Dove**: `src/js/mob/mob-core/data-set/linked-list/index.js`, `removeNode`, `removeFirst`, `removeLast`, `clear`.
+- **Cosa**: i nodi rimossi non vengono tolti dal `WeakSet` `#nodes`, quindi passano il controllo di appartenenza
+  dei metodi che ricevono un nodo.
+- **Effetto**: `removeNode(nodoGiàRimosso)` decrementa `size` di nuovo; `insertAfter/insertBefore(nodoGiàRimosso,
+data)` crea un nodo non collegato alla lista e incrementa `size`. Probabilmente anche `move`/`swap` con un nodo
+  rimosso corrompono i collegamenti.
+- **Test**: `test/node/mob-core/utils/linked-list.test.js` (all'inizio i `todo` "removeNode su un nodo già rimosso",
+  "insertAfter su un nodo già rimosso").
+- **Esito** (2026-12-09): **corretto**. `removeNode`, `removeFirst`, `removeLast`, `clear` tolgono il nodo da
+  `#nodes`; i metodi che ricevono un nodo rimosso lo ignorano. Test di regressione: "un nodo rimosso (…) non
+  appartiene più alla lista" (fallisce sul codice precedente).
+
+## MobMotion — calcolo puro
+
+### 6. Stagger: `from` numerico e `random` non scalano `each` sugli fps
+
+- **Dove**: `src/js/mob/mob-motion/animation/utils/stagger/get-default-stagger.js`, `getStaggerIndex` (ramo
+  `checkType(Number, from)`: `(index - half) * each`) e `getRandomChoice` (`i * each`).
+- **Cosa**: `start`, `end`, `center`, `edges` e la griglia radial usano `getEachByFps(each)` (`each * instantFps / 60`);
+  `from` numerico e `from: 'random'` usano `each` così com'è.
+- **Effetto**: a 120Hz (Mac ProMotion) uno stagger con `from: 2` o `'random'` dura la metà in tempo reale rispetto a
+  60Hz, mentre gli altri `from` restano invariati. La doc (`stagger.json`: "This count varies based on the frame rate
+  identified at the start") non prevede eccezioni.
+- **Test**: `test/node/mob-motion/pure/stagger.test.js` → all'inizio i `todo`
+  "from numerico a 120fps: …", "from "random" a 120fps: …".
+- **Nota**: `from: 0` non arriva mai al ramo numerico (`validateStaggerFrom(0)` → falsy → `'start'`): stesso risultato,
+  nessun problema.
+- **Analisi** (2026-12-09): `each` è usato come numero di frame solo in `get-default-stagger.js` (i due punti sopra) e
+  in `set-stagger.js` (radial, già scalato). Tutti i chiamanti di `setStagger` (time tween, spring, lerp, sync timeline
+  → sequencer) attendono `MobCore.useFps()` prima del calcolo, quindi `instantFps` è quello misurato. Il codice
+  originale (`a50f91623`, 2023) era già così: dimenticanza, non scelta. `createStaggers` usa i frame solo per
+  raggrupparli e ordinarli: un fattore uniforme non cambia il risultato, nessun impatto su `start`/`end`. Nell'app:
+  `from: 'random'` in `animated-pattern/n0` (tween: su Mac a 120Hz lo stagger durava metà, ora uguale a 60Hz) e in
+  `scroller/n0` (`createStaggers`: invariato). Nessun `from` numerico nell'app.
+- **Esito** (2026-12-09): **corretto**. Ramo numerico con `eachByFps`; `getRandomChoice` riceve `eachByFps` ed è
+  calcolato solo con `from: 'random'` (prima girava per ogni item con qualunque `from`, O(n²) inutile). Test in
+  `stagger.test.js`: "ogni from (…) scala each sugli fps allo stesso modo" (60/120/30fps per tutti i `from`, griglia,
+  radial), "from numerico a 120fps", "from "random" a 120fps" (3 rossi sul codice precedente). Doc invariata: descriveva
+  già il comportamento corretto.
+- **Da verificare live**: `#animatedPatternN0` (variante random) su Mac 120Hz: il ritardo deve sembrare uguale a 60Hz.
+- **Non verificato**: `mob-scroller.js` (~1923) chiama `inzializeStagger` dello scroller tween senza attendere
+  `useFps()`: se la misura non è ancora finita lo stagger usa `instantFps` 60 (vale per tutti i `from`, non solo per
+  questa voce).
+
+### 7. `setDefault` riparte dai default di fabbrica a ogni chiamata
+
+- **Dove**: `src/js/mob/mob-motion/setup.js`, `handleSetUp.set`: `setupValidation(mergeDeep(getData(), obj))`.
+- **Cosa**: `getData()` ricostruisce i default di fabbrica (tranne `deferredNextTick`, `throttle`, `usePassive`, letti
+  dallo store di MobCore). Ogni `setDefault` scarta le modifiche delle chiamate precedenti.
+- **Effetto nell'app**: `src/js/main.js` chiama `setDefault({ deferredNextTick, throttle: 100, defaultMq: { type:
+'min', value: 'tablet' } })`; subito dopo `usePageScroll()` → `MobPageScroller` (solo da tablet in su) chiama
+  `setDefault({ usePassive: false })`, che riporta `defaultMq` a `desktop`/`min`. `defaultMq` è il breakpoint di
+  default di scrollTrigger/parallax senza `breakpoint` esplicito (`tween-validation.js` ~975).
+- **Test**: `test/node/mob-motion/pure/defaults.test.js` → all'inizio il `todo` "una seconda chiamata a setDefault conserva le modifiche
+  della prima".
+- **Doc**: `defaults.json` dice "This object must be modified before initializing any modules", non che più chiamate si
+  annullano.
+
+- **Analisi** (2026-12-09):
+    - Così dal commit `bd0e51d74` (2023-09, "sync default with mobCore"): `getData()` serve a rileggere
+      `deferredNextTick`/`throttle`/`usePassive` dallo store di MobCore; il reset degli altri gruppi è un effetto
+      collaterale. Nessun commento o doc lo descrive come voluto.
+    - Chiamanti: solo `src/js/main.js` (in `useLoad`) e `MobPageScroller` (`setDefault({ usePassive: false })`).
+    - Ordine in `main.js`: `setDefault({ …, defaultMq: tablet })` → `initApp()` (async, non attesa) → `usePageScroll()`
+      sincrono. Da tablet in su `InitMobPageScroll` parte subito, **prima che qualunque componente sia montato**: con
+      caricamento ≥ 768px `defaultMq: tablet` non è mai stato applicato a nessuna istanza. Sotto 768px resta `tablet`
+      finché un resize ≥ 768px + cambio rotta non inizializza il page-scroll (comportamento che dipende dalla storia
+      della sessione). `throttle: 100` e `deferredNextTick` sopravvivono (letti dallo store).
+    - `defaultMq` è il breakpoint di scrollTrigger, parallax, smoothScroller, horizontalScroller senza `breakpoint`.
+      I figli di smooth/horizontal scroller ereditano quello del padre (`setBreakPoint`). Istanze dell'app che usano
+      davvero il default: solo `pages/scroller/n0` e `pages/scroller/n1` (scrollTrigger). Le altre hanno
+      `breakpoint` esplicito o sono figli (`mobbu2025` parallax, titoli di `horizontal-scroller`, `about/tablet`).
+    - **Effetto della correzione nell'app**: `scroller/n0` e `scroller/n1` diventano attivi tra 768 e 991px (oggi
+      attivi solo da 992px, salvo caricamento da mobile). Nessun altro cambiamento.
+    - Valori non validi: oggi tornano al default di fabbrica (`checkSetUpType`, `checkSetUpMq`); con la correzione
+      andrebbe deciso se tornare al valore corrente.
+- **Esito** (2026-12-09, decisioni dell'utente): **corretto**. `handleSetUp.set` parte dai valori correnti (le tre prop
+  di MobCore rilette dallo store, che si può modificare anche direttamente); `setupValidation(obj, fallback)`: un valore
+  non valido lascia il valore corrente (`fallback`), poi il default della libreria (`checkSetUpType`, `checkSetUpMq`,
+  `checkSetUpEase` con default opzionale). Accettato l'effetto sull'app: `scroller/n0` e `scroller/n1` attivi da
+  768px. Test in `defaults.test.js` (somma delle chiamate, caso `main.js` + `MobPageScroller`, valori non validi, mq,
+  preset spring che restano, store di MobCore modificato direttamente): 5 rossi sul codice precedente. Doc:
+  `defaults.json` (le chiamate si sommano, i valori non validi sono ignorati).
+- **Da verificare live**: tra 768 e 991px `#scrollerN0` e `#scrollerN1` ora animano; da 992px nessun cambiamento;
+  console senza warning nuovi.
+
+## MobCore / MobMotion — clock
+
+### 8. Primo avvio del loop: lag fittizio, a 120Hz il tempo corre al doppio — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-frame.js`, stato iniziale (`lastTime = 0`, `isStopped = false`,
+  `fps = 60`) e compensazione del lag in `render` (`timeLost > 100`).
+- **Cosa**: `rawTime` parte da `performance.now()` all'import, `lastTime` da 0. Al primo frame del loop
+  `time - lastTime` vale tutto il tempo dal caricamento della pagina al primo `useFrame` (> 100ms): scatta la
+  compensazione, che a ogni frame porta `time` a `lastTime + round(1000 / fps)`. Con `fps` ancora a 60 (aggiornato
+  solo dopo 1s di loop, o a un riavvio dopo uno stop) il passo è 17ms. A 60Hz è un offset fisso (invisibile); a 120Hz i
+  frame durano 8,3ms ma `time` avanza di 17ms: il tempo del loop corre al **doppio** finché non raggiunge quello reale
+  (la distanza si chiude di ~8,7ms a frame).
+- **Effetto**: su schermi a 120Hz (Mac ProMotion) le animazioni a tempo dei primi istanti dopo il caricamento (loader,
+  prime animazioni di pagina) durano la metà, per un tempo circa pari a quello trascorso dall'import di MobCore al primo
+  `useFrame`. Nel clock finto: 1000ms dall'import → tween da 1000ms completato in 517ms; tempo del loop 985ms in 492ms
+  reali. I riavvii successivi del loop (`isStopped = true`) non hanno il problema.
+- **Test**: `test/node/mob-core/raf/first-run-120hz.test.js` (`todo`); `first-run-60hz.test.js` è il controllo
+  (verde). I test delle animazioni chiamano `setupClock` (`test/node/mob-motion/clock/helpers.js`), che fa girare il
+  loop oltre la finestra prima di misurare.
+- **Storia**: compensazione introdotta in `b545f7dd9` (2023-11, "add more precise check to intercept time
+  difference"). Il commento in `render` dice "L'offset rimane fisso fino al reset del loop": vero solo se il passo
+  coincide con la durata reale del frame.
+
+- **Analisi estesa (2026-12-09)**: il primo avvio è solo il caso più visibile. La compensazione non tiene un offset
+  fisso, come dice il suo commento: `time` è ricalcolato a ogni frame da `rawTime - startTime` e, finché lo scarto
+  accumulato supera 100ms, viene forzato a `lastTime + round(1000 / fps)`. Il tempo del loop quindi avanza di
+  `round(1000/fps)` per frame invece che del tempo reale, per tutta la sessione del loop. Misure nel clock finto
+  (`lag-scenarios`, 20s dopo l'evento):
+    - primo avvio a 120Hz: x2 per ~0,5s, poi x0,96 permanente; a 60Hz x1,02 permanente;
+    - un frame da 300ms a loop avviato: x0,96 (120Hz) / x1,02 (60Hz) permanente; a 60Hz lo scarto si chiude di 0,33ms
+      a frame e, quando scende sotto 100ms, il tempo salta in avanti in un frame (fino a ~100ms);
+    - tab nascosta: se `visibilitychange` (visible) arriva prima del primo rAF, stesso effetto del lag; se arriva dopo,
+      passa da `isStopped` (tempo corretto), ma a 60Hz con un salto di 117ms sul frame di ripresa.
+      Nel browser: `rawTime` parte all'import di MobCore e `loadFps` usa una catena rAF propria, quindi basta che tra
+      import e prima `useFrame` passino >~117ms di boot perché la prima sessione del loop sia compensata. Su schermi
+      ProMotion che scendono di frequenza, `fps` (misurato su un tempo già falsato) non corrisponde ai frame reali.
+- **Comportamento voluto (proposta)**: tempo del loop = somma dei delta reali; un delta oltre 100ms conta come un solo
+  frame nominale (offset assorbito una volta, poi tempo reale); `isStopped` (ripartenza o tab tornata visibile) conta
+  0; primo frame trattato come una ripartenza (`isStopped = true` iniziale). Prototipo misurato: x1,00 in tutti gli
+  scenari a 60 e 120Hz, blocco = al più 2 frame nominali, nessun salto o deriva successivi; `first-run-120hz` verde;
+  da allargare di un frame due tolleranze che il 2% di accelerazione a 60Hz nascondeva (pause/resume del time tween,
+  `repeat 3` della sync timeline).
+
+- **Esito (2026-12-09)**: **corretto**, scelta dell'utente: **nessun recupero** del tempo perso. Contesto dall'utente:
+  la compensazione serviva soprattutto per il cambio di workspace del Mac (nessun `visibilitychange`, fuori dal
+  controllo del browser) e voleva recuperare il tempo in modo "soft"; misurato che il recupero non avveniva (30s di
+  pausa: a 60Hz ~25 minuti a x1,02 e poi un salto, a 120Hz mai, x0,96). `handle-frame.js`: `loopTime` somma i delta
+  reali; delta > `lagThreshold` (100ms) → un frame nominale; `isStopped` → 0; `isStopped = true` iniziale (primo frame
+  come una ripartenza); rimossi `startTime`, `lastTime`, `timeLost`. Test: `first-run-120hz` da `todo` a regressione;
+  nuovo `test/node/mob-core/raf/lag.shared.js` (+ `lag-{60,120}hz.test.js`: frame bloccato 300ms, workspace 30s, tab
+  nascosta con i due ordini di eventi, tween attraverso un lag), 10 rossi sul codice precedente. Allargate di un frame
+  le tolleranze di pause/resume del time tween e di `repeat 3` della sync timeline (il 2% di accelerazione a 60Hz le
+  nascondeva). Da verificare dal vivo su Mac 120Hz: animazioni subito dopo il caricamento, cambio di workspace e di tab
+  durante un'animazione lunga.
+
+### 9. Time tween e sync timeline: due chiamate nello stesso tick, la seconda Promise non si risolve mai — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/tween/mob-time-tween.js`, `#startRaf` (`if (this.#fpsInLoading)
+return;`) e `#firstRun`.
+- **Cosa**: `#startRaf` attende `#inzializeStagger()` quando `#firstRun` è vero, con `#fpsInLoading = true`. Senza
+  stagger `#firstRun` non torna mai `false` (lo fa solo `#inzializeStagger` quando inizializza uno stagger): la finestra
+  si riapre a **ogni** `goTo`. Una seconda chiamata (`goTo`, `goFrom`, `goFromTo`, `set`) nello stesso tick fa `stop()`
+  (rifiuta la prima Promise), crea una nuova Promise e chiama `#startRaf`, che esce subito senza salvare
+  `resolve`/`reject`.
+- **Effetto**: l'animazione va alla seconda destinazione (i valori sono già uniti), ma la sua Promise resta pendente:
+  `await tween.goTo(...)` o una catena `.then` non proseguono mai. Caso tipico: `tween.set({...}); tween.goTo({...})`
+  nello stesso handler. Spring e lerp non hanno il problema (non fanno `stop()` in `goTo`).
+- **Test**: `test/node/mob-motion/clock/time-tween.shared.js` → "due goTo nello stesso tick: la seconda Promise si
+  risolve" (`todo`, 60 e 120Hz).
+- **Stesso schema nella sync timeline**: `src/js/mob/mob-motion/animation/sync-timeline/mob-sync-timeline.js`, `play`
+  (e `playFrom`, `playReverse`, …): `if (this.#fpsIsInLoading) return;` dentro la nuova Promise, prima di salvare
+  `resolve`/`reject`. `#fpsIsInLoading` resta vero finché `MobCore.useFps()` non ha misurato e il primo frame non è
+  partito. Due `play()` in quella finestra: `stop()` rifiuta la prima, la seconda resta pendente, la timeline gira e
+  arriva alla fine. Test: `test/node/mob-motion/clock/sync-timeline.shared.js` → "due play nello stesso tick"
+  (`todo`).
+
+- **Esito (2026-12-09)**: **corretto**, con una regola sulle Promise uguale per time tween, spring e lerp:
+  **una Promise per corsa**. Decisione dell'utente, che sostituisce quella iniziale ("restart pulito, vince l'ultima
+  Promise").
+    - **Regola**: la prima chiamata (`goTo`, `goFrom`, `goFromTo`, `set`) apre la corsa e ne restituisce la Promise.
+      Le chiamate fatte mentre la corsa è in atto non creano Promise nuove: restituiscono la stessa, che si risolve quando
+      il tween si ferma da sé. La rifiutano solo `stop()` esplicito, `destroy()` e `setImmediate()`. Con
+      `immediate: true` in corsa si arriva subito alla destinazione e la Promise si risolve.
+    - **Motivo (utente)**: in un uso dinamico, per esempio un trail che segue il mouse, i valori cambiano a ogni frame e
+      l'utente aspetta la chiamata che ha avviato il movimento, non le successive.
+    - **Time tween, comportamento visivo**: invariato. Una chiamata in corsa riparte dal valore corrente verso la nuova
+      destinazione, con la durata piena e le opzioni della nuova chiamata.
+    - **Time tween, codice**: lo stop interno di `goTo`/`goFrom`/`goFromTo`/`set` è separato dalla Promise
+      (`#interrupt`). Un `#runId` ferma la catena di frame e l'`onComplete` della corsa superata, così non ci sono
+      due catene di `draw`. `#doAction` ora è sincrona.
+    - **Spring/lerp, codice**: la chiamata in corsa restituiva una Promise già risolta (reject ingoiato). Ora restituisce
+      `#currentPromise`.
+    - **Async timeline**: il timore iniziale non si è verificato. L'async timeline chiama `goTo` per ogni passo solo
+      dopo che il passo precedente si è risolto, oppure dopo `stop`/`clearCurretPromise`, che chiudono la corsa. I suoi
+      22 test passano senza modifiche.
+    - **Sync timeline**: resta "vince l'ultima chiamata". Un secondo `play*` rifiuta la Promise precedente e riparte.
+      Corretto il limite rimasto: un `#startId` annulla l'avvio superato che sta ancora aspettando gli fps. Ora con
+      `play()` e `playFrom(500)` nello stesso tick parte davvero l'animazione dell'ultima chiamata. `stop()` nello
+      stesso tick di `play()` impedisce l'avvio.
+    - **Test**:
+        - time tween: interruzione (stessa Promise, durata piena dal riavvio), due `goTo` nello stesso tick, 30 `goTo`
+          in corsa, `goFrom` + `set` in corsa, `immediate` in corsa;
+        - spring/lerp: chiamate in corsa risolte all'arrivo, `stop` che rifiuta anche le chiamate in corsa,
+          `immediate` in corsa;
+        - sync timeline: `play` + `playFrom` e `play` + `stop` nello stesso tick (rossi sul codice precedente).
+    - **Pausa**: spring e lerp rifiutano la **nuova** chiamata fatta in pausa (la Promise della corsa resta viva). Il
+      time tween invece toglie la pausa e riparte, con la stessa Promise. Differenza già presente, lasciata com'è.
+    - **Verifica finale (stesso giorno)**: trovati e corretti due casi nello stesso tick, già presenti prima. Con
+      `goTo()` + `stop()` la Promise era rifiutata ma il time tween partiva comunque; con `goTo()` +
+      `goTo(…, { immediate: true })` il time tween partiva e finiva su un valore sbagliato (140 invece di 70). Causa:
+      l'avvio in attesa degli fps proseguiva anche a corsa chiusa. Ora `#startRaf` (tween, spring, lerp) non parte se
+      nel frattempo la Promise è stata chiusa. Test di regressione aggiunti.
+    - **`setImmediate()`**: non è un'incoerenza. È pensato per non restituire Promise (a differenza di
+      `{ immediate: true }`): serve alla timeline per riportare i valori dei tween a un certo step. In corsa chiude la
+      corsa e ne rifiuta la Promise, come uno stop. `goTo(…, { immediate: true })` invece la risolve.
+    - **Async timeline, tween controllato dall'esterno** (anche con `freeMode`): verificato prima e dopo.
+    - `goTo` esterno su un time tween durante un passo: prima rifiutava la Promise del passo, la timeline passava
+      subito al passo successivo e il `goTo` esterno veniva sovrascritto. Ora entra nel passo: il tween va alla
+      destinazione esterna con durata piena, poi la timeline prosegue. La Promise esterna si risolve a fine passo.
+    - `play()` mentre il tween corre per conto suo: invariato, la Promise esterna è rifiutata
+      (`clearCurretPromise` a ogni passo).
+    - Spring: tempi invariati. `freeMode` non cambia nessuno dei due casi (agisce solo sul reset dei valori).
+    - **Doc**: paragrafo Promise in `docs/data/mob-motion/tween-spring-lerp.json`.
+
+### 10. Stagger con meno `onComplete` che subscriber: TypeError, Promise pendente
+
+- **Dove**: `src/js/mob/mob-motion/animation/utils/stagger/get-default-stagger.js` (ultimo ciclo,
+  `staggerArrayOnComplete[i].index = …`) e `set-stagger.js` (`getRadial`, stesso schema). Vale per time tween e spring
+  (lerp usa lo stesso codice).
+- **Cosa**: con lo stagger le callback di `onComplete` sono trattate come una per elemento, allineate per indice ai
+  subscriber (`subscribe`/`subscribeCache`): l'i-esima riceve il `frame` dell'i-esimo subscriber e scatta un frame dopo
+  il suo ultimo valore. Il ciclo scorre i subscriber e assegna `index`/`frame` a `staggerArrayOnComplete[i]` senza
+  controllare che esista: con un solo `onComplete` e più subscriber (uso naturale: "avvisami alla fine") il secondo
+  accesso è `undefined` → `TypeError` dentro `#inzializeStagger` (asincrono).
+- **Effetto**: rejection non gestita, l'animazione non parte, la Promise di `goTo` resta pendente. Nei test lo stato di
+  MobCore resta anche sporco per le animazioni successive dello stesso processo (distanze dello stagger raddoppiate):
+  i test `todo` sono in fondo al file. Con più `onComplete` che subscriber quelli in eccesso non ricevono un `frame`.
+  Nessun uso nell'app (nessun componente combina stagger e `onComplete`); la doc non descrive il comportamento per
+  elemento.
+- **Test**: `test/node/mob-motion/clock/stagger-clock.shared.js` → "un solo onComplete con più subscriber" (`todo`,
+  tween e spring, 60 e 120Hz). Il comportamento corretto con un `onComplete` per elemento è coperto ("un onComplete
+  per elemento").
+- **Da decidere**: con meno `onComplete` che subscriber, farli scattare alla fine dell'animazione (come senza
+  stagger: dopo l'elemento più lento o secondo `waitComplete`) oppure ignorare quelli senza elemento. Documentare in
+  ogni caso il comportamento per elemento.
+
+### 11. Sync timeline con `repeat: 1` (default): la fine può anticipare di mezzo frame, valore finale non esatto — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/sync-timeline/mob-sync-timeline.js`, `#updateTime`, calcolo di
+  `frameThreshold`.
+- **Cosa**: tra un giro e l'altro il ciclo si chiude con mezzo frame di anticipo (`frameThreshold = 1000 / fps / 2`):
+  è **voluto** (doc: "adjusts the last frame timing by 1/2 of the current fps"), così l'ultimo frame di un giro non
+  coincide con il primo del successivo e il loop è più fluido. Sull'ultimo giro la soglia deve essere 0, e la condizione
+  lo prevede: `!this.#repeat || (this.#repeat >= 2 && this.#loopCounter === this.#repeat - 1)`. Ma `repeatIsValid`
+  restituisce 1 di default, quindi `!this.#repeat` non è mai vero, e `repeat: 1` non rientra in `>= 2`: con un solo
+  giro (il caso comune) il mezzo frame scatta **anche alla fine**, non solo tra i giri. L'ultimo `draw` (`isLastDraw`)
+  usa `#currentTime`, cioè il tempo del frame che ha chiuso il ciclo, non `duration`/0. Con `repeat >= 2` l'ultimo
+  giro è già corretto; con `repeat: -1` non c'è un giro finale.
+- **Effetto**: se l'ultimo frame cade entro mezzo frame dalla fine, i valori finali dei sequencer restano poco prima
+  della destinazione (esempi nel clock finto: `playFrom('half')` a 60Hz → 99.3 invece di 100;
+  `playFromReverse('half')` → 0.7 invece di 0; `reverse()` → 0.1). Con `play()` da 0 il frame cade allineato e il
+  valore è esatto. Visibile come elemento che non arriva del tutto in posizione.
+- **Test**: `test/node/mob-motion/clock/sync-timeline.shared.js` → "valore finale esatto anche quando l'ultimo frame
+  non cade su duration" (`todo`, 60 e 120Hz). Il test `reverse()` accetta ≤ 1 con riferimento a questa voce.
+- **Esito (2026-12-09)**: **corretto**. Condizione `!this.#repeat || this.#loopCounter === this.#repeat - 1` (tolto
+  `>= 2`): soglia 0 sull'ultimo giro anche con `repeat: 1`, mezzo frame invariato tra i giri. Il ciclo si chiude al
+  primo frame oltre `duration` (o sotto 0): la Promise si risolve al più un frame più tardi. Test di regressione
+  ("valore finale esatto…", `reverse()` ora con `0` esatto) rossi sul codice precedente, verdi ora. Anche pause/resume
+  arriva sempre a 100 (prima 99.9 in alcune fasi del clock). Osservazione a margine, non corretta: dopo una pausa
+  l'istante di fine oscilla di alcuni frame secondo la fase del clock (da -4 a +5 frame a 60Hz), già prima del fix.
+  Codice presente dal primo commit della libreria (`a50f91623`).
+
+### 12. Async timeline: `play()` lascia una rejection interna non gestita; un secondo `play()` nella fase iniziale lascia la prima Promise pendente
+
+- **Dove**: `src/js/mob/mob-motion/animation/async-timeline/async-timeline.js`, `play()` (ramo senza `freeMode`).
+- **Cosa**: `play()` riporta i tween all'inizio con `this.playReverse({ forceYoYo: false, callback })` e non gestisce la
+  Promise che `playReverse` restituisce. Nella `callback` chiama `this.stop()`, che con `#rejectPromise` rifiuta proprio
+  quella Promise (il `#currentReject` salvato da `playReverse`): **ogni** `play()` produce una rejection
+  `animationStop` non gestita. Il `resolve`/`reject` della Promise di `play()` viene salvato solo dentro la `callback`:
+  fino a quel momento `#currentReject` è quello interno.
+- **Effetto**:
+    - nel browser la rejection **non** compare in console: `catchAnimationReject` (registrato da `handle-frame.js`
+      all'import) chiama `preventDefault` sulle rejection `animationStop` non gestite. In Node (test) invece fa fallire il
+      test in corso. Rumore interno, non un difetto visibile (correzione 2026-12-09 di una prima stesura errata);
+    - un secondo `play()` (o `stop()`) durante la fase iniziale (le `set` di ritorno all'inizio, alcuni frame) rifiuta la
+      Promise interna, non quella del primo `play()`, che resta pendente per sempre;
+        - due `play()` nello stesso tick: il secondo è rifiutato da `#waitFps` (`fpsIsInLoading`), il primo prosegue (ok).
+- **Test**: `test/node/mob-motion/clock/async-timeline.shared.js` → "play(): nessuna rejection interna non gestita" e
+  "play() durante la fase iniziale: la Promise precedente viene rifiutata" (`todo`, 60 e 120Hz). Gli altri test
+  gestiscono la rejection sovrascrivendo `playReverse` sull'istanza (`createTimeline`).
+- **Correzione candidata**: gestire la Promise del `playReverse` interno (`.catch(() => {})`) e salvare `resolve`/`reject`
+  di `play()` subito, rifiutando quelli precedenti in `stop()`.

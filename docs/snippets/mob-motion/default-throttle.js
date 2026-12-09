@@ -1,5 +1,5 @@
 import { MobMotionCore } from '@mobMotionCore';
 
 MobMotionCore.setDefault({
-    throttle: 60, // default is 100.
+    throttle: 100, // default is 60.
 });
