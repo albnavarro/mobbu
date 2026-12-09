@@ -3,7 +3,7 @@
  * (>= 22). Nessun Puppeteer/Playwright.
  *
  * Uso: node test/infra/browser-runner.js ["test/browser/**\/*.test.js" | file.test.js ...]
- * Chrome: variabile CHROME_PATH, default al path macOS.
+ * Chrome: variabile CHROME_PATH, altrimenti Chrome/Chromium di sistema (macOS, Linux sul PATH, Windows): `findChrome`.
  *
  * Flusso (src/js/todo/test-concept/MOB-JS.md §2):
  * 1. esbuild impacchetta tutti i file di test in una sola chiamata (alias di tsconfig.json) in una cartella
@@ -25,9 +25,52 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
-const CHROME =
-    process.env.CHROME_PATH ??
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+/**
+ * Chrome/Chromium di sistema: CHROME_PATH se impostata, altrimenti il primo dei path noti per piattaforma che esiste
+ * (sul PATH per Linux).
+ *
+ * @returns {string}
+ */
+const findChrome = () => {
+    if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+
+    /** @type {Record<string, string[]>} */
+    const candidates = {
+        darwin: [
+            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+            '/Applications/Chromium.app/Contents/MacOS/Chromium',
+        ],
+        linux: [
+            'google-chrome',
+            'google-chrome-stable',
+            'chromium',
+            'chromium-browser',
+        ].flatMap((name) =>
+            (process.env.PATH ?? '')
+                .split(path.delimiter)
+                .map((dir) => path.join(dir, name))
+        ),
+        win32: [
+            String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`,
+            String.raw`C:\Program Files (x86)\Google\Chrome\Application\chrome.exe`,
+        ],
+    };
+
+    const found = (candidates[process.platform] ?? []).find((file) =>
+        existsSync(file)
+    );
+
+    if (!found) {
+        console.error(
+            'Chrome/Chromium non trovato. Installarlo o impostare CHROME_PATH, es.:\n  CHROME_PATH=/usr/bin/chromium npm run test:browser'
+        );
+        process.exit(1);
+    }
+
+    return found;
+};
+
+const CHROME = findChrome();
 const TIMEOUT_MS = 10_000;
 const VIEWPORT = {
     width: 1280,
