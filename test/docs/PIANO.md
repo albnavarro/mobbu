@@ -107,12 +107,12 @@ Leggere: `MOB-MOTION.md` §3 "DOM", §5 "Browser".
 - [x] plugin (2026-12-10): senza doc, comportamento atteso dall'intento dei moduli (decisione dell'utente);
       `test/browser/mob-motion/plugin/`. INCOERENZE 23–26.
 
-## Step 9 — Verifica delle incoerenze
+## Step 9 — Verifica delle incoerenze ✅ (2026-12-10)
 
 Leggere: `INCOERENZE.md`.
 
-- [ ] Per ogni voce: decidere con l'utente bug (correggere la libreria, togliere `todo`) o voluto (test che fissa
-      il comportamento, doc aggiornata). Segnare esito e data.
+- [x] Per ogni voce: decidere con l'utente bug (correggere la libreria, togliere `todo`) o voluto (test che fissa
+      il comportamento, doc aggiornata). Segnare esito e data. Tutte le 26 voci hanno un esito; nessun `todo` aperto.
 
 ## Step 10 — Opzionali (non pianificati)
 
@@ -652,3 +652,8 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 - Test: tolti i 5 `todo`; aggiunto "la Promise si risolve con la finestra già a destinazione" (body-scroll); i test di
   body-scroll leggono la posizione subito dopo l'`await`. Sul codice precedente 12 rossi nei 4 file, ora verdi.
 - Typecheck, eslint, prettier puliti sui file della libreria.
+
+### 2026-12-10 — Step 9 chiuso
+
+- Tutte le voci di `INCOERENZE.md` (1–26) hanno un esito (corrette o lasciate per decisione dell'utente); nessun `todo`
+  nella suite (Node 621, browser 299, verde anche su Linux).
