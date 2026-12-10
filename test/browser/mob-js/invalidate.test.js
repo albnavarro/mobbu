@@ -4,7 +4,7 @@
  * invalidate, getRefs aggiornati dopo il re-render. Gira NEL BROWSER.
  *
  * Spec: docs/data/mob-js/{invalidate,invalidate-vs-repeater,refs}.json,
- * docs/snippets/mob-js/{invalidate,invalidate-proxi,refs-invalidate}.js; src/js/todo/test-concept/MOB-JS.md §3, §7.
+ * docs/snippets/mob-js/{invalidate,invalidate-proxi,refs-invalidate}.js; test/docs/MOB-JS.md §3, §7.
  */
 import { MobJs, htmlObject } from '@mobJs';
 import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';

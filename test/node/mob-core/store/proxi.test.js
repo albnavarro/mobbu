@@ -82,7 +82,7 @@ test('oggetti letti via proxi sono copie congelate (mutazione diretta bloccata)'
     store.destroy();
 });
 
-// INCOERENZA 1 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-09: shouldFreeze include gli array.
+// INCOERENZA 1 (test/docs/INCOERENZE.md), corretta il 2026-12-09: shouldFreeze include gli array.
 
 test('array letti via proxi sono copie congelate (mutazione diretta bloccata)', () => {
     const store = mobStore({

@@ -5,7 +5,7 @@
  * (`browser-runner.js`) legge via CDP. Gli errori non gestiti della pagina (`error`, `unhandledrejection`) diventano
  * test falliti.
  *
- * Vedi src/js/todo/test-concept/MOB-JS.md §2–§4, STRUTTURA.md §7.
+ * Vedi test/docs/MOB-JS.md §2–§4, STRUTTURA.md §7.
  */
 import { MobJs } from '@mobJs';
 
@@ -35,7 +35,7 @@ globalThis.addEventListener('unhandledrejection', (event) => {
 
 /**
  * Come in `node:test`, un test `todo` che fallisce non fa fallire il file: il runner lo conta a parte. Si usa per le
- * incoerenze (`todo: 'INCOERENZA <n> (src/js/todo/test-concept/INCOERENZE.md): …'`, STRUTTURA.md §8).
+ * incoerenze (`todo: 'INCOERENZA <n> (test/docs/INCOERENZE.md): …'`, STRUTTURA.md §8).
  *
  * @param {string} name
  * @param {() => any} fn

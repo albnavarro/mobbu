@@ -5,7 +5,7 @@
  * Uso: node test/infra/browser-runner.js ["test/browser/**\/*.test.js" | file.test.js ...]
  * Chrome: variabile CHROME_PATH, altrimenti Chrome/Chromium di sistema (macOS, Linux sul PATH, Windows): `findChrome`.
  *
- * Flusso (src/js/todo/test-concept/MOB-JS.md §2):
+ * Flusso (test/docs/MOB-JS.md §2):
  * 1. esbuild impacchetta tutti i file di test in una sola chiamata (alias di tsconfig.json) in una cartella
  *    temporanea.
  * 2. Server http statico su porta casuale: `/<file>.html` (con #root) carica `/<file>.js`.

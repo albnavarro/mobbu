@@ -1,7 +1,7 @@
 /**
  * Prop inesistente: ogni metodo avvisa ed esce in modo neutro, con e senza store collegati.
  *
- * INCOERENZA 2 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-09: prima `watch` era sempre
+ * INCOERENZA 2 (test/docs/INCOERENZE.md), corretta il 2026-12-09: prima `watch` era sempre
  * silenzioso e `getProp`/`emit`/`emitAsync` lo erano con `bindStore` (la ricerca negli store collegati proseguiva
  * con id `''`). Codice: store/store-watch.js, store-get.js, store-emit.js.
  */

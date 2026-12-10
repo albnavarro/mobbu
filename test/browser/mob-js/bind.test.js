@@ -4,7 +4,7 @@
  *
  * Spec: docs/data/mob-js/{bind-text,bind-object,bind-effect,bind-props,unbind,bind-store,get-proxi}.json,
  * docs/snippets/mob-js/{bind-text,bind-object*,bind-effect-*,bind-props*,un-bind,bind-store,definition-bind-store}.js;
- * src/js/todo/test-concept/MOB-JS.md §3 (quando il DOM è aggiornato), §7 "Binding".
+ * test/docs/MOB-JS.md §3 (quando il DOM è aggiornato), §7 "Binding".
  */
 import { MobCore } from '@mobCore';
 import { MobJs, htmlObject } from '@mobJs';

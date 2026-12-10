@@ -53,7 +53,7 @@ test('set su un gruppo: sotto-chiave con oggetto annidato → warning di profond
     store.destroy();
 });
 
-// INCOERENZA 3 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-09: un oggetto semplice dentro un
+// INCOERENZA 3 (test/docs/INCOERENZE.md), corretta il 2026-12-09: un oggetto semplice dentro un
 // gruppo è già il terzo livello.
 
 test('set su un gruppo: sotto-chiave con oggetto di un livello → warning, nessuna modifica, validation false', (t) => {

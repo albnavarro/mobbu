@@ -4,7 +4,7 @@
  *
  * Spec: docs/data/mob-js/{component,html-object,attributes,initialization}.json,
  * docs/snippets/mob-js/{definition,component-base,component-async,html-object-*,attributes,html-string,defaults}.js;
- * src/js/todo/test-concept/MOB-JS.md §7 "Base".
+ * test/docs/MOB-JS.md §7 "Base".
  */
 import { MobJs, htmlObject, htmlString } from '@mobJs';
 import { test, eq, ok, done } from '../../infra/browser-harness.js';

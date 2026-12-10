@@ -4,7 +4,7 @@
  *
  * Una frequenza per file (la misura degli fps vale per processo): `first-run-{60,120}hz.test.js`.
  *
- * Regressione INCOERENZA 8 (src/js/todo/test-concept/INCOERENZE.md): al primo avvio `handle-frame.js` scambiava il
+ * Regressione INCOERENZA 8 (test/docs/INCOERENZE.md): al primo avvio `handle-frame.js` scambiava il
  * tempo dall'import al primo frame per un lag e compensava avanzando di `round(1000 / fps)` con `fps` iniziale 60: a
  * 120Hz il tempo del loop correva al doppio. Ora il primo frame è trattato come una ripartenza.
  *

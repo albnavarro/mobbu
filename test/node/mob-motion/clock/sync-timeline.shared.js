@@ -205,7 +205,7 @@ export const syncTimeline = (hz) => {
         timeline.destroy();
     });
 
-    // Regressione INCOERENZA 11 (src/js/todo/test-concept/INCOERENZE.md): con repeat 1 la fine anticipava di mezzo frame.
+    // Regressione INCOERENZA 11 (test/docs/INCOERENZE.md): con repeat 1 la fine anticipava di mezzo frame.
     test(`@${hz}Hz valore finale esatto anche quando l'ultimo frame non cade su duration`, async () => {
         const { timeline, last } = create();
         /** @type {number[]} */
@@ -297,7 +297,7 @@ export const syncTimeline = (hz) => {
         timeline.destroy();
     });
 
-    // Regressione INCOERENZA 9 (src/js/todo/test-concept/INCOERENZE.md): la seconda Promise restava pendente per sempre.
+    // Regressione INCOERENZA 9 (test/docs/INCOERENZE.md): la seconda Promise restava pendente per sempre.
     test(`@${hz}Hz due play nello stesso tick: la seconda Promise si risolve`, async () => {
         const { timeline, last } = create();
         const first = track(timeline.play());

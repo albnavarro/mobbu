@@ -2,7 +2,7 @@
  * Prop congelate: `freezeProp`/`unFreezeProp` dello store. Meccanismo usato da MobJs (`freezeProp` del componente,
  * render di repeat/invalidate) perché il freeze valga anche per le scritture via proxi.
  *
- * INCOERENZA 13 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-10.
+ * INCOERENZA 13 (test/docs/INCOERENZE.md), corretta il 2026-12-10.
  * Codice: store/frozen-prop.js, store-set.js (`storeSetEntryPoint`).
  */
 import { test } from 'node:test';

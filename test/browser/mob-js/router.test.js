@@ -7,7 +7,7 @@
  *
  * Spec: docs/data/mob-js/{routing,initialization}.json, docs/snippets/mob-js/{route-*,routing-*,redirect,
  * before-page-transition,page-transition,before-route-change,after-route-change,active-*,get-page-*}.js;
- * src/js/todo/test-concept/MOB-JS.md §7 "Router".
+ * test/docs/MOB-JS.md §7 "Router".
  */
 import { MobJs, htmlObject } from '@mobJs';
 import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';

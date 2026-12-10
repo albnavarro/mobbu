@@ -163,7 +163,7 @@ test('each è scalato sugli fps: a 120fps i frame raddoppiano', () => {
     });
 });
 
-// INCOERENZA 6 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-09: from numerico e "random" usavano
+// INCOERENZA 6 (test/docs/INCOERENZE.md), corretta il 2026-12-09: from numerico e "random" usavano
 // `each` non scalato sugli fps.
 test('ogni from (anche numerico, random e radial) scala each sugli fps allo stesso modo', () => {
     /** @type {[string, Record<string, any>, number][]} */

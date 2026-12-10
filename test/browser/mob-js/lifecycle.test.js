@@ -4,7 +4,7 @@
  *
  * Spec: docs/data/mob-js/{on-mount,refs,component,remove}.json,
  * docs/snippets/mob-js/{on-mount,on-mount-async,refs,component-base,defaults}.js;
- * src/js/todo/test-concept/MOB-JS.md §7 "Base".
+ * test/docs/MOB-JS.md §7 "Base".
  */
 import { MobJs, htmlObject } from '@mobJs';
 import {

@@ -11,7 +11,7 @@ decisa:
 - in entrambi i casi segnare qui esito e data.
 
 Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browser). Il messaggio del `todo` inizia con
-`INCOERENZA <n> (src/js/todo/test-concept/INCOERENZE.md):`.
+`INCOERENZA <n> (test/docs/INCOERENZE.md):`.
 
 ---
 

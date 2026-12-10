@@ -8,7 +8,7 @@
  * centro dello schermo (scrollY 1700).
  *
  * Spec: docs/data/mob-motion/parallax.json, docs/snippets/mob-motion/parallax-*.js;
- * src/js/todo/test-concept/MOB-MOTION.md §5 "Browser".
+ * test/docs/MOB-MOTION.md §5 "Browser".
  */
 import { MobScroll, MobTween } from '@mobMotion';
 import { test, eq, done } from '../../infra/browser-harness.js';

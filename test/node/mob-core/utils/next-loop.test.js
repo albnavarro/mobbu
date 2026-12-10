@@ -2,7 +2,7 @@
  * useNextLoop e useMicrotask: code batch su setTimeout(0) e queueMicrotask.
  *
  * Spec: src/js/mob/mob-core/store/readme.md §"useNextLoop implementation"; JSDoc in utils/next-tick.js,
- * utils/next-microtask.js. Base temporale di tutto lo store (src/js/todo/test-concept/MOB-CORE.md §4).
+ * utils/next-microtask.js. Base temporale di tutto lo store (test/docs/MOB-CORE.md §4).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

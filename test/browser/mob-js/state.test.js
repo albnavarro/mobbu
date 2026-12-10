@@ -7,7 +7,7 @@
  * con il componente (chiavi stringa e proxi, componente rimosso).
  *
  * Spec: docs/data/mob-js/{get-state,set-state,update-state,get-proxi,watch,computed,freeze-prop,unfreeze-prop,
- * emit,emit-async}.json e snippet omonimi; src/js/todo/test-concept/MOB-JS.md §7 "Base".
+ * emit,emit-async}.json e snippet omonimi; test/docs/MOB-JS.md §7 "Base".
  */
 import { MobJs, htmlObject } from '@mobJs';
 import {
@@ -186,7 +186,7 @@ await test('unFreezeProp riabilita le modifiche', () => {
     eq(c.getState().counter, 22);
 });
 
-// INCOERENZA 13 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-10: i due test seguenti erano todo.
+// INCOERENZA 13 (test/docs/INCOERENZE.md), corretta il 2026-12-10: i due test seguenti erano todo.
 await test('freezeProp blocca setState/updateState con chiave proxi', () => {
     const proxi = c.getProxi();
     c.freezeProp('counter');

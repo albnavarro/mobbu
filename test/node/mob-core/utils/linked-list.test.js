@@ -249,7 +249,7 @@ test('print scrive l’array in console e restituisce la lista', (t) => {
     assert.deepEqual(log.mock.calls[0].arguments, [[1, 2]]);
 });
 
-// INCOERENZA 5 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-09: i nodi rimossi escono da #nodes.
+// INCOERENZA 5 (test/docs/INCOERENZE.md), corretta il 2026-12-09: i nodi rimossi escono da #nodes.
 
 test('un nodo rimosso (removeNode, removeFirst, removeLast, clear) non appartiene più alla lista', () => {
     for (const remove of [

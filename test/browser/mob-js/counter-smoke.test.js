@@ -2,7 +2,7 @@
  * Smoke test di MobJs in Chrome headless (portati dal POC). Gira NEL BROWSER.
  *
  * Spec: docs/data/mob-js/bind-text.json, delegate-events.json;
- * src/js/todo/test-concept/MOB-JS.md §3–§4.
+ * test/docs/MOB-JS.md §3–§4.
  */
 import { MobJs, htmlObject } from '@mobJs';
 import { test, eq, settle, done } from '../../infra/browser-harness.js';

@@ -5,7 +5,7 @@
  * Il router (pageNotFound, loadUrl, redirect, transizioni) è nello step 7.
  *
  * Spec: docs/data/mob-js/{initialization,component,on-mount}.json,
- * docs/snippets/mob-js/{initialization,defaults,wrapper,definition}.js; src/js/todo/test-concept/MOB-JS.md §4, §7.
+ * docs/snippets/mob-js/{initialization,defaults,wrapper,definition}.js; test/docs/MOB-JS.md §4, §7.
  */
 import { MobJs, htmlObject } from '@mobJs';
 import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';

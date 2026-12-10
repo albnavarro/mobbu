@@ -4,7 +4,7 @@
 
 /**
  * Attende `n` giri di `useNextLoop` (= `setTimeout(0)`). Un livello per ogni `useNextLoop` annidato (computed a
- * cascata, `wait` dentro un computed, ...). Vedi src/js/todo/test-concept/MOB-CORE.md §4.
+ * cascata, `wait` dentro un computed, ...). Vedi test/docs/MOB-CORE.md §4.
  *
  * @param {number} [n]
  */

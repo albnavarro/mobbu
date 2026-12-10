@@ -1,7 +1,7 @@
 /**
  * Boilerplate di `MobJs.inizializeApp` per i test browser. Una sola app per pagina (= per file di test).
  *
- * Vedi src/js/todo/test-concept/MOB-JS.md §3–§4, STRUTTURA.md §7.
+ * Vedi test/docs/MOB-JS.md §3–§4, STRUTTURA.md §7.
  */
 import { MobJs, htmlObject } from '@mobJs';
 import { settle } from './browser-harness.js';

@@ -6,7 +6,7 @@
  * 2. Shim minimi dei tipi DOM usati come valori a runtime dallo store (`store-type.js`, switch su Element/HTMLElement/
  *    NodeList). Sono classi vuote: nessun valore reale le istanzia, servono solo a non far esplodere il `case`.
  *
- * Vedi src/js/todo/test-concept/STRUTTURA.md §3 e MOB-CORE.md §2.
+ * Vedi test/docs/STRUTTURA.md §3 e MOB-CORE.md §2.
  */
 import { registerHooks } from 'node:module';
 import { existsSync, statSync } from 'node:fs';

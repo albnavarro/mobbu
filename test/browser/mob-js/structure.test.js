@@ -4,7 +4,7 @@
  *
  * Spec: docs/data/mob-js/{slot,instance-name,methods,use-method-by-name,use-method-array-by-name,
  * set-state-by-name,update-state-by-name,get-children,get-parent-id,watch-parent,render-dom,remove-dom,remove}.json e
- * snippet omonimi; src/js/todo/test-concept/MOB-JS.md §6, §7 "Struttura".
+ * snippet omonimi; test/docs/MOB-JS.md §6, §7 "Struttura".
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import {

@@ -84,6 +84,6 @@ export default defineConfig([
         },
     },
     globalIgnores(['docs/snippets/**/*'], 'Ignore build directory'),
-    // Test: niente lint né typecheck, la verifica è eseguirli (src/js/todo/test-concept/STRUTTURA.md §1).
+    // Test: niente lint né typecheck, la verifica è eseguirli (test/docs/STRUTTURA.md §1).
     globalIgnores(['test/**'], 'Ignore tests'),
 ]);

@@ -8,6 +8,7 @@ Come organizzare e scrivere i test. Layout di §1 deciso il 2026-12-09 (`README.
 
 ```
 test/
+├── docs/                    # documentazione dei test: PIANO, STRATEGIA, STRUTTURA, MOB-*, INCOERENZE
 ├── infra/
 │   ├── node-setup.js        # resolve hook + shim tipi DOM          (da poc/node-setup.mjs)
 │   ├── fake-browser.js      # rAF/performance.now finti, advance, warmup (da poc/fake-browser.mjs)
@@ -187,7 +188,7 @@ Tre casi, da distinguere **prima** di toccare qualcosa:
 2. **Comportamento voluto ma non documentato**: si chiede conferma all'utente, poi il test lo **fissa** con un
    titolo esplicito. Nel POC: `delegateEvents` esegue un solo evento per tick (`MOB-JS.md` §4).
 3. **Bug o incoerenza della libreria**: non si corregge la libreria e non si scrive un test che "accetta" il bug.
-   Si scrive il test con il comportamento atteso marcato `{ todo: 'INCOERENZA <n> (src/js/todo/test-concept/INCOERENZE.md): …' }`
+   Si scrive il test con il comportamento atteso marcato `{ todo: 'INCOERENZA <n> (test/docs/INCOERENZE.md): …' }`
    e si aggiunge la voce `<n>` in `INCOERENZE.md`. Le voci si verificano con l'utente a lavoro finito (step 9 del
    piano), non durante gli step.
 

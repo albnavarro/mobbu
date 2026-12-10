@@ -7,7 +7,7 @@
  * scrollY 1600), end 'top' (top dell'elemento sul bordo alto → scrollY 2000).
  *
  * Spec: docs/data/mob-motion/scroll-trigger.json ("pin props", "marker"), docs/snippets/mob-motion/scroll-trigger-pin.js,
- * scroll-trigger-marker.js; src/js/todo/test-concept/MOB-MOTION.md §5 "Browser".
+ * scroll-trigger-marker.js; test/docs/MOB-MOTION.md §5 "Browser".
  */
 import { MobScroll } from '@mobMotion';
 import { test, eq, ok, done } from '../../infra/browser-harness.js';

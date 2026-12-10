@@ -3,7 +3,7 @@
  * suffisso `:force`, target/currentTarget, errori nel callback, preventDefault. Gira NEL BROWSER.
  *
  * Spec: docs/data/mob-js/{bind-events,delegate-events}.json, docs/snippets/mob-js/{bind-events,delegate-events}*.js;
- * src/js/todo/test-concept/MOB-JS.md §4 (un evento per tick), §7 "Binding".
+ * test/docs/MOB-JS.md §4 (un evento per tick), §7 "Binding".
  */
 import { MobJs, htmlObject } from '@mobJs';
 import {
@@ -199,7 +199,7 @@ await test('delegateEvents: errore nel callback → warning, gli eventi successi
     eq(log.join(), 'throws:click,delegate:click');
 });
 
-// INCOERENZA 14 (src/js/todo/test-concept/INCOERENZE.md), decisa il 2026-12-10: comportamento voluto (il callback gira
+// INCOERENZA 14 (test/docs/INCOERENZE.md), decisa il 2026-12-10: comportamento voluto (il callback gira
 // a fine tick), documentato; per preventDefault serve un listener nativo. I due test seguenti erano todo.
 await test('delegateEvents: event.preventDefault() nel callback non ha effetto (evento già concluso)', async () => {
     const input = /** @type {HTMLInputElement} */ ($('.check-delegate'));

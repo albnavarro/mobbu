@@ -401,7 +401,7 @@ export const timeTween = (hz) => {
         tween.destroy();
     });
 
-    // Regressione INCOERENZA 9 (src/js/todo/test-concept/INCOERENZE.md): la seconda Promise restava pendente per sempre.
+    // Regressione INCOERENZA 9 (test/docs/INCOERENZE.md): la seconda Promise restava pendente per sempre.
     // Ora è la stessa Promise della prima chiamata; valgono destinazione e opzioni dell'ultima.
     test(`@${hz}Hz due goTo nello stesso tick: stessa Promise, risolta all'arrivo dell'ultima destinazione`, async () => {
         const tween = createTween({ duration: 1000 });

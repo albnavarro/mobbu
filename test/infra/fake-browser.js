@@ -13,7 +13,7 @@
  * - `warmup(hz)`: completa la misura degli fps (`MobCore.useFps`), che avviene una volta per processo. Da chiamare nel
  *   setup del file per rendere i test indipendenti dall'ordine.
  *
- * Vedi src/js/todo/test-concept/MOB-MOTION.md §2.
+ * Vedi test/docs/MOB-MOTION.md §2.
  */
 const target = new EventTarget();
 globalThis.addEventListener ??= target.addEventListener.bind(target);

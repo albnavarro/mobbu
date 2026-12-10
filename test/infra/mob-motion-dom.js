@@ -7,7 +7,7 @@
  *   `scrollEnd` anche la fine scroll di MobCore).
  * - `waitFor(fn)`: ripete `fn` a ogni frame finché non restituisce un valore truthy.
  *
- * Vedi src/js/todo/test-concept/MOB-MOTION.md §5 "Browser".
+ * Vedi test/docs/MOB-MOTION.md §5 "Browser".
  */
 import { MobCore } from '@mobCore';
 

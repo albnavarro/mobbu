@@ -5,7 +5,7 @@
  * quello che cambia (`restore`). Breakpoint e preset aggiunti non si possono togliere: i test che li aggiungono non
  * dipendono da quelli successivi.
  *
- * INCOERENZA 7 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-09: prima ogni chiamata ripartiva dai
+ * INCOERENZA 7 (test/docs/INCOERENZE.md), corretta il 2026-12-09: prima ogni chiamata ripartiva dai
  * default di fabbrica.
  *
  * Spec: docs/data/mob-motion/defaults.json, docs/snippets/mob-motion/default-*.{js,d.ts}.

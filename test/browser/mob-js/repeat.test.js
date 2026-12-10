@@ -5,7 +5,7 @@
  *
  * Spec: docs/data/mob-js/{repeat,invalidate-vs-repeater,bind-events,delegate-events}.json,
  * docs/snippets/mob-js/{repeat-proxi,repeat-native-dom,repeat-multiple-element,bind-props-extra}.js;
- * src/js/todo/test-concept/MOB-JS.md §3, §7 "Struttura".
+ * test/docs/MOB-JS.md §3, §7 "Struttura".
  */
 import { MobJs, htmlObject } from '@mobJs';
 import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';

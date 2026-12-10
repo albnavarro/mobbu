@@ -8,7 +8,7 @@
  * schermo → scrollY 1200), end 'bottom +50vh' (top a metà schermo → scrollY 1600). Range attivo: 1200–1600.
  *
  * Spec: docs/data/mob-motion/scroll-trigger.json, docs/snippets/mob-motion/scroll-trigger-*.js;
- * src/js/todo/test-concept/MOB-MOTION.md §5 "Browser".
+ * test/docs/MOB-MOTION.md §5 "Browser".
  */
 import { MobScroll, MobTween } from '@mobMotion';
 import {

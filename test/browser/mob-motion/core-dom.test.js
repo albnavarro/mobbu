@@ -4,7 +4,7 @@
  * distanza, ritorno a 1 e `completed` dopo la fine del movimento, unsubscribe). Gira NEL BROWSER (viewport 1280×800).
  *
  * Spec: docs/data/mob-motion/{utils,defaults}.json, docs/snippets/mob-motion/{use-velocity,default-media}.js,
- * JSDoc di src/js/mob/mob-motion/core.js; src/js/todo/test-concept/MOB-MOTION.md §5 "Browser".
+ * JSDoc di src/js/mob/mob-motion/core.js; test/docs/MOB-MOTION.md §5 "Browser".
  */
 import { MobMotionCore, MobScroll } from '@mobMotion';
 import { test, eq, ok, done } from '../../infra/browser-harness.js';
@@ -101,7 +101,12 @@ await test('useVelocity: velocità > 1 in movimento, direzione e distanza; ritor
     /** @type {any[]} */
     const calls = [];
     const unsubscribe = MobMotionCore.useVelocity((data) => calls.push(data));
-    await move({ dx: 30, dy: -10, count: 15 });
+    // La direzione cambia solo se lo spostamento per evento supera una soglia che cresce con la velocità
+    // (px/ms, da performance.now) fino a 60px. Il 1° pointermove parte fuori dal rAF, quindi il 1° intervallo è
+    // una frazione casuale di frame: con spostamenti piccoli (es. dy 10) un intervallo corto alza la soglia sopra
+    // lo spostamento e la direzione resta 0 (fallimento a caso, a seconda di macchina e Hz). Spostamenti > 60px
+    // superano sempre la soglia: test indipendente dai tempi.
+    await move({ from: [100, 750], dx: 80, dy: -65, count: 10 });
     const moving = calls.at(-1);
     ok(moving.speed > 1, `speed ${moving.speed}`);
     ok(
@@ -119,7 +124,8 @@ await test('useVelocity: velocità > 1 in movimento, direzione e distanza; ritor
             const last = calls.at(-1);
             return last.speed === 1 && last.completed ? last : undefined;
         },
-        { label: 'ritorno a 1' }
+        // La spring impiega ~2.3s a tornare a 1: margine sul timeout di default (3s).
+        { label: 'ritorno a 1', timeout: 5000 }
     );
     eq(end.speedX, 1);
     eq(end.speedY, 1);

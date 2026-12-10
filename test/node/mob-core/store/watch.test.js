@@ -52,7 +52,7 @@ test('watch su una prop inesistente: unsubscribe no-op, nessun errore', (t) => {
     store.destroy();
 });
 
-// INCOERENZA 2 (src/js/todo/test-concept/INCOERENZE.md), corretta il 2026-12-09: vedi missing-prop.test.js.
+// INCOERENZA 2 (test/docs/INCOERENZE.md), corretta il 2026-12-09: vedi missing-prop.test.js.
 
 test('watch con proxi: watch(() => proxi.prop, cb)', () => {
     const store = mobStore({ count: 0 });

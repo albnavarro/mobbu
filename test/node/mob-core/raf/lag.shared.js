@@ -2,7 +2,7 @@
  * Lag a loop avviato: un frame molto lungo (main thread bloccato, cambio di workspace del Mac, app in background senza
  * `visibilitychange`) o una tab tornata visibile.
  *
- * Comportamento voluto (decisione 2026-12-09, INCOERENZE §8 in src/js/todo/test-concept): il tempo perso è assorbito
+ * Comportamento voluto (decisione 2026-12-09, INCOERENZE §8 in test/docs): il tempo perso è assorbito
  * in un frame e **non recuperato**; dopo, il tempo del loop scorre come quello reale, senza accelerazioni né salti.
  *
  * Una frequenza per file: `lag-{60,120}hz.test.js`.
