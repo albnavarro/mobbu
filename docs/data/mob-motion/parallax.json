@@ -723,7 +723,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "number from 0 to 100 which corresponds to a value calculated from the bottom of the <span class='quote'>screen</span>"
+                        "content": "number from 0 to 100 which corresponds to a value calculated from the bottom of the <span class='quote'>screen</span> ( 0 = bottom, 100 = top ): the value is 0 when the top edge of the element reaches that point."
                     },
                     {
                         "component": "mob-spacer",
@@ -1095,7 +1095,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Destroys the Parallax instance"
+                        "content": "Destroys the Parallax instance and removes the style it applied ( the transformed propierty and <span class='quote'>will-change</span> ); other inline styles are kept. With <span class='quote'>propierties: 'tween'</span> the style is written by the tween subscribers, so all the inline style of the element is removed."
                     },
                     {
                         "component": "mob-snippet",

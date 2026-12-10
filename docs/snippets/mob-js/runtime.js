@@ -1,4 +1,4 @@
-import { html, htmlObject } from '@mobJs';
+import { htmlObject } from '@mobJs';
 
 /**
  * @type {import('@mobJsType').MobComponent<import('./type').MyComponent>}
@@ -21,11 +21,12 @@ export const MyComponent = ({
         /**
          * Add new component.
          */
-        const runTimeComponent = html`<runtime-component
-            ${bindProps(() => ({
+        const runTimeComponent = htmlObject({
+            component: RuntimeComponent,
+            modules: bindProps(() => ({
                 childState: proxi.myState,
-            }))}
-        ></runtime-component>`;
+            })),
+        });
 
         /**
          * Parse container node, and render all component inside. ( async )

@@ -1,0 +1,147 @@
+/**
+ * MobMotionCore nel DOM: `mq` (min/max/get sulla larghezza della finestra, breakpoint personalizzati con setDefault,
+ * defaultMq usato da scrollTrigger) e `useVelocity` (velocità del puntatore da `pointermove`, minimo 1, direzione,
+ * distanza, ritorno a 1 e `completed` dopo la fine del movimento, unsubscribe). Gira NEL BROWSER (viewport 1280×800).
+ *
+ * Spec: docs/data/mob-motion/{utils,defaults}.json, docs/snippets/mob-motion/{use-velocity,default-media}.js,
+ * JSDoc di src/js/mob/mob-motion/core.js; src/js/todo/test-concept/MOB-MOTION.md §5 "Browser".
+ */
+import { MobMotionCore, MobScroll } from '@mobMotion';
+import { test, eq, ok, done } from '../../infra/browser-harness.js';
+import {
+    stage,
+    frames,
+    scrollToY,
+    waitFor,
+} from '../../infra/mob-motion-dom.js';
+
+eq(window.innerWidth, 1280, 'viewport del runner');
+
+await test("mq('min'|'max', breakpoint): confronto con window.innerWidth (min: >=, max: <)", () => {
+    eq(MobMotionCore.mq('min', 'large'), true, 'min large (1200)');
+    eq(MobMotionCore.mq('max', 'large'), false, 'max large');
+    eq(MobMotionCore.mq('min', 'xLarge'), false, 'min xLarge (1600)');
+    eq(MobMotionCore.mq('max', 'xLarge'), true, 'max xLarge');
+});
+
+await test("mq('get', breakpoint): valore in px dei default", () => {
+    const expected = {
+        xSmall: 320,
+        small: 360,
+        medium: 600,
+        tablet: 768,
+        desktop: 992,
+        large: 1200,
+        xLarge: 1600,
+        xxLarge: 1980,
+    };
+    for (const [name, value] of Object.entries(expected))
+        eq(MobMotionCore.mq('get', /** @type {any} */ (name)), value, name);
+});
+
+await test('setDefault mq: breakpoint modificati e aggiunti; defaultMq usato dagli scroller senza breakpoint', async () => {
+    const previous = MobMotionCore.getDefault('mq');
+    const previousDefaultMq = MobMotionCore.getDefault('defaultMq');
+    MobMotionCore.setDefault({
+        mq: { desktop: 1300, myBreakpoint: 1000 },
+        defaultMq: { value: 'desktop', type: 'min' },
+    });
+    try {
+        eq(MobMotionCore.mq('get', 'desktop'), 1300);
+        eq(MobMotionCore.mq('get', /** @type {any} */ ('myBreakpoint')), 1000);
+        eq(MobMotionCore.mq('min', 'desktop'), false);
+        eq(MobMotionCore.mq('get', 'large'), 1200, 'gli altri restano');
+
+        // Senza breakpoint lo scrollTrigger usa defaultMq (min desktop = 1300): inattivo a 1280.
+        const root = stage(
+            '<div style="position:relative;height:4000px"><div class="a" style="position:absolute;top:2000px;height:200px"></div></div>'
+        );
+        const el = /** @type {HTMLElement} */ (root.querySelector('.a'));
+        const instance = MobScroll.createScrollTrigger({
+            item: el,
+            propierties: 'x',
+            range: '100px',
+            start: 'bottom',
+            end: 'bottom +50vh',
+        });
+        instance.init();
+        await scrollToY(1400);
+        eq(el.style.transform, '');
+        instance.destroy();
+        await scrollToY(0);
+        root.innerHTML = '';
+    } finally {
+        MobMotionCore.setDefault({
+            mq: previous,
+            defaultMq: previousDefaultMq,
+        });
+    }
+    eq(MobMotionCore.mq('get', 'desktop'), 992, 'default ripristinati');
+});
+
+/**
+ * Pointermove sintetici: `count` eventi da `from`, spostati di `dx`,`dy` px ognuno, uno per frame.
+ *
+ * @param {{ from?: [number, number]; dx?: number; dy?: number; count?: number }} options
+ */
+const move = async ({ from = [100, 100], dx = 0, dy = 0, count = 10 }) => {
+    let [x, y] = from;
+    for (let i = 0; i < count; i++) {
+        globalThis.dispatchEvent(
+            new PointerEvent('pointermove', { clientX: x, clientY: y })
+        );
+        x += dx;
+        y += dy;
+        await frames(1);
+    }
+    return /** @type {[number, number]} */ ([x, y]);
+};
+
+await test('useVelocity: velocità > 1 in movimento, direzione e distanza; ritorno a 1 e completed a fine movimento', async () => {
+    /** @type {any[]} */
+    const calls = [];
+    const unsubscribe = MobMotionCore.useVelocity((data) => calls.push(data));
+    await move({ dx: 30, dy: -10, count: 15 });
+    const moving = calls.at(-1);
+    ok(moving.speed > 1, `speed ${moving.speed}`);
+    ok(
+        moving.speedX > moving.speedY,
+        `speedX ${moving.speedX} > speedY ${moving.speedY}`
+    );
+    eq(moving.directionX, 1, 'directionX');
+    eq(moving.directionY, -1, 'directionY');
+    ok(moving.distance > 1, `distance ${moving.distance}`);
+    eq(moving.completed, false);
+
+    // Fine movimento: debounce 200ms, poi la spring torna a 1; completed dopo altri 120ms.
+    const end = await waitFor(
+        () => {
+            const last = calls.at(-1);
+            return last.speed === 1 && last.completed ? last : undefined;
+        },
+        { label: 'ritorno a 1' }
+    );
+    eq(end.speedX, 1);
+    eq(end.speedY, 1);
+    eq(end.directionX, 0);
+    eq(end.directionY, 0);
+    unsubscribe();
+});
+
+await test('useVelocity: valori minimi 1 da fermo; nessuna chiamata dopo unsubscribe', async () => {
+    /** @type {any[]} */
+    const calls = [];
+    const unsubscribe = MobMotionCore.useVelocity((data) => calls.push(data));
+    await move({ dx: 0, dy: 0, count: 5 });
+    ok(
+        calls.every(({ speed }) => speed >= 1),
+        calls.map(({ speed }) => speed).join()
+    );
+    unsubscribe();
+    calls.length = 0;
+    await move({ dx: 40, count: 10 });
+    await frames(10);
+    eq(calls.length, 0);
+});
+
+done();

@@ -10,27 +10,27 @@ import { about } from './about';
  */
 export const routes = [
     {
-        name: 'pageNotFound',
+        hash: 'pageNotFound',
         templateName: 'myTemplate',
         layout: pageNotFound,
         props: {},
     },
     {
-        name: 'home',
+        hash: 'home',
         pageName: 'home',
         templateName: 'myTemplate',
         layout: home,
         props: {},
     },
     {
-        name: 'about',
+        hash: 'about',
         pageName: 'about',
         templateName: 'myTemplate',
         layout: about,
         props: {},
     },
     {
-        name: 'about-subsection',
+        hash: 'about-subsection',
         pageName: 'about subsection',
         templateName: 'myTemplate',
         layout: my_route,

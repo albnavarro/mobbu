@@ -10,7 +10,7 @@ decisa:
 - **comportamento voluto** → riscrivere il test perché fissi il comportamento attuale, aggiornare la doc se serve;
 - in entrambi i casi segnare qui esito e data.
 
-Per vedere i `todo` aperti: `npm run test:node 2>&1 | grep '# INCOERENZA'`. Il messaggio del `todo` inizia con
+Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browser). Il messaggio del `todo` inizia con
 `INCOERENZA <n> (src/js/todo/test-concept/INCOERENZE.md):`.
 
 ---
@@ -446,3 +446,179 @@ return;`) e `#firstRun`.
       "stop() dopo N frame" con N = 1, 2, 3, 4, 6. Sul codice precedente la rejection interna fa fallire 46 test del
       file. Non coperti dai test: `playFrom`/`playFromReverse` e `freeMode` interrotti nel primo frame (stesso controllo).
     - Doc invariata: non descriveva la fase iniziale.
+
+## MobJs — base
+
+### 13. `freezeProp` non blocca `setState`/`updateState` con chiave proxi né la scrittura diretta sul proxi — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/component/index.js`, `setState`/`updateState`; `freezedPros` in `componentMap`.
+- **Cosa**: `freezeProp`/`unFreezeProp` registrano la chiave estratta (`MobDetectBindKey.extractkeyFromProp(prop)`),
+  ma `setState`/`updateState` controllano `getFreezePropStatus({ id, prop })` con `prop` **prima** dell'estrazione:
+  con chiave proxi (`() => proxi.counter`) `prop` è una funzione, `freezedPros.includes(fn)` è falso. La scrittura
+  diretta (`proxi.counter = 1`) passa dallo store e non vede `freezedPros` (stato del componente in `componentMap`).
+- **Effetto**: la doc ("temporarily blocking all modifications attempted") vale solo per `setState`/`updateState` con
+  chiave stringa. Con chiave proxi, che la doc presenta come equivalente, e con il proxi, che è la via consigliata
+  per scrivere lo stato, la prop congelata cambia e i watcher scattano.
+- **Uso interno**: `invalidate` usa `freezePropById`/`unFreezePropById` sulle prop osservate durante il render
+  (`inizialize-invalidate-watch.js`): una scrittura via proxi in quella finestra non è bloccata.
+- **Test**: `test/browser/mob-js/state.test.js` → "freezeProp blocca setState/updateState con chiave proxi", "freezeProp
+  blocca la scrittura diretta sul proxi" (`todo`).
+- **Correzione candidata**: in `setState`/`updateState` estrarre la chiave prima del controllo. Per il proxi serve un
+  punto di aggancio nello store (es. un validatore/guard per prop impostato dal componente): da decidere.
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente: bloccare anche il proxi).
+    - `component/index.js`: `setState`/`updateState` estraggono la chiave prima del controllo del freeze.
+    - Store di MobCore: insieme `frozenProp` nello stato dell'istanza (`frozen-prop.js`), metodi `freezeProp`/
+      `unFreezeProp`; `storeSetEntryPoint` salta in silenzio le prop congelate (`set`, `update` senza chiamare la
+      funzione, proxi: la trap restituisce `true`, nessun `TypeError`). `emit` e `quickSetProp` non toccati.
+    - MobJs: `freezePropById`/`unFreezePropById` aggiornano anche lo store del componente. Effetto collaterale voluto:
+      durante il render di repeat/invalidate anche le scritture via proxi sulla prop osservata sono saltate (prima
+      invalidate le applicava allo stato senza ridisegnare: stato e DOM disallineati).
+    - Test: `test/node/mob-core/store/frozen-prop.test.js` (4), i due `todo` di `state.test.js` ora test normali (+
+      nessun watch/warning). Rossi sul codice precedente. Doc: `freeze-prop.json`, `store/readme.md`.
+
+### 14. `bindEvents`/`delegateEvents`: `event.preventDefault()` nel callback non ha effetto — **voluto, documentato**
+
+- **Dove**: `src/js/mob/mob-js/modules/delegate-events/index.js` (handler delegato) e
+  `modules/bind-events/index.js` (`applyBindEvents`).
+- **Cosa**: entrambi i moduli eseguono il callback dopo `await tick()` (serializzazione "un evento per tick"). A quel
+  punto il dispatch dell'evento è concluso: `preventDefault()` e `stopPropagation()` non hanno più effetto.
+- **Effetto**: la doc mostra `event.preventDefault()` negli snippet di entrambi (`bind-events.js`,
+  `delegate-events.js`). Nell'app: `search-overlay/header/header.js` (`keyup` con `enter`/`escape`),
+  `suggestion-item.js` (`keydown`), `debug-search.js` (`keydown`) chiamano `preventDefault` in callback delegati: senza
+  effetto (`header.js` passa anche da `useDebounce`, quindi sarebbe tardivo comunque). Il click su un checkbox o su un link non viene annullato.
+- **Test**: `test/browser/mob-js/events.test.js` → "delegateEvents: event.preventDefault() nel callback annulla
+  l'azione di default", "bindEvents: …" (`todo`, checkbox).
+- **Correzione candidata**: da decidere. Opzioni: chiamare il callback in modo sincrono quando il blocco è libero
+  (perde il tick prima del callback); esporre un'opzione/sintassi per `preventDefault` sincrono (es. suffisso
+  `:prevent`); oppure documentare che `preventDefault` va fatto con un listener nativo.
+- **Esito** (2026-12-10): **comportamento voluto** (decisione dell'utente: doc + app, libreria invariata). Il callback
+  resta a fine tick (serializzazione degli eventi).
+    - Doc: `bind-events.json`, `delegate-events.json` spiegano che `preventDefault`/`stopPropagation` nel callback non
+      hanno effetto e rimandano a un listener nativo su un ref in `onMount`. Tolto `event.preventDefault()` dagli
+      snippet `bind-events*.js`, `delegate-events*.js`.
+    - App: tolti i `preventDefault` inefficaci da `suggestion-item.js`, `debug-search.js`, `header.js`: comportamento
+      invariato (non avevano effetto). Se avessero funzionato, in `suggestion-item.js` (`keydown` su ogni tasto)
+      avrebbero bloccato Tab e il click nativo da Invio.
+    - Test (`events.test.js`): i due `todo` ora fissano il comportamento (checkbox selezionato); nuovo test
+      "alternativa documentata: listener nativo su un ref, preventDefault funziona".
+
+## MobJs — struttura, memoria, router
+
+### 15. Slot: `getParentId`/`getChildren`/`watchParent` usano il componente che contiene lo slot, `bindProps` quello che dichiara il figlio — **voluto, documentato**
+
+- **Dove**: `src/js/mob/mob-js/parse/steps/get-params-from-web-component.js` (`parentId` da
+  `getParentIdFromWeakElementMap`, cioè dalla posizione nel DOM al momento del parse, dopo lo spostamento nello
+  slot); `modules/bind-props` usa invece il `parentId` del componente che ha creato il modulo.
+- **Cosa**: un figlio dichiarato da `Root` dentro `{ component: Layout, content: [{ component: Child, slotPosition }] }`
+  finisce nello slot di `Layout`. Per `bindProps` (e per il `bindText` nello slot mostrato dalla doc) il padre è
+  `Root`; per `getParentId`, `getChildren` di `Root` e `watchParent` il padre è `Layout`.
+- **Effetto**: `watchParent` nel figlio osserva lo stato di `Layout` (di solito la prop non esiste: nessun callback,
+  nessun warning); `getChildren` di `Root` non elenca i figli messi negli slot. La doc di `watchParent` dice di
+  abbinarlo a `bindProps`, che punta all'altro componente. Nell'app nessun uso di `watchParent`, `getParentId`,
+  `getChildren`: impatto attuale nullo. Da valutare anche `getTree` (oggi coerente con `getParentId`).
+- **Test**: `test/browser/mob-js/structure.test.js` → "slot: getParentId del figlio è il componente che lo dichiara",
+  "slot: getChildren del componente che dichiara include i figli messi negli slot", "slot: watchParent osserva il
+  componente che dichiara" (`todo`). "slot: oggi il padre è il componente che contiene lo slot" fissa il
+  comportamento attuale: va tolto o invertito con la decisione.
+- **Correzione candidata**: da decidere quale padre è quello giusto. Se il dichiarante: registrare il `parentId` del
+  componente che crea il nodo (come fa `bindProps`) prima dello spostamento nello slot. Se il contenitore: documentarlo
+  e far puntare `bindProps`/`watchParent` allo stesso componente.
+- **Esito** (2026-12-10): **comportamento voluto** (decisione dell'utente, libreria invariata). La relazione
+  padre/figlio segue il DOM ed è usata dalla libreria: `removeAndDestroyById` distrugge i figli dalla mappa `child`
+  (con il padre spostato sul dichiarante, distruggere il solo contenitore lascerebbe il figlio nelle mappe) e
+  `compareIdOrParentIdRecursive` risale i `parentId` (la catena dichiarante → contenitore → figlio arriva comunque al
+  dichiarante). `bindProps`/`staticProps` restano del dichiarante (provenienza dei dati). Nell'app nessun uso di
+  `getParentId`/`getChildren`/`watchParent`; `getTree` solo nel pannello di debug. Doc: nota sugli slot in
+  `get-parent-id.json`, `get-children.json`, `watch-parent.json`, `slot.json`. Test: i 3 `todo` sostituiti da test
+  che fissano il comportamento (padre = contenitore, `getChildren`/`getTree`, `watchParent` sul contenitore) e da
+  "slot: distruggere il solo contenitore distrugge i figli negli slot, senza residui".
+
+### 16. `loadUrl` verso l'hash corrente lascia parametri e `skipTransition` alla navigazione successiva — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/route/router.js`, `loadUrl` e `parseUrlHash`.
+- **Cosa**: `loadUrl` imposta `currentParamsFromLoadUrl` (anche `''` senza parametri) e `currentSkipTransition`, poi
+  assegna `location.hash`. Se l'hash non cambia non c'è `hashchange`: `parseUrlHash` non gira e i due valori restano
+  impostati. Alla navigazione successiva da link o da storia, `getParams(currentParamsFromLoadUrl ?? search)` usa la
+  stringa vuota rimasta (non è nullish) invece dei parametri dell'URL, e `skipTransition` vale quello della chiamata
+  precedente.
+- **Effetto**: dopo un `loadUrl` verso la rotta corrente (es. il logo dell'header, `header.js`:
+  `loadUrl({ url: 'home' })` stando già in home), il primo link `<a href="#rotta?x=1">` carica la rotta senza
+  parametri (`getActiveParams()` → `{}`). Con `skipTransition: true` la transizione della navigazione successiva viene
+  saltata.
+- **Test**: `test/browser/mob-js/router.test.js` → "loadUrl verso la rotta corrente: nessuna navigazione", "… non lascia
+  parametri/skipTransition al link successivo", "… non lascia parametri alla navigazione storica (indietro)".
+- **Correzione candidata**: in `loadUrl`, se l'hash risultante è uguale a `location.hash` non impostare i due valori
+  (o azzerarli); in alternativa azzerarli all'inizio di ogni `hashchange` non generato da `loadUrl`.
+- **Esito** (2026-12-10): **corretto** (`router.js`, `loadUrl`). Dopo l'assegnazione di `location.hash`, se il valore
+  letto è uguale a quello precedente (nessun `hashchange` in arrivo) `currentParamsFromLoadUrl` e
+  `currentSkipTransition` vengono azzerati. Il confronto prima/dopo l'assegnazione regge anche i caratteri codificati.
+  `loadUrl` verso la rotta corrente resta senza effetto. I due test nuovi erano rossi sul codice precedente.
+
+## MobMotion — DOM
+
+### 17. `destroy` di parallax/scrollTrigger azzera tutto lo style inline dell'elemento — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/scroller/mob-scroller.js`, `destroy()`: `if (el && 'style' in el) el.style =
+''` su `applyTo ?? item`.
+- **Cosa**: oltre alle proprietà applicate dallo scroller (`transform`, `opacity`, `will-change`…) vengono cancellati
+  anche gli stili inline messi da altri (posizione, dimensioni, colori, custom property). `refresh()` fuori breakpoint fa
+  invece la cosa mirata: `#resetTweenStyle` + `#getResetStyle()`.
+- **Effetto**: un elemento che sopravvive all'istanza (es. scroller distrutto e ricreato a un cambio di breakpoint,
+  oppure stili inline impostati da un componente) perde il suo stile. Nell'app le `destroy` avvengono quasi sempre con
+  la rimozione del componente: impatto attuale basso.
+- **Test**: `test/browser/mob-motion/scroll-trigger.test.js` → "destroy: conserva gli stili inline dell'elemento che non ha
+  applicato" (`todo`).
+- **Correzione candidata**: in `destroy()` usare lo stesso reset di `refresh()` (`#resetTweenStyle(el)` +
+  `Object.assign(el.style, this.#getResetStyle())`) invece di `el.style = ''`.
+
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente: correzione mirata). `mob-scroller.js`, `destroy()`: con
+  le proprietà built-in toglie solo quella applicata (`#getResetStyle`, ora anche `scaleX`/`scaleY` → `transform`) e
+  `will-change`; con `propierties: 'tween'` azzera tutto lo style inline come `refresh()` fuori breakpoint (lo stile lo
+  scrive la subscribe, lo scroller non sa quale). `mob-scroller-pin.js`, `destroy()`: se il pin è trasposto nel body
+  toglie dall'elemento gli stili copiati (`#removeStyleToItem`), che prima sparivano solo grazie a `el.style = ''`. Test:
+  "destroy: toglie solo la proprietà applicata e will-change…", "destroy con propierties 'tween'…" (scroll-trigger),
+  "pin con forceTranspond…" (pin-marker); rossi sul codice precedente (il primo e il pin). Doc: `destroy` in
+  `scroll-trigger.json` e `parallax.json`.
+
+### 18. Parallax, `align` numerico: misurato dal bordo alto sul top dell'elemento, la doc dice dal bordo basso — **corretto**
+
+- **Dove**: `mob-scroller.js`, `#getIsANumberValue()`: `(scroll + (scrollerHeight / 100) * align - offset) / range`.
+- **Cosa**: il valore è neutro quando il **top** dell'elemento è ad `align`% dal **bordo alto** dello schermo. La doc
+  (`parallax.json`, "align"): "values 0-100 (percentage from viewport bottom)", "number from 0 to 100 which corresponds to
+  a value calculated from the bottom of the screen"; lo snippet `parallax-align.js`: "0 is at 20vh from bottom edge".
+  Con `align: 25` il neutro cade a 25vh dall'alto invece che a 25vh dal basso (75vh dall'alto).
+- **Effetto**: chi segue la doc ottiene il punto neutro speculare rispetto al centro (coincide solo con 50). Nell'app
+  nessun parallax con `align` numerico.
+- **Test**: `test/browser/mob-motion/parallax.test.js` → "align numerico 25: neutro con l’elemento a 25vh dal bordo basso
+  (come la doc)" (`todo`); "align numerico 25: neutro con il top dell’elemento a 25vh dal bordo alto (oggi)" fissa il
+  comportamento attuale: va tolto o invertito con la decisione.
+- **Correzione candidata**: o la formula (`scroll + scrollerHeight * (1 - align / 100) - offset`, eventualmente anche sul
+  centro dell'elemento come `center`), o la doc ("percentuale dal bordo alto, sul top dell'elemento").
+- **Esito** (2026-12-10): **corretto** come la doc (decisione dell'utente). `#getIsANumberValue()`: `(scroll +
+scrollerHeight * (100 - align) / 100 - offset) / range`: neutro con il top dell'elemento ad `align`% dal bordo basso
+  (0 = basso, 100 = alto). Test: "align numerico: neutro con il top dell'elemento ad align% dal bordo basso…" (0, 25, 100),
+  rosso sul codice precedente; tolto il test che fissava il comportamento vecchio. Doc: precisato in `parallax.json` che
+  il riferimento è il top dell'elemento.
+
+### 19. `move({ value: 0 })` ignorato: i figli collegati restano all'ultimo valore ricevuto — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/scroller/mob-scroller.js`, `move()`: `if (!value ||
+!mq[this.#queryType](this.#breakpoint)) return;`.
+- **Cosa**: `!value` è vero anche per `0`, che è il valore del padre allo start (e prima). Quando il padre torna a 0 il
+  figlio non riceve l'aggiornamento e resta all'ultimo valore diverso da 0.
+- **Effetto**: con uno scroll graduale il residuo è piccolo (l'ultimo tick è vicino a 0); con un salto (tasto Home,
+  ancora, `scrollTo`, cambio rotta con scroll ripristinato) il figlio resta a metà animazione. Riguarda tutti i figli
+  pilotati con `move`: `children` di `MobHorizontalScroller` e `MobSmoothScroller`, e i collegamenti manuali dello
+  snippet `scroll-trigger-move.js`. Nell'app: `pages/horizontal-scroller/animation/animation.js` (`children: [...pins,
+...titlesParallax]`).
+- **Test**: `test/browser/mob-motion/scroll-trigger-move.test.js` → "figlio collegato: salto indietro fino allo start del
+  padre (valore 0), il figlio torna al valore iniziale" (`todo`). Riprodotto: padre a `translateX(0px)`, figlio fermo a
+  `translateX(49.3304px)` anche dopo 10 frame.
+- **Correzione candidata**: `if (value === undefined || !mq[…])`. Da verificare con `#getScrollValueOnMove` (già gestisce
+  `undefined`) e con i plugin che chiamano `move` (horizontal-scroller, smooth-scroller), che con 0 oggi non provocano
+  render.
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente: classico falsy). `move()` salta solo `value === undefined`;
+  stesso falsy in `#updateEndValue(scrollVal)` (`if (scrollVal)`: con 0 rileggeva la posizione dal DOM, giusta solo per
+  coincidenza), ora `scrollVal === undefined`. I plugin passano sempre un numero (`value ?? 0`, `-val`). Test: il
+  `todo` è diventato normale (rosso sul codice precedente) e lo scroll graduale fino allo start ora arriva esattamente a
+  `translateX(0px)` (prima restava un residuo).

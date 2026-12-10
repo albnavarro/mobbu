@@ -1,4 +1,4 @@
-import { html, htmlObject } from '@mobJs';
+import { htmlObject } from '@mobJs';
 
 /**
  * @type {import('@mobJsType').MobComponent<import('./type').MyComponent>}
@@ -16,7 +16,7 @@ export const MyComponent = ({ getBoundedProxi, bindObject, invalidate }) => {
                     observe: () => proxi.beforeRouteChange,
                     render: () => {
                         return proxi.afterRouteChange.currentRoute === 'home'
-                            ? html`<h2>home</h2>`
+                            ? htmlObject({ tag: 'h2', content: 'home' })
                             : '';
                     },
                 }),

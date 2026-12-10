@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "The getChildren function delivers an array of component IDs (as strings)"
+            "content": "The getChildren function delivers an array of component IDs (as strings): the direct children created with the component <span class='quote'>tag</span> passed as parameter. <br/>With slots the parent follows the DOM: a component placed in a slot is a child of the component that <strong>contains the slot</strong>, not of the component that declares it ( <span class='quote'>bindProps</span> instead always refers to the declaring component )."
         },
         {
             "component": "mob-spacer",

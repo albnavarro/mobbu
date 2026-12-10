@@ -114,14 +114,14 @@
             "props": {
                 "tag": "h3"
             },
-            "content": "html"
+            "content": "htmlString"
         },
         {
             "component": "mob-paragraph",
             "props": {
                 "style": "medium"
             },
-            "content": "Return DOM raw string."
+            "content": "Returns the first element of an HTML string as <span class='quote'>HTMLElement</span> ( see <a href='#mobJs-html-object'>htmlObject</a> ). Replaces the old <span class='quote'>html</span> template utility, no longer exported."
         },
         {
             "component": "mob-spacer",

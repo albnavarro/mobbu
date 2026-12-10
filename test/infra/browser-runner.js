@@ -14,6 +14,9 @@
  *    fissa, Page.navigate, polling di `globalThis.__TEST_RESULTS__`, Target.closeTarget.
  * 5. Un file fallisce se un test fallisce, se non ci sono risultati (timeout o lista vuota) o se la pagina lancia
  *    un errore non gestito.
+ *
+ * Output nel formato comune (`report.js`): titolo per macro-blocco, file, test, sommario. I `console.error` della
+ * pagina sono stampati sotto il file che li ha prodotti.
  */
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -23,6 +26,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import {
+    blockTitle,
+    formatBlock,
+    formatEnv,
+    formatFile,
+    formatNote,
+    formatSummary,
+    formatTest,
+} from './report.js';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 /**
@@ -187,6 +199,8 @@ let seq = 0;
 const pending = new Map();
 /** Errori non gestiti per sessione (= pagina). @type {Map<string, string[]>} */
 const pageErrors = new Map();
+/** `console.error` della pagina per sessione. @type {Map<string, string[]>} */
+const pageConsole = new Map();
 
 ws.addEventListener('message', (event) => {
     const message = JSON.parse(String(event.data));
@@ -207,12 +221,13 @@ ws.addEventListener('message', (event) => {
         message.method === 'Runtime.consoleAPICalled' &&
         message.params.type === 'error'
     ) {
-        console.error(
-            '  console.error:',
-            message.params.args
-                .map((/** @type {any} */ a) => a.value ?? a.description)
-                .join(' ')
-        );
+        pageConsole
+            .get(message.sessionId)
+            ?.push(
+                message.params.args
+                    .map((/** @type {any} */ a) => a.value ?? a.description)
+                    .join(' ')
+            );
     }
 });
 
@@ -235,7 +250,7 @@ const send = (method, params = {}, sessionId) =>
 
 /**
  * @param {string} file
- * @returns {Promise<{ results: { name: string; ok: boolean; error?: string }[] | null; errors: string[] }>}
+ * @returns {Promise<{ results: { name: string; ok: boolean; error?: string; todo?: string; duration?: number }[] | null; errors: string[]; consoleErrors: string[] }>}
  */
 const runFile = async (file) => {
     const { targetId } = await send('Target.createTarget', {
@@ -248,6 +263,9 @@ const runFile = async (file) => {
     /** @type {string[]} */
     const errors = [];
     pageErrors.set(sessionId, errors);
+    /** @type {string[]} */
+    const consoleErrors = [];
+    pageConsole.set(sessionId, consoleErrors);
 
     await send('Runtime.enable', {}, sessionId);
     await send('Emulation.setDeviceMetricsOverride', VIEWPORT, sessionId);
@@ -257,7 +275,7 @@ const runFile = async (file) => {
         sessionId
     );
 
-    /** @type {{ name: string; ok: boolean; error?: string }[] | null} */
+    /** @type {{ name: string; ok: boolean; error?: string; todo?: string; duration?: number }[] | null} */
     let results = null;
     const deadline = Date.now() + TIMEOUT_MS;
 
@@ -277,33 +295,50 @@ const runFile = async (file) => {
 
     await send('Target.closeTarget', { targetId });
     pageErrors.delete(sessionId);
-    return { results, errors };
+    pageConsole.delete(sessionId);
+    return { results, errors, consoleErrors };
 };
 
 // ---- esecuzione ----
 let passed = 0;
 let failed = 0;
+let todo = 0;
+let currentBlock = '';
 const startedAt = Date.now();
+const write = (/** @type {string} */ text) => process.stdout.write(text);
+
+write(formatEnv('Browser (Chrome headless)'));
 
 try {
     for (const file of files) {
-        console.log(path.relative(REPO, file));
-        const { results, errors } = await runFile(file);
+        const { results, errors, consoleErrors } = await runFile(file);
+
+        const block = blockTitle(file);
+        if (block !== currentBlock) {
+            currentBlock = block;
+            write(formatBlock(block));
+        }
+        write(formatFile(file));
 
         for (const r of results ?? []) {
-            if (r.ok) passed++;
+            // Come node:test: un todo non conta né come pass né come fail.
+            if (r.todo) todo++;
+            else if (r.ok) passed++;
             else failed++;
-            console.log(
-                ` ${r.ok ? '✔' : '✖'} ${r.name}${r.ok ? '' : `\n    ${r.error?.replaceAll('\n', '\n    ')}`}`
-            );
+            write(formatTest(r));
         }
 
         if (!results) {
             failed++;
-            console.log(` ✖ timeout (${TIMEOUT_MS}ms): done() non chiamato`);
+            write(
+                formatTest({
+                    name: `timeout (${TIMEOUT_MS}ms): done() non chiamato`,
+                    ok: false,
+                })
+            );
         } else if (results.length === 0) {
             failed++;
-            console.log(' ✖ nessun test nel file');
+            write(formatTest({ name: 'nessun test nel file', ok: false }));
         }
 
         // Gli errori già catturati dall'harness (listener `error`) sono tra i risultati: non contarli due volte.
@@ -312,9 +347,11 @@ try {
             if (reported.some((text) => text.includes(error.split('\n')[0])))
                 continue;
             failed++;
-            console.log(
-                ` ✖ errore di pagina\n    ${error.replaceAll('\n', '\n    ')}`
-            );
+            write(formatTest({ name: 'errore di pagina', ok: false, error }));
+        }
+
+        for (const text of consoleErrors) {
+            write(formatNote(`console.error: ${text}`));
         }
     }
 } finally {
@@ -325,7 +362,14 @@ try {
     await rm(profileDir, { recursive: true, force: true }).catch(() => {});
 }
 
-console.log(
-    `\nℹ file ${files.length} · pass ${passed} · fail ${failed} · ${Date.now() - startedAt}ms`
+write(
+    formatSummary({
+        env: 'Browser',
+        files: files.length,
+        pass: passed,
+        fail: failed,
+        todo,
+        duration: Date.now() - startedAt,
+    })
 );
 process.exitCode = failed === 0 ? 0 : 1;

@@ -95,12 +95,15 @@ export const addComponentToStore = ({
     return {
         getState: () => store.get(),
         setState: (prop = '', value = {}, { emit = true } = {}) => {
-            const isFreezed = getFreezePropStatus({ id, prop });
+            /**
+             * Chiave stringa anche se prop è una funzione proxi (() => proxi.x): il freeze è registrato per chiave.
+             */
+            const propToString = MobDetectBindKey.extractkeyFromProp(prop);
+            const isFreezed = getFreezePropStatus({ id, prop: propToString });
 
             /**
              * Prop is readonly, skip in scope component.
              */
-            const propToString = MobDetectBindKey.extractkeyFromProp(prop);
             const isProp = exportableStateSet.has(propToString);
             if (isProp)
                 propStrignWarining({
@@ -121,12 +124,15 @@ export const addComponentToStore = ({
             updateFunction = () => ({}),
             { emit = true, clone = false } = {}
         ) => {
-            const isFreezed = getFreezePropStatus({ id, prop });
+            /**
+             * Chiave stringa anche se prop è una funzione proxi (() => proxi.x): il freeze è registrato per chiave.
+             */
+            const propToString = MobDetectBindKey.extractkeyFromProp(prop);
+            const isFreezed = getFreezePropStatus({ id, prop: propToString });
 
             /**
              * Prop is readonly, skip in scope component.
              */
-            const propToString = MobDetectBindKey.extractkeyFromProp(prop);
             const isProp = exportableStateSet.has(propToString);
             if (isProp)
                 propStrignWarining({

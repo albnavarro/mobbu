@@ -1,3 +1,6 @@
-import { html } from '@mobJs';
+import { htmlString } from '@mobJs';
 
-html`<div></div>`;
+/**
+ * Returns the first element of the string as HTMLElement.
+ */
+const node = htmlString('<div class="my-class"><span>content</span></div>');

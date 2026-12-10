@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": " <ul> <li>Component-exclusive event binding</li> <li>Incompatible with: <ul> <li>Generic DOM elements</li> <li>Non-component nodes</li> </ul> </li> <li>Alternative for generic nodes: <a href='./#mobJs-delegateEvents'>delegateEvents</a></li></ul>"
+            "content": " <ul> <li>Component-exclusive event binding</li> <li>Incompatible with: <ul> <li>Generic DOM elements</li> <li>Non-component nodes</li> </ul> </li> <li>Alternative for generic nodes: <a href='./#mobJs-delegateEvents'>delegateEvents</a></li></ul> The callback runs at the end of the application's internal <span class='quote'>tick</span>, after the native event has been dispatched: <span class='quote'>event.preventDefault()</span> and <span class='quote'>event.stopPropagation()</span> have no effect there. If you need them, add a native listener (e.g. <span class='quote'>addEventListener</span> on a <a href='#mobJs-refs'>ref</a> inside <a href='#mobJs-onMount'>onMount</a>)."
         },
         {
             "component": "mob-spacer",

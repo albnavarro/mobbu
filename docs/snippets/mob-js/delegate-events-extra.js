@@ -11,7 +11,6 @@ export const MyComponent = ({ delegateEvents, updateState }) => {
                 modules: delegateEvents({
                     click: (event, value, index) => {
                         updateState('counter', (value) => (value += 1));
-                        event.preventDefault();
                     },
                 }),
             },
@@ -20,7 +19,6 @@ export const MyComponent = ({ delegateEvents, updateState }) => {
                 modules: delegateEvents({
                     click: (event, value, index) => {
                         updateState('counter', (value) => (value += 1));
-                        event.preventDefault();
                     },
                     mousemove: (event, value, index) => {
                         updateState('counter', (value) => (value += 1));

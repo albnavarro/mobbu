@@ -10,7 +10,6 @@ export const MyComponent = ({ bindEvents, updateState }) => {
             modules: bindEvents({
                 click: (event) => {
                     updateState('counter', (value) => (value += 1));
-                    event.preventDefault();
                 },
                 onmouseenter: (event) => {
                     updateState('counter', (value) => (value += 1));

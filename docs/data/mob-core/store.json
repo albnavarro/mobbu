@@ -308,7 +308,7 @@
                                 "<span class='quote'>Boolean</span> | 'Boolean'",
                                 "<span class='quote'>Array</span> | 'Array'",
                                 "<span class='quote'>Element</span> | 'Element'",
-                                "<span class='quote'>HTMLElement</span> | HTMLElement",
+                                "<span class='quote'>HTMLElement</span> | 'HTMLElement'",
                                 "<span class='quote'>NodeList</span> | 'NodeList'",
                                 "<span class='quote'>Set</span> | 'Set'",
                                 "<span class='quote'>Map</span> | 'Map'",

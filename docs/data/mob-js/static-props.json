@@ -29,7 +29,7 @@
                 "boxed": true,
                 "note": true
             },
-            "content": "This module is particularly suited for passing callbacks between components.<br/>For a state to be visible from the outside, it must be exposed in the exportState field within the <a href='#mobJs-component'>component's definition</a>"
+            "content": "This module is particularly suited for passing callbacks between components.<br/>For a state to be visible from the outside, it must be declared in the <span class='quote'>props</span> field (not in <span class='quote'>state</span>) of the <a href='#mobJs-component'>component's definition</a>"
         },
         {
             "component": "mob-spacer",

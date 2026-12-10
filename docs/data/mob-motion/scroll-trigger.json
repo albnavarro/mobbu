@@ -1170,7 +1170,7 @@
                             "style": "medium",
                             "boxed": true
                         },
-                        "content": "Animation lifecycle events:"
+                        "content": "Animation lifecycle events:<br/>At <span class='quote'>init</span> one event describes the starting position: <span class='quote'>onLeaveBack</span> before the range, <span class='quote'>onEnter</span> inside, <span class='quote'>onLeave</span> after."
                     },
                     {
                         "component": "mob-spacer",
@@ -1508,7 +1508,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Destroys the ScrollTrigger instance"
+                        "content": "Destroys the ScrollTrigger instance and removes the style it applied ( the transformed propierty and <span class='quote'>will-change</span> ); other inline styles are kept. With <span class='quote'>propierties: 'tween'</span> the style is written by the tween subscribers, so all the inline style of the element is removed."
                     },
                     {
                         "component": "mob-snippet",

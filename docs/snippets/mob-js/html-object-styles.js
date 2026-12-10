@@ -6,7 +6,7 @@ export const MyComponent = () => {
         content: [
             {
                 tag: 'span',
-                style: { background: black },
+                style: { background: 'black', 'padding-top': '10px', '--my-var': '2' },
             },
         ],
     });

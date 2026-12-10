@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "<p>The unBind function severs all reactive connections created by bindProps - once triggered, these states become completely <span class='quote'>static</span> and won't update to changes anymore.</p>"
+            "content": "<p>The unBind function severs the reactive connections created by the parent's bindProps on the component that calls it - once triggered, its props become completely <span class='quote'>static</span> and won't update to changes anymore. The bindProps the component applies to its own children are not affected.</p>"
         },
         {
             "component": "mob-spacer",

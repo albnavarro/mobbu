@@ -153,16 +153,17 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
 - [x] stagger su tween/spring: `subscribeCache`, ordine e ritardi.
 - [x] sync timeline: `play`, `playReverse`, `reverse`, `pause`, `resume`, `getTime`, loop/yoyo, `onLoopEnd`.
 - [x] async timeline: `add`, `addAsync`, gruppi, `label`, `reverseNext`, `suspend`, `stop`, loop.
-- [ ] master sequencer e scroller tween pilotati a mano (`draw`/progressi).
+- [x] master sequencer pilotato a mano (`draw`) e in sync timeline. Scroller tween: coperto nel browser
+      (`scroll-trigger.test.js`, `parallax.test.js`), non pilotato a mano in Node.
 - [x] MobCore raf-utils: `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, stop del loop
       quando la coda è vuota, `deferredNextTick`.
 
 **Browser**
 
-- [ ] `createScrollTrigger`, `createParallax` (viewport fissata, scroll programmatico).
-- [ ] pin, marker.
-- [ ] `mq`, `useVelocity`.
-- [ ] plugin: smooth-scroller (vedi le note di memoria sul trackpad/snap), horizontal-scroller, page-scroll,
+- [x] `createScrollTrigger`, `createParallax` (viewport fissata, scroll programmatico) (INCOERENZE 17, 18).
+- [x] pin, marker.
+- [x] `mq`, `useVelocity`.
+- [ ] plugin (**rimandati**: manca la doc dei plugin, decisione dell'utente 2026-12-10): smooth-scroller (vedi le note di memoria sul trackpad/snap), horizontal-scroller, page-scroll,
       body-scroll, mouse-parallax, slide.
 
 ## 6. Trappole

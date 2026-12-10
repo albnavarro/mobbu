@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "The getParentId() function retrieves the immediate parent component's unique identifier."
+            "content": "The getParentId() function retrieves the immediate parent component's unique identifier. <br/>With slots the parent follows the DOM: a component placed in a slot is a child of the component that <strong>contains the slot</strong>, not of the component that declares it ( <span class='quote'>bindProps</span> instead always refers to the declaring component )."
         },
         {
             "component": "mob-spacer",

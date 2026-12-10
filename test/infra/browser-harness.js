@@ -9,7 +9,7 @@
  */
 import { MobJs } from '@mobJs';
 
-/** @typedef {{ name: string; ok: boolean; error?: string }} TestResult */
+/** @typedef {{ name: string; ok: boolean; error?: string; todo?: string; duration?: number }} TestResult */
 
 /** @type {TestResult[]} */
 const results = [];
@@ -34,16 +34,57 @@ globalThis.addEventListener('unhandledrejection', (event) => {
 });
 
 /**
+ * Come in `node:test`, un test `todo` che fallisce non fa fallire il file: il runner lo conta a parte. Si usa per le
+ * incoerenze (`todo: 'INCOERENZA <n> (src/js/todo/test-concept/INCOERENZE.md): …'`, STRUTTURA.md §8).
+ *
  * @param {string} name
  * @param {() => any} fn
+ * @param {{ todo?: string }} [options]
  */
-export const test = async (name, fn) => {
+export const test = async (name, fn, { todo } = {}) => {
+    const start = performance.now();
     try {
         await fn();
-        results.push({ name, ok: true });
+        results.push({
+            name,
+            ok: true,
+            todo,
+            duration: performance.now() - start,
+        });
     } catch (error) {
-        results.push({ name, ok: false, error: format(error) });
+        results.push({
+            name,
+            ok: false,
+            error: format(error),
+            todo,
+            duration: performance.now() - start,
+        });
     }
+};
+
+/**
+ * Sostituisce `console.warn`/`console.error` per la durata di `fn` e restituisce i messaggi catturati (gli argomenti
+ * uniti con uno spazio). I warning delle librerie non sporcano l'output e si possono verificare.
+ *
+ * @param {() => any} fn
+ * @returns {Promise<{ warn: string[]; error: string[] }>}
+ */
+export const captureConsole = async (fn) => {
+    const captured = {
+        warn: /** @type {string[]} */ ([]),
+        error: /** @type {string[]} */ ([]),
+    };
+    const { warn, error } = console;
+    console.warn = (...args) => captured.warn.push(args.map(String).join(' '));
+    console.error = (...args) =>
+        captured.error.push(args.map(String).join(' '));
+    try {
+        await fn();
+    } finally {
+        console.warn = warn;
+        console.error = error;
+    }
+    return captured;
 };
 
 /**

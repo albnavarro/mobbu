@@ -19,7 +19,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "Remove and destroy specific HTMLElement ( not component ).<br/> Every time the dom is removed, any reference to any components present within it such as watchers etc... will be removed from the map."
+            "content": "Renders a component at runtime inside <span class='quote'>attachTo</span> and parses it ( async ). <span class='quote'>component</span> is an <span class='quote'>HTMLElement</span> created with <a href='#mobJs-html-object'>htmlObject</a> ( or an HTML string ). With <span class='quote'>clean</span> ( default <span class='quote'>true</span> ) the components already inside <span class='quote'>attachTo</span> are destroyed and the node is emptied; <span class='quote'>position</span> is <span class='quote'>afterbegin</span> ( default ) or <span class='quote'>beforeend</span>."
         },
         {
             "component": "mob-snippet",

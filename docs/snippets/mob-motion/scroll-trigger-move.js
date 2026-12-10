@@ -44,11 +44,6 @@ const myScrollTriggerChild = MobScroll.createScrollTrigger({
     range: '50vw',
     start: 'right',
     end: 'left +50vw',
-
-    /**
-     * Start from 50vw
-     */
-    fromTo: true,
 });
 
 /**

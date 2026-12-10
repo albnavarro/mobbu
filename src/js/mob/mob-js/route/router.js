@@ -356,10 +356,22 @@ export const loadUrl = ({ url, params, skipTransition }) => {
     /**
      * Update hash and dispatch hashcange.
      */
+    const previousHash = globalThis.location.hash;
     globalThis.location.hash =
         currentParamsFromLoadUrl && currentParamsFromLoadUrl.length > 0
             ? `${hash}?${currentParamsFromLoadUrl}`
             : hash;
+
+    /**
+     * Same hash ( e.g. loadUrl to the current route ): the browser dispatch no hashchange, parseUrlHash will not run.
+     * Reset values stored for it, otherwise next navigation ( link / history ) would use them instead of url params.
+     *
+     * - Compare the read value before/after the assignment: works with encoded characters too.
+     */
+    if (globalThis.location.hash !== previousHash) return;
+
+    currentParamsFromLoadUrl = undefined;
+    currentSkipTransition = undefined;
 
     /**
      * OLD - TO REMOVE.

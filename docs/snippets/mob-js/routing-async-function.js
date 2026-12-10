@@ -1,6 +1,6 @@
 // './routes/my_route';
 
-import { MobJs, html, htmlObject } from '@mobJs';
+import { MobJs, htmlObject, htmlString } from '@mobJs';
 import { MyComponent } from './bind-effect-1';
 
 /**
@@ -16,7 +16,7 @@ export const my_route = async ({ params, props }) => {
 
     const response = await fetch('my_entry_point');
 
-    if (!response.ok) return html`<div>my error</div>`;
+    if (!response.ok) return htmlString('<div>my error</div>');
     const routeData = await response.json();
 
     return htmlObject({

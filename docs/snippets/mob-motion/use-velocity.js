@@ -7,6 +7,12 @@ const unsubScribeVelocity = MobMotionCore.useVelocity(
         directionY,
         distance,
         completed,
+        pointerEnd,
+        clientX,
+        clientY,
+        rawSpeed,
+        rawSpeedX,
+        rawSpeedY,
     }) => {
         //
     }

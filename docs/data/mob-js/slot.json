@@ -85,7 +85,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "Named slots can only be applied to <strong>components</strong>."
+            "content": "Named slots can only be applied to <strong>components</strong>.<br/>A component placed in a slot is a child of the component that contains the slot ( <span class='quote'>getParentId</span>, <span class='quote'>getChildren</span>, <span class='quote'>watchParent</span>, <span class='quote'>getTree</span> ): when that component is destroyed, the slotted components are destroyed too. <span class='quote'>bindProps</span> and <span class='quote'>staticProps</span> still come from the component that declares them."
         },
         {
             "component": "mob-spacer",

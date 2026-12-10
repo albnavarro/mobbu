@@ -2618,6 +2618,7 @@
       storeSetWarning(prop, logStyle2);
       return;
     }
+    if (state.frozenProp.has(prop)) return;
     const previousValue = clone ? cloneValueOrGet({ value: store2[prop] }) : store2[prop];
     const valueParsed = action2 === STORE_UPDATE ? value(previousValue) : value;
     const isCustomObject = type[prop] === TYPE_IS_ANY;
@@ -3020,7 +3021,8 @@
       bindInstance: [],
       bindInstanceBy: [],
       unsubscribeBindInstance: [],
-      proxiReadOnlyProp: /* @__PURE__ */ new Set()
+      proxiReadOnlyProp: /* @__PURE__ */ new Set(),
+      frozenProp: /* @__PURE__ */ new Set()
     };
   };
 
@@ -3431,6 +3433,18 @@
     updateMainMap(instanceId, state);
   };
 
+  // src/js/mob/mob-core/store/frozen-prop.js
+  var setFrozenPropEntryPoint = ({ instanceId, prop, frozen }) => {
+    const state = getStateFromMainMap(instanceId);
+    if (!state) return;
+    if (frozen) {
+      state.frozenProp.add(prop);
+    } else {
+      state.frozenProp.delete(prop);
+    }
+    updateMainMap(instanceId, state);
+  };
+
   // src/js/mob/mob-core/store/index.js
   var mobStore = (data = {}) => {
     const instanceId = getUnivoqueId();
@@ -3555,6 +3569,16 @@
       },
       setProxiReadOnlyProp: (values) => {
         setProxiPropReadOnlyEntryPoint({ instanceId, values });
+      },
+      /**
+       * Congela una prop: set, update e scritture via proxi la saltano in silenzio fino a `unFreezeProp`. Usato da
+       * MobJs (`freezeProp` del componente, render di repeat/invalidate).
+       */
+      freezeProp: (prop) => {
+        setFrozenPropEntryPoint({ instanceId, prop, frozen: true });
+      },
+      unFreezeProp: (prop) => {
+        setFrozenPropEntryPoint({ instanceId, prop, frozen: false });
       },
       getValidation: () => {
         return storeGetValidationEntryPoint({ instanceId });
@@ -6147,6 +6171,7 @@
       ...item,
       freezedPros: [.../* @__PURE__ */ new Set([...freezedPros, prop])]
     });
+    item.state?.freezeProp?.(prop);
   };
   var unFreezePropById = ({ id = "", prop }) => {
     if (!id || id === "") return;
@@ -6158,6 +6183,7 @@
       ...item,
       freezedPros: freezedPros.filter((currentProp) => currentProp !== prop)
     });
+    item.state?.unFreezeProp?.(prop);
   };
   var getFreezePropStatus = ({ id = "", prop }) => {
     if (!id || id === "") return false;
@@ -10093,8 +10119,8 @@
     return {
       getState: () => store2.get(),
       setState: (prop = "", value = {}, { emit = true } = {}) => {
-        const isFreezed2 = getFreezePropStatus({ id, prop });
         const propToString = current_key_exports.extractkeyFromProp(prop);
+        const isFreezed2 = getFreezePropStatus({ id, prop: propToString });
         const isProp = exportableStateSet.has(propToString);
         if (isProp)
           propStrignWarining({
@@ -10109,8 +10135,8 @@
         });
       },
       updateState: (prop = "", updateFunction = () => ({}), { emit = true, clone = false } = {}) => {
-        const isFreezed2 = getFreezePropStatus({ id, prop });
         const propToString = current_key_exports.extractkeyFromProp(prop);
+        const isFreezed2 = getFreezePropStatus({ id, prop: propToString });
         const isProp = exportableStateSet.has(propToString);
         if (isProp)
           propStrignWarining({
@@ -10695,7 +10721,11 @@
     const urlsParams = objectParams ?? stringParams;
     currentParamsFromLoadUrl = urlsParams.length > 0 ? urlsParams : "";
     hasPendingHistoryNavigation = false;
+    const previousHash = globalThis.location.hash;
     globalThis.location.hash = currentParamsFromLoadUrl && currentParamsFromLoadUrl.length > 0 ? `${hash}?${currentParamsFromLoadUrl}` : hash;
+    if (globalThis.location.hash !== previousHash) return;
+    currentParamsFromLoadUrl = void 0;
+    currentSkipTransition = void 0;
   };
 
   // src/js/mob/mob-js/initialize-app/index.js
@@ -21430,6 +21460,8 @@
       if (!(this.#pin && this.#wrapper)) {
         return;
       }
+      if (this.#item && this.#pin.parentNode === document.body)
+        Object.assign(this.#item.style, this.#removeStyleToItem());
       this.#wrapper.parentNode?.insertBefore(this.#item, this.#wrapper);
       this.#pin.remove();
       this.#wrapper.remove();
@@ -22117,7 +22149,6 @@
      *          tween: [ MobSequencer | MobScrollerTween ],
      *          range: [ String ],
      *          dynamicRange: [ Function ],
-     *          fromTo: [ Boolean ],
      *          start: [ String ],
      *          dynamicStart: {
      *             position: [ String ],
@@ -22612,10 +22643,10 @@
      */
     #updateEndValue(scrollVal) {
       if (!mq[this.#queryType](this.#breakpoint)) return;
-      if (scrollVal) {
-        this.#scrollerScroll = -scrollVal;
-      } else {
+      if (scrollVal === void 0) {
         this.#getScrollerOffset();
+      } else {
+        this.#scrollerScroll = -scrollVal;
       }
       this.#isInViewport = checkIfisInViewport({
         offset: this.#offset,
@@ -22807,11 +22838,14 @@
     }
     /**
      * Here the value is a number.
+     *
+     * - Align is a percentage of the screen measured from the bottom edge ( 0 = bottom, 100 = top ).
+     * - Neutral position ( 0 ): the top edge of the element is at `align`% from the bottom of the screen.
      */
     #getIsANumberValue() {
       const align = Number(this.#align);
       const range = Number(this.#range);
-      return (this.#scrollerScroll + this.#scrollerHeight / 100 * align - this.#offset) / range;
+      return (this.#scrollerScroll + this.#scrollerHeight / 100 * (100 - align) - this.#offset) / range;
     }
     /**
      * @param {number} value
@@ -22914,7 +22948,9 @@
         case MobScrollerConstant.PROP_ROTATEY:
         case MobScrollerConstant.PROP_ROTATEX:
         case MobScrollerConstant.PROP_ROTATEZ:
-        case MobScrollerConstant.PROP_SCALE: {
+        case MobScrollerConstant.PROP_SCALE:
+        case MobScrollerConstant.PROP_SCALE_X:
+        case MobScrollerConstant.PROP_SCALE_Y: {
           return {
             transform: ``
           };
@@ -23179,7 +23215,8 @@
      * @param {import('./type.js').MobScrollerMove} obj
      */
     move({ value, parentIsMoving = false }) {
-      if (!value || !mq[this.#queryType](this.#breakpoint)) return;
+      if (value === void 0 || !mq[this.#queryType](this.#breakpoint))
+        return;
       this.#iSControlledFromOutside = true;
       const scrollVal = this.#getScrollValueOnMove(value);
       if (this.#ease) {
@@ -23246,7 +23283,14 @@
       this.#pinInstance = void 0;
       this.#endValue = 0;
       const el = this.#applyTo ?? this.#item;
-      if (el && "style" in el) el.style = "";
+      if (el && "style" in el) {
+        if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+          this.#resetTweenStyle(el);
+        } else {
+          Object.assign(el.style, this.#getResetStyle() ?? {});
+          el.style.willChange = "";
+        }
+      }
       this.#item = null;
       this.#scroller = null;
       this.#screen = null;
@@ -50087,7 +50131,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           delegateEvents({
             keydown: (event) => {
               if (event?.code?.toLowerCase() !== "enter") return;
-              event.preventDefault();
               const id = (
                 /** @type {HTMLInputElement} */
                 event.currentTarget.value
@@ -50139,7 +50182,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           delegateEvents({
             keydown: (event) => {
               if (event?.code?.toLowerCase() !== "enter") return;
-              event.preventDefault();
               const instanceName = (
                 /** @type {HTMLInputElement} */
                 event.currentTarget.value
@@ -51736,7 +51778,6 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             updateSearchFromSuggestion(proxi.word);
           },
           keydown: (event) => {
-            event.preventDefault();
             onKeyDown({
               code: event.code,
               word: proxi.word
@@ -51940,13 +51981,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       delegateEvents({
         keyup: modules_exports.useDebounce((event) => {
           if (event?.code?.toLowerCase?.() === "enter") {
-            event.preventDefault();
             sendToList({ getRef });
             proxi.suggestionListData = [];
             return;
           }
           if (event?.code?.toLowerCase?.() === "escape") {
-            event.preventDefault();
             proxi.suggestionListData = [];
             return;
           }

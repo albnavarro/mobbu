@@ -225,7 +225,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "It accepts an object where the key represents the style property"
+                        "content": "It accepts an object where the key represents the style property, written as in CSS (<span class='quote'>padding-top</span>, not <span class='quote'>paddingTop</span>); custom properties (<span class='quote'>--my-var</span>) are supported. The value is applied with <span class='quote'>style.setProperty</span>."
                     },
                     {
                         "component": "mob-snippet",

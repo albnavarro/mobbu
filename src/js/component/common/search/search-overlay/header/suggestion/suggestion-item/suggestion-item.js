@@ -40,8 +40,6 @@ export const SearchOverlaySuggestionItemFunction = ({
                     updateSearchFromSuggestion(proxi.word);
                 },
                 keydown: (/** @type {KeyboardEvent} */ event) => {
-                    event.preventDefault();
-
                     onKeyDown({
                         code: event.code,
                         word: proxi.word,

@@ -1,30 +1,26 @@
-import { html, htmlObject } from '@mobJs';
+import { htmlObject } from '@mobJs';
 
 const getInvalidateRender = ({ staticProps, delegateEvents, getState }) => {
     const { items } = getState();
 
-    return items
-        .map((item) => {
-            return htmlObject({
-                className: 'wrapper',
-                content: {
-                    component: MyChildComponent,
-                    modules: [
-                        staticProps({
-                            key: `${item}`,
-                        }),
-                        delegateEvents({
-                            click: () => {
-                                console.log(
-                                    'invalidate inside invalidate click'
-                                );
-                            },
-                        }),
-                    ],
-                },
-            });
-        })
-        .join('');
+    return items.map((item) => {
+        return htmlObject({
+            className: 'wrapper',
+            content: {
+                component: MyChildComponent,
+                modules: [
+                    staticProps({
+                        key: `${item}`,
+                    }),
+                    delegateEvents({
+                        click: () => {
+                            console.log('invalidate inside invalidate click');
+                        },
+                    }),
+                ],
+            },
+        });
+    });
 };
 
 /**

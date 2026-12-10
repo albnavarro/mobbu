@@ -16,6 +16,9 @@ import { settle } from './browser-harness.js';
  * @param {() => string} [params.layout] - Layout della rotta `home` (ignorato se si passano `routes`).
  * @param {any[]} [params.routes]
  * @param {string} [params.index]
+ * @param {() => any} [params.afterInit] - Eseguito in `afterInit` prima di `settle()`.
+ * @param {Record<string, any>} [params.options] - Altri parametri di `inizializeApp` (es. `componentDefaultProps`,
+ *   `pageNotFound`, `redirect`): sovrascrivono quelli di default.
  * @returns {Promise<void>}
  */
 export const mountApp = ({
@@ -23,6 +26,8 @@ export const mountApp = ({
     layout = () => '',
     routes,
     index = 'home',
+    afterInit = () => {},
+    options = {},
 }) =>
     new Promise((resolve, reject) => {
         MobJs.inizializeApp({
@@ -40,8 +45,48 @@ export const mountApp = ({
             index,
             restoreScroll: false,
             afterInit: async () => {
+                await afterInit();
                 await settle();
                 resolve();
             },
+            ...options,
         }).catch(reject);
     });
+
+/**
+ * Attende la fine del caricamento della rotta in corso (`onRouteLoading(false)`: dopo `afterRouteChange`,
+ * `pageTransition` e titolo) e il DOM stabile. Da chiamare prima di innescare la navigazione.
+ *
+ * Se nessuna navigazione parte (es. `loadUrl` verso l'hash corrente) la Promise si rifiuta dopo `timeout` ms.
+ *
+ * @param {string} label - Per il messaggio d'errore.
+ * @param {number} [timeout]
+ * @returns {Promise<void>}
+ */
+export const routeLoaded = (label, timeout = 3000) =>
+    new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            unsubscribe();
+            reject(new Error(`${label}: caricamento della rotta non concluso`));
+        }, timeout);
+        const unsubscribe = MobJs.onRouteLoading(async (loading) => {
+            if (loading) return;
+            clearTimeout(timer);
+            unsubscribe();
+            await settle();
+            resolve();
+        });
+    });
+
+/**
+ * Naviga con `MobJs.loadUrl` e risolve a rotta caricata e DOM stabile (`routeLoaded`).
+ *
+ * @param {string} url
+ * @param {{ params?: Record<string, any>; skipTransition?: boolean; timeout?: number }} [options]
+ * @returns {Promise<void>}
+ */
+export const navigate = (url, { params, skipTransition, timeout } = {}) => {
+    const loaded = routeLoaded(`navigate(${url})`, timeout);
+    MobJs.loadUrl({ url, params, skipTransition });
+    return loaded;
+};

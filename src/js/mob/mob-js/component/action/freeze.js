@@ -22,6 +22,11 @@ export const freezePropById = ({ id = '', prop }) => {
         ...item,
         freezedPros: [...new Set([...freezedPros, prop])],
     });
+
+    /**
+     * Blocca anche le scritture che passano solo dallo store (proxi).
+     */
+    item.state?.freezeProp?.(prop);
 };
 
 /**
@@ -45,6 +50,8 @@ export const unFreezePropById = ({ id = '', prop }) => {
         ...item,
         freezedPros: freezedPros.filter((currentProp) => currentProp !== prop),
     });
+
+    item.state?.unFreezeProp?.(prop);
 };
 
 /**

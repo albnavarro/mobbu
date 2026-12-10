@@ -3,8 +3,7 @@ import { MobScroll } from '@mobMotion';
 const myTarget = document.querySelector('myTarget');
 
 /**
- * Opacity propierties.
- * The opacity starts from the bottom edge of the screen and ends at the top edge.
+ * Align: neutral position ( value 0 ).
  */
 const myParallax = MobScroll.createParallax({
     item: myTarget,

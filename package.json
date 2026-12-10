@@ -10,8 +10,11 @@
         "serve": "npm run developmentExperimental",
         "build": "npm run buildProject",
         "format": "npx prettier --write ./src/**/*",
-        "test": "npm run test:node && npm run test:browser",
-        "test:node": "node --import ./test/infra/node-setup.js --test \"test/node/**/*.test.js\"",
+        "test": "node test/infra/run.js",
+        "test:core": "node test/infra/run.js core",
+        "test:motion": "node test/infra/run.js motion",
+        "test:js": "node test/infra/run.js js",
+        "test:node": "node --import ./test/infra/node-setup.js --test --test-reporter=./test/infra/node-reporter.js \"test/node/**/*.test.js\"",
         "test:browser": "node test/infra/browser-runner.js \"test/browser/**/*.test.js\""
     },
     "devDependencies": {

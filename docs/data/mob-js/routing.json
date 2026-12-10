@@ -421,7 +421,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Function (optional) where you can return a specific route based on the incoming route"
+                        "content": "Function (optional) where you can return a specific route based on the incoming route. <span class='quote'>route</span> is the full <span class='quote'>location.hash</span>, with <span class='quote'>#</span> and params ( e.g. <span class='quote'>#my-route?id=1</span> ); return the new route without <span class='quote'>#</span>, or the same value to keep it."
                     },
                     {
                         "component": "mob-snippet",

@@ -127,34 +127,37 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
 
 **Base**
 
-- [ ] `inizializeApp`: wrapper, rotta index, `pageNotFound`, `afterInit`, `componentDefaultProps`.
-- [ ] `createComponent` + `useComponent`, tag, stato iniziale, `htmlObject`/`htmlString`, `attributes`.
-- [ ] `onMount` (e funzione di cleanup restituita), `setRef`/`getRef`/`getRefs`.
-- [ ] stato: `setState`, `updateState`, `getState`, proxi (`getProxi`/`getSelfProxi`), `watch`, `computed`.
-- [ ] `freezeProp`/`unFreezeProp`, `emit`/`emitAsync`.
+- [x] `inizializeApp`: wrapper, rotta index, `afterInit`, `componentDefaultProps` (`pageNotFound` → router).
+- [x] `createComponent` + `useComponent`, tag, stato iniziale, `htmlObject`/`htmlString`, `attributes`.
+- [x] `onMount` (e funzione di cleanup restituita), `setRef`/`getRef`/`getRefs`.
+- [x] stato: `setState`, `updateState`, `getState`, proxi (`getProxi`/`getSelfProxi`), `watch`, `computed`.
+- [x] `freezeProp`/`unFreezeProp` (INCOERENZA 13), `emit`/`emitAsync`.
 
 **Binding**
 
-- [ ] `bindText`, `bindObject`, `bindEffect` (classi/stili), `bindProps` (padre → figlio).
-- [ ] `bindEvents` vs `delegateEvents` (un evento per tick, `:FORCE`).
-- [ ] `bindStore` (store esterni nel componente), `unBind`.
-- [ ] `staticProps`, `getPropsFromParent`.
+- [x] `bindText`, `bindObject`, `bindEffect` (classi/stili), `bindProps` (padre → figlio).
+- [x] `bindEvents` vs `delegateEvents` (un evento per tick, `:FORCE`; `preventDefault`: INCOERENZA 14).
+- [x] `bindStore` (store esterni nel componente), `unBind`.
+- [x] `staticProps`; `getPropsFromParent` rimandato ai web component.
 
 **Struttura**
 
-- [ ] `repeat` senza key, con key (riordino, inserimento, rimozione), annidati.
-- [ ] `invalidate`, annidati; `invalidate` vs `repeat`.
-- [ ] `slot`, componenti utente, `instanceName`, `getChildren`, `getParentId`, `watchParent`, `getTree`.
-- [ ] metodi per nome: `addMethod`, `useMethodByName`, `useMethodArrayByName`, `setStateByName`…
+- [x] `repeat` senza key, con key (riordino, inserimento, rimozione), annidati.
+- [x] `invalidate`, annidati; `invalidate` vs `repeat`.
+- [x] `slot` (INCOERENZA 15), `instanceName`, `getChildren`, `getParentId`, `watchParent`, `getTree`. Componenti
+      utente / web component: non coperti.
+- [x] metodi per nome: `addMethod`, `useMethodByName`, `useMethodArrayByName`, `setStateByName`…
 
 **Ciclo di vita e memoria**
 
-- [ ] `remove`, `removeAndDestroyById`, rimozione DOM esterna.
-- [ ] cambio rotta: componenti della pagina precedente distrutti, mappe di `MobJsInternal` tornate alla size
+- [x] `remove`, `removeAndDestroyById`, `removeDOM`, `renderComponent`. Rimozione DOM esterna (nodo tolto senza
+      MobJs): non coperta.
+- [x] cambio rotta: componenti della pagina precedente distrutti, mappe di `MobJsInternal` tornate alla size
       iniziale.
-- [ ] repeat che svuota la lista: nessun residuo in `repeatInstancesMap`, `eventDelegationMap`, ecc.
+- [x] repeat che svuota la lista: nessun residuo in `repeatInstancesMap` ecc. (`eventDelegationMap` è una WeakMap:
+      senza size, fuori dal controllo).
 
 **Router**
 
-- [ ] `loadUrl`, hash con parametri, `redirect`, `pageNotFound`, `beforePageTransition`/`pageTransition`,
-      `restoreScroll`, titolo pagina (`basePageName`).
+- [x] `loadUrl`, hash con parametri, `redirect`, `pageNotFound`, `beforePageTransition`/`pageTransition`, titolo
+      pagina (`basePageName`) (INCOERENZA 16). `restoreScroll` (navigazione storica): non coperto.

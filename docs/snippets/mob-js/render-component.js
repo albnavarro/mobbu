@@ -1,16 +1,16 @@
 /**
 export type RenderComponent = (arg0: {
     attachTo: HTMLElement;
-    component: string;
+    component: string | HTMLElement;
     position?: 'afterbegin' | 'beforeend';
     clean?: boolean;
 }) => Promise<any>;
 **/
 
-import { html } from '@mobJs';
+import { htmlObject } from '@mobJs';
 
 /**
- * @type {import("@mobJsType").MobComponent<import('./type').MyComponent>}
+ * @type {import('@mobJsType').MobComponent<import('./type').MyComponent>}
  */
 export const MyComponent = ({
     onMount,
@@ -23,21 +23,25 @@ export const MyComponent = ({
         const { container } = getRef();
 
         /**
-         * Add new component.
+         * Component to add at runtime.
          */
-        const runTimeComponent = /* HTML */ `<runtime-component
-            ${bindProps({
+        const runTimeComponent = htmlObject({
+            component: RuntimeComponent,
+            modules: bindProps({
                 observe: ['myState'],
                 props: ({ myState }) => {
                     return {
                         childState: myState,
                     };
                 },
-            })}
-        ></runtime-component>`;
+            }),
+        });
 
         /**
          * Parse container node, and render all component inside. ( async )
+         *
+         * - Clean: destroy the components inside the container and empty it ( default true ).
+         * - Position: 'afterbegin' ( default ) | 'beforeend'.
          */
         await renderComponent({
             attachTo: container,
@@ -47,9 +51,9 @@ export const MyComponent = ({
         });
     });
 
-    return html`
-        <div>
-            <div ${setRef('container')}></div>
-        </div>
-    `;
+    return htmlObject({
+        content: {
+            modules: setRef('container'),
+        },
+    });
 };

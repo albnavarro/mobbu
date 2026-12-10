@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "Components can maintain parent-state synchronization through the <span class='quote'>watchParent()</span> function. For optimal abstraction, always pair this with bindProps() to keep component dependencies clean and manageable."
+            "content": "Components can maintain parent-state synchronization through the <span class='quote'>watchParent()</span> function. For optimal abstraction, always pair this with bindProps() to keep component dependencies clean and manageable. <br/>With slots the parent follows the DOM: a component placed in a slot is a child of the component that <strong>contains the slot</strong>, not of the component that declares it ( <span class='quote'>bindProps</span> instead always refers to the declaring component ). In that case <span class='quote'>watchParent</span> and <span class='quote'>bindProps</span> point to different components."
         },
         {
             "component": "mob-spacer",

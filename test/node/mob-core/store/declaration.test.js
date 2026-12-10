@@ -304,6 +304,4 @@ test('tipo sbagliato senza __strict: warning, valore invariato, nessun watch', (
     store.destroy();
 });
 
-test.todo(
-    '__type Element/HTMLElement/NodeList: da testare in browser (in Node manca Document)'
-);
+// __type Element/HTMLElement/NodeList: in browser, test/browser/mob-core/store-dom-types.test.js.

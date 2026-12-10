@@ -8,25 +8,23 @@ const getInvalidateRender = ({
 }) => {
     const { items } = getState();
 
-    return items
-        .map((item) => {
-            return htmlObject({
-                className: 'wrapper',
-                content: {
-                    component: MyChildComponent,
-                    modules: [
-                        setRef('card_ref'),
-                        staticProps({ key: `${item}` }),
-                        delegateEvents({
-                            click: () => {
-                                //
-                            },
-                        }),
-                    ],
-                },
-            });
-        })
-        .join('');
+    return items.map((item) => {
+        return htmlObject({
+            className: 'wrapper',
+            content: {
+                component: MyChildComponent,
+                modules: [
+                    setRef('card_ref'),
+                    staticProps({ key: `${item}` }),
+                    delegateEvents({
+                        click: () => {
+                            //
+                        },
+                    }),
+                ],
+            },
+        });
+    });
 };
 
 /**

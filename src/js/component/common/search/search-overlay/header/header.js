@@ -243,14 +243,12 @@ export const SearchOverlayHeaderFunction = ({
         delegateEvents({
             keyup: MobCore.useDebounce((/** @type {KeyboardEvent} */ event) => {
                 if (event?.code?.toLowerCase?.() === 'enter') {
-                    event.preventDefault();
                     sendToList({ getRef });
                     proxi.suggestionListData = [];
                     return;
                 }
 
                 if (event?.code?.toLowerCase?.() === 'escape') {
-                    event.preventDefault();
                     proxi.suggestionListData = [];
                     return;
                 }

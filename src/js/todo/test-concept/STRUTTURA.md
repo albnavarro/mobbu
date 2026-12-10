@@ -12,7 +12,8 @@ test/
 │   ├── node-setup.js        # resolve hook + shim tipi DOM          (da poc/node-setup.mjs)
 │   ├── fake-browser.js      # rAF/performance.now finti, advance, warmup (da poc/fake-browser.mjs)
 │   ├── browser-harness.js   # test/eq/close/settle/frames → __TEST_RESULTS__ (estratto da poc/browser/counter.test.mjs)
-│   ├── mob-js-app.js        # mountApp(): boilerplate di MobJs.inizializeApp per i test
+│   ├── mob-js-app.js        # mountApp(), navigate(), routeLoaded(): app MobJs e navigazione nei test
+│   ├── mob-motion-dom.js    # stage(), frames(), scrollToY(), scrollGradually(), waitFor(): scroll reale per MobMotion
 │   └── browser-runner.js    # esbuild + server + Chrome + CDP, più file  (da poc/browser/run.mjs)
 ├── node/                    # gira in Node
 │   ├── mob-core/
@@ -46,14 +47,29 @@ test/
 
 ```json
 {
-    "test": "npm run test:node && npm run test:browser",
-    "test:node": "node --import ./test/infra/node-setup.js --test \"test/node/**/*.test.js\"",
+    "test": "node test/infra/run.js",
+    "test:core": "node test/infra/run.js core",
+    "test:motion": "node test/infra/run.js motion",
+    "test:js": "node test/infra/run.js js",
+    "test:node": "node --import ./test/infra/node-setup.js --test --test-reporter=./test/infra/node-reporter.js \"test/node/**/*.test.js\"",
     "test:browser": "node test/infra/browser-runner.js \"test/browser/**/*.test.js\""
 }
 ```
 
+- **Per libreria** (`test/infra/run.js`): `npm run test:core`, `test:motion`, `test:js`; più librerie insieme con
+  `node test/infra/run.js core js`; senza argomenti (`npm test`) tutte. Il launcher cerca
+  `test/{node,browser}/<libreria>/**/*.test.js` e lancia solo i runner che hanno file (oggi MobJs solo browser,
+  MobMotion solo Node). Gira entrambi gli ambienti anche se il primo fallisce; exit code 1 se uno fallisce.
+- `test:node` / `test:browser`: un ambiente solo, tutte le librerie.
+
 - `node --test` accetta glob da Node 21.
-- Singolo file: `node --import ./test/infra/node-setup.js --test test/node/mob-core/store/watch.test.js`.
+- **Output unificato** (`test/infra/report.js`): Node (reporter `test/infra/node-reporter.js`) e browser stampano lo
+  stesso formato: intestazione dell'ambiente, titolo per **macro-blocco** (cartella → titolo nella tabella `BLOCKS` di
+  `report.js`; una cartella nuova va aggiunta lì, altrimenti il titolo è il path), nome del file, test con durata,
+  `todo` con il motivo e la prima riga dell'errore, sommario `ℹ <ambiente> · file · test · pass · fail · todo · s`.
+  I blocchi seguono l'ordine alfabetico dei path (è l'ordine in cui `node:test` consegna i file).
+- Singolo file: `node --import ./test/infra/node-setup.js --test --test-reporter=./test/infra/node-reporter.js test/node/mob-core/store/watch.test.js`
+  (senza `--test-reporter` si usa il reporter standard di Node).
 - Filtro per nome: `--test-name-pattern="computed"`.
 - Watch mode in sviluppo: `--watch` (incluso in Node).
 
@@ -97,7 +113,8 @@ Le librerie tengono molto stato **a livello di modulo** (Map/Set/let top-level).
     ```js
     /** Spec: src/js/mob/mob-core/store/readme.md §Watch, docs/data/mob-core/store.json */
     ```
-- **Asserzioni**: solo `node:assert/strict` in Node; in browser `eq`/`close`/`ok` dell'harness. Niente snapshot:
+- **Asserzioni**: solo `node:assert/strict` in Node; in browser `eq`/`close`/`ok` dell'harness (`test(name, fn, { todo })`
+  come in `node:test`; `captureConsole(fn)` per verificare o silenziare i warning). Niente snapshot:
   i valori attesi si scrivono esplicitamente.
 - **Numeri in virgola mobile**: confronto con tolleranza (`close(actual, expected, eps)`), mai `===` su valori
   intermedi di un'animazione. Il valore **finale** invece deve essere esatto.

@@ -14,7 +14,8 @@ interface MobScroller {
         | 'tablet'
         | 'desktop'
         | 'large'
-        | 'xLarge';
+        | 'xLarge'
+        | 'xxLarge';
     queryType?: 'min' | 'max';
     disableForce3D?: boolean;
     useThrottle?: boolean;

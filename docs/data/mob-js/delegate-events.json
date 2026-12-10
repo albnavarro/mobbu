@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "DelegateEvents delegates <span class='quote'>event listeners</span> to a single element, the root element of the app.  The utility can be applied to any DOM element, not only compoents. Depending on the <span class='quote'>current target</span>, the appropriate callback will be selected.<br/>  The module will execute only <span class='quote'>one event at a time</span>, waiting for the end of the application’s internal <span class='quote'>tick</span>."
+            "content": "DelegateEvents delegates <span class='quote'>event listeners</span> to a single element, the root element of the app.  The utility can be applied to any DOM element, not only compoents. Depending on the <span class='quote'>current target</span>, the appropriate callback will be selected.<br/>  The module will execute only <span class='quote'>one event at a time</span>, waiting for the end of the application’s internal <span class='quote'>tick</span>. The callback runs at the end of the application's internal <span class='quote'>tick</span>, after the native event has been dispatched: <span class='quote'>event.preventDefault()</span> and <span class='quote'>event.stopPropagation()</span> have no effect there. If you need them, add a native listener (e.g. <span class='quote'>addEventListener</span> on a <a href='#mobJs-refs'>ref</a> inside <a href='#mobJs-onMount'>onMount</a>)."
         },
         {
             "component": "mob-spacer",

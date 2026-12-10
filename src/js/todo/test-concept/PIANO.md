@@ -83,28 +83,28 @@ Leggere: `MOB-MOTION.md` §2, §4, §5 "Con clock finto".
 
 **Fatto quando**: ogni animazione ha test di valore finale, Promise, interruzioni e invarianza 60/120Hz.
 
-## Step 6 — MobJs base (browser)
+## Step 6 — MobJs base (browser) ✅ (2026-12-10)
 
 Leggere: `MOB-JS.md` §2–§4, §7 "Base" e "Binding".
 
-- [ ] inizializzazione, componenti, stato, `onMount`, refs.
-- [ ] binding (`bindText`, `bindObject`, `bindEffect`, `bindProps`, eventi).
+- [x] inizializzazione, componenti, stato, `onMount`, refs.
+- [x] binding (`bindText`, `bindObject`, `bindEffect`, `bindProps`, eventi).
 
-## Step 7 — MobJs struttura, memoria, router
+## Step 7 — MobJs struttura, memoria, router ✅ (2026-12-10)
 
 Leggere: `MOB-JS.md` §5, §7 "Struttura", "Ciclo di vita e memoria", "Router".
 
-- [ ] repeat (con/senza key, annidati), invalidate, slot.
-- [ ] test di memoria con `MobJsInternal`.
-- [ ] router.
+- [x] repeat (con/senza key, annidati), invalidate, slot.
+- [x] test di memoria con `MobJsInternal`.
+- [x] router.
 
-## Step 8 — MobMotion DOM (browser)
+## Step 8 — MobMotion DOM (browser) ✅ (2026-12-10, plugin rimandati)
 
 Leggere: `MOB-MOTION.md` §3 "DOM", §5 "Browser".
 
-- [ ] scroll trigger, parallax, pin.
-- [ ] `mq`, `useVelocity`.
-- [ ] plugin.
+- [x] scroll trigger, parallax, pin.
+- [x] `mq`, `useVelocity`.
+- [ ] plugin: **rimandati** finché non c'è la loro doc (`docs/data/plugin/` è vuota; decisione dell'utente).
 
 ## Step 9 — Verifica delle incoerenze
 
@@ -400,3 +400,161 @@ Leggere: `INCOERENZE.md`.
   volte nello stagger; quattro nomi per lo stesso schema "avvio superato durante l'attesa degli fps" (`#runId`,
   `#currentPromise`, `#startId`, `#sessionId`).
 - Suite: 596 test, 595 pass, 1 todo, 0 fail (2 esecuzioni); browser 3/3.
+
+### 2026-12-10 — Step 6: MobJs base (browser)
+
+- `test/browser/mob-js/`: `component` (13: tag sostituito, stato iniziale, id, `debug`, `htmlObject`/`htmlString`,
+  componente async, props di default/`staticProps`, attributi sul nodo componente), `initialize` (5: wrapper con
+  componenti, rotta index in `contentId`, `afterInit` una volta, `componentDefaultProps.scoped` e override),
+  `lifecycle` (11: `onMount` ordine/`element`/`scoped`/async/errore, cleanup, `remove`, `getRef`/`getRefs`),
+  `state` (16 + 2 todo: `setState`/`updateState` con chiave stringa e proxi, proxi, `watch`, `computed`,
+  `freezeProp`, `emit`/`emitAsync`, props non scrivibili dal figlio, watcher del componente rimosso), `bind` (17:
+  `bindText`, `bindObject`, `bindEffect` in tutte le forme e su nodo componente, `bindProps` proxi/esplicito,
+  `unBind`, `bindStore` con store esterno e `mainStore`), `events` (7 + 2 todo: `bindEvents`, `delegateEvents`,
+  un evento per tick anche tra i due moduli, `:force`, errore nel callback).
+- `test/browser/mob-core/store-dom-types.test.js` (4): `__type` Element/HTMLElement/NodeList, costruttori e stringhe;
+  chiude il `todo` dello step 2 (in Node resta un commento che rimanda qui).
+- Infrastruttura: `test(name, fn, { todo })` e `captureConsole(fn)` nell'harness; il runner conta i `todo` a parte (come
+  `node:test`) e ne mostra la prima riga d'errore; `mountApp({ afterInit, options })` per passare altri parametri di
+  `inizializeApp`.
+- Incoerenze nuove: 13 (`freezeProp` aggirato da chiave proxi e scrittura sul proxi), 14 (`preventDefault` nei
+  callback di `bindEvents`/`delegateEvents` senza effetto: il callback gira dopo `await tick()`).
+- Doc allineata al codice: `exportState` → `props` (`bind-props`, `static-props`, `data-attribute`); `props` di
+  `bindProps` con `observe` riceve solo gli stati osservati; `unBind` agisce sui bindProps che alimentano il
+  componente che lo chiama; `style` di `htmlObject` in kebab-case/custom property (`setProperty`; `paddingTop` è
+  ignorato) con snippet corretto; tipi dello store: `'HTMLElement'` e `'Any'` con apici (readme e `store.json`).
+- Note per chi scrive test: `getRef` dà il primo nodo in ordine di documento; `onMount` dei figli prima del padre
+  (non scoped); `unBind` va chiamato dal figlio; il blocco "un evento per tick" è condiviso tra `bindEvents` e
+  `delegateEvents`; i componenti async e gli `onMount` async sono completati prima di `afterInit`.
+- Non coperti (restano in `MOB-JS.md` §7): `getPropsFromParent` (usato dai web component), `value`/`index` nei
+  callback degli eventi (repeat, step 7). Lo snippet `web-component-definition.js` usa ancora `name`/`exportState`: da
+  sistemare quando si testano i web component.
+- Suite: Node 595 pass, 0 todo; browser 8 file, 76 pass, 4 todo, 0 fail (stabile su 3 esecuzioni).
+- Prossimo: step 7 (struttura, memoria, router) oppure step 9 sulle incoerenze 13–14.
+
+### 2026-12-10 — Output dei test unificato
+
+- Richiesta dell'utente: i test browser comparivano dopo il sommario Node con uno stile diverso. Ora un solo formato
+  (`test/infra/report.js`) per entrambi: intestazione `Node` / `Browser (Chrome headless)`, titolo per macro-blocco
+  (`MobCore · store`, `MobMotion · calcolo puro`, `MobJs · componenti nel browser`, …), file, test con durata, sommario
+  sulla stessa riga.
+- Node: reporter `test/infra/node-reporter.js` (`--test-reporter`); stampa un file alla volta al suo `test:summary`
+  (il `file` dei test può essere il `*.shared.js`). Browser: `browser-runner.js` usa lo stesso formato; i
+  `console.error` della pagina ora sono sotto il file che li produce; l'harness registra la durata dei test.
+- `npm test` chiama i runner direttamente (niente intestazioni di npm). Verificato: test rotto e `todo` in Node, test
+  rotto e `console.error` in browser, exit code 1 in entrambi. `STRUTTURA.md` §2 aggiornato.
+
+### 2026-12-10 — Test per libreria
+
+- Richiesta dell'utente: lanciare separatamente i test di MobCore, MobMotion, MobJs. Launcher `test/infra/run.js`
+  (`core`, `motion`, `js`, combinabili); script `test:core`, `test:motion`, `test:js`; `npm test` ora usa lo stesso
+  launcher con tutte le librerie.
+- Differenza rispetto a prima: il browser gira anche se i test Node falliscono (prima `&&`), exit code 1 se uno dei
+  due fallisce. Verificato con un test rotto in `browser/mob-core` e con una libreria sconosciuta.
+- Conteggi: core 220 Node + 4 browser; motion 375 Node; js 76 pass + 4 todo browser.
+
+### 2026-12-10 — Incoerenze MobJs: voci 13 e 14
+
+- 13 (`freezeProp`): corretta. Chiave estratta prima del controllo in `setState`/`updateState`; nello store di MobCore
+  insieme `frozenProp` con `freezeProp`/`unFreezeProp` (set, update e proxi saltati in silenzio), aggiornato da
+  `freezePropById`/`unFreezePropById` di MobJs. Vale anche per il render di repeat/invalidate. Nuovo
+  `test/node/mob-core/store/frozen-prop.test.js`; doc `freeze-prop.json`, `store/readme.md`.
+- 14 (`preventDefault` nei callback): voluto, documentato; tolti i `preventDefault` inefficaci da snippet e app.
+- Nuovi test verificati rossi sul codice precedente (13). Typecheck e lint puliti sui file toccati.
+- Suite: Node 599 pass, 0 todo; browser 8 file, 81 pass, 0 todo, 0 fail. Nessuna incoerenza aperta.
+- Prossimo: step 7 (MobJs struttura, memoria, router).
+
+### 2026-12-10 — Step 7: MobJs struttura, memoria, router
+
+- `test/browser/mob-js/`: `repeat` (16: con/senza key, riordino/inserimento/rimozione con nodi e componenti preservati,
+  nodi nativi, `clean`, before/afterUpdate, annidati, eventi con `current` e value/index), `invalidate` (11: solo
+  prop osservate, componenti distrutti e ricreati, un re-render per tick, render che restituisce array, annidati,
+  repeat dentro invalidate, `getRefs` aggiornati), `structure` (18 + 3 todo: slot con e senza nome, utility per
+  nome e per id, metodi, `getChildren`, `getParentId`, `watchParent`, `getTree`, `renderComponent`, `removeDOM`,
+  `removeAndDestroyById`), `memory` (7: snapshot delle Map/Set di `MobJsInternal` uguale dopo cambio rotta, andata e
+  ritorno ripetuti, repeat svuotato, aggiornamenti ripetuti, `remove`), `router` (17 + 1 todo).
+- Infrastruttura: `routeLoaded(label)` e `navigate(url, { params, skipTransition })` in `mob-js-app.js`: attendono
+  `onRouteLoading(false)`, non `afterRouteChange`, che scatta prima di `pageTransition` e del titolo.
+- Incoerenze nuove: 15 (slot: `getParentId`/`getChildren`/`watchParent` usano il contenitore dello slot, `bindProps`
+  il dichiarante), 16 (`loadUrl` verso l'hash corrente lascia parametri e `skipTransition` alla navigazione successiva).
+- Note per chi scrive test:
+    - un repeat senza key riusa i nodi per posizione: il contenuto va legato con `bindObject`/`bindProps`, un valore
+      letto una volta da `current` non si aggiorna (come dice la doc);
+    - value/index nei callback degli eventi arrivano solo sui **componenti** del repeat; sui nodi nativi `undefined`/`-1`
+      (usare `current`);
+    - `setStateByName`/`setStateById` funzionano solo sulle `props` (stato esportato), sullo `state` avvisano;
+    - `removeAndDestroyById({ id })` vuole un oggetto; `removeDOM` svuota il nodo senza toglierlo;
+    - durante `pageTransition` il clone della pagina vecchia ha anch'esso `id="content"`;
+    - `redirect` riceve `location.hash` (con `#` e parametri).
+- Doc allineata al codice: `redirect` (`routing.json`, snippet), `removeDOM` (`remove-dom.json`), descrizione di
+  `renderComponent` (`render-dom.json` descriveva `removeDOM`), `getChildren` (tag), `html` → `htmlString` (`utils.json`,
+  `utils-html.js`); snippet con API rimosse o sbagliate: `render-component.js`, `runtime.js`, `routing-async-function.js`,
+  `bind-store.js` (`html`), `route-inizialization.js` (`name` → `hash`), `invalidate.js`, `refs-invalidate.js`
+  (`.join('')` su elementi).
+- Non fatto, da decidere: snippet orfani (non referenziati da `docs/data`) che usano ancora `html`: `bind-effect-2`,
+  `bind-props-force`, `component`, `html`, `repeat-no-key`, `repeat-with-key`, `routing-function`, `slot-props`,
+  `syncParent`, `watch-proxi`, `watchSync`; molti snippet referenziati importano ancora `html` senza usarlo.
+- Non coperti: `restoreScroll`, rimozione DOM esterna, componenti utente / web component, `getPropsFromParent`.
+- Suite: Node 599 pass; browser 12 file, 147 pass, 4 todo, 0 fail (stabile su 3 esecuzioni).
+- Prossimo: step 8 (MobMotion DOM) oppure step 9 sulle incoerenze 15–16.
+
+### 2026-12-10 — Incoerenze 15 e 16
+
+- 15 (slot e padre): **voluto, documentato**. La relazione padre/figlio segue il DOM ed è usata da
+  `removeAndDestroyById`; `bindProps` resta del dichiarante. Nota sugli slot in `get-parent-id`, `get-children`,
+  `watch-parent`, `slot` (docs/data). I 3 `todo` sostituiti da test sul comportamento e da un test che distrugge il
+  solo contenitore.
+- 16 (`loadUrl` verso l'hash corrente): **corretto** in `route/router.js`; test su link e su `history.back()`.
+- Suite: Node 599 pass; browser 13 file, 157 pass, 0 todo, 0 fail.
+
+### 2026-12-10 — Step 8: MobMotion DOM (browser)
+
+- `test/browser/mob-motion/`: `scroll-trigger` (18 + 1 todo: proprietà built-in e unità, start/end con offset e
+  `-height`, reverse, eventi all'init e in sequenza, onTick, tween/sequencer, dynamic*, refresh, trigger/applyTo,
+  breakpoint, lerp, force3D, destroy), `parallax` (11 + 1 todo: formula, range, align, reverse, onSwitch, opacity,
+  fuori viewport, tween), `pin-marker` (2), `core-dom` (5: `mq`, `setDefault` dei breakpoint e `defaultMq`,
+  `useVelocity` con pointermove sintetici).
+- Infrastruttura: `test/infra/mob-motion-dom.js`. Scroll reale della finestra (viewport 1280×800 del runner);
+  `scrollToY` attende l'evento scroll e 3 frame (con `scrollEnd: true` anche il debounce di fine scroll, ~200ms);
+  `scrollGradually` scorre a 20px per frame dove conta la velocità (anticipo del pin).
+- Note per chi scrive test:
+    - durante lo scroll il transform ha il prefisso `translate3d(0px, 0px, 0px)` (force3D), tolto a fine scroll;
+    - le subscribe dei tween pilotati dallo scroller arrivano qualche frame dopo: attendere la fine scroll;
+    - un valore uguale al precedente non viene ridisegnato (es. tween allo start al primo scroll);
+    - all'init scatta un evento che descrive la posizione (leaveBack / enter / leave);
+    - il pin si attiva in anticipo in proporzione alla velocità: un salto di scroll grande lo attiva prima dello start;
+    - un timeout di 10s per file: tanti scroll con `scrollEnd` vanno divisi tra file.
+- Incoerenze nuove: 17 (`destroy` azzera tutto lo style inline), 18 (parallax `align` numerico dal bordo alto, la doc
+  dice dal basso).
+- Doc allineata al codice: `useVelocity` (parametri `pointerEnd`, `clientX/Y`, `rawSpeed*`), `mq` documentato in
+  `utils.json` (snippet nuovo `mq.js`), eventi all'init (`scroll-trigger.json`), commenti degli snippet
+  `parallax-on-switch.js` (`in-back`) e `parallax-align.js`, `xxLarge` nei tipi di scrollTrigger/parallax.
+- Rimandati: plugin (manca la doc), `move()` e scroller diverso da window (si usano tramite i plugin).
+- Prossimo: decidere le incoerenze 17–18, poi step 9.
+
+### 2026-12-10 — Incoerenze 17 e 18
+
+- 17 (`destroy` azzera lo style inline): **corretto**, reset mirato in `mob-scroller.js` (built-in: proprietà applicata
+  e `will-change`; tween: tutto, come `refresh`) e `mob-scroller-pin.js` (stili copiati dal pin trasposto).
+- 18 (parallax `align` numerico): **corretto** come la doc, percentuale dal bordo basso.
+- Suite MobMotion: Node 375 pass; browser 4 file, 39 pass, 0 todo.
+
+### 2026-12-10 — ScrollTrigger collegati (`move`)
+
+- `test/browser/mob-motion/scroll-trigger-move.test.js` (5 + 1 todo): schema di `horizontal-scroller.js` (~riga 1080) e
+  dello snippet `scroll-trigger-move.js` costruito a mano senza plugin: padre con pin che trasla una riga di sezioni,
+  `onTick` → `move` su due figli con `scroller` = riga e `direction: 'horizontal'`.
+- Incoerenza nuova: 19 (`move({ value: 0 })` ignorato, i figli restano all'ultimo valore dopo un salto allo start).
+- Doc: `fromTo` tolto dallo snippet `scroll-trigger-move.js`, dal tipo `scroll-trigger-type.d.ts` e dal JSDoc di
+  `scroller.js`/`mob-scroller.js` (nessun codice lo legge).
+- Nota: questo file è vicino al timeout di 10s per file (~7s): passo lento solo dove si attraversano start/end del pin.
+- Suite: Node 599 pass; browser 18 file, 201 pass, 1 todo.
+- 19 **corretta** (`move` e `#updateEndValue`: `=== undefined` al posto del falsy). Suite: Node 599 pass; browser 18 file,
+  202 pass, 0 todo.
+
+### 2026-12-10 — Master sequencer
+
+- `test/node/mob-motion/clock/master-sequencer.test.js` (8): draw inoltrato ai figli, getType, getDuration/setDuration,
+  getLabels/setStretchFactor (il parametro è la durata di destinazione, non un fattore), onStop con isLastDraw, con
+  createStaggers (ogni figlio nella sua finestra), dentro una sync timeline, destroy.
+- Nessuna incoerenza nuova.

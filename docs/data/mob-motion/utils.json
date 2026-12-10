@@ -80,7 +80,10 @@
                     "<span class='quote'>directionX</span>: direction on horizontal axis ( 1 | -1 | 0 )",
                     "<span class='quote'>directionY</span>: direction on vertical axis ( 1 | -1 | 0 )",
                     "<span class='quote'>distance</span>: Actual distance not interpolated by the tween",
-                    "<span class='quote'>completed</span>: value indicating when the actual non-interpolated movement has finished"
+                    "<span class='quote'>completed</span>: value indicating when the actual non-interpolated movement has finished",
+                    "<span class='quote'>pointerEnd</span>: true after the movement has stopped ( same moment as completed )",
+                    "<span class='quote'>clientX</span> / <span class='quote'>clientY</span>: last pointer position",
+                    "<span class='quote'>rawSpeed</span> / <span class='quote'>rawSpeedX</span> / <span class='quote'>rawSpeedY</span>: speed not interpolated by the spring ( minimum 1 )"
                 ]
             }
         },
@@ -94,7 +97,7 @@
             "component": "mob-snippet",
             "props": {
                 "source": "./snippets/mob-motion/use-velocity.js",
-                "numLines": 15
+                "numLines": 21
             }
         },
         {
@@ -117,6 +120,40 @@
             "props": {
                 "source": "./snippets/mob-motion/use-velocity-next-tick.js",
                 "numLines": 16
+            }
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "style": "big"
+            }
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "id": "mq",
+                "label": "mq"
+            }
+        },
+        {
+            "component": "mob-title",
+            "props": {
+                "tag": "h3"
+            },
+            "content": "mq:"
+        },
+        {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium"
+            },
+            "content": "Compares <span class='quote'>window.innerWidth</span> with a breakpoint of the <a href='./#mobMotion-defaults'>defaults</a> ( <span class='quote'>mq</span> ).<br/><span class='quote'>min</span>: width &gt;= breakpoint, <span class='quote'>max</span>: width &lt; breakpoint, <span class='quote'>get</span>: breakpoint value in px."
+        },
+        {
+            "component": "mob-snippet",
+            "props": {
+                "source": "./snippets/mob-motion/mq.js",
+                "numLines": 5
             }
         }
     ]

@@ -14,7 +14,8 @@ interface MobScroller {
         | 'tablet'
         | 'desktop'
         | 'large'
-        | 'xLarge';
+        | 'xLarge'
+        | 'xxLarge';
     queryType?: 'min' | 'max';
     disableForce3D?: boolean;
     useThrottle?: boolean;
@@ -47,7 +48,6 @@ interface MobScroller {
     anticipatePinOnLoad?: boolean;
     start?: string;
     end?: string;
-    fromTo?: boolean;
     marker?: string;
     dynamicStart?: {
         position: 'bottom' | 'top' | 'left' | 'right';

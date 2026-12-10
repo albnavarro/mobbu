@@ -38,7 +38,6 @@ export const DebugSearchFunction = ({ setRef, getRef, delegateEvents }) => {
                 delegateEvents({
                     keydown: (/** @type {KeyboardEvent} */ event) => {
                         if (event?.code?.toLowerCase() !== 'enter') return;
-                        event.preventDefault();
 
                         const id = /** @type {HTMLInputElement} */ (
                             event.currentTarget
@@ -93,7 +92,6 @@ export const DebugSearchFunction = ({ setRef, getRef, delegateEvents }) => {
                 delegateEvents({
                     keydown: (/** @type {KeyboardEvent} */ event) => {
                         if (event?.code?.toLowerCase() !== 'enter') return;
-                        event.preventDefault();
 
                         const instanceName = /** @type {HTMLInputElement} */ (
                             event.currentTarget
