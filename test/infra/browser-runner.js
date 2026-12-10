@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import {
     blockTitle,
+    byFolder,
     formatBlock,
     formatEnv,
     formatFile,
@@ -96,11 +97,17 @@ const CHROME = findChrome();
  * - `MOB_TEST_REPEAT=<n>`: ogni file eseguito n volte (pagina nuova ogni volta) per scovare i fallimenti
  *   intermittenti.
  */
-const CPU_THROTTLE = Math.max(1, Number(process.env.MOB_TEST_CPU_THROTTLE) || 1);
+const CPU_THROTTLE = Math.max(
+    1,
+    Number(process.env.MOB_TEST_CPU_THROTTLE) || 1
+);
 const EXTRA_FLAGS = (process.env.MOB_TEST_CHROME_FLAGS ?? '')
     .split(/\s+/)
     .filter(Boolean);
-const REPEAT = Math.max(1, Math.floor(Number(process.env.MOB_TEST_REPEAT) || 1));
+const REPEAT = Math.max(
+    1,
+    Math.floor(Number(process.env.MOB_TEST_REPEAT) || 1)
+);
 /**
  * Timeout per file. I test DOM durano un numero fisso di frame, non di CPU: scroll-trigger-move ~7s a 60Hz, invariato
  * con CPU ×10. Con 10s un Chrome che non tiene i 60fps (CI senza GPU) andava in timeout senza bug; 30s lasciano margine
@@ -128,7 +135,7 @@ for (const pattern of patterns) {
     for await (const file of glob(pattern, { cwd: REPO }))
         fileSet.add(path.resolve(REPO, file));
 }
-const files = [...fileSet].toSorted();
+const files = [...fileSet].toSorted(byFolder);
 
 if (files.length === 0) {
     console.error(`✖ nessun file di test per: ${patterns.join(' ')}`);

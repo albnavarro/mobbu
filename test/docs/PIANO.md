@@ -98,13 +98,14 @@ Leggere: `MOB-JS.md` §5, §7 "Struttura", "Ciclo di vita e memoria", "Router".
 - [x] test di memoria con `MobJsInternal`.
 - [x] router.
 
-## Step 8 — MobMotion DOM (browser) ✅ (2026-12-10, plugin rimandati)
+## Step 8 — MobMotion DOM (browser) ✅ (2026-12-10)
 
 Leggere: `MOB-MOTION.md` §3 "DOM", §5 "Browser".
 
 - [x] scroll trigger, parallax, pin.
 - [x] `mq`, `useVelocity`.
-- [ ] plugin: **rimandati** finché non c'è la loro doc (`docs/data/plugin/` è vuota; decisione dell'utente).
+- [x] plugin (2026-12-10): senza doc, comportamento atteso dall'intento dei moduli (decisione dell'utente);
+      `test/browser/mob-motion/plugin/`. INCOERENZE 23–26.
 
 ## Step 9 — Verifica delle incoerenze
 
@@ -563,6 +564,7 @@ Leggere: `INCOERENZE.md`.
 
 Spunto: `useVelocity` in `core-dom.test.js` passava su Mac e falliva su Linux (direzione a 0: soglia legata alla
 velocità, primo intervallo casuale perché il primo evento sintetico parte fuori dal rAF). Corretto il test (spostamenti
+
 > 60px per evento, timeout del ritorno a 1 a 5s).
 
 - **Runner, modalità stress** (opzionale, `STRUTTURA.md` §2): `MOB_TEST_CPU_THROTTLE`, `MOB_TEST_REPEAT`,
@@ -616,3 +618,37 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
   vh in orizzontale; vw in verticale), `processFixedLimit`.
 - Nessuna incoerenza: il codice coincide con la doc in tutti i casi. Stress CPU ×4 ×4 verde.
 - Suite: Node 37 file, 621 pass; browser 20 file, 231 pass, 0 todo.
+
+### 2026-12-10 — Plugin di MobMotion
+
+- Decisione dell'utente: niente doc dei plugin, il comportamento atteso si ricava dall'intento dei moduli (`type.d.ts`,
+  codice, uso nell'app).
+- `test/browser/mob-motion/plugin/` (blocco "MobMotion · plugin nel browser"), 7 file, 67 test:
+    - `slide.test.js` (8): reset, down/up, inversioni a metà corsa, doppia subscribe, elementi non validi.
+    - `body-scroll.test.js` (14): numero/nodo, durata, `overflow`, target non valido, interruzione con rotella, mousedown e
+      touchstart, due chiamate di seguito, ease.
+    - `page-scroll.test.js` (13): scatti, somma, limiti, `is-whelling`, freeze/unfreeze, scroll nativo e fine scroll,
+      pagina che si allunga, integrazione con `MobBodyScroll`, destroy e nuova init.
+    - `mouse-parallax.test.js` (5): centro della finestra o dell'elemento, range, scroll, destroy.
+    - `smooth-scroller.test.js` (9) e `smooth-scroller-options.test.js` (7), helper in `smooth-scroller.shared.js`:
+      rotella dentro/fuori, limiti, `move`/`set`, orizzontale e `useHorizontalScroll`, drag e click annullato,
+      `is-whelling`, frecce, breakpoint, refresh, destroy, snap veloce e lento, figlio scrollTrigger.
+    - `horizontal-scroller.test.js` (11): dimensioni e CSS, traslazione lineare, `reverse`, `useSticky`, eventi, drag,
+      refresh, breakpoint, destroy.
+- Incoerenze nuove: 23 (slide), 24 e 25 (body-scroll, la 25 con il page scroll), 26 (horizontal scroller). Ognuna
+  verificata con una correzione provvisoria, poi tolta: con la correzione il `todo` passa e gli altri test restano verdi.
+- Trovati scrivendo i test (non bug): il costruttore di `WheelEvent` mette `wheelDeltaY` con il segno di `deltaY`
+  (Chrome reale: −1.2 × `deltaY`) e la normalizzazione legacy di MobCore lo legge → rotella al contrario (STRUTTURA §5);
+  in smooth scroller la velocità dello snap non si calcola nei primi 100ms dopo il costruttore; una rotellata nello stesso
+  frame di `InitMobPageScroll` si perde (prima notifica del `ResizeObserver`).
+- Stress CPU ×4 ×3 su tutti i file dei plugin: 0 fallimenti (solo i 15 `todo` attesi).
+
+### 2026-12-10 — Plugin: incoerenze 23–26 corrette
+
+- Decisione dell'utente: correggere tutte e quattro, default di `MobBodyScroll` `easeOutQuad`.
+- `slide.js` (23): `down` non rimette `height: auto` se un `up` ha reindirizzato il tween. `body-scroll.js` (24):
+  senza ease valido usa `easeOutQuad`; (25) `to()` si risolve dopo il frame del valore finale. `horizontal-scroller.js`
+  (26): `destroy` toglie `useResize`.
+- Test: tolti i 5 `todo`; aggiunto "la Promise si risolve con la finestra già a destinazione" (body-scroll); i test di
+  body-scroll leggono la posizione subito dopo l'`await`. Sul codice precedente 12 rossi nei 4 file, ora verdi.
+- Typecheck, eslint, prettier puliti sui file della libreria.

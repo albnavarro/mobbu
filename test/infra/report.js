@@ -23,6 +23,7 @@ const BLOCKS = [
     ['node/mob-motion/clock/', 'MobMotion · animazioni (clock finto)'],
     ['browser/mob-core/', 'MobCore · nel browser'],
     ['browser/mob-js/', 'MobJs · componenti nel browser'],
+    ['browser/mob-motion/plugin/', 'MobMotion · plugin nel browser'],
     ['browser/mob-motion/', 'MobMotion · DOM nel browser'],
 ];
 
@@ -32,6 +33,17 @@ const BLOCKS = [
  */
 export const relative = (file) =>
     path.relative(REPO, path.resolve(REPO, file)).split(path.sep).join('/');
+
+/**
+ * Ordine dei file: per cartella, poi per nome. I file di una cartella vengono prima di quelli delle sottocartelle, così
+ * un blocco del report non si spezza (es. `browser/mob-motion/` e `browser/mob-motion/plugin/`).
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+export const byFolder = (a, b) =>
+    path.dirname(a).localeCompare(path.dirname(b)) || a.localeCompare(b);
 
 /**
  * Titolo del blocco di un file; per cartelle non mappate, la cartella stessa.

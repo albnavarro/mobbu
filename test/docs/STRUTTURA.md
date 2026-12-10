@@ -140,6 +140,12 @@ Le librerie tengono molto stato **a livello di modulo** (Map/Set/let top-level).
     - **Durata a frame**: i test DOM durano un numero fisso di frame, non di CPU. Timeout con margine ampio
       (`waitFor` 3s di default: alzarlo se l'attesa normale supera ~1/3; runner 30s per file).
     - Dopo un test nuovo che dipende dal tempo: `MOB_TEST_CPU_THROTTLE=4 MOB_TEST_REPEAT=5` sul file (§2).
+- **Rotella sintetica**: `new WheelEvent('wheel', { deltaY: 100 })` in Chrome ha `wheelDeltaY: 100` (segno di
+  `deltaY`); un evento reale ha `-120`. La normalizzazione di MobCore (`normalize-whell/legacy.js`) usa `wheelDeltaY`:
+  l'evento sintetico scorre al contrario. Passare sempre `wheelDeltaY: -1.2 * deltaY` (e `wheelDeltaX` per l'asse X),
+  `bubbles: true` se si spedisce su un elemento.
+- **`await` di un tween e DOM**: la Promise si risolve un frame prima che l'ultimo valore arrivi ai subscriber
+  (`MOB-MOTION.md` §2): il valore finale nel DOM si legge 1–2 frame dopo l'`await`.
 - **API pubbliche prima**: si testa quello che usa l'app (`MobCore.createStore`, `MobTween.*`, `MobJs.*`). Le
   strutture interne (`storeMap`, `MobJsInternal.*`) solo per i test di memoria/leak.
 - **Non modificare le librerie per renderle testabili** senza chiedere: se un modulo non è testabile così com'è,

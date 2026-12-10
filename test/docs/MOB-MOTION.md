@@ -170,8 +170,9 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       `test/node/mob-motion/pure/scroller-start-end.test.js`.
 - [x] pin, marker.
 - [x] `mq`, `useVelocity`.
-- [ ] plugin (**rimandati**: manca la doc dei plugin, decisione dell'utente 2026-12-10): smooth-scroller (vedi le note di memoria sul trackpad/snap), horizontal-scroller, page-scroll,
-      body-scroll, mouse-parallax, slide.
+- [x] plugin (`test/browser/mob-motion/plugin/`; senza doc, comportamento atteso dall'intento dei moduli, decisione
+      dell'utente 2026-12-10): slide, body-scroll, page-scroll, mouse-parallax, smooth-scroller (rotella, drag, frecce,
+      snap, figli), horizontal-scroller (INCOERENZE 23–26).
 
 ## 6. Trappole
 

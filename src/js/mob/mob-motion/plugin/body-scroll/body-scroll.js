@@ -137,13 +137,16 @@ export const MobBodyScroll = (() => {
             false
         );
 
-        if (easeTweenIsValid(data?.ease)) {
-            tween?.updateEase?.(
-                /** @type {import('../../animation/tween/type.js').EaseTypes} */ (
-                    data?.ease
-                )
-            );
-        }
+        /**
+         * Without ease (or with an invalid one, warning) use the module preset, not the global tween default:
+         * easeTweenIsValid returns the global default when ease is missing or invalid.
+         */
+        const ease =
+            data?.ease && easeTweenIsValid(data.ease) === data.ease
+                ? data.ease
+                : defaultPreset;
+
+        tween?.updateEase?.(ease);
 
         if (shouldUseOverflow) document.body.style.overflow = 'hidden';
 
@@ -155,6 +158,14 @@ export const MobBodyScroll = (() => {
                 { val: window.scrollY },
                 { val: targetParsed },
                 { duration: Math.max(1, duration) }
+            );
+
+            /**
+             * The tween promise resolves one frame before the last value reaches the subscriber (window.scrollTo):
+             * wait for it, so page scroll restarts from the target and callers find the window already there.
+             */
+            await /** @type {Promise<void>} */ (
+                new Promise((resolve) => MobCore.useNextFrame(() => resolve()))
             );
         } catch (error) {
             console.log(error);

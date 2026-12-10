@@ -23560,12 +23560,8 @@
         "bodyScroll: overflow",
         false
       );
-      if (easeTweenIsValid(data?.ease)) {
-        tween?.updateEase?.(
-          /** @type {import('../../animation/tween/type.js').EaseTypes} */
-          data?.ease
-        );
-      }
+      const ease = data?.ease && easeTweenIsValid(data.ease) === data.ease ? data.ease : defaultPreset;
+      tween?.updateEase?.(ease);
       if (shouldUseOverflow) document.body.style.overflow = "hidden";
       isRunning = true;
       FreezeMobPageScroll();
@@ -23575,6 +23571,8 @@
           { val: targetParsed },
           { duration: Math.max(1, duration) }
         );
+        await /** @type {Promise<void>} */
+        new Promise((resolve) => modules_exports.useNextFrame(() => resolve()));
       } catch (error) {
         console.log(error);
       } finally {
@@ -23676,6 +23674,11 @@
      * @type {() => void}
      */
     #unsubscribeScroll;
+    /**
+     * @type {() => void}
+     */
+    #unsubscribeResize = () => {
+    };
     /**
      * @type {boolean}
      */
@@ -24584,7 +24587,7 @@
       this.#updateShadow();
       this.#initScroller();
       if (this.#useDrag) this.#addDragListener();
-      modules_exports.useResize(
+      this.#unsubscribeResize = modules_exports.useResize(
         ({ horizontalResize }) => this.onResize(horizontalResize)
       );
       modules_exports.useFrameIndex(() => {
@@ -24639,6 +24642,9 @@
      * @type {() => void}
      */
     destroy() {
+      this.#unsubscribeResize();
+      this.#unsubscribeResize = () => {
+      };
       this.#killScroller({ destroyAll: true });
     }
   };
@@ -24716,6 +24722,8 @@
       const height = outerHeight(target);
       target.style.height = `${currentHeight}px`;
       await tween2.goTo({ val: height }, { duration: 500 });
+      const { val: endHeight } = tween2.get();
+      if (endHeight !== height) return;
       modules_exports.useNextTick(() => {
         target.style.height = `auto`;
       });

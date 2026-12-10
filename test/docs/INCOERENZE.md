@@ -700,3 +700,84 @@ scrollerHeight * (100 - align) / 100 - offset) / range`: neutro con il top dell'
   `update: true`. Test in `test/node/mob-core/raf/raf-utils.test.js`: "unFreeze dopo che il frame della entry è passato
   durante il freeze: consegnata, il loop si ferma" (guardia: con l'opzione non più disponibile non c'è un rosso sul
   codice precedente con le stesse chiamate).
+
+## MobMotion — plugin
+
+Nessuna doc del sito per i plugin: comportamento atteso dall'intento del modulo, dai `type.d.ts` e dall'uso nell'app.
+Ogni voce è stata verificata con una correzione provvisoria (poi tolta): con la correzione il test `todo` passa e
+nessun altro test dei plugin si rompe.
+
+### 23. `MobSlide.down` interrotto da `up`: a fine corsa mette comunque `height: auto`, il pannello resta aperto — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/plugin/slide/slide.js`, `down()`: dopo `await tween.goTo(…)` un
+  `useNextTick(() => target.style.height = 'auto')` senza condizioni.
+- **Cosa**: `up()` durante `down()` reindirizza lo stesso tween verso 0. Una chiamata durante una corsa riceve la
+  Promise della prima (memoria "one Promise per run"), quindi l'`await` di `down` si risolve quando il tween arriva a 0.
+  `down` mette allora `height: auto` e il pannello torna aperto all'altezza del contenuto. Il caso inverso
+  (`down` durante `up`) finisce giusto per caso.
+- **Effetto nell'app**: il sottomenu della navigazione e l'albero del debug overlay chiamano `MobSlide[action]` da un
+  `watch` su `isOpen` senza protezione: un doppio clic rapido (apri, chiudi) lascia il pannello aperto con `isOpen`
+  falso.
+- **Test**: `test/browser/mob-motion/plugin/slide.test.js` → "up durante down (doppio clic rapido): finisce chiuso a 0"
+  (`todo`; `height`: atteso `0px`, trovato `auto`).
+- **Correzione candidata**: dopo l'`await`, mettere `auto` solo se il tween è ancora sulla destinazione di `down`
+  (`tween.get().val === height`), oppure un id di corsa per elemento. La prova provvisoria con
+  `if (tween.get().val !== height) return;` rende verde il test.
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente). `down()` dopo l'`await` esce se il tween non è sulla
+  sua destinazione (`tween.get()` ≠ altezza aperta): un `up()` intermedio lascia il pannello chiuso. Test senza `todo`,
+  rosso sul codice precedente (`auto`), verde ora.
+
+### 24. `MobBodyScroll.to` senza `ease`: usa il default globale (`easeLinear`), non `easeOutQuad` del modulo — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/plugin/body-scroll/body-scroll.js`, `to()`:
+  `if (easeTweenIsValid(data?.ease)) tween.updateEase(data?.ease)`.
+- **Cosa**: `easeTweenIsValid(undefined)` restituisce l'ease di default globale (una stringa, quindi vero): a ogni
+  chiamata senza `ease` il tween passa a `updateEase(undefined)` = default globale `easeLinear`. Il preset del modulo
+  `easeOutQuad` (tween creato con quello, rimesso a fine corsa in `onComplete`) non si usa mai senza `ease` esplicito.
+- **Effetto nell'app**: tutte le chiamate dell'app sono senza `ease` (navigazione `to(0)`, anchor, scroll-to,
+  horizontal scroller): lo scroll animato è lineare.
+- **Test**: `test/browser/mob-motion/plugin/body-scroll.test.js` → "ease di default: easeOutQuad come il preset del
+  modulo" (`todo`; al 30% del tempo 25% della strada, lineare). Con `ease: 'easeOutQuad'` esplicito il test gemello passa.
+- **Correzione candidata**: `if (data?.ease && easeTweenIsValid(data.ease))` (prova provvisoria: verde). Da decidere se
+  il default voluto è davvero `easeOutQuad` (cambierebbe la sensazione di tutti gli scroll dell'app).
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente: default `easeOutQuad`). `to()` usa `data.ease` solo se
+  valido, altrimenti il preset del modulo `easeOutQuad` (anche con un ease non valido, dopo il warning). Test senza
+  `todo`, rosso sul codice precedente, verde ora.
+
+### 25. `MobBodyScroll` con page scroll attivo: a fine animazione il page scroll legge la posizione di un frame prima — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/plugin/body-scroll/body-scroll.js`, `to()` → `finally { onComplete() }` →
+  `UnFreezeAndUPdateMobPageScroll()` (`page-scroller.js`), che legge `window.scrollY`.
+- **Cosa**: come ogni tween di MobMotion la Promise si risolve nel frame in cui il valore finale è calcolato; il valore
+  arriva ai subscriber (`window.scrollTo`) nel frame dopo (`defaultCallbackOnComplete` → `useNextFrame`). Il page
+  scroll si sblocca con `lastScrollValue` = posizione di un frame prima. Con `duration: 0` (anchor) è la posizione di
+  partenza.
+- **Effetto nell'app** (page scroll attivo da tablet in su): clic su un anchor (`duration: 0`) e rotella entro ~200ms
+  (prima che la fine scroll riallinei) → la pagina torna in cima: da 1500 a 100. Con una durata normale uno scatto si
+  perde (3000 invece di 3100).
+- **Test**: `test/browser/mob-motion/plugin/page-scroll.test.js` → "anchor (MobBodyScroll duration 0) e subito la
+  rotella: la pagina non torna in cima" e "MobBodyScroll appena finito e subito la rotella: riparte dalla destinazione"
+  (`todo`).
+- **Correzione candidata**: in `to()`, dopo `await tween.goFromTo(…)`, attendere il frame in cui arriva il valore finale
+  (`await new Promise((r) => MobCore.useNextFrame(() => r()))`) prima di `onComplete`; così anche chi fa
+  `await MobBodyScroll.to()` trova la finestra già a destinazione. Prova provvisoria: entrambi verdi, gli altri test di
+  body-scroll invariati.
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente). `to()` dopo `await tween.goFromTo(…)` attende il frame
+  successivo (`useNextFrame`), in cui il valore finale arriva a `window.scrollTo`: il page scroll si sblocca dalla
+  destinazione e chi fa `await MobBodyScroll.to()` (anchor, scroll-to) trova la finestra già lì. Un'interruzione
+  (rotella, mousedown, touchstart) salta l'attesa. Test senza `todo` più "la Promise si risolve con la finestra già a
+  destinazione" in body-scroll.test.js: rossi sul codice precedente (es. anchor → 100 invece di 1600), verdi ora.
+
+### 26. `MobHorizontalScroller`: `init()` non conserva l'unsubscribe di `useResize`, `destroy` non lo chiama — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/plugin/horizontal-scroller/js/horizontal-scroller.js`, `init()`:
+  `MobCore.useResize(({ horizontalResize }) => this.onResize(horizontalResize))` senza salvare il ritorno.
+- **Cosa**: dopo `destroy()` l'istanza resta registrata: a ogni resize `onResize` → `#createScroller()` su riferimenti
+  già azzerati (nessun errore: colonne vuote, trigger nullo). L'istanza non viene mai liberata e il listener `resize` di
+  MobCore resta acceso.
+- **Effetto nell'app**: un'istanza persa per ogni visita alla pagina horizontal-scroller (SPA), richiamata a ogni resize.
+- **Test**: `test/browser/mob-motion/plugin/horizontal-scroller.test.js` → "destroy: nessun listener resize rimasto"
+  (`todo`; primo test del file: 0 listener prima, 1 dopo `destroy`).
+- **Correzione candidata**: salvare l'unsubscribe in un campo e chiamarlo in `destroy()` (prova provvisoria: verde).
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente). Campo `#unsubscribeResize` assegnato in `init()` e
+  chiamato in `destroy()`. Test senza `todo`, rosso sul codice precedente (1 listener), verde ora.

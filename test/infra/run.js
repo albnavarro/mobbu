@@ -9,7 +9,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { glob } from 'node:fs/promises';
-import { REPO } from './report.js';
+import { REPO, byFolder } from './report.js';
 
 /** @type {Record<string, string>} */
 const LIBRARIES = {
@@ -44,7 +44,7 @@ const findFiles = async (env) => {
         }))
             files.push(file);
     }
-    return files.toSorted();
+    return files.toSorted(byFolder);
 };
 
 /**
