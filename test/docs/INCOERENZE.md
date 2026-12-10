@@ -447,6 +447,28 @@ return;`) e `#firstRun`.
       file. Non coperti dai test: `playFrom`/`playFromReverse` e `freeMode` interrotti nel primo frame (stesso controllo).
     - Doc invariata: non descriveva la fase iniziale.
 
+### 29. Async timeline: passo che parte con la timeline in pausa, spring e lerp fanno un passo prima di fermarsi — **accettato, possibile miglioramento**
+
+- **Dove**: `src/js/mob/mob-motion/animation/utils/init-raf.js` (ordine `defaultRafInit` → `result.callback()`), usato
+  da `#startRaf` di spring e lerp; la validation è installata da `resolveTweenPromise`
+  (`async-timeline/loop-callback.js`: `validation: isInPause`, `callback: tween.pause`).
+- **Cosa**: un passo può partire con la timeline già in pausa (`#run` non controlla la pausa; es. un `addAsync` che si
+  risolve durante la pausa). Il tween non è tra quelli attivi quando `pause()` chiama `#pauseAllTween`, e il `goTo`
+  azzera la sua pausa (`#interrupt`): lo ferma solo la validation al primo frame. Ma `initRaf` esegue prima il frame di
+  default e poi la `callback`. Il time tween a tempo 0 non si muove; spring e lerp integrano già un passo e lo
+  consegnano ai subscriber.
+- **Effetto**: un solo valore in pausa (0 → 100: spring 0.56 a 60Hz e 0.14 a 120Hz, lerp 6 a 60Hz e 3 a 120Hz), poi il
+  tween resta fermo e al `resume` riparte da lì. Visivamente un salto di un frame mentre la timeline è in pausa.
+- **Test**: `test/node/mob-motion/clock/async-timeline.shared.js` → "passo che parte con la timeline in pausa resta
+  fermo, resume lo fa ripartire" (time tween, spring, lerp; fissa il comportamento attuale: al più un valore, poi
+  fermo). Nessun `todo`.
+- **Correzione candidata**: in `initRaf` valutare la validation ed eseguire la `callback` prima di `defaultRafInit`,
+  oppure fare in modo che il primo frame di spring/lerp con pausa attiva non consegni valori (come `#draw` del time
+  tween con `#pauseStatus`). Da verificare l'effetto sugli altri utilizzatori di `validateInitialization`.
+- **Esito** (2026-12-10): **accettato** (decisione dell'utente). Movimento già noto, caso limite: la correzione
+  renderebbe il meccanismo più complesso senza una reale necessità. Tolti i `todo`; resta il test che fissa il
+  comportamento attuale (al più un valore in pausa, poi fermo). Possibile miglioramento futuro, non segnalato nei test.
+
 ## MobJs — base
 
 ### 13. `freezeProp` non blocca `setState`/`updateState` con chiave proxi né la scrittura diretta sul proxi — **corretto**

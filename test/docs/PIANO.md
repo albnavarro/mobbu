@@ -699,3 +699,19 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 - `bind-gc.test.js`: tolti i 2 `todo`, aggiunto il controllo subito dopo la rimozione. Rossi sul codice precedente,
   verdi ora (CPU ×4 ×5: 15/15).
 - Suite: Node 621, browser 318, nessun `todo`. Typecheck, eslint, prettier puliti.
+
+### 2026-12-10 — Async timeline: tween che parte con la timeline in pausa (`validateInitialization`)
+
+- Richiesta dell'utente: testare il controllo di sicurezza di `resolveTweenPromise` (`loop-callback.js`), che alla
+  partenza installa `validateInitialization({ validation: isInPause, callback: tween.pause })`.
+- Analisi: con il delay di un gruppo la pausa la gestiscono già `#loopOnDelay` (`deltaTimeOnpause`) e `#pauseAllTween`
+  (il tween è tra quelli attivi prima del `goTo`). La validation è decisiva quando il passo **parte con la timeline già
+  in pausa**: `#run` non controlla la pausa e il `goTo` azzera la pausa del tween (`#interrupt`).
+- Test nuovi in `async-timeline.shared.js` (60 e 120Hz):
+    - "passo che parte con la timeline in pausa resta fermo, resume lo fa ripartire": `addAsync` risolto in pausa, poi
+      `goTo`; time tween, spring, lerp. Rossi tutti e 6 senza la validation (provato disattivandola, file ripristinato).
+    - "gruppo con delay, pausa a N ms": pausa prima, durante e subito dopo la scadenza del delay (anche nei frame tra il
+      `goTo` e il primo frame del tween). Non-regressione: passano anche senza la validation.
+- Trovata **INCOERENZA 29**: spring e lerp consegnano un passo prima della pausa (`initRaf` esegue il frame di default
+  prima della `callback`). Decisione dell'utente: accettata (caso limite, già noto), annotata come possibile
+  miglioramento, nessun `todo`. Il test fissa il comportamento attuale (al più un valore in pausa, poi fermo).

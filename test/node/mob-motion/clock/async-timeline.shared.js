@@ -499,6 +499,141 @@ export const asyncTimeline = (hz) => {
         destroy();
     });
 
+    /**
+     * Controllo di sicurezza di `resolveTweenPromise` (`loop-callback.js`): alla partenza il tween riceve
+     * `validateInitialization({ validation: isInPause, callback: tween.pause })`, valutata al primo frame (`initRaf`).
+     *
+     * Caso in cui è decisiva: il passo parte con la timeline già in pausa. `#run` non controlla la pausa, il tween non è
+     * ancora tra quelli attivi quando `pause()` chiama `#pauseAllTween`, e `goTo` azzera la pausa del tween
+     * (`#interrupt`). Qui il passo precedente è un `addAsync` che si risolve durante la pausa.
+     *
+     * `initRaf` esegue il primo frame e solo dopo la `callback`: il time tween è a tempo 0 (nessun movimento), spring e
+     * lerp fanno un passo. Accettato (INCOERENZA 29, possibile miglioramento): il test fissa il comportamento attuale.
+     */
+    const tweenFactories = {
+        'time tween': () =>
+            MobTween.createTimeTween({
+                data: { x: 0 },
+                duration: 200,
+                ease: 'easeLinear',
+            }),
+        spring: () => MobTween.createSpring({ data: { x: 0 } }),
+        lerp: () => MobTween.createLerp({ data: { x: 0 } }),
+    };
+
+    /**
+     * `addAsync` di ~200ms, pausa a 100ms, 1000ms in pausa, resume, 5000ms.
+     *
+     * @param {() => any} factory
+     */
+    const stepStartedInPause = async (factory) => {
+        const tween = factory();
+        const start = getNow();
+        /** @type {[number, number][]} */
+        const log = [];
+        tween.subscribe(({ x }) => log.push([getNow() - start, x]));
+        let resolvedAt = NaN;
+        const timeline = createTimeline()
+            .addAsync(({ resolve }) => {
+                MobCore.useFrameIndex(
+                    () => {
+                        resolvedAt = getNow() - start;
+                        resolve();
+                    },
+                    Math.round(hz / 5)
+                );
+            })
+            .goTo(tween, { x: 100 });
+        const played = track(timeline.play());
+        await run(100);
+        timeline.pause();
+        await run(1000);
+        const pause = {
+            isPaused: timeline.isPaused(),
+            state: played.state,
+            x: tween.get().x,
+            // Valori consegnati in pausa: primo frame del goTo compreso.
+            values: log.map(([, x]) => x),
+        };
+        const resumedAt = getNow() - start;
+        timeline.resume();
+        // La spring di default si assesta in ~3.2s.
+        await run(5000);
+        const end = { state: played.state, x: tween.get().x };
+        const firstMoveAfterResume = log.find(
+            ([t, x]) => t > resumedAt && x !== pause.x
+        );
+        timeline.destroy();
+        tween.destroy();
+        return { resolvedAt, resumedAt, pause, end, firstMoveAfterResume };
+    };
+
+    for (const [name, factory] of Object.entries(tweenFactories)) {
+        test(`@${hz}Hz ${name}: passo che parte con la timeline in pausa resta fermo, resume lo fa ripartire`, async () => {
+            const { resolvedAt, resumedAt, pause, end, firstMoveAfterResume } =
+                await stepStartedInPause(factory);
+
+            // addAsync risolto in pausa: il goTo è partito con la timeline già in pausa.
+            assert.ok(
+                resolvedAt > 100 && resolvedAt < resumedAt,
+                `addAsync risolto a ${resolvedAt}`
+            );
+            assert.equal(pause.isPaused, true);
+            assert.equal(pause.state, 'pending');
+            // Al massimo un valore diverso da 0 (il primo frame), poi fermo per tutta la pausa.
+            const moved = [...new Set(pause.values.filter((x) => x !== 0))];
+            assert.ok(moved.length <= 1, `valori in pausa: ${moved}`);
+            assert.equal(pause.x, pause.values.at(-1));
+            assert.ok(pause.x < 10, `valore in pausa: ${pause.x}`);
+            // Il time tween parte a tempo 0: nessun movimento.
+            if (name === 'time tween') assert.equal(pause.x, 0);
+
+            assert.equal(end.state, 'resolved');
+            assert.equal(end.x, 100);
+            assert.ok(firstMoveAfterResume, 'nessun movimento dopo resume');
+        });
+    }
+
+    /**
+     * Tween con delay in un gruppo, pausa durante il delay: il delay non scorre in pausa (`#loopOnDelay`,
+     * `deltaTimeOnpause`) e il tween non parte. Si prova la pausa a più istanti attorno alla scadenza del delay
+     * (300ms), anche nei frame tra la partenza del tween e il suo primo frame (lì lo ferma `#pauseAllTween`).
+     */
+    for (const pauseAt of [150, 280, 300, 300 + frameMs, 300 + 2 * frameMs]) {
+        test(`@${hz}Hz gruppo con delay, pausa a ${Math.round(pauseAt)}ms: il tween in ritardo non avanza in pausa`, async () => {
+            const { a, b } = create();
+            const timeline = createTimeline({
+                autoSet: false,
+                inheritProps: false,
+                forceFromTo: false,
+            })
+                .createGroup({ waitComplete: true })
+                .goTo(a, { x: 100 }, { duration: 1000 })
+                .goTo(b, { y: 50 }, { delay: 300 })
+                .closeGroup();
+            const played = track(timeline.play());
+            await run(pauseAt);
+            timeline.pause();
+            await run(2 * frameMs);
+            const paused = { x: a.get().x, y: b.get().y };
+            await run(1000);
+            assert.equal(timeline.isPaused(), true);
+            assert.deepEqual(
+                { x: a.get().x, y: b.get().y },
+                paused,
+                `valori in pausa`
+            );
+            timeline.resume();
+            await run(2000);
+            assert.equal(played.state, 'resolved');
+            assert.deepEqual(a.get(), { x: 100 });
+            assert.deepEqual(b.get(), { y: 50 });
+            timeline.destroy();
+            a.destroy();
+            b.destroy();
+        });
+    }
+
     test(`@${hz}Hz destroy: nessun valore dopo`, async () => {
         const { a, log } = create();
         const timeline = createTimeline().goTo(a, { x: 100 });
