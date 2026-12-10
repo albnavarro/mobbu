@@ -195,9 +195,11 @@ const createBindObjectWatcher = ({ id, keys, render, element }) => {
             MobCore.useNextLoop(() => {
                 MobCore.useFrame(() => {
                     /**
-                     * - Unsubscribe module if element is disconnected from DOM.
+                     * - Unsubscribe module if element is disconnected from DOM or already garbage collected.
+                     * - A collected element ( deref() undefined ) can never come back:
+                     *   without this check its watchers would never be unsubscribed.
                      */
-                    if (ref?.deref() && !ref.deref()?.isConnected) {
+                    if (!ref?.deref()?.isConnected) {
                         for (const fn of unsubScribeFunction) {
                             if (fn) fn();
                         }

@@ -146,8 +146,16 @@ export const addWithoutKey = ({
                 /**
                  * First destroy all repeater/invalidate inside
                  */
-                destroyNestedInvalidate({ id, invalidateParent: nestedParent });
-                destroyNestedRepeat({ id, repeatParent: nestedParent });
+                destroyNestedInvalidate({
+                    id,
+                    invalidateParent: nestedParent,
+                    includeParentElement: true,
+                });
+                destroyNestedRepeat({
+                    id,
+                    repeatParent: nestedParent,
+                    includeParentElement: true,
+                });
                 removeAndDestroyById({ id: childId });
 
                 if (elementWrapper) elementWrapper.remove();
@@ -178,8 +186,16 @@ export const addWithoutKey = ({
             /**
              * First destroy all repeater/invalidate inside TODO: should be removed if there is no component ?
              */
-            destroyNestedInvalidate({ id, invalidateParent: currentElement });
-            destroyNestedRepeat({ id, repeatParent: currentElement });
+            destroyNestedInvalidate({
+                id,
+                invalidateParent: currentElement,
+                includeParentElement: true,
+            });
+            destroyNestedRepeat({
+                id,
+                repeatParent: currentElement,
+                includeParentElement: true,
+            });
 
             /**
              * Destroy inner component child. item with no component but with repeater/invalidate inside. TODO:

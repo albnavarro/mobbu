@@ -22,7 +22,8 @@ Riferimento eseguibile: `test/infra/browser-runner.js`. Flusso:
    `tsconfig: tsconfig.json` → risolve `@mobJs`, `@mobCore`, `@mobMotion` e gli import senza estensione) in una
    cartella temporanea di sistema.
 2. **Server http statico** su porta casuale (`listen(0)`): `index.html` con `<div id="root">` + `bundle.js`.
-3. **Chrome**: `--headless=new --remote-debugging-port=0 --user-data-dir=<tmp>`. L'URL `ws://` si legge da stderr
+3. **Chrome**: `--headless=new --remote-debugging-port=0 --user-data-dir=<tmp> --js-flags=--expose-gc` (il
+   flag GC espone `globalThis.gc()` per `bind-gc.test.js`, nient'altro). L'URL `ws://` si legge da stderr
    (`DevTools listening on ws://…`). Path da `CHROME_PATH`, default
    `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 4. **CDP** con il `WebSocket` nativo di Node: `Target.createTarget` → `Target.attachToTarget { flatten: true }`
@@ -51,7 +52,7 @@ Ogni modulo usa un meccanismo diverso; un test deve attendere quello giusto. Map
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queque` è vuota, ciclando con `awaitNextLoop` | `queque/tick.js`, `queque/readme.md`                                      |
 | `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                            | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
-| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                   | `modules/bind-effetc/index.js:256-312`                                    |
+| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                   | `modules/bind-effetc/index.js:256-331`                                    |
 | `bindProps`                                                    | `useNextLoop`                                                                         | `modules/bind-props/index.js:280`                                         |
 | `repeat` (watch)                                               | `useNextLoop(async …)`                                                                | `modules/repeater/watch/index.js:319`                                     |
 | `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                | `modules/invalidate/action/initialize/inizialize-invalidate-watch.js:106` |
@@ -157,6 +158,19 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
       iniziale.
 - [x] repeat che svuota la lista: nessun residuo in `repeatInstancesMap` ecc. (`eventDelegationMap` è una WeakMap:
       senza size, fuori dal controllo).
+- [x] watcher di `bindEffect`/`bindText`/`bindObject` su nodi nativi dentro repeat/invalidate
+      (`bind-cleanup.test.js`). Caso non esplicitato nella doc: il watcher vive nello store del componente che dichiara
+      il bind e si scollega solo quando scatta e trova il nodo staccato. Per questo ogni modulo osserva a forza anche le
+      prop del repeat/invalidate del componente (`getRepeaterObservedByComponentid`/
+      `getInvalidateObservedByComponentid`), così la rimozione stessa lo fa scattare. Il test conta `watcherByProp`
+      dello store host (fuori da `MobJsInternal`), con bind che osservano solo prop mai modificate. Forme coperte: key,
+      senza key, `clean`, annidati, invalidate. Rosso se si toglie l'osservazione forzata. Modulo annidato
+      direttamente nella root dell'item: INCOERENZA 27 (corretta).
+- [x] repeat/invalidate annidati distrutti con l'item del repeat esterno, anche quando sono il contenuto diretto della
+      root dell'item (`bind-cleanup.test.js`, INCOERENZA 27). Pagine `#matrioska-repeat`/`#matrioska-invalidate`
+      montate con i componenti reali (`matrioska.test.js`): crescita/calo dei tre livelli, `counter`, cambio rotta.
+- [x] nodo con bind rimosso dal repeat e raccolto dal GC prima del controllo `isConnected`: watcher scollegati
+      comunque (`bind-gc.test.js`, `globalThis.gc` con `--js-flags=--expose-gc`, INCOERENZA 28 corretta).
 
 **Router**
 

@@ -205,6 +205,9 @@ const chrome = spawn(
         `--user-data-dir=${profileDir}`,
         '--no-first-run',
         '--no-default-browser-check',
+        // `globalThis.gc()` nella pagina: GC major forzato per i test delle WeakRef (bind-gc.test.js). Espone solo la
+        // funzione, non cambia il comportamento del GC. Un `--js-flags` in MOB_TEST_CHROME_FLAGS lo sostituisce.
+        '--js-flags=--expose-gc',
         ...EXTRA_FLAGS,
         'about:blank',
     ],

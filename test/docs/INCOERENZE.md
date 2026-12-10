@@ -554,6 +554,77 @@ return;`) e `#firstRun`.
   `currentSkipTransition` vengono azzerati. Il confronto prima/dopo l'assegnazione regge anche i caratteri codificati.
   `loadUrl` verso la rotta corrente resta senza effetto. I due test nuovi erano rossi sul codice precedente.
 
+### 27. Repeat/invalidate annidato direttamente nella root dell'item del repeat esterno: non distrutto alla rimozione dell'item — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/common-repeat-invalidate.js`, `getRepeatOrInvalidateInsideElement`, condizione
+  `moduleParentElement !== currentModuleParent`; chiamato da `destroyNestedRepeat`/`destroyNestedInvalidate` in
+  `repeater/update/add-with-key.js` e `add-without-key.js` con l'elemento dell'item rimosso.
+- **Cosa**: il contenitore di un repeat/invalidate è l'elemento che lo contiene. Se il modulo interno è il contenuto
+  diretto della root dell'item (`htmlObject({ className: 'group', content: repeat({ … }) })`), il suo contenitore
+  **è** l'elemento dell'item: la condizione `!==` lo esclude e il modulo non viene distrutto quando l'item viene rimosso.
+  Con un wrapper in mezzo (`group > children > repeat`, la forma di `repeat.test.js`) tutto si ripulisce.
+  L'esclusione serve al caso dell'invalidate, che distrugge i moduli annidati nel proprio contenitore senza distruggere
+  se stesso (`inizialize-invalidate-watch.js`).
+- **Effetto**: per ogni item rimosso restano il watcher del modulo interno sullo store del componente, la voce in
+  `repeatIdsMap`/`repeatInstancesMap` (o invalidate) e il conteggio dei repeat attivi. Misurato con keyed: 4 gruppi →
+  1 gruppo → vuoto, ripetuto: watcher su `children` 2 → 6 → 10, `repeatIdsMap` del componente 3 → 7 → 11. Dal codice
+  si libera alla distruzione del componente (`removeRepeaterId`, `destroy` dello store), ma questo non è misurato.
+  Riguarda repeat con key e senza key, con repeat o invalidate interno, sia nel ramo dei nodi nativi sia in quello con
+  componenti (`repeaterInnerWrap` = root dell'item).
+- **Perché solo la distruzione**: l'inizializzazione dei moduli annidati parte dal contenitore del repeat esterno
+  (`repeater/watch/index.js`, `inizializeNestedRepeat`/`inizializeNestedInvalidate`), che contiene gli item: il modulo
+  interno viene creato e funziona. La distruzione invece parte dall'elemento dell'item rimosso.
+- **Test**: `test/browser/mob-js/bind-cleanup.test.js` → "… direttamente nella root dell’item: la rimozione del gruppo
+  distrugge il modulo interno", in 5 forme: repeat interno con key e senza key, invalidate interno, componente più repeat
+  interno con key e senza key. Non-regressione sulle pagine dell'app: `test/browser/mob-js/matrioska.test.js`
+  (`#matrioska-repeat`, `#matrioska-invalidate`: livelli che crescono e calano, `counter`, cambio rotta). Le pagine
+  matrioska non hanno la forma della 27 (moduli interni in `div.level--N` dentro `MatrioskaItem`): il test passa anche
+  sul codice precedente.
+- **Esito** (2026-12-10): **corretto**. `getRepeatOrInvalidateInsideElement` ha l'opzione `includeParentElement`
+  (default `false`): include anche il modulo il cui contenitore è `moduleParentElement`. `destroyNestedRepeat` e
+  `destroyNestedInvalidate` la inoltrano. La passano a `true` solo le quattro chiamate della rimozione degli item in
+  `add-with-key.js`/`add-without-key.js`: l'elemento rimosso è l'item, quindi un modulo che ha l'item come contenitore
+  vive dentro l'item e va distrutto. La chiamata dell'invalidate sul proprio contenitore (`inizialize-invalidate-watch.js`)
+  resta con l'esclusione, perché non deve distruggere se stesso né un modulo fratello nello stesso contenitore.
+  I 5 test sono rossi sul codice precedente (`children: 2 → 6`) e verdi ora. Suite completa verde, typecheck ed eslint
+  puliti.
+
+### 28. bindEffect/bindText/bindObject: nodo raccolto dal GC prima del controllo `isConnected`, watcher mai scollegati — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/bind-effetc/index.js:295`, `bind-text/index.js:245`,
+  `bind-object/index.js:202` (righe dopo la correzione). Prima:
+  `if (ref?.deref() && !ref.deref()?.isConnected) { …unsubscribe… }`.
+- **Cosa**: il nodo è tenuto in una `WeakRef`. La condizione scollega i watcher solo se il nodo **esiste ancora** ed è
+  staccato. Se il GC lo ha già raccolto, `deref()` è `undefined`, la condizione è falsa e nessun ramo scollega più i
+  watcher. Restano nello store del componente che dichiara il bind fino alla sua distruzione: scattano a ogni cambio
+  delle prop osservate (comprese quelle del repeat/invalidate, per l'osservazione forzata) e passano da `repeaterTick`,
+  `invalidateTick` e (bindText/bindObject) `useNextLoop` → `useFrame` senza fare nulla.
+- **Finestra**: dalla rimozione del nodo al controllo. Per bindEffect sono i microtask dopo il tick di repeat/invalidate;
+  per bindText/bindObject anche un task e un frame (`useNextLoop` → `useFrame`). Solo un GC **major** la chiude: con
+  `gc({ type: 'minor' })` i nodi non vengono raccolti e la pulizia è corretta. Prima della rimozione il nodo è
+  trattenuto dalle strutture del repeat: un GC in `afterUpdate` non lo raccoglie. Per un nodo staccato senza che
+  nessuna prop osservata cambi (rimozione esterna, non supportata) la finestra non ha limite.
+- **Effetto**: raro (serve un GC major in pochi ms), ma permanente: watcher persi per ogni nodo raccolto, fino alla
+  distruzione del componente. In una pagina che resta montata a lungo e ridisegna spesso liste grandi possono
+  accumularsi. `delegate-events` non ha il problema: filtra con `ref.deref()?.isConnected`, che scarta anche i nodi
+  raccolti.
+- **Riprodotto** (sonda 2026-12-10, Chrome con `--js-flags=--expose-gc`): repeat con key, 3 → 1 nodi, GC subito dopo
+  `MobJs.tick()`: i watcher dei 2 nodi rimossi (`flag`, `label`, `items`) restano anche dopo cambi successivi di
+  `flag`/`label`. Con il GC un task dopo restano solo quelli di bindText/bindObject. Con il GC dopo un frame, o senza
+  GC, la pulizia è corretta. Sui nodi fuori dal repeat staccati a mano: il nodo trattenuto si scollega, quello raccolto
+  no.
+- **Test**: `test/browser/mob-js/bind-gc.test.js` → "nodi rimossi dal repeat raccolti dal GC subito dopo il tick di
+  MobJs…", "… un task dopo il tick…". Precondizione nel test: i nodi rimossi devono risultare raccolti
+  (`WeakRef` del test), altrimenti il test non misurerebbe nulla. Il runner avvia Chrome con `--js-flags=--expose-gc`.
+- **Correzione candidata**: `if (!ref?.deref()?.isConnected)` nei tre moduli, cioè scollegare se il nodo è staccato
+  **o** raccolto: un nodo raccolto non può tornare nel DOM. Prova provvisoria (poi tolta): i 2 `todo` passano, suite
+  browser verde (316 + 2 `todo`), con CPU ×4 ×5 10/10 verdi con la correzione e 0/10 senza.
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente). Nei tre moduli la condizione è
+  `if (!ref?.deref()?.isConnected)`, con il commento che spiega il caso del nodo raccolto. Test senza `todo`, con un
+  controllo in più subito dopo la rimozione (i watcher si scollegano già lì, per l'osservazione forzata di `items`).
+  Sul codice precedente entrambi rossi (`items: 4 → 10`, `flag: 1 → 3`, `label: 2 → 6`), ora verdi anche con CPU ×4
+  ×5. Suite completa verde (Node 621, browser 318), typecheck ed eslint puliti.
+
 ## MobMotion — DOM
 
 ### 17. `destroy` di parallax/scrollTrigger azzera tutto lo style inline dell'elemento — **corretto**

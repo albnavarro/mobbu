@@ -10,9 +10,15 @@ import { removeRepeatByRepeatId } from './remove-repeat-by-repeat-id';
  * @param {object} params
  * @param {string} params.id
  * @param {HTMLElement} params.repeatParent
+ * @param {boolean} [params.includeParentElement] - Destroy also repeat whose container is `repeatParent` ( removed
+ *   repeat item ). See `getRepeatOrInvalidateInsideElement`.
  * @returns {void}
  */
-export const destroyNestedRepeat = ({ id, repeatParent }) => {
+export const destroyNestedRepeat = ({
+    id,
+    repeatParent,
+    includeParentElement = false,
+}) => {
     /**
      * PlaceholderMap
      *
@@ -25,6 +31,7 @@ export const destroyNestedRepeat = ({ id, repeatParent }) => {
         onlyInitialized: true,
         componentId: id,
         module: MODULE_REPEATER,
+        includeParentElement,
     });
 
     for (const { unsubscribe, moduleId } of repeatToDelete) {

@@ -657,3 +657,45 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 
 - Tutte le voci di `INCOERENZE.md` (1–26) hanno un esito (corrette o lasciate per decisione dell'utente); nessun `todo`
   nella suite (Node 621, browser 299, verde anche su Linux).
+
+### 2026-12-10 — Watcher dei bind su nodi nativi in repeat/invalidate
+
+- Caso non esplicitato nella doc (osservazione forzata delle prop del repeat/invalidate in `bindEffect`/`bindText`/
+  `bindObject`): nuovo `test/browser/mob-js/bind-cleanup.test.js` (5 test + 3 `todo`). Conta i watcher in
+  `watcherByProp` dello store host (import diretto di `mob-core/store/store-map.js`). I bind osservano solo `flag`/
+  `label`, mai modificati: i watcher devono tornare ai valori di riferimento per effetto della sola rimozione dei nodi.
+- Rosso verificato: con le due chiamate `get…ObservedByComponentid` sostituite da `[]` nei tre moduli (backup nello
+  scratchpad, poi ripristinato) 5/5 rossi (`flag`/`label` che crescono). Sul codice attuale verde, anche con CPU ×4 ×5.
+- Trovato scrivendo il test: INCOERENZA 27. Un repeat/invalidate contenuto direttamente nella root dell'item del repeat
+  esterno non viene distrutto alla rimozione dell'item. Indipendente dai bind: lo scenario annidato dei bind usa un
+  wrapper intermedio, la 27 ha i suoi 3 `todo`.
+
+### 2026-12-10 — INCOERENZA 27 corretta
+
+- Causa: `getRepeatOrInvalidateInsideElement` escludeva il modulo il cui contenitore coincide con l'elemento passato.
+  Quell'esclusione serve all'invalidate che ripulisce il proprio contenitore, ma nella rimozione di un item scartava il
+  modulo annidato direttamente nella root dell'item. Correzione: opzione `includeParentElement`, attiva solo dalla
+  rimozione degli item (`add-with-key.js`, `add-without-key.js`).
+- `bind-cleanup.test.js`: tolti i 3 `todo`, aggiunte le forme con un componente nella root dell'item (ramo
+  `repeaterInnerWrap`, con key e senza key). 5 rossi sul codice precedente, verdi ora.
+- Nuovo `matrioska.test.js` (6) sulle pagine dell'app, come chiesto dall'utente: non-regressione, passa anche sul
+  codice precedente (le pagine non hanno la forma della 27).
+- Suite: Node 621, browser 315, nessun `todo`. Typecheck, eslint, prettier puliti.
+
+### 2026-12-10 — Sospetto GC sulle WeakRef dei bind: INCOERENZA 28
+
+- Sonda con Chrome `--js-flags=--expose-gc`: confermato. Se il nodo rimosso viene raccolto da un GC major prima del
+  controllo `isConnected`, `ref?.deref() && …` è falso e i watcher di bindEffect/bindText/bindObject non si
+  scollegano più. Un GC minor non basta a riprodurlo. Dettagli e finestre in `INCOERENZE.md` §28.
+- `browser-runner.js`: `--js-flags=--expose-gc` tra gli argomenti fissi di Chrome (espone solo `globalThis.gc`).
+- Nuovo `bind-gc.test.js` (1 test + 2 `todo`, deterministici: 0/10 verdi senza correzione con CPU ×4 ×5).
+- Correzione candidata (`if (!ref?.deref()?.isConnected)`) provata e tolta: 10/10 verdi, suite browser verde. Da
+  decidere con l'utente.
+
+### 2026-12-10 — INCOERENZA 28 corretta
+
+- Decisione dell'utente: applicare la correzione. `bind-effetc`, `bind-text`, `bind-object`:
+  `if (!ref?.deref()?.isConnected)` (staccato o raccolto), commento aggiornato.
+- `bind-gc.test.js`: tolti i 2 `todo`, aggiunto il controllo subito dopo la rimozione. Rossi sul codice precedente,
+  verdi ora (CPU ×4 ×5: 15/15).
+- Suite: Node 621, browser 318, nessun `todo`. Typecheck, eslint, prettier puliti.

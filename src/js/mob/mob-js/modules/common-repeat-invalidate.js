@@ -20,6 +20,10 @@ export const MODULE_INVALIDATE = 'invalidate';
  * @param {boolean} [params.onlyInitialized] - Used if we want to destroy module
  * @param {string} [params.componentId] - The component where main module is defined
  * @param {string} params.module - Module type repeat or invalidate
+ * @param {boolean} [params.includeParentElement] - Include modules whose container IS `moduleParentElement`. True
+ *   only when `moduleParentElement` is a removed repeat item: a module placed directly in the item root has the item
+ *   as container and must be destroyed with it. False (default) when an invalidate cleans its own container: it must
+ *   not destroy itself or sibling modules in the same container.
  * @returns {{ moduleId: string; initializeModule: () => void; unsubscribe: (() => void)[] }[] | []}
  */
 export const getRepeatOrInvalidateInsideElement = ({
@@ -28,6 +32,7 @@ export const getRepeatOrInvalidateInsideElement = ({
     onlyInitialized = false,
     componentId,
     module,
+    includeParentElement = false,
 }) => {
     const entries =
         module === MODULE_REPEATER
@@ -77,11 +82,14 @@ export const getRepeatOrInvalidateInsideElement = ({
         /**
          * Last condition, current module container is child main module container ( non only child of component where
          * module is defined ).
+         *
+         * - The container itself is excluded unless `includeParentElement` ( see params ).
          */
         const condition =
             currentModuleParent &&
             moduleParentElement?.contains(currentModuleParent) &&
-            moduleParentElement !== currentModuleParent;
+            (includeParentElement ||
+                moduleParentElement !== currentModuleParent);
 
         if (condition)
             result.push({

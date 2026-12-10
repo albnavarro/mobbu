@@ -10,9 +10,15 @@ import { removeInvalidateByInvalidateId } from './remove-invalidate-by-invalidat
  * @param {object} params
  * @param {string} params.id
  * @param {HTMLElement} params.invalidateParent
+ * @param {boolean} [params.includeParentElement] - Destroy also invalidate whose container is `invalidateParent` (
+ *   removed repeat item ). See `getRepeatOrInvalidateInsideElement`.
  * @returns {void}
  */
-export const destroyNestedInvalidate = ({ id, invalidateParent }) => {
+export const destroyNestedInvalidate = ({
+    id,
+    invalidateParent,
+    includeParentElement = false,
+}) => {
     /**
      * PlaceholderMap
      *
@@ -25,6 +31,7 @@ export const destroyNestedInvalidate = ({ id, invalidateParent }) => {
         onlyInitialized: true,
         componentId: id,
         module: MODULE_INVALIDATE,
+        includeParentElement,
     });
 
     for (const { unsubscribe, moduleId } of invalidatToDelete) {

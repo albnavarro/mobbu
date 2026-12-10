@@ -121,8 +121,16 @@ export const addWithKey = ({
         /**
          * First destroy all repeater/invalidate inside
          */
-        destroyNestedInvalidate({ id, invalidateParent: nestedParent });
-        destroyNestedRepeat({ id, repeatParent: nestedParent });
+        destroyNestedInvalidate({
+            id,
+            invalidateParent: nestedParent,
+            includeParentElement: true,
+        });
+        destroyNestedRepeat({
+            id,
+            repeatParent: nestedParent,
+            includeParentElement: true,
+        });
 
         for (const { id } of item) {
             removeAndDestroyById({ id });
@@ -150,8 +158,16 @@ export const addWithKey = ({
             /**
              * First destroy all repeater/invalidate inside
              */
-            destroyNestedInvalidate({ id, invalidateParent: currentElement });
-            destroyNestedRepeat({ id, repeatParent: currentElement });
+            destroyNestedInvalidate({
+                id,
+                invalidateParent: currentElement,
+                includeParentElement: true,
+            });
+            destroyNestedRepeat({
+                id,
+                repeatParent: currentElement,
+                includeParentElement: true,
+            });
 
             /**
              * Destroy inner component child.
