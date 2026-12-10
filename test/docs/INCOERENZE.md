@@ -622,3 +622,81 @@ scrollerHeight * (100 - align) / 100 - offset) / range`: neutro con il top dell'
   coincidenza), ora `scrollVal === undefined`. I plugin passano sempre un numero (`value ?? 0`, `-val`). Test: il
   `todo` è diventato normale (rosso sul codice precedente) e lo scroll graduale fino allo start ora arriva esattamente a
   `translateX(0px)` (prima restava un residuo).
+
+## MobCore — eventi DOM
+
+### 20. `useScrollEnd`: il debounce sopravvive all'unsubscribe dell'ultimo callback, fine scroll anticipata per i callback successivi — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/scroll-utils/handle-scroll-utils.js` (`addCallback` → `handler()` con
+  `callbacks.size === 0`), `src/js/mob/mob-core/events/debounce.js` (nessun modo di annullare il timer).
+- **Cosa**: quando l'ultimo callback fa unsubscribe, `handler()` toglie il listener `scroll` e azzera `isInitialized`, ma il
+  `setTimeout` del debounce (200ms) già in coda resta. Se entro 200ms arriva una nuova subscribe, `init()` crea un debounce
+  nuovo, ma il timer vecchio scatta comunque: chiama `handler()`, che ora trova i callback nuovi e li esegue. La fine
+  scroll arriva a ~200ms dallo scroll della sessione precedente, anche se si sta ancora scrollando.
+- **Effetto**: cambio rotta (MobJs distrugge e ricrea scrollTrigger/parallax/smooth scroller) entro 200ms da uno scroll →
+  fine scroll anticipata: gli scroller senza ease tolgono `translate3d` e fanno il render "finale" a scroll in corso, i
+  `useScrollEnd` dell'utente scattano prima del tempo. Stessa causa per `useScrollStart`: `handler()` rimette
+  `isScrolling = false`, il prossimo evento `scroll` produce un secondo scrollStart a scroll in corso (non testato).
+  Stesso schema in `resize-utils/handle-resize.js`: callback di resize tardivo, con `verticalResize`/`horizontalResize`
+  false (effetto minore).
+- **Test**: `test/browser/mob-core/scroll-end.test.js` (poi `debounced-events.test.js`) → "useScrollEnd: unsubscribe di
+  tutti e nuova subscribe entro 200ms, nessuna fine scroll dal debounce precedente" (`todo`). Riprodotto 3/3: fine
+  scroll 83–100ms dopo l'ultimo scroll (atteso ≥ 200ms), ~217ms dopo lo scroll della sessione precedente.
+- **Come è emerso** (2026-12-10, verifica di robustezza dei test): con `MOB_TEST_CPU_THROTTLE=4` il test "force3D" di
+  `test/browser/mob-motion/scroll-trigger.test.js` falliva a caso (`translate3d` già tolto durante lo scroll): il test
+  precedente ("ease lerp", ~100ms) scrolla e distrugge la sua istanza, il suo timer scattava sulle istanze del test
+  force3D. Il margine normale era ~30ms. Il test force3D ora attende 250ms prima di creare le istanze (`waitMs`), così
+  verifica solo force3D; il bug resta coperto dal `todo`.
+- **Correzione candidata**: annullare il timer in coda quando la sessione si chiude (unsubscribe dell'ultimo callback),
+  es. `debounceFuncion` che restituisce anche un `cancel()` (non rompe `MobCore.useDebounce`/`debounce`, che lo
+  esportano), chiamato in `handler()` e nell'unsubscribe; lo stesso in `handle-resize.js`.
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente).
+    - `debounce.js`: la funzione restituita ha `cancel()` (annulla la chiamata in coda; resto invariato, `MobCore.debounce`
+      e `MobCore.useDebounce` compatibili).
+    - `handle-scroll-utils.js` (fine e inizio scroll): alla chiusura della sessione (nessun callback) `cancel()` del
+      debounce; in più un contatore di sessione: una fine scroll già partita (in coda tra `handleFrame` e
+      `handleNextTick`) non raggiunge i callback di una sessione aperta nel frattempo.
+    - `handle-resize.js`: `cancel()` alla chiusura della sessione (in `handler()` e nell'unsubscribe); i callback sono
+      sincroni nel timer, il contatore non serve.
+    - Test: `test/browser/mob-core/debounced-events.test.js` (4): fine scroll, inizio scroll (uno solo per uno scroll
+      continuo), resize; rossi sul codice precedente (fine scroll a 83ms, 2 inizi, resize a 85ms), verdi ora. Node:
+      `debounce-throttle.test.js` → "cancel() annulla la chiamata in coda". Tolta l'attesa di 250ms dal test force3D.
+
+## MobMotion — eventi DOM
+
+### 21. `useVelocity`: unsubscribe a movimento in corso, rejection non gestite e valori della spring vecchia alla sessione nuova — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/event/velocity-utils/handle-velocity.js` (`updateVelocity`, `onPointerEnd`, `init`,
+  unsubscribe in `addCallback`).
+- **Ipotesi di partenza, smentita**: il debounce di fine movimento (200ms) sopravvive all'unsubscribe dell'ultimo
+  callback, come la voce 20. Non succede: alla sessione nuova `init()` → `initPointerEnd()` chiama
+  `clearPendingDebounce()`; senza sessione nuova il timer trova `tweenInstance` nullo e non fa nulla. Il test scritto
+  per l'ipotesi passava anche sul codice precedente: tolto.
+- **Cosa** (trovato con lo stesso scenario, unsubscribe a movimento in corso):
+    1. l'unsubscribe distrugge la spring interna, che rifiuta (`animationStop`) le Promise dei `goTo` lanciati a ogni
+       `pointermove`: `useVelocity` non le usa e non le gestiva. Nel browser `catchAnimationReject` le nasconde (stessa
+       classe della voce 12);
+    2. la mappa `callbacks` è condivisa tra sessioni: un valore della spring vecchia già in coda (`useNextTick`) arriva
+       al callback di una sessione aperta nello stesso tick (velocità ~1.25 a puntatore fermo).
+- **Esito** (2026-12-10): **corretto** (decisione dell'utente). I tre `goTo` interni con `void … .catch(() => {})` (Promise
+  non usata); i `useNextTick` di `subscribe`/`onComplete` escono se `tweenInstance` non è più l'istanza della loro sessione.
+  Test in `test/browser/mob-motion/core-dom.test.js`: "unsubscribe a movimento in corso, nessuna rejection non gestita" e
+  "unsubscribe e nuova subscribe nello stesso tick, nessun valore della sessione precedente": rossi 3/3 sul codice
+  precedente (`animationStop`; velocità 1.2462), verdi ora; stress CPU ×4 ×8 verde.
+
+### 22. `useCache.unFreeze({ update: false })`: entry su un frame già passato, mai consegnate, loop acceso per sempre — **corretto (opzione tolta)**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-cache.js`, `unFreeze`; esposta da `unFreezeStagger({ updateFrame })`
+  di time tween, spring e lerp.
+- **Cosa**: con `update: false` le entry restavano sul frame originale. Se quel frame passava durante il freeze, nessun
+  `fire` lo raggiungeva più: entry mai consegnata, `cacheCoutner` mai a 0, `handleFrame` richiedeva un rAF dopo
+  l'altro finché qualcuno non chiamava `clean`/`unsubscribe`. Riprodotto con il clock finto: contatore a 1,
+  `pendingFrames()` a 1 dopo 20 frame.
+- **Uso**: nessuno. Tutti i chiamanti (pause/resume dei tween, sequencer, `resume` della sync timeline) usavano lo
+  spostamento (default `true`); nessuna doc in `docs/data`.
+- **Esito** (2026-12-10): **opzione tolta** (decisione dell'utente: API non usata, evita fraintendimenti; l'utente l'aveva
+  già notata). `useCache.unFreeze({ id })` sposta sempre le entry in avanti dei frame passati in freeze;
+  `unFreezeStagger()` senza parametri in time tween, spring e lerp; `unFreezeCachedId` del sequencer senza
+  `update: true`. Test in `test/node/mob-core/raf/raf-utils.test.js`: "unFreeze dopo che il frame della entry è passato
+  durante il freeze: consegnata, il loop si ferma" (guardia: con l'opzione non più disponibile non c'è un rosso sul
+  codice precedente con le stesse chiamate).

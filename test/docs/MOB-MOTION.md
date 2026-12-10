@@ -156,11 +156,18 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
 - [x] master sequencer pilotato a mano (`draw`) e in sync timeline. Scroller tween: coperto nel browser
       (`scroll-trigger.test.js`, `parallax.test.js`), non pilotato a mano in Node.
 - [x] MobCore raf-utils: `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, stop del loop
-      quando la coda è vuota, `deferredNextTick`.
+      quando la coda è vuota, `deferredNextTick`. Cache (code degli stagger): update/fire, `fireObject`, freeze/unFreeze
+      (anche con il frame della entry passato durante il freeze), `clean`, `remove`, `unsubscribe`, `update({ frame: 0 })`
+      da un callback della cache (segnalibro `firedFrame`). Limite del contatore dei frame (10M): `frame-limit.test.js`,
+      con i moduli interni pilotati nell'ordine di `handle-frame.js`.
 
 **Browser**
 
 - [x] `createScrollTrigger`, `createParallax` (viewport fissata, scroll programmatico) (INCOERENZE 17, 18).
+- [x] `start`/`end` e `dynamicStart`/`dynamicEnd`: `scroll-trigger-start-end.test.js`, 23 casi con valori attesi ricavati
+      dalla doc (verticale e orizzontale, start da bottom/right e da top/left, px/vh/vw con segno, tutte le aggiunte,
+      posizione di default, `dynamic*` con ogni posizione). Lettura delle stringhe e warning in Node:
+      `test/node/mob-motion/pure/scroller-start-end.test.js`.
 - [x] pin, marker.
 - [x] `mq`, `useVelocity`.
 - [ ] plugin (**rimandati**: manca la doc dei plugin, decisione dell'utente 2026-12-10): smooth-scroller (vedi le note di memoria sul trackpad/snap), horizontal-scroller, page-scroll,

@@ -103,7 +103,7 @@ await frames(3);
 
 /**
  * Scroll graduale. Il pin si attiva in anticipo in proporzione alla velocità: dove si attraversa lo start o l'end del
- * padre si usa `SLOW`, dentro il range un passo più lungo (timeout di 10s per file).
+ * padre si usa `SLOW`, dentro il range un passo più lungo (file lungo: ~7s a 60Hz, timeout del runner 30s per file).
  *
  * @param {number} y
  * @param {number} [step]

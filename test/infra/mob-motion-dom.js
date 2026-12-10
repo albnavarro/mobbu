@@ -6,6 +6,7 @@
  * - `scrollToY(y, { scrollEnd })`: scroll programmatico della finestra, poi evento scroll e qualche frame (con
  *   `scrollEnd` anche la fine scroll di MobCore).
  * - `waitFor(fn)`: ripete `fn` a ogni frame finché non restituisce un valore truthy.
+ * - `waitMs(ms)`: attende `ms` di tempo reale (test che misurano il tempo, es. debounce).
  *
  * Vedi test/docs/MOB-MOTION.md §5 "Browser".
  */
@@ -69,6 +70,19 @@ export const scrollToY = async (
     await scrolled;
     await end;
     await frames(3);
+};
+
+/**
+ * Attende almeno `ms` millisecondi di tempo reale, un frame alla volta.
+ *
+ * Per i test che misurano proprio il tempo reale (es. debounce di 200ms in
+ * `test/browser/mob-core/debounced-events.test.js`), non come attesa "per sicurezza".
+ *
+ * @param {number} ms
+ */
+export const waitMs = async (ms) => {
+    const start = performance.now();
+    while (performance.now() - start < ms) await frames(1);
 };
 
 /**

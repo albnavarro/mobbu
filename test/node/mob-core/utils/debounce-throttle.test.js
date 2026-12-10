@@ -71,6 +71,21 @@ test('debounce: conserva `this`', (t) => {
     assert.equal(object.result, 7);
 });
 
+test('debounce: cancel() annulla la chiamata in coda; dopo, il debounce riparte normalmente', (t) => {
+    const { tick } = fakeTime(t);
+    const calls = [];
+    const fn = debounce((value) => calls.push(value), 100);
+    fn(1);
+    tick(50);
+    fn.cancel();
+    tick(200);
+    assert.deepEqual(calls, [], 'nessuna chiamata dopo cancel');
+    fn.cancel();
+    fn(2);
+    tick(100);
+    assert.deepEqual(calls, [2], 'riusabile dopo cancel');
+});
+
 test('throttle: la prima chiamata è immediata', (t) => {
     fakeTime(t);
     const calls = [];

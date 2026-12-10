@@ -395,6 +395,8 @@ await test('ease lerp: converge al valore finale', async () => {
 });
 
 await test('force3D: translate3d durante lo scroll, tolto a fine scroll; disableForce3D: mai', async () => {
+    // INCOERENZA 20 (corretta): il test precedente scrolla e distrugge la sua istanza ~100ms prima; il suo debounce di
+    // fine scroll non scatta più sulle istanze di questo test (prima: translate3d tolto a scroll in corso, a caso).
     await scrollToY(0);
     const el = box();
     const plain = box();

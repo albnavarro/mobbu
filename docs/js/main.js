@@ -1677,11 +1677,16 @@
   // src/js/mob/mob-core/events/debounce.js
   var debounceFuncion = function debounce(fn, time2 = 200) {
     let timeout;
-    return function() {
+    const debounced = function() {
       const functionCall = () => Reflect.apply(fn, this, arguments);
       clearTimeout(timeout);
       timeout = setTimeout(functionCall, time2);
     };
+    debounced.cancel = () => {
+      clearTimeout(timeout);
+      timeout = void 0;
+    };
+    return debounced;
   };
 
   // src/js/mob/mob-core/utils/index.js
@@ -3913,16 +3918,9 @@
       atFrame: currentFrame2
     };
   };
-  var unFreeze = ({ id, update: update3 = true }) => {
+  var unFreeze = ({ id }) => {
     const item = subscriberMap.get(id);
     if (!item || !item.freeze.active) return;
-    if (!update3) {
-      item.freeze = {
-        active: false,
-        atFrame: 0
-      };
-      return;
-    }
     const { currentFrame: currentFrame2 } = eventStore.get();
     const { atFrame } = item.freeze;
     const newEntries = [];
@@ -4375,6 +4373,7 @@
   function handler3() {
     if (callbacks5.size === 0) {
       globalThis.removeEventListener("resize", debouceFunctionReference);
+      debouceFunctionReference.cancel?.();
       isInitialized3 = false;
       return;
     }
@@ -4420,6 +4419,7 @@
         return;
       }
       globalThis.removeEventListener("resize", debouceFunctionReference);
+      debouceFunctionReference.cancel?.();
       isInitialized3 = false;
     };
   };
@@ -4587,18 +4587,22 @@
     let isInitialized11 = false;
     const callbacks13 = /* @__PURE__ */ new Map();
     let isScrolling = false;
+    let session = 0;
     function handler10() {
       isScrolling = false;
       if (callbacks13.size === 0) {
         unsubscribeScrollEnd();
+        debouceFunctionReference2.cancel?.();
         if (type === "START") {
           unsubscribeScrollStart();
         }
         isInitialized11 = false;
         return;
       }
+      const currentSession = session;
       handleFrame.add(() => {
         handleNextTick.add(() => {
+          if (currentSession !== session) return;
           const scrollData2 = {
             scrollY: globalThis.scrollY
           };
@@ -4613,6 +4617,7 @@
     function init12() {
       if (isInitialized11) return;
       isInitialized11 = true;
+      session++;
       debouceFunctionReference2 = debounceFuncion(() => handler10());
       unsubscribeScrollEnd = handleScrollImmediate(debouceFunctionReference2);
       if (type === "START") {
@@ -14192,14 +14197,12 @@
       this.#staggerIsFreezed = true;
     }
     /**
-     * @param {object} [params]
-     * @param {boolean} [params.updateFrame]
      * @returns {void}
      */
-    unFreezeStagger({ updateFrame = true } = {}) {
+    unFreezeStagger() {
       if (!this.#staggerIsFreezed) return;
       for (const { cb } of this.#callbackCache)
-        modules_exports.useCache.unFreeze({ id: cb, update: updateFrame });
+        modules_exports.useCache.unFreeze({ id: cb });
       this.#staggerIsFreezed = false;
     }
     /**
@@ -14634,7 +14637,7 @@
       rawSpeedX = 1;
       rawSpeedY = 1;
       previousThreshold = directionTresholdBase;
-      tweenInstance.goTo(
+      void tweenInstance.goTo(
         {
           speed: 1,
           speedX: 1,
@@ -14643,7 +14646,8 @@
         /**
          * Lerp logic fi needed:{ velocity: 0.02 }
          */
-      );
+      ).catch(() => {
+      });
       return;
     }
     const distance = Math.hypot(diffX, diffY);
@@ -14664,7 +14668,7 @@
     rawSpeed = Math.max(1, Math.round((speed + 1) * 1e4) / 1e4);
     rawSpeedX = Math.max(1, Math.round((Math.abs(vx) + 1) * 1e4) / 1e4);
     rawSpeedY = Math.max(1, Math.round((Math.abs(vy) + 1) * 1e4) / 1e4);
-    tweenInstance.goTo(
+    void tweenInstance.goTo(
       {
         speed: rawSpeed,
         speedX: rawSpeedX,
@@ -14675,7 +14679,8 @@
        *
        * - Quando l'evento end viene scatenato useremo un easing piu secco per tornare al valore neutro.
        */
-    );
+    ).catch(() => {
+    });
     previousClientX = clientX;
     previousClientY = clientY;
     previousTime = time2;
@@ -14710,7 +14715,7 @@
   };
   var onPointerEnd = () => {
     if (!tweenInstance) return;
-    tweenInstance.goTo(
+    void tweenInstance.goTo(
       {
         speed: 1,
         speedX: 1,
@@ -14719,7 +14724,8 @@
       /**
        * Detect dell' evento pointerMove reale.
        */
-    );
+    ).catch(() => {
+    });
     currentDirectionX = 0;
     currentDirectionY = 0;
     previousThreshold = directionTresholdBase;
@@ -14761,8 +14767,10 @@
         speedY: 1
       }
     });
+    const sessionInstance = tweenInstance;
     tweenInstance.subscribe(({ speed, speedX, speedY }) => {
       modules_exports.useNextTick(() => {
+        if (tweenInstance !== sessionInstance) return;
         for (const callback2 of callbacks12.values()) {
           callback2({
             speed,
@@ -14784,6 +14792,7 @@
     });
     tweenInstance.onComplete(({ speed, speedX, speedY }) => {
       modules_exports.useNextTick(() => {
+        if (tweenInstance !== sessionInstance) return;
         for (const callback2 of callbacks12.values()) {
           callback2({
             speed,
@@ -15304,14 +15313,12 @@
       this.#staggerIsFreezed = true;
     }
     /**
-     * @param {object} [params]
-     * @param {boolean} [params.updateFrame]
      * @returns {void}
      */
-    unFreezeStagger({ updateFrame = true } = {}) {
+    unFreezeStagger() {
       if (!this.#staggerIsFreezed) return;
       for (const { cb } of this.#callbackCache)
-        modules_exports.useCache.unFreeze({ id: cb, update: updateFrame });
+        modules_exports.useCache.unFreeze({ id: cb });
       this.#staggerIsFreezed = false;
     }
     /**
@@ -16984,7 +16991,7 @@
      */
     unFreezeCachedId() {
       for (const { cb } of this.#callbackCache)
-        modules_exports.useCache.unFreeze({ id: cb, update: true });
+        modules_exports.useCache.unFreeze({ id: cb });
     }
     /**
      * Disable stagger for one run
@@ -17498,14 +17505,12 @@
       this.#staggerIsFreezed = true;
     }
     /**
-     * @param {object} [params]
-     * @param {boolean} [params.updateFrame]
      * @returns {void}
      */
-    unFreezeStagger({ updateFrame = true } = {}) {
+    unFreezeStagger() {
       if (!this.#staggerIsFreezed) return;
       for (const { cb } of this.#callbackCache)
-        modules_exports.useCache.unFreeze({ id: cb, update: updateFrame });
+        modules_exports.useCache.unFreeze({ id: cb });
       this.#staggerIsFreezed = false;
     }
     /**

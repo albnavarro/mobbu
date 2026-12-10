@@ -83,7 +83,30 @@ const findChrome = () => {
 };
 
 const CHROME = findChrome();
-const TIMEOUT_MS = 10_000;
+
+/**
+ * Modalità stress, opzionale (verifica della robustezza dei test rispetto ai tempi: macchina lenta, Hz diversi,
+ * fallimenti a caso). Senza variabili il runner non cambia comportamento.
+ *
+ * - `MOB_TEST_CPU_THROTTLE=<n>`: CPU della pagina rallentata n volte (`Emulation.setCPUThrottlingRate`), simula una
+ *   macchina lenta o una CI carica. Il timeout per file cresce in proporzione.
+ * - `MOB_TEST_CHROME_FLAGS="<flag> …"`: flag aggiuntivi per Chrome. Nota: Chrome headless gira a 60Hz fissi (rAF
+ *   ogni 16.7ms, misurato) anche con `--disable-frame-rate-limit --disable-gpu-vsync`: la frequenza dello schermo
+ *   non si simula, le differenze tra macchine vengono dal carico e da dove cadono gli eventi nel frame.
+ * - `MOB_TEST_REPEAT=<n>`: ogni file eseguito n volte (pagina nuova ogni volta) per scovare i fallimenti
+ *   intermittenti.
+ */
+const CPU_THROTTLE = Math.max(1, Number(process.env.MOB_TEST_CPU_THROTTLE) || 1);
+const EXTRA_FLAGS = (process.env.MOB_TEST_CHROME_FLAGS ?? '')
+    .split(/\s+/)
+    .filter(Boolean);
+const REPEAT = Math.max(1, Math.floor(Number(process.env.MOB_TEST_REPEAT) || 1));
+/**
+ * Timeout per file. I test DOM durano un numero fisso di frame, non di CPU: scroll-trigger-move ~7s a 60Hz, invariato
+ * con CPU ×10. Con 10s un Chrome che non tiene i 60fps (CI senza GPU) andava in timeout senza bug; 30s lasciano margine
+ * e intercettano comunque un test bloccato.
+ */
+const TIMEOUT_MS = 30_000 * CPU_THROTTLE;
 const VIEWPORT = {
     width: 1280,
     height: 800,
@@ -175,6 +198,7 @@ const chrome = spawn(
         `--user-data-dir=${profileDir}`,
         '--no-first-run',
         '--no-default-browser-check',
+        ...EXTRA_FLAGS,
         'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] }
@@ -269,6 +293,12 @@ const runFile = async (file) => {
 
     await send('Runtime.enable', {}, sessionId);
     await send('Emulation.setDeviceMetricsOverride', VIEWPORT, sessionId);
+    if (CPU_THROTTLE > 1)
+        await send(
+            'Emulation.setCPUThrottlingRate',
+            { rate: CPU_THROTTLE },
+            sessionId
+        );
     await send(
         'Page.navigate',
         { url: `${origin}/${bundleName(file).replace(/\.js$/, '.html')}` },
@@ -307,10 +337,19 @@ let currentBlock = '';
 const startedAt = Date.now();
 const write = (/** @type {string} */ text) => process.stdout.write(text);
 
-write(formatEnv('Browser (Chrome headless)'));
+const stress = [
+    CPU_THROTTLE > 1 && `CPU ×${CPU_THROTTLE}`,
+    EXTRA_FLAGS.length > 0 && EXTRA_FLAGS.join(' '),
+    REPEAT > 1 && `ripetizioni ×${REPEAT}`,
+].filter(Boolean);
+write(
+    formatEnv(
+        `Browser (Chrome headless${stress.length > 0 ? `, stress: ${stress.join(', ')}` : ''})`
+    )
+);
 
 try {
-    for (const file of files) {
+    for (const file of files.flatMap((file) => Array(REPEAT).fill(file))) {
         const { results, errors, consoleErrors } = await runFile(file);
 
         const block = blockTitle(file);

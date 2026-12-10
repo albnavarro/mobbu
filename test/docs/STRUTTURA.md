@@ -62,6 +62,12 @@ test/
   `test/{node,browser}/<libreria>/**/*.test.js` e lancia solo i runner che hanno file (oggi MobJs solo browser,
   MobMotion solo Node). Gira entrambi gli ambienti anche se il primo fallisce; exit code 1 se uno fallisce.
 - `test:node` / `test:browser`: un ambiente solo, tutte le librerie.
+- **Stress dei test browser** (opzionale, variabili d'ambiente del runner; senza variabili nulla cambia):
+  `MOB_TEST_CPU_THROTTLE=<n>` (CPU della pagina rallentata n volte: macchina lenta, CI carica),
+  `MOB_TEST_REPEAT=<n>` (ogni file n volte: fallimenti intermittenti), `MOB_TEST_CHROME_FLAGS="…"` (flag extra).
+  Es.: `MOB_TEST_CPU_THROTTLE=4 MOB_TEST_REPEAT=5 npm run test:browser`. Chrome headless gira a 60Hz fissi anche con
+  `--disable-frame-rate-limit`: la frequenza dello schermo non si simula. Da usare dopo aver scritto test che
+  dipendono dal tempo reale (vedi §5 "Tempo reale nei test browser").
 
 - `node --test` accetta glob da Node 21.
 - **Output unificato** (`test/infra/report.js`): Node (reporter `test/infra/node-reporter.js`) e browser stampano lo
@@ -121,6 +127,19 @@ Le librerie tengono molto stato **a livello di modulo** (Map/Set/let top-level).
   intermedi di un'animazione. Il valore **finale** invece deve essere esatto.
 - **Tempo**: mai `setTimeout(…, 300)` "per sicurezza". In Node clock finto (`advance`), in browser `settle()`.
   `setTimeout(0)` è lecito solo per attendere `useNextLoop` dello store (`MOB-CORE.md` §4).
+- **Tempo reale nei test browser** (verifica di robustezza 2026-12-10). In Chrome il tempo è reale: un test deve
+  passare con qualsiasi allineamento degli eventi ai frame e su una macchina lenta.
+    - **Soglie che dipendono dalla velocità** (px/ms da `performance.now()`, es. direzione di `useVelocity`): il primo
+      evento sintetico parte fuori dal rAF, quindi il primo intervallo è una frazione casuale di frame. Scegliere
+      input che superano la soglia con qualsiasi tempo (`useVelocity`: > 60px per evento), non valori tarati sui
+      16.7ms.
+    - **Debounce a tempo** (fine scroll 200ms, resize, fine movimento del puntatore): lo stato "prima del debounce"
+      si verifica pochi frame dopo l'evento, mai vicino alla scadenza. I debounce di MobCore si annullano quando
+      l'ultimo callback fa unsubscribe (INCOERENZA 20, corretta): un test che distrugge le sue istanze non lascia
+      timer al test dopo. `waitMs(ms)` solo nei test che misurano il tempo stesso (`debounced-events.test.js`).
+    - **Durata a frame**: i test DOM durano un numero fisso di frame, non di CPU. Timeout con margine ampio
+      (`waitFor` 3s di default: alzarlo se l'attesa normale supera ~1/3; runner 30s per file).
+    - Dopo un test nuovo che dipende dal tempo: `MOB_TEST_CPU_THROTTLE=4 MOB_TEST_REPEAT=5` sul file (§2).
 - **API pubbliche prima**: si testa quello che usa l'app (`MobCore.createStore`, `MobTween.*`, `MobJs.*`). Le
   strutture interne (`storeMap`, `MobJsInternal.*`) solo per i test di memoria/leak.
 - **Non modificare le librerie per renderle testabili** senza chiedere: se un modulo non è testabile così com'è,

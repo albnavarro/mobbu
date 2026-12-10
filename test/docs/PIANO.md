@@ -558,3 +558,61 @@ Leggere: `INCOERENZE.md`.
   getLabels/setStretchFactor (il parametro è la durata di destinazione, non un fattore), onStop con isLastDraw, con
   createStaggers (ogni figlio nella sua finestra), dentro una sync timeline, destroy.
 - Nessuna incoerenza nuova.
+
+### 2026-12-10 — Verifica di robustezza rispetto ai tempi
+
+Spunto: `useVelocity` in `core-dom.test.js` passava su Mac e falliva su Linux (direzione a 0: soglia legata alla
+velocità, primo intervallo casuale perché il primo evento sintetico parte fuori dal rAF). Corretto il test (spostamenti
+> 60px per evento, timeout del ritorno a 1 a 5s).
+
+- **Runner, modalità stress** (opzionale, `STRUTTURA.md` §2): `MOB_TEST_CPU_THROTTLE`, `MOB_TEST_REPEAT`,
+  `MOB_TEST_CHROME_FLAGS`. Misurato: Chrome headless gira a 60Hz fissi anche con `--disable-frame-rate-limit`.
+- **Esecuzioni**: browser normale ×5 (1010 test), CPU ×4 ×3 (606), CPU ×10 ×2 (404); Node ×5 (607 ciascuna). Unico
+  fallimento: "force3D" di `scroll-trigger.test.js` a CPU ×4 → **INCOERENZA 20** (debounce di `useScrollEnd` che
+  sopravvive all'unsubscribe dell'ultimo callback e scatta sulle istanze del test successivo). Riproduzione
+  deterministica in `test/browser/mob-core/scroll-end.test.js` (`todo`); il test force3D attende 250ms (`waitMs`,
+  nuovo helper di `mob-motion-dom.js`) prima di creare le istanze.
+- **Revisione statica** dei punti a tempo reale: `setTimeout` nei test browser (solo lavoro async simulato dentro
+  componenti/rotte, attese deterministiche: `onMount` async è atteso dal parser), `settle()` (nessun fallimento in
+  2020 esecuzioni dei test MobJs, anche con CPU ×10), anticipo del pin (a passi di scroll, non a tempo), `waitFor` e
+  `routeLoaded` (navigazioni ≤ 135ms a CPU ×10 su 3s), Node (clock finto; `linked-list` async con ordine garantito
+  dall'attesa sequenziale).
+- **Timeout per file del runner**: 10s → 30s. I test DOM durano a frame, non a CPU (`scroll-trigger-move` ~6.9s anche a
+  CPU ×10): con un Chrome sotto i 60fps andava in timeout senza bug.
+- Regole nuove in `STRUTTURA.md` §5 "Tempo reale nei test browser".
+- **INCOERENZA 20 corretta** (decisione dell'utente): `debounce` con `cancel()`; scroll start/end e resize annullano il
+  debounce in coda alla chiusura della sessione (scroll: anche contatore di sessione). Test in
+  `test/browser/mob-core/debounced-events.test.js` (ex `scroll-end.test.js`, 4 test, rossi sul codice precedente) e
+  in `debounce-throttle.test.js`; tolta l'attesa `waitMs(250)` dal test force3D (helper `waitMs` resta per i test che
+  misurano il tempo).
+- **INCOERENZA 21 corretta** (`useVelocity`): l'ipotesi del debounce sopravvissuto era sbagliata (già annullato da
+  `initPointerEnd` alla sessione nuova); lo stesso scenario ha mostrato rejection `animationStop` non gestite dei `goTo`
+  interni e valori della spring vecchia alla sessione nuova. Corretti entrambi, 2 test in `core-dom.test.js` (rossi sul
+  codice precedente). Suite: Node 608 pass; browser 19 file, 208 pass, 0 todo.
+
+### 2026-12-10 — Code della cache (stagger) e limite dei frame
+
+- `raf-utils.test.js` (+3): `remove` con consegne pendenti; `update({ frame: 0 })` da un callback della cache va al
+  frame dopo e il loop si ferma (rosso con il segnalibro `firedFrame` disattivato: la entry non arriva mai); unFreeze
+  con il frame della entry passato durante il freeze.
+- `frame-limit.test.js` (2, nuovo): reset del contatore a 10M frame (`updateKeys`/`updateFrameId`) con i moduli
+  interni pilotati nell'ordine di `handle-frame.js`: cache e frame index consegnati allo stesso frame reale, freeze a
+  cavallo del limite. Rossi se lo spostamento delle chiavi è rotto. Non testato l'azzeramento del segnalibro al reset:
+  dopo il reset il vecchio segnalibro vale `LIMIT - 1`, nessun caso lo rende osservabile.
+- **INCOERENZA 22**: `unFreeze({ update: false })` (entry mai consegnate, loop sempre acceso), opzione non usata:
+  **tolta** da `useCache.unFreeze` e `unFreezeStagger` (decisione dell'utente).
+- Suite: Node 36 file, 613 pass; browser 19 file, 208 pass, 0 todo.
+
+### 2026-12-10 — ScrollTrigger: start/end e dynamicStart/dynamicEnd
+
+- Prima coperti pochi casi (start solo da bottom/right, solo `-height` tra le aggiunte, `dynamic*` solo con bottom); mai
+  eseguito il lato invertito (start da top/left).
+- `test/browser/mob-motion/scroll-trigger-start-end.test.js` (23): valori attesi da una funzione scritta dalla doc
+  ("dalla posizione verso il centro dello schermo", bordo di riferimento scelto dal lato di start, direzione opposta con
+  start top/left), valore letto al 25/50/75% dell'intervallo. Verificato che il test se ne accorge: rompendo la correzione
+  del lato invertito e `+halfHeight` falliscono i 9 casi interessati.
+- `test/node/mob-motion/pure/scroller-start-end.test.js` (8): ordine delle parti, maiuscole/minuscole, default `bottom`,
+  tutte le aggiunte, px/vh/vw con segno, warning (numero senza unità: scartata tutta la stringa, posizione compresa;
+  vh in orizzontale; vw in verticale), `processFixedLimit`.
+- Nessuna incoerenza: il codice coincide con la doc in tutti i casi. Stress CPU ×4 ×4 verde.
+- Suite: Node 37 file, 621 pass; browser 20 file, 231 pass, 0 todo.

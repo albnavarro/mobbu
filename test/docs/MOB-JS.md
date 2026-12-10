@@ -27,8 +27,9 @@ Riferimento eseguibile: `test/infra/browser-runner.js`. Flusso:
    `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 4. **CDP** con il `WebSocket` nativo di Node: `Target.createTarget` → `Target.attachToTarget { flatten: true }`
    (si ottiene `sessionId`) → `Runtime.enable` → `Page.navigate`.
-5. **Risultati**: polling ogni 100ms di `Runtime.evaluate('JSON.stringify(globalThis.__TEST_RESULTS__)')`, timeout
-   10s. `Runtime.exceptionThrown` e `console.error` della pagina vengono stampati.
+5. **Risultati**: polling ogni 50ms di `Runtime.evaluate('JSON.stringify(globalThis.__TEST_RESULTS__)')`, timeout
+   30s per file (×N con `MOB_TEST_CPU_THROTTLE`, vedi STRUTTURA.md §2). `Runtime.exceptionThrown` e `console.error`
+   della pagina vengono stampati.
 6. Exit code 1 se un test fallisce, se non arrivano risultati o se la lista è vuota.
 
 Tempo del POC: ~1s in totale, avvio di Chrome compreso.

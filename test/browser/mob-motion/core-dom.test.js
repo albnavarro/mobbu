@@ -13,6 +13,7 @@ import {
     frames,
     scrollToY,
     waitFor,
+    waitMs,
 } from '../../infra/mob-motion-dom.js';
 
 eq(window.innerWidth, 1280, 'viewport del runner');
@@ -148,6 +149,44 @@ await test('useVelocity: valori minimi 1 da fermo; nessuna chiamata dopo unsubsc
     await move({ dx: 40, count: 10 });
     await frames(10);
     eq(calls.length, 0);
+});
+
+// Unsubscribe dell'ultimo callback a movimento in corso: la spring interna viene distrutta e rifiuta le Promise dei
+// suoi `goTo` (`animationStop`), che useVelocity non usava. Nel browser `catchAnimationReject` le nasconde, ma restano
+// rejection non gestite (stessa classe di INCOERENZE §12).
+await test('useVelocity: unsubscribe a movimento in corso, nessuna rejection non gestita', async () => {
+    /** @type {any[]} */
+    const reasons = [];
+    /** @param {PromiseRejectionEvent} event */
+    const onRejection = (event) => reasons.push(event.reason);
+    globalThis.addEventListener('unhandledrejection', onRejection);
+    const unsubscribe = MobMotionCore.useVelocity(() => {});
+    await move({ from: [100, 400], dx: 80, count: 5 });
+    unsubscribe();
+    await frames(10);
+    globalThis.removeEventListener('unhandledrejection', onRejection);
+    eq(reasons.join(), '', 'rejection non gestite');
+    await waitMs(300);
+});
+
+// La mappa dei callback è condivisa tra sessioni: un valore della spring vecchia già in coda (nextTick) non deve
+// arrivare al callback di una sessione aperta subito dopo.
+await test('useVelocity: unsubscribe e nuova subscribe nello stesso tick, nessun valore della sessione precedente', async () => {
+    const first = MobMotionCore.useVelocity(() => {});
+    await move({ from: [100, 400], dx: 80, count: 5 });
+    /** @type {any[]} */
+    const calls = [];
+    first();
+    const second = MobMotionCore.useVelocity((data) => calls.push(data));
+    // Nessun movimento: la spring della sessione nuova resta ferma a 1.
+    await frames(10);
+    second();
+    eq(
+        calls.filter(({ speed }) => speed !== 1).length,
+        0,
+        `velocità ricevute: ${calls.map(({ speed }) => speed).join()}`
+    );
+    await waitMs(300);
 });
 
 done();
