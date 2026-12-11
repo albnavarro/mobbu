@@ -11,7 +11,8 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { captureConsole } from '../../mob-core/store/helpers.js';
 
-const { MobTween } = await import('../../../../src/js/mob/mob-motion/index.js');
+const { MobTween, MobTimeline } =
+    await import('../../../../src/js/mob/mob-motion/index.js');
 
 const HZ = 60;
 const frame = () => advance(1000 / HZ, HZ);
@@ -200,6 +201,54 @@ test('valori dinamici: funzioni lette a ogni draw', async () => {
     sequencer.destroy();
 });
 
+// A differenza di time tween, spring e lerp (funzione letta una volta per chiamata), il sequencer conserva la funzione e
+// la rilegge a ogni draw, anche quando il valore è fermo a un estremo del segmento.
+test('valori dinamici: funzione riletta a ogni draw anche fuori dal segmento', async () => {
+    let target = 100;
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    });
+    sequencer.goTo({ x: () => target }, { start: 0, end: 5 });
+    const { drawAt } = recorder(sequencer);
+    assert.equal((await drawAt(8))?.x, 100);
+    target = 30;
+    assert.equal((await drawAt(8))?.x, 30);
+    sequencer.destroy();
+});
+
+test('valori dinamici: goFrom rilegge la funzione di partenza a ogni draw', async () => {
+    let from = 100;
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    });
+    sequencer.goFrom({ x: () => from });
+    const { drawAt } = recorder(sequencer);
+    assert.equal((await drawAt(0))?.x, 100);
+    assert.equal((await drawAt(5))?.x, 50);
+    from = 200;
+    assert.equal((await drawAt(0))?.x, 200);
+    assert.equal((await drawAt(5))?.x, 100);
+    sequencer.destroy();
+});
+
+test('valori dinamici: goFromTo rilegge entrambe le funzioni a ogni draw', async () => {
+    let from = 0;
+    let to = 100;
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    });
+    sequencer.goFromTo({ x: () => from }, { x: () => to });
+    const { drawAt } = recorder(sequencer);
+    assert.equal((await drawAt(5))?.x, 50);
+    from = 100;
+    to = 300;
+    assert.equal((await drawAt(5))?.x, 200);
+    sequencer.destroy();
+});
+
 test('draw senza useFrame: valori consegnati dopo due frame (nextTick + frame)', async () => {
     const sequencer = MobTween.createSequencer({
         data: { x: 0 },
@@ -353,6 +402,278 @@ test('setDuration / getDuration', () => {
     sequencer.setDuration(30);
     assert.equal(sequencer.getDuration(), 30);
     assert.equal(sequencer.getType(), 'sequencer');
+    sequencer.destroy();
+});
+
+// Getter: getType, getDuration, getLabels. Il sequencer non espone i valori (solo subscribe/draw).
+
+test('getDuration: duration del costruttore; non numerica → warning e default 10', (t) => {
+    const warnings = captureConsole(t);
+    assert.equal(
+        MobTween.createSequencer({
+            data: { x: 0 },
+            duration: 40,
+        }).getDuration(),
+        40
+    );
+    assert.equal(
+        MobTween.createSequencer({
+            data: { x: 0 },
+            duration: 2.5,
+        }).getDuration(),
+        2.5
+    );
+    assert.deepEqual(warnings, []);
+    assert.equal(
+        // @ts-ignore
+        MobTween.createSequencer({
+            data: { x: 0 },
+            duration: 'x',
+        }).getDuration(),
+        10
+    );
+    assert.equal(warnings.length, 1);
+});
+
+test('getLabels: vuoto senza label, ordine di inserimento, duplicati conservati', () => {
+    const sequencer = MobTween.createSequencer({ data: { x: 0 } });
+    assert.deepEqual(sequencer.getLabels(), []);
+    sequencer.label('b', 6).label('a', 2).label('b', 8);
+    assert.deepEqual(sequencer.getLabels(), [
+        { name: 'b', time: 6 },
+        { name: 'a', time: 2 },
+        { name: 'b', time: 8 },
+    ]);
+    sequencer.destroy();
+});
+
+test('setDuration cambia la base di setStretchFactor', () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    }).label('m', 10);
+    sequencer.setDuration(20);
+    sequencer.setStretchFactor(40);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 20 }]);
+    assert.equal(sequencer.getDuration(), 20);
+    sequencer.destroy();
+});
+
+test('setDuration dopo syncTimeline.add: il fattore è ricalcolato sulla nuova durata del sequencer', async () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    })
+        .goTo({ x: 100 }, { start: 0, end: 10 })
+        .label('m', 5);
+    const { drawAt } = recorder(sequencer);
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(sequencer);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 500 }]);
+    // Durata doppia: le stesse unità occupano metà della timeline.
+    sequencer.setDuration(20);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 250 }]);
+    assert.deepEqual(await drawAt(250), { x: 50 });
+    assert.deepEqual(await drawAt(500), { x: 100 });
+    sequencer.destroy();
+});
+
+test('syncTimeline.setDuration: i sequencer già aggiunti sono scalati sulla nuova durata', async () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    })
+        .goTo({ x: 100 }, { start: 0, end: 10 })
+        .label('m', 5);
+    const { drawAt } = recorder(sequencer);
+    const timeline = MobTimeline.createSyncTimeline({ duration: 1000 }).add(
+        sequencer
+    );
+    timeline.setDuration(2000);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 1000 }]);
+    assert.deepEqual(await drawAt(1000), { x: 50 });
+    assert.deepEqual(await drawAt(2000), { x: 100 });
+    timeline.destroy();
+});
+
+test('syncTimeline.setDuration non valida (0, negativa, non numerica): warning, durata e scala invariate', (t) => {
+    const warnings = captureConsole(t);
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    }).label('m', 5);
+    const timeline = MobTimeline.createSyncTimeline({ duration: 1000 }).add(
+        sequencer
+    );
+    for (const value of [0, -5, 'abc']) {
+        // @ts-ignore
+        assert.equal(timeline.setDuration(value), timeline);
+    }
+    assert.equal(warnings.length, 3);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 500 }]);
+    timeline.destroy();
+});
+
+test('sync timeline: add scala le label sulla durata della timeline', () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    }).label('m', 5);
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(sequencer);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 500 }]);
+    assert.equal(sequencer.getDuration(), 10);
+    sequencer.destroy();
+});
+
+// INCOERENZA 34 (corretta): restituiva l’array interno.
+test('getLabels restituisce una copia: modificarla non cambia le label', () => {
+    const sequencer = MobTween.createSequencer({ data: { x: 0 } });
+    sequencer.label('a', 2);
+    const labels = sequencer.getLabels();
+    labels.push({ name: 'hack', time: 9 });
+    labels[0].time = 99;
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'a', time: 2 }]);
+    sequencer.destroy();
+});
+
+// INCOERENZA 35 (corretta): ogni chiamata scalava i valori già scalati; quanto aggiunto dopo restava non scalato.
+// Il sequencer conserva segmenti, label e add in unità sue e ricalcola i valori scalati con l'ultimo fattore.
+test('setStretchFactor ripetuto (stesso sequencer in due timeline) scala dai valori originali', async () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    })
+        .goTo({ x: 100 }, { start: 0, end: 10 })
+        .label('m', 5);
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(sequencer);
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(sequencer);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 500 }]);
+    const { drawAt } = recorder(sequencer);
+    assert.equal((await drawAt(500))?.x, 50);
+    sequencer.destroy();
+});
+
+test('due timeline di durata diversa: vale l’ultima', () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    }).label('m', 5);
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(sequencer);
+    MobTimeline.createSyncTimeline({ duration: 200 }).add(sequencer);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 100 }]);
+    sequencer.destroy();
+});
+
+test('goTo, label e add dopo syncTimeline.add sono scalati come quelli precedenti', async () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0, y: 0 },
+        duration: 10,
+    });
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(sequencer);
+    /** @type {number[]} */
+    const adds = [];
+    // goTo senza range: tutta la duration del sequencer, quindi tutta la timeline.
+    sequencer
+        .goTo({ x: 100 })
+        .goTo({ y: 100 }, { start: 5, end: 10 })
+        .label('m', 5)
+        .add(({ value }) => adds.push(value), 5);
+    assert.deepEqual(sequencer.getLabels(), [{ name: 'm', time: 500 }]);
+
+    const { drawAt } = recorder(sequencer);
+    assert.deepEqual(await drawAt(250), { x: 25, y: 0 });
+    assert.deepEqual(await drawAt(750), { x: 75, y: 50 });
+    assert.deepEqual(await drawAt(1000), { x: 100, y: 100 });
+    // 250: chiamata forzata del primo draw (prima della soglia, nessuna direzione in avanti); poi 500 superata a 750.
+    assert.deepEqual(adds, [250, 750]);
+    sequencer.destroy();
+});
+
+test('master sequencer: figlio aggiunto dopo syncTimeline.add riceve la scala', () => {
+    const master = MobTween.createMasterSequencer();
+    const first = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    }).label('a', 2);
+    master.add(first);
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(master);
+    const late = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    }).label('b', 4);
+    master.add(late);
+    assert.deepEqual(master.getLabels(), [
+        { name: 'a', time: 200 },
+        { name: 'b', time: 400 },
+    ]);
+    first.destroy();
+    late.destroy();
+});
+
+// INCOERENZA 43 (corretta): dopo destroy() il master applicava ancora la scala della timeline ai figli nuovi.
+test('master sequencer: dopo destroy un figlio nuovo non riceve la scala precedente', () => {
+    const master = MobTween.createMasterSequencer();
+    MobTimeline.createSyncTimeline({ duration: 1000 }).add(master);
+    master.destroy();
+    const late = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    }).label('b', 4);
+    master.add(late);
+    assert.deepEqual(master.getLabels(), [{ name: 'b', time: 4 }]);
+    late.destroy();
+});
+
+// INCOERENZA 43 (corretta): dopo setDuration un goTo senza `end` si fermava alla durata precedente.
+test('setDuration: un goTo senza end arriva alla nuova durata, i segmenti già aggiunti restano', async () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0, y: 0 },
+        duration: 10,
+    }).goTo({ x: 100 });
+    sequencer.setDuration(20);
+    sequencer.goTo({ y: 100 });
+    const { drawAt } = recorder(sequencer);
+    assert.deepEqual(await drawAt(10), { x: 100, y: 50 });
+    assert.deepEqual(await drawAt(20), { x: 100, y: 100 });
+    sequencer.destroy();
+});
+
+// INCOERENZA 36 (corretta): duration 0/negativa e setDuration non numerica erano accettate senza warning.
+test('duration 0 o negativa, setDuration non numerica: warning, valore non accettato', (t) => {
+    const warnings = captureConsole(t);
+    assert.equal(
+        MobTween.createSequencer({
+            data: { x: 0 },
+            duration: 0,
+        }).getDuration(),
+        10
+    );
+    assert.equal(
+        MobTween.createSequencer({
+            data: { x: 0 },
+            duration: -5,
+        }).getDuration(),
+        10
+    );
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        duration: 10,
+    });
+    // @ts-ignore
+    sequencer.setDuration('abc');
+    assert.equal(sequencer.getDuration(), 10);
+    assert.equal(warnings.length, 3);
+});
+
+// INCOERENZA 37 (corretta): label() accettava qualsiasi valore.
+test('label con nome non stringa o tempo non numerico: warning, label scartata (come add)', (t) => {
+    const warnings = captureConsole(t);
+    const sequencer = MobTween.createSequencer({ data: { x: 0 } });
+    // @ts-ignore
+    sequencer.label(5, 3);
+    // @ts-ignore
+    sequencer.label('a', 'x');
+    assert.deepEqual(sequencer.getLabels(), []);
+    assert.equal(warnings.length, 2);
     sequencer.destroy();
 });
 

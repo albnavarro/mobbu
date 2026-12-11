@@ -7,7 +7,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mobStore } from '../../../../src/js/mob/mob-core/store/index.js';
-import { captureConsole, nextLoop } from './helpers.js';
+import { storeMap } from '../../../../src/js/mob/mob-core/store/store-map.js';
+import {
+    captureConsole,
+    emptySnapshot,
+    mapSnapshot,
+    nextLoop,
+} from './helpers.js';
 
 test('watch sincrono: (nuovo, vecchio, validation) dentro set', () => {
     const store = mobStore({ count: 0 });
@@ -234,4 +240,141 @@ test('emitAsync: un errore in un watcher rifiuta la Promise', async () => {
     });
     await assert.rejects(store.emitAsync('count'), /boom/);
     store.destroy();
+});
+
+// Stato della mappa globale (storeMap): watcherByProp / watcherMetadata dopo watch e unwatch.
+
+test('mappa: ogni watch aggiunge una voce in watcherByProp e in watcherMetadata', () => {
+    const store = mobStore({ a: 0, b: 0 });
+    assert.deepEqual(mapSnapshot(store), emptySnapshot());
+    store.watch('a', () => {});
+    store.watch('a', () => {}, { wait: true });
+    store.watch('b', () => {});
+    assert.deepEqual(
+        mapSnapshot(store),
+        emptySnapshot({ watchers: { a: 2, b: 1 }, metadata: 3 })
+    );
+    store.destroy();
+});
+
+test('mappa: unwatch rimuove solo il proprio watcher, la prop sparisce quando resta a 0', () => {
+    const store = mobStore({ a: 0, b: 0 });
+    const unwatchA1 = store.watch('a', () => {});
+    const unwatchA2 = store.watch('a', () => {});
+    const unwatchB = store.watch('b', () => {}, { wait: true });
+
+    unwatchA1();
+    assert.deepEqual(
+        mapSnapshot(store),
+        emptySnapshot({ watchers: { a: 1, b: 1 }, metadata: 2 })
+    );
+
+    unwatchA2();
+    assert.deepEqual(
+        mapSnapshot(store),
+        emptySnapshot({ watchers: { b: 1 }, metadata: 1 })
+    );
+
+    unwatchB();
+    assert.deepEqual(mapSnapshot(store), emptySnapshot());
+    store.destroy();
+});
+
+test('mappa: unwatch chiamato due volte non tocca gli altri watcher', () => {
+    const store = mobStore({ a: 0 });
+    const unwatch = store.watch('a', () => {});
+    store.watch('a', () => {});
+    unwatch();
+    unwatch();
+    assert.deepEqual(
+        mapSnapshot(store),
+        emptySnapshot({ watchers: { a: 1 }, metadata: 1 })
+    );
+    store.destroy();
+});
+
+test('mappa: unwatch in ordine inverso alla registrazione', () => {
+    const store = mobStore({ a: 0 });
+    const unwatchers = Array.from({ length: 5 }, () =>
+        store.watch('a', () => {})
+    );
+    for (const [index, unwatch] of [...unwatchers].reverse().entries()) {
+        unwatch();
+        const left = 4 - index;
+        assert.deepEqual(
+            mapSnapshot(store),
+            emptySnapshot(
+                left > 0 ? { watchers: { a: left }, metadata: left } : {}
+            )
+        );
+    }
+    store.destroy();
+});
+
+test('mappa: watch via proxi registra e rimuove come watch per nome', () => {
+    const store = mobStore({ a: 0 });
+    const proxi = store.getProxi();
+    const unwatch = store.watch(
+        () => proxi.a,
+        () => {}
+    );
+    assert.deepEqual(
+        mapSnapshot(store),
+        emptySnapshot({ watchers: { a: 1 }, metadata: 1 })
+    );
+    unwatch();
+    assert.deepEqual(mapSnapshot(store), emptySnapshot());
+    store.destroy();
+});
+
+test('mappa: watch immediate registra un watcher normale, unwatch lo rimuove', async () => {
+    const store = mobStore({ a: 0 });
+    const unwatch = store.watch('a', () => {}, { immediate: true });
+    await nextLoop();
+    assert.deepEqual(
+        mapSnapshot(store),
+        emptySnapshot({ watchers: { a: 1 }, metadata: 1 })
+    );
+    unwatch();
+    assert.deepEqual(mapSnapshot(store), emptySnapshot());
+    store.destroy();
+});
+
+test('mappa: watch su prop inesistente non registra nulla', (t) => {
+    captureConsole(t);
+    const store = mobStore({ a: 0 });
+    store.watch('missing', () => {});
+    assert.deepEqual(mapSnapshot(store), emptySnapshot());
+    store.destroy();
+});
+
+test('mappa: unwatch durante la notifica non salta né duplica gli altri watcher', () => {
+    const store = mobStore({ a: 0 });
+    const calls = [];
+    const unwatchFirst = store.watch('a', () => {
+        calls.push('first');
+        unwatchFirst();
+    });
+    store.watch('a', () => calls.push('second'));
+    store.set('a', 1);
+    store.set('a', 2);
+    assert.deepEqual(calls, ['first', 'second', 'second']);
+    assert.deepEqual(
+        mapSnapshot(store),
+        emptySnapshot({ watchers: { a: 1 }, metadata: 1 })
+    );
+    store.destroy();
+});
+
+test('mappa: destroy con watcher attivi rimuove lo store, unwatch successivi e watch dopo destroy non lo ricreano', () => {
+    const initialSize = storeMap.size;
+    const store = mobStore({ a: 0 });
+    const unwatch = store.watch('a', () => {});
+    store.watch('a', () => {}, { wait: true });
+    store.destroy();
+    assert.equal(mapSnapshot(store), undefined);
+    unwatch();
+    store.watch('a', () => {})();
+    assert.equal(mapSnapshot(store), undefined);
+    assert.equal(storeMap.size, initialSize);
 });

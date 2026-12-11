@@ -469,6 +469,278 @@ return;`) e `#firstRun`.
   renderebbe il meccanismo più complesso senza una reale necessità. Tolti i `todo`; resta il test che fissa il
   comportamento attuale (al più un valore in pausa, poi fermo). Possibile miglioramento futuro, non segnalato nei test.
 
+### 30. Spring e lerp, `relative`: anche le chiavi non passate ricevono il valore corrente — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/utils/tween-action/set-values.js`, `setRelative` (usato da `#doAction` di
+  `mob-spring.js` e `mob-lerp.js`).
+- **Cosa**: `setRelative` somma `currentValue` a `toValue` per **tutte** le voci di `#values`, non solo per quelle
+  della chiamata. Per una chiave non passata `toValue` è già il valore assoluto (corrente): la somma lo raddoppia.
+  `setReverseValues` invece filtra correttamente per le chiavi passate; `setRelativeTween` (time tween) lavora solo
+  sulle voci con `shouldUpdate`.
+- **Effetto**: `data: { x: 10, y: 0 }`, `goTo({ y: 5 }, { relative: true })` → `x` va a 20 (atteso 10). Con più
+  proprietà e `relative` (da costruttore o per chiamata) ogni chiamata parziale sposta le proprietà non toccate.
+  Con una sola proprietà il bug non si vede (per questo il test esistente su `relative` passa).
+- **Test**: `test/node/mob-motion/clock/tween-getters.test.js` → "spring/lerp: relative agisce solo sulle chiavi
+  passate, getTo è la destinazione assoluta" (`todo`).
+- **Correzione candidata**: `setRelative(arr, relative, keys)` con le chiavi della chiamata (come `setReverseValues`),
+  oppure sommare solo sulle voci appena aggiornate da `mergeArrayTween`.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). `setRelative(obj, arr, relative)` riceve l'oggetto
+  della chiamata e somma `currentValue` solo alle sue chiavi; aggiornati i due punti di chiamata di spring e lerp
+  (`#doAction` e `setImmediate`) e il tipo `SetRelative`. Il valore delle chiavi passate non cambia (stessi risultati
+  di prima per una sola proprietà). Test senza `todo` più "relative da costruttore, goTo e setImmediate parziali non
+  spostano le altre chiavi": rossi sul codice precedente (`x` 20 invece di 10), verdi ora. `setRelative` è stato poi
+  sostituito da `applyRelative` (voci 31 e 33), che mantiene lo stesso vincolo.
+
+### 31. Time tween, `relative`: `getTo()` / `getToNativeType()` restituiscono lo spostamento, non la destinazione — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/tween/mob-time-tween.js` (`getTo`, `getToNativeType` leggono `toValue`);
+  `setRelativeTween` mette la destinazione effettiva solo in `toValProcessed`.
+- **Cosa**: in modalità `relative` `toValue` conserva il valore passato (lo spostamento). Spring e lerp invece
+  scrivono in `toValue` la destinazione assoluta.
+- **Effetto**: `data: { x: 10 }`, `goTo({ x: 5 }, { relative: true })` → `getTo()` è `{ x: 5 }`, il tween arriva a 15.
+  Da verificare l'effetto sull'async timeline, che usa `getToNativeType()` per il valore precedente di un passo
+  (`settle-prev-value-to.js`, reverse) e in `reduce-tween-until-index.js` (`playFrom`).
+- **Test**: `tween-getters.test.js` → "time tween: relative agisce solo sulle chiavi passate, getTo è la destinazione
+  assoluta" (`todo`).
+- **Correzione candidata**: esporre in `getTo` la destinazione assoluta (`fromValue + toValProcessed`, o salvarla in
+  `toValue` come spring/lerp), oppure dichiarare e documentare che con `relative` `getTo` è lo spostamento.
+- **Esito** (2026-12-11): **corretto** insieme alla 33 (decisione dell'utente: "tutto relativo al corrente"). Vedi
+  l'esito della 33. `getFrom`/`getTo` sono sempre assoluti. Async timeline: a riposo `toValue` era già assoluto
+  (fine corsa), quindi il valore precedente letto prima di un passo non cambia; controllato con l'animazione di
+  `canvas/n1` (time tween `relative`, stagger, async timeline `repeat: -1`, pausa/resume): valori identici prima e
+  dopo.
+
+### 32. Spring e lerp: `isActive()` è `false` in pausa, time tween e timeline restituiscono `true` — **corretto**
+
+- **Dove**: `mob-spring.js` / `mob-lerp.js`, `pause()` mette `#isRunning = false`; `mob-time-tween.js` non lo tocca.
+- **Cosa**: in pausa la corsa è viva (Promise pendente, `resume` riprende). Time tween, sync timeline e async timeline
+  (`!#isStopped`) restituiscono `true`; spring e lerp `false`, anche nello stesso tick del `resume`.
+- **Effetto**: chi usa `isActive()` per sapere se un tween ha una corsa in sospeso ottiene risposte diverse per tipo.
+- **Test**: `tween-getters.test.js` → "spring/lerp: isActive resta true in pausa" (`todo`; il caso time tween passa).
+- **Correzione candidata**: in spring e lerp non azzerare `#isRunning` in `pause()` (verificare gli usi interni di
+  `#isRunning`, es. il riavvio del raf in `resume`), oppure un flag separato per `isActive()`.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). In spring e lerp `isActive()` restituisce
+  `#isRunning || (#pauseStatus && corsa pendente)`; `#isRunning` resta invariato (lo usa `resume()` per ripartire).
+  Utilizzatori controllati: l'async timeline non chiama `isActive()` dei tween; `page-scroller.js` usa
+  `lerp.isActive()` ma non mette mai la lerp in pausa. Test senza `todo`, esteso a pausa senza corsa e `stop` in
+  pausa (`false`): rosso sul codice precedente, verde ora.
+
+### 33. `relative` con `set` / `setImmediate`: il valore non si somma a quello corrente — **corretto**
+
+- **Dove**: `set` (`#doAction`) e `setImmediate` di time tween, spring e lerp. `parseSetObject` mette il valore
+  passato anche in `currentValue` prima che `setRelative` / `setRelativeTween` sommino `currentValue` a `toValue`.
+- **Cosa**: con `data: { x: 10 }` e `relative`, `goTo({ x: 5 })` arriva a 15 (corretto), mentre:
+    - `set({ x: 5 })` → 10 in tutti e tre (5 + 5: il valore sommato a sé stesso);
+    - `setImmediate({ x: 5 })` → 10 in spring e lerp (stessa causa), 5 nel time tween (`relative` ignorato).
+- **Da definire insieme**: `goFrom` e `goFromTo` con `relative` hanno semantica poco chiara: `goFrom({ x: 5 })` da 10
+  finisce a 15 (non torna al valore corrente), `goFromTo({ x: 5 }, { x: 20 })` finisce a 25 (destinazione relativa
+  alla partenza). Nessun test: da decidere cosa ci si aspetta.
+- **Test**: `tween-getters.test.js` → "relative con set e setImmediate somma al valore corrente" (`todo`, tre tipi).
+- **Correzione candidata**: leggere il valore corrente prima del merge (o non scrivere `currentValue` in
+  `parseSetObject` quando `relative` è attivo), poi allineare `currentValue` / `fromValue` alla destinazione assoluta.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente: ogni valore della chiamata è uno spostamento dal valore
+  corrente al momento della chiamata, per tutti i metodi e i tre tween). `applyRelative(parsed, values, relative)`
+  (`set-values.js`) sposta `fromValue`/`toValue`/`currentValue` delle sole chiavi della chiamata **prima** del merge;
+  in `#doAction` e `setImmediate` dei tre tween `#mergeProps` (che aggiorna `#relative`) è chiamato prima del merge.
+  Tolti `setRelative` e `setRelativeTween` (ora `setToValProcessed`, solo la distanza da percorrere). Da 10:
+  `goTo`/`set`/`setImmediate({ x: 5 })` → 15; `goFrom({ x: 5 })` → da 15 a 10 (prima finiva a 15);
+  `goFromTo({ x: 5 }, { x: 20 })` → da 15 a 30 (prima 25). Doc aggiornata (`tween-spring-lerp.json`, `relative`).
+  Test in `tween-getters.test.js` (goTo, set/setImmediate, goFrom, goFromTo, reverse, funzioni, relative da
+  costruttore): 19 rossi sul codice precedente, verdi ora.
+
+### 34. Sequencer: `getLabels()` restituisce l'array interno — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/sequencer/mob-sequencer.js`, `getLabels()` → `return this.#labels`.
+- **Cosa**: i getter dei tween restituiscono copie; `getLabels()` l'array interno con gli oggetti originali.
+- **Effetto**: `getLabels().push(…)` o `getLabels()[0].time = 99` cambiano le label usate da `playFrom(label)` della
+  sync timeline. Anche il master sequencer, che raccoglie le label dei figli, le riceve per riferimento.
+- **Test**: `test/node/mob-motion/clock/sequencer.test.js` → "getLabels restituisce una copia: modificarla non cambia le
+  label" (`todo`).
+- **Correzione candidata**: `return this.#labels.map((label) => ({ ...label }))`.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). `getLabels()` restituisce copie delle label; il master
+  sequencer, che le raccoglie con `flatMap`, riceve quindi copie anche lui. Test senza `todo`: rosso sul codice
+  precedente, verde ora.
+
+### 35. Sequencer: `setStretchFactor` scala valori già scalati — **corretto**
+
+- **Dove**: `mob-sequencer.js`, `setStretchFactor(duration)`: fattore `duration / #duration` applicato a
+  `#timeline`, `#labels`, `#callbackAdd` correnti (già scalati se la funzione è stata chiamata prima).
+- **Cosa**: la scala non è idempotente. La chiama `syncTimeline.add()` (e il master sequencer la inoltra).
+- **Effetto**: lo stesso sequencer aggiunto a due sync timeline da 1000 → label a 50000 invece di 500, segmenti e
+  `add` scalati due volte (il valore a metà timeline diventa ~0). Collegato: `goTo`/`label`/`add` chiamati **dopo**
+  `add()` alla timeline restano in unità del sequencer (es. label a 5 invece di 500).
+- **Test**: `sequencer.test.js` → "setStretchFactor ripetuto (stesso sequencer in due timeline) scala dai valori
+  originali" (`todo`).
+- **Correzione candidata**: conservare i valori originali (unità del sequencer) e calcolare quelli scalati da quelli
+  a ogni `setStretchFactor`; da decidere se gli inserimenti successivi vadano scalati con l'ultimo fattore. Un
+  sequencer condiviso tra due timeline con durate diverse resta comunque un caso non gestibile (un solo fattore).
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente: "originali + ricalcolo"). Il sequencer conserva
+  `#timeline`, `#labels`, `#callbackAdd` in unità sue; `setStretchFactor` salva solo il fattore
+  (`#stretchFactor`) e `#updateScaled()` ricalcola dagli originali `#timelineScaled`, `#labelsScaled`,
+  `#callbackAddScaled` (stessa formula di prima, `getRoundedValue(valore * fattore)`; con fattore 1 gli array
+  scalati sono gli originali). `#updateScaled` è chiamato anche da `goTo`, `goFrom`, `goFromTo`, `label`, `add` e
+  `destroy`: ciò che si aggiunge dopo `syncTimeline.add()` è scalato come il resto. `draw`, le callback `add` e
+  `getLabels` leggono i valori scalati. Master sequencer: ricorda l'ultima durata di `setStretchFactor` e la applica
+  ai figli aggiunti dopo. Stesso sequencer in due timeline: vale l'ultima (documentato). `destroy` ora svuota anche le
+  label. Con una sola scala i valori consegnati sono identici a prima (confronto byte per byte di 55 draw avanti e
+  indietro con segmenti, ease, `goFromTo`, label, `add` e master sequencer). Doc: `sequencer.json` (getters),
+  `sync-timeline.json` (`add`). Test: "setStretchFactor ripetuto…", "due timeline di durata diversa: vale l'ultima",
+  "goTo, label e add dopo syncTimeline.add sono scalati…", "master sequencer: figlio aggiunto dopo…": 4 rossi sul
+  codice precedente, verdi ora; tutte le suite verdi.
+
+### 36. Sequencer: `duration` 0 o negativa e `setDuration` non numerica accettate senza warning — **corretto**
+
+- **Dove**: `tween-validation.js`, `durationIsValid` (controlla solo il tipo); `mob-sequencer.js`, `setDuration(val)`
+  senza validazione.
+- **Cosa**: `duration: 0` e `duration: -5` sono accettate; `setDuration('abc')` imposta `'abc'`. Una stringa nel
+  costruttore invece dà warning e default 10.
+- **Effetto**: con `duration: 0` `setStretchFactor` divide per 0 (`start`/`end`/label a `NaN` o `Infinity`); valori
+  negativi invertono la scala.
+- **Test**: `sequencer.test.js` → "duration 0 o negativa, setDuration non numerica: warning, valore non accettato"
+  (`todo`).
+- **Correzione candidata**: in `durationIsValid` richiedere un numero > 0; validare anche `setDuration` (warning e
+  valore invariato).
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). Nuova `isPositiveDuration` (`tween-validation.js`):
+  numero > 0. `durationIsValid` la usa e segnala anche 0 (prima un valore falsy non dava warning); `setDuration` del
+  sequencer dà warning e lascia la durata invariata. Messaggio di `durationWarining`: "must be a number greater than
+  0". `durationIsValid` è condivisa: la regola vale anche per sync timeline, `createStagger` e scroller tween (in
+  tutti la durata è un divisore; nessun uso con 0 o negativi in app e test; il `duration: 0` di `MobBodyScroll` passa
+  dal time tween, validazione diversa). Doc: `sequencer.json` (`duration`), `sync-timeline.json` (`duration`). Test
+  senza `todo`: rosso sul codice precedente, verde ora; tutte le suite verdi.
+- **Nota**: il default di `durationIsValid` era `handleSetUp.get('sequencer').duration` (10) per tutti i
+  consumatori: una sync timeline senza durata valida durava 10ms.
+  **Corretto** (2026-12-11, decisione dell'utente). La `duration` del sequencer è un'unità astratta (10), applicata alla
+  durata del modulo che lo usa: la sync timeline ha un default suo, `syncTimelineDurationDefault` = 1000ms
+  (configurabile con `setDefault({ syncTimeline: { duration } })`, test in `defaults.test.js`). `durationIsValid(duration, defaultValue)` riceve il default del
+  modulo (se omesso quello del sequencer: sequencer e `createStagger`). Stesso difetto nello scroller tween, che
+  ignorava `parallaxTween.duration` di `setDefault` (entrambi 10 di fabbrica, differenza visibile solo cambiando il
+  default): ora lo usa. Nessuna sync timeline dell'app è creata senza `duration`. Doc: `sync-timeline.json`
+  (`duration`, default 1000), `sequencer.json` (`duration` come unità astratta). Test: "senza duration" e "duration
+  non valida (0)" in `sync-timeline.shared.js` (60 e 120Hz: la timeline dura 1000ms), "scroller tween: senza duration
+  usa parallaxTween.duration" in `defaults.test.js`: 5 rossi con il ripiego precedente, verdi ora.
+
+### 37. Sequencer: `label()` senza validazione — **corretto**
+
+- **Dove**: `mob-sequencer.js`, `label(name, time)` → `#labels.push({ name, time })`.
+- **Cosa**: `add(fn, time)` valida funzione e tempo (warning, chiamata ignorata); `label` accetta qualsiasi nome e
+  tempo.
+- **Effetto**: `label('a', 'x')` produce una label con tempo `'x'`: `playFrom('a')` della sync timeline riceve una
+  stringa come tempo. `setStretchFactor` la trasforma in `NaN`.
+- **Test**: `sequencer.test.js` → "label con nome non stringa o tempo non numerico: warning, label scartata (come add)"
+  (`todo`).
+- **Correzione candidata**: validare `name` (stringa non vuota) e `time` (numero) con warning, come `add`.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). `label()` valida nome (stringa non vuota) e tempo
+  (numero); se uno dei due non è valido scrive un warning (`sequencerLabelNameWarning`, `sequencerLabelTimeWarning`
+  in `warning.js`) e non aggiunge la label. Doc: `sequencer.json` (`label`). Test senza `todo`: rosso sul codice
+  precedente, verde ora.
+
+### 38. Sync timeline: `playFrom(label)` con label inesistente, nessun warning — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/sync-timeline/mob-sync-timeline.js`, `#getTimeFromLabel`: il `reduce`
+  parte da `{ name: '', time: 0 }`, quindi `labelObj` non è mai vuoto e `syncTimelineLabelWarning` non scatta mai.
+- **Cosa**: una label sbagliata fa partire la timeline da 0 senza segnalazione (il warning esiste ma è irraggiungibile).
+- **Test**: `test/node/mob-motion/clock/sync-timeline.shared.js` → "playFrom con label inesistente: warning, parte da 0"
+  (`todo`, 60 e 120Hz).
+- **Correzione candidata**: valore iniziale `undefined` nel `reduce` (o `find` su tutte le label), warning se non
+  trovata e tempo 0.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). `#getTimeFromLabel`: `reduce` con valore iniziale
+  `undefined`; se la label non c'è, warning e tempo 0 (stesso punto di partenza di prima). Vale per `playFrom` e
+  `playFromReverse`. Doc: `sync-timeline.json` (`playFrom`). Test senza `todo` (60 e 120Hz): rossi sul codice
+  precedente, verdi ora.
+
+### 39. Time tween: con `duration: 0` si risolve senza raggiungere la destinazione — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/tween/get-values-on-draw.js`, `tweenGetValueOnDraw`: chiama
+  `ease(timeElapsed, fromValue, change, duration)`; con `duration` 0 le funzioni di ease calcolano `0 / 0` = `NaN`.
+- **Cosa**: `createTimeTween({ data: { x: 10 }, duration: 0 }).goTo({ x: 100 })` si risolve al primo frame, ma i
+  subscriber ricevono `x: 0` e `get()` dà `{ x: 0 }`: né il valore di partenza né la destinazione. Vale anche per
+  `duration: 0` passato a `goTo` o come default (`setDefault({ tween: { duration: 0 } })`). Emerso restringendo
+  `tween.duration` a >= 0 (0 accettato, come prima).
+- **Test**: `test/node/mob-motion/clock/time-tween.shared.js` → "duration 0: nessun warning, valore finale in pochi
+  frame" (`todo`, 60 e 120Hz).
+- **Correzione candidata**: in `tweenGetValueOnDraw` (o in `#draw`), se `timeElapsed >= duration` usare `toValue`
+  senza chiamare l'ease (copre anche `duration` 0). In alternativa accettare solo `duration > 0` (0 → warning e
+  default), perdendo il tween istantaneo (per quello c'è già `set`).
+- **Dove altro**: solo il time tween. Il sequencer ha già una guardia sul `NaN` (segmento con `start` = `end`), lo
+  scroller tween accetta solo `duration` > 0, spring e lerp non hanno durata. Lo eredita l'async timeline (passo
+  `goTo(tween, …, { duration: 0 })`: il tween passava per 0 un paio di frame, `10 → 0 → 100`, prima che la timeline
+  lo portasse alla destinazione). `MobBodyScroll.to(…, { duration: 0 })` (anchor) non era colpito: passa al tween
+  `Math.max(1, duration)`.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente, opzione 1). `tweenGetValueOnDraw`: con `duration` <= 0
+  il valore è subito `toValue`, senza chiamare l'ease. Con `duration` > 0 nessun cambiamento. Tolto anche il
+  `Math.max(1, …)` di `body-scroll.js` (decisione dell'utente): il body scroll passa `duration` così com'è. Doc: `tween-spring-lerp.json` (`duration`: 0 = tween istantaneo). Test:
+  "duration 0: nessun warning, valore finale in pochi frame" in `time-tween.shared.js` (senza `todo`) e "passo con
+  duration 0: salta alla destinazione senza valori intermedi" in `async-timeline.shared.js`, 60 e 120Hz: rossi sul
+  codice precedente, verdi ora.
+
+### 40. Durate cambiate dopo `syncTimeline.add()`: scala non aggiornata, `syncTimeline.setDuration` senza validazione — **corretto**
+
+- **Dove**: `mob-sync-timeline.js`, `setDuration(duration)` (assegnava `#duration` e basta); `mob-sequencer.js`,
+  `setDuration(val)` (il fattore di `setStretchFactor` restava quello calcolato con la durata precedente).
+- **Cosa**: emerso nella revisione delle voci 35 e 36. `syncTimeline.setDuration(2000)` dopo `add()` allungava la
+  timeline ma i sequencer restavano scalati sulla durata vecchia (animazione finita a metà corsa); accettava anche 0,
+  negativi e valori non numerici, rifiutati invece da costruttore e `sequencer.setDuration`. `sequencer.setDuration`
+  dopo `add()` non ricalcolava il fattore.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). `syncTimeline.setDuration`: `isPositiveDuration`,
+  altrimenti warning e durata invariata; con un valore valido chiama `setStretchFactor` su tutti i sequencer già
+  aggiunti. Il sequencer conserva l'ultima durata ricevuta da `setStretchFactor` (`#stretchDuration`) e `setDuration`
+  ricalcola fattore e valori scalati. Test: `sequencer.test.js` ("setDuration dopo syncTimeline.add…",
+  "syncTimeline.setDuration: i sequencer già aggiunti…", "syncTimeline.setDuration non valida…"),
+  `sync-timeline.shared.js` ("setDuration dopo add…", 60 e 120Hz): rossi sul codice precedente, verdi ora.
+
+### 41. `MobBodyScroll.to` con `duration` negativa: usa la durata di default globale del tween — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/plugin/body-scroll/body-scroll.js`, `to()`.
+- **Cosa**: conseguenza della voce 39 (tolto `Math.max(1, duration)`): un valore negativo passa
+  `valueIsNumberAndReturnDefault`, il time tween lo rifiuta e ripiega su `tween.duration` di `setDefault` (1000ms), non
+  sui 500ms del modulo. Prima durava 1ms.
+- **Esito** (2026-12-11): **corretto** (decisione dell'utente). `duration` < 0: warning e default del modulo (500ms);
+  0 resta valido (scroll immediato, usato dagli anchor). Test: `body-scroll.test.js` → "duration negativa: warning,
+  durata di default del modulo (500ms)".
+
+### 42. Async timeline: tween con `relative` nel costruttore, i valori scritti dalla timeline diventano spostamenti — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/async-timeline/async-timeline.js` (`set` dei dati iniziali in `play()`,
+  `set` di `#setTweenToEndAndRepeat` e di `playFrom`, blocchi `autoSet` di `#addSetBlocks`);
+  `reduce-tween-until-index.js` (`setImmediate(initialData)`).
+- **Cosa**: emerso nella revisione delle modifiche in stage (voce 33). La timeline scrive nei tween valori **assoluti**
+  (dati iniziali, valori calcolati per `playFrom`). Con `relative: true` nel costruttore del tween, dopo la voce 33
+  `set` / `setImmediate` li sommano al valore corrente: il ritorno ai dati iniziali non azzera più.
+- **Effetto** (probe sul clock finto, `goTo(tween, { x: 100 })`, dati iniziali 0): `play()` → 200, `repeat: 3` → 600,
+  `playFrom` (passi 100 poi 50) → 750, uguale per i tre tween. Sul codice precedente il time tween dava 200 / 200 / 100,
+  spring e lerp valori diversi tra loro (400, 107…): la combinazione non era coerente nemmeno prima.
+- **Scartato**: forzare `relative: false` su **tutte** le chiamate della timeline (anche i passi). Rompe l'uso di
+  `canvas/n1` (segnalato dall'utente): time tween `relative`, timeline `repeat: -1`, `autoSet: false`, un solo
+  `goTo({ rotate: 360 })`. Lì ogni giro deve sommare 360 al valore corrente (rotazione continua); con il passo
+  assoluto dal secondo giro il tween va da 360 a 360 e resta fermo.
+- **Esito** (2026-12-11): **corretto**. I passi dell'utente seguono il tween (con `relative` nel costruttore sono
+  spostamenti, come fuori dalla timeline). Solo i valori che la timeline scrive per conto suo sono assoluti:
+  `{ relative: false }` nei tre `tween.set(data)` interni, nei blocchi `autoSet` (`tweenProps: { relative: false }`,
+  rispettato anche da `reduceTweenUntilIndex`) e nel `setImmediate(initialData)`. Fuori dalla timeline il tween resta
+  `relative`. Da 10: `play()` → 110 a ogni chiamata, `repeat: 3` con `autoSet` → 110, `playFrom` → 160; `autoSet: false`
+  e `repeat: 3` → 310 (i giri si sommano). `canvas/n1`: stessi valori del codice precedente (probe con e senza
+  stagger). Invariato il `relative` passato nel singolo passo (warning, vale solo per il primo giro).
+  Test in `async-timeline.shared.js` (in fondo al file; tre tween, 60 e 120Hz): 42 rossi sul codice in stage, verdi
+  ora. Doc: `async-timeline.json`.
+- **Nota sui test**: i test nuovi sono in fondo al file perché, messi prima, "passo che parte con la timeline in pausa"
+  (time tween, 60Hz) falliva (`addAsync` risolto a 1333ms): quel test dipende dallo stato lasciato dai test che lo
+  precedono. Non indagato.
+
+### 43. Punti minori della revisione delle modifiche in stage — **corretto**
+
+- **`MobMasterSequencer.destroy()`** (`mob-master-sequencer.js`): non azzerava `#stretchDuration` (voce 35), mentre
+  il sequencer lo fa. Un figlio aggiunto dopo `destroy()` riceveva ancora la scala dell'ultima timeline. Ora
+  `destroy()` lo azzera. Test: `sequencer.test.js` → "master sequencer: dopo destroy un figlio nuovo non riceve la scala
+  precedente".
+- **`sequencer.setDuration`** (`mob-sequencer.js`): `#defaultProp.end` restava alla durata del costruttore (già così
+  prima delle modifiche): dopo `setDuration(20)` un `goTo` senza `end` si fermava a 10. Ora `end` di default segue la
+  nuova durata; i segmenti già aggiunti conservano il loro intervallo. Test: `sequencer.test.js` → "setDuration: un
+  goTo senza end arriva alla nuova durata, i segmenti già aggiunti restano".
+- **`getToNativeType()` / `getFromNativeType()` con `relative`**: per un valore funzione restituiscono la funzione,
+  che dà lo spostamento e non il valore assoluto. Comportamento lasciato com'è, precisato in
+  `tween-spring-lerp.json` (getters).
+- **Esito** (2026-12-11): **corretto** (richiesta dell'utente). I due test sono rossi sul codice precedente, verdi ora.
+
 ## MobJs — base
 
 ### 13. `freezeProp` non blocca `setState`/`updateState` con chiave proxi né la scrittura diretta sul proxi — **corretto**

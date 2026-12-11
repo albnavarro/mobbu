@@ -55,6 +55,9 @@
         springConfig?: 'default' | 'gentle' | 'wobbly' | 'bounce' | 'scroller';
         lerpConfig?: number;
     };
+    syncTimeline?: {
+        duration?: number;
+    };
     parallaxTween?: {
         duration?: number;
         ease?: easeTypes;

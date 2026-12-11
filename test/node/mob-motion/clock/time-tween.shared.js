@@ -70,6 +70,53 @@ export const timeTween = (hz) => {
         tween.destroy();
     });
 
+    // duration >= 0: 0 è un tween istantaneo; un valore negativo (costruttore o goTo) dà un warning e usa il default
+    // (1000). Prima il negativo era accettato e il tween finiva al primo frame.
+    for (const [label, ctorDuration, goToDuration] of /** @type {const} */ ([
+        ['duration negativa nel costruttore', -500, undefined],
+        ['duration negativa in goTo', 1000, -500],
+    ])) {
+        test(`@${hz}Hz ${label}: warning, usa il default (1000ms)`, async (t) => {
+            const warnings = captureConsole(t);
+            const tween = createTween({ duration: ctorDuration });
+            const start = getNow();
+            let doneAt = 0;
+            const promise = track(
+                tween
+                    .goTo(
+                        { x: 100 },
+                        goToDuration === undefined
+                            ? {}
+                            : { duration: goToDuration }
+                    )
+                    .then(() => (doneAt = getNow() - start))
+            );
+            await run(500);
+            assert.equal(promise.state, 'pending');
+            await run(700);
+            assert.equal(promise.state, 'resolved');
+            assert.ok(
+                Math.abs(doneAt - 1000) <= 3 * frameMs,
+                `durata ${doneAt}`
+            );
+            assert.equal(warnings.length, 1, warnings.join('\n'));
+            assert.match(warnings[0], /greater than or equal to 0/);
+            tween.destroy();
+        });
+    }
+
+    // INCOERENZA 39 (corretta): prima si risolveva con x: 0 (ease con 0 / 0 = NaN).
+    test(`@${hz}Hz duration 0: nessun warning, valore finale in pochi frame`, async (t) => {
+        const warnings = captureConsole(t);
+        const tween = createTween({ duration: 0 });
+        const promise = track(tween.goTo({ x: 100 }));
+        await run(4 * frameMs);
+        assert.equal(promise.state, 'resolved');
+        assert.deepEqual(tween.get(), { x: 100 });
+        assert.equal(warnings.length, 0);
+        tween.destroy();
+    });
+
     test(`@${hz}Hz goTo: valori intermedi = ease(t / duration), uguali a ogni frequenza`, async () => {
         for (const [ease, fn] of /** @type {const} */ ([
             ['easeLinear', (/** @type {number} */ t) => t],
@@ -317,6 +364,58 @@ export const timeTween = (hz) => {
         track(tween.goTo(destination));
         await run(400);
         assert.equal(tween.get().x, 80);
+        tween.destroy();
+    });
+
+    // Diverso dal sequencer: la funzione è letta una volta alla chiamata, cambiare la variabile in corsa non sposta la
+    // destinazione.
+    test(`@${hz}Hz valori come funzioni: non rivalutati durante la corsa`, async () => {
+        let target = 40;
+        const tween = createTween({ duration: 200 });
+        track(tween.goTo({ x: () => target }));
+        await run(100);
+        target = 80;
+        await run(300);
+        assert.equal(tween.get().x, 40);
+        tween.destroy();
+    });
+
+    test(`@${hz}Hz valori come funzioni: set, goFrom, goFromTo leggono la funzione alla chiamata`, async () => {
+        let from = 10;
+        let to = 30;
+        const tween = createTween({ duration: 200 });
+
+        track(tween.set({ x: () => from }));
+        await run(100);
+        assert.equal(tween.get().x, 10);
+
+        const values = record(tween);
+        track(tween.goFrom({ x: () => to }));
+        await run(400);
+        assert.ok(values[0][1] > 10, `${values[0][1]}`);
+        assert.equal(tween.get().x, 10);
+
+        from = 50;
+        to = 70;
+        track(tween.goFromTo({ x: () => from }, { x: () => to }));
+        await run(400);
+        assert.equal(tween.get().x, 70);
+        tween.destroy();
+    });
+
+    test(`@${hz}Hz getToNativeType / getFromNativeType: restituiscono la funzione, get() il numero`, async () => {
+        const fromFn = () => 5;
+        const toFn = () => 25;
+        const tween = createTween({ data: { x: 0, y: 0 }, duration: 200 });
+        track(tween.goFromTo({ x: fromFn, y: 1 }, { x: toFn, y: 2 }));
+        assert.equal(tween.getToNativeType().x, toFn);
+        assert.equal(tween.getFromNativeType().x, fromFn);
+        assert.equal(tween.getToNativeType().y, 2);
+        assert.equal(tween.getFromNativeType().y, 1);
+        assert.deepEqual(tween.getTo(), { x: 25, y: 2 });
+        assert.deepEqual(tween.getFrom(), { x: 5, y: 1 });
+        await run(400);
+        assert.deepEqual(tween.get(), { x: 25, y: 2 });
         tween.destroy();
     });
 

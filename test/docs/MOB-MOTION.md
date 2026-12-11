@@ -127,6 +127,13 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
 - **Interruzioni**: `stop` rigetta/risolve la Promise come documentato; `pause`/`resume` riprendono dal punto
   giusto; un nuovo `goTo` durante un'animazione riparte dal valore corrente.
 - **Callback**: ordine di `subscribe`, `onComplete`, `onStop`; `subscribeCache` con stagger.
+- **Valori come funzioni** (`{ x: () => target }`), due comportamenti distinti:
+    - time tween, spring, lerp: funzione letta **una volta alla chiamata** (`set`/`goTo`/`goFrom`/`goFromTo`); cambiare
+      la variabile in corsa non sposta la destinazione, la chiamata successiva la rilegge. `getToNativeType`/
+      `getFromNativeType` restituiscono la funzione, `getTo`/`getFrom` il numero.
+    - async timeline: il passo conserva la funzione, rivalutata a ogni esecuzione del passo (ogni `play()`, ogni giro).
+    - sequencer: funzione riletta **a ogni `draw`**, anche fuori dal segmento (valore fermo a `fromValue`/`toValue`),
+      per `goTo`, `goFrom`, `goFromTo`.
 - **Determinismo**: stessa sequenza → stessi valori a ogni esecuzione.
 
 ## 5. Checklist
@@ -141,18 +148,37 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       (`start`, `end`, `center`, `edges`, `random`, indice, `{x,y}`) → ordine/ritardi attesi. `random` va
       testato per proprietà (permutazione valida), non per valori.
 - [x] spring config: preset di `spring-config.js`.
-- [x] sequencer: `draw` a progressi noti (0, 0.5, 1) senza rAF; `add`, `label`, `setStretchFactor`.
-- [x] `setDefault`/`getDefault`/`printDefault`.
+- [x] sequencer: `draw` a progressi noti (0, 0.5, 1) senza rAF; `add`, `label`, `setStretchFactor`; valori come
+      funzioni riletti a ogni `draw` (`goTo`, `goFrom`, `goFromTo`, anche fuori dal segmento); getter `getType`,
+      `getDuration`, `getLabels` (ordine, duplicati, scala con `setDuration` e `syncTimeline.add`), validazione di
+      `duration` e `label`, scala ripetuta e inserimenti dopo `syncTimeline.add` (INCOERENZE 34–38, corrette).
+- [x] `setDefault`/`getDefault`/`printDefault`. Sezione `syncTimeline` (`duration`, default 1000ms) usata
+      dalla sync timeline senza `duration` valida; scroller tween senza `duration` usa `parallaxTween.duration`.
+      Validazione delle durate: `sequencer`, `syncTimeline`, `parallaxTween` > 0, `tween` >= 0 (warning, resta il
+      valore corrente) (nota della INCOERENZA 36, corretta).
 
 **Con clock finto (60 e 120Hz)**
 
 - [x] time tween: `goTo`, `goFrom`, `goFromTo`, `set`, `setImmediate`, `stop`, `pause`/`resume`, `updateEase`,
-      cambio di destinazione in corsa, `destroy`.
-- [x] spring: arrivo a riposo, `updateConfig`, `updateConfigProp`, stop.
-- [x] lerp: convergenza, `stop`.
+      cambio di destinazione in corsa, `destroy`; valori come funzioni letti alla chiamata (non in corsa),
+      `getToNativeType`/`getFromNativeType`; `duration` negativa (costruttore o `goTo`) → warning e default,
+      `duration: 0` → tween istantaneo (INCOERENZA 39, corretta).
+- [x] spring: arrivo a riposo, `updateConfig`, `updateConfigProp`, stop; valori come funzioni letti alla chiamata.
+- [x] lerp: convergenza, `stop`; valori come funzioni letti alla chiamata.
+- [x] getter di stato comuni a time tween, spring, lerp (`tween-getters.test.js`, solo 60Hz: non dipendono dagli fps):
+      `get`, `getInitialData`, `getFrom`, `getTo`, `get*NativeType`, `getType`, `getId`, `isActive`, `resetData`;
+      stato alla chiamata, in corsa, all'arrivo, dopo `stop`, `set`/`setImmediate`, `goFrom`/`goFromTo`, `reverse`,
+      pausa; copie restituite; `relative` (spostamento dal valore corrente per tutti i metodi, solo chiavi passate,
+      from/to assoluti) (INCOERENZE 30–33, corrette). Metodi pubblici solo per uso interno (`clearCurretPromise`,
+      `validateInitialization`, `setData`, `freezeStagger`/`unFreezeStagger`): coperti indirettamente da timeline e
+      scroller, non testati come API.
 - [x] stagger su tween/spring: `subscribeCache`, ordine e ritardi.
-- [x] sync timeline: `play`, `playReverse`, `reverse`, `pause`, `resume`, `getTime`, loop/yoyo, `onLoopEnd`.
-- [x] async timeline: `add`, `addAsync`, gruppi, `label`, `reverseNext`, `suspend`, `stop`, loop.
+- [x] sync timeline: `play`, `playReverse`, `reverse`, `pause`, `resume`, `getTime`, loop/yoyo, `onLoopEnd`;
+      `playFrom` con label inesistente (INCOERENZA 38, corretta); senza `duration` o con `duration` non valida
+      dura il default `syncTimeline.duration` (1000ms), non i 10 del sequencer.
+- [x] async timeline: `add`, `addAsync`, gruppi, `label`, `reverseNext`, `suspend`, `stop`, loop; valori come
+      funzioni rivalutati a ogni `play()` e a ogni giro; passo con `duration: 0` (salto alla destinazione senza
+      valori intermedi, INCOERENZA 39).
 - [x] master sequencer pilotato a mano (`draw`) e in sync timeline. Scroller tween: coperto nel browser
       (`scroll-trigger.test.js`, `parallax.test.js`), non pilotato a mano in Node.
 - [x] MobCore raf-utils: `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, stop del loop
@@ -172,7 +198,9 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
 - [x] `mq`, `useVelocity`.
 - [x] plugin (`test/browser/mob-motion/plugin/`; senza doc, comportamento atteso dall'intento dei moduli, decisione
       dell'utente 2026-12-10): slide, body-scroll, page-scroll, mouse-parallax, smooth-scroller (rotella, drag, frecce,
-      snap, figli), horizontal-scroller (INCOERENZE 23–26).
+      snap, figli), horizontal-scroller (INCOERENZE 23–26). Body scroll con `duration: 0` (anchor): passa la durata
+      al tween senza `Math.max(1, …)` (INCOERENZA 39); una `duration` negativa dà il warning del tween e usa il
+      default globale dei tween (decisione dell'utente).
 
 ## 6. Trappole
 
@@ -182,3 +210,7 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
 - Non importare `plugin/index.js` in Node (`page-scroller.js` legge `window` all'import).
 - Un `goTo` non awaited che resta pendente a fine file tiene vivo il processo solo se ci sono timer reali: con il
   clock finto no, ma chiamare comunque `destroy()`.
+- La sync timeline non ha `getDuration`: per verificarne la durata senza clock si legge una label di un sequencer
+  aggiunto (`getLabels()` restituisce i tempi scalati sulla timeline; la `duration` del sequencer è un'unità astratta).
+- Async timeline: `play()` riporta i tween ai valori iniziali e ha qualche frame di avvio; per vedere un salto di valore
+  (es. `duration: 0`) il tween deve partire da un valore diverso da quello che produrrebbe il difetto (non 0).

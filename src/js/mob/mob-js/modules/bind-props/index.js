@@ -253,6 +253,21 @@ export const applyBindProps = async ({
     const unWatchArray = observeParsed.map((/** @type {string} */ state) => {
         return watchById(parentId, state, async () => {
             /**
+             * Add watcher to active queuqe operation.
+             *
+             * - Registered before waiting repeater/invalidate: while this watcher waits, the main queue must not look
+             *   empty, otherwise `tick()` resolves with the bindProps cascade still pending ( child repeat/invalidate
+             *   and nested bindProps ).
+             * - RepeaterTick/invalidateTick use their own queue, so there is no deadlock with the main queue.
+             */
+            const decrementQueue = incrementTickQueuque({
+                state,
+                componentId,
+                moduleId: '',
+                type: QUEQUE_TYPE_BINDPROPS,
+            });
+
+            /**
              * Fire bindProps after repeater.
              */
             await repeaterTick();
@@ -261,17 +276,10 @@ export const applyBindProps = async ({
             /**
              * Wait for all all props is settled.
              */
-            if (isWatchRunning) return;
-
-            /**
-             * Add watcher to active queuqe operation.
-             */
-            const decrementQueue = incrementTickQueuque({
-                state,
-                componentId,
-                moduleId: '',
-                type: QUEQUE_TYPE_BINDPROPS,
-            });
+            if (isWatchRunning) {
+                decrementQueue();
+                return;
+            }
 
             /**
              * Fire watch only once if multiple props change. Wait the end of current block.

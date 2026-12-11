@@ -148,6 +148,8 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 **Ciclo di vita e memoria**
 
 - [x] `destroy()`: nessun watcher, nessun computed, `storeMap` torna alla size iniziale, `waitMap` ripulita.
+- [x] stato interno in `storeMap` (helper `mapSnapshot`): `watcherByProp`/`watcherMetadata` dopo watch/unwatch, `bindInstance`/
+      `bindInstanceBy`/`unsubscribeBindInstance` dopo bind, unwatch collegati e destroy (watch.test.js, bind-store.test.js).
 - [x] `getId` univoco tra istanze.
 - [x] errore in un callback: propaga (nessun try/catch).
 

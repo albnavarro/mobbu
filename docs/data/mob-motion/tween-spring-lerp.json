@@ -205,7 +205,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "When true, values are calculated relative to the tween's current state."
+                        "content": "When true, every value of a call is an offset from the current value at the time of the call (only the keys passed move). It can be set in the constructor or per call. Starting from <span class='quote'>x: 10</span>:<br/>- <span class='quote'>goTo({ x: 5 })</span>, <span class='quote'>set({ x: 5 })</span>, <span class='quote'>setImmediate({ x: 5 })</span> → 15.<br/>- <span class='quote'>goFrom({ x: 5 })</span> → from 15 back to 10.<br/>- <span class='quote'>goFromTo({ x: 5 }, { x: 20 })</span> → from 15 to 30.<br/>A value given as a function is an offset too, read at each call. <span class='quote'>getFrom()</span> / <span class='quote'>getTo()</span> always return absolute values."
                     },
                     {
                         "component": "mob-title",
@@ -269,7 +269,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "The animation duration in milliseconds."
+                        "content": "The animation duration in milliseconds: a number greater than or equal to 0 (0 = immediate tween: the destination is applied at the first frame), or a function that returns it (default: <span class='quote'>1000</span>, configurable with <span class='quote'>setDefault</span>). Other values log a warning and use the default."
                     },
                     {
                         "component": "mob-title",
@@ -609,7 +609,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "The <span class='quote'>goTo()</span> method transitions from the current state to the target state specified in the first parameter. The second parameter allows temporary override of default tween properties (except stagger). Values can be numeric or dynamically calculated via a function ( re-evaluated on each <span class='quote'>play()</span> )."
+                        "content": "The <span class='quote'>goTo()</span> method transitions from the current state to the target state specified in the first parameter. The second parameter allows temporary override of default tween properties (except stagger). Values can be numeric or a function returning a number. The function is read once, when the method is called: changing what it returns during the run does not move the target, the next call reads it again. Inside an <span class='quote'>asyncTimeline</span> it is read each time the step runs (every <span class='quote'>play()</span> and every loop). To read the value on every <span class='quote'>draw()</span> use a <span class='quote'>sequencer</span>."
                     },
                     {
                         "component": "mob-snippet",
@@ -637,7 +637,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "The <span class='quote'>goFrom()</span> method transitions from a specified initial state (first parameter) to the current state. The second parameter allows temporary override of default tween properties (except stagger). Values can be numeric or dynamically calculated via a function ( re-evaluated on each <span class='quote'>play()</span> )."
+                        "content": "The <span class='quote'>goFrom()</span> method transitions from a specified initial state (first parameter) to the current state. The second parameter allows temporary override of default tween properties (except stagger). Values can be numeric or a function returning a number. The function is read once, when the method is called: changing what it returns during the run does not move the target, the next call reads it again. Inside an <span class='quote'>asyncTimeline</span> it is read each time the step runs (every <span class='quote'>play()</span> and every loop). To read the value on every <span class='quote'>draw()</span> use a <span class='quote'>sequencer</span>."
                     },
                     {
                         "component": "mob-snippet",
@@ -665,7 +665,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "The <span class='quote'>goFromTo()</span> method transitions between two specified states (parameters 1 and 2). Both states must share the same keys. The third parameter allows temporary override of default tween properties (except stagger). Values can be numeric or dynamically calculated via a function ( re-evaluated on each <span class='quote'>play()</span> )."
+                        "content": "The <span class='quote'>goFromTo()</span> method transitions between two specified states (parameters 1 and 2). Both states must share the same keys. The third parameter allows temporary override of default tween properties (except stagger). Values can be numeric or a function returning a number. The function is read once, when the method is called: changing what it returns during the run does not move the target, the next call reads it again. Inside an <span class='quote'>asyncTimeline</span> it is read each time the step runs (every <span class='quote'>play()</span> and every loop). To read the value on every <span class='quote'>draw()</span> use a <span class='quote'>sequencer</span>."
                     },
                     {
                         "component": "mob-snippet",
@@ -865,6 +865,56 @@
                         "props": {
                             "source": "./snippets/mob-motion/on-complete.js",
                             "numLines": 12
+                        }
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": {
+                            "id": "getters",
+                            "label": "State getters"
+                        }
+                    },
+                    {
+                        "component": "mob-title",
+                        "props": {
+                            "tag": "h3"
+                        },
+                        "content": "State getters"
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "Methods to read the state of the tween, the same for timeTween, spring and lerp. Each one returns a new object: changing it does not affect the tween."
+                    },
+                    {
+                        "component": "mob-list",
+                        "props": {
+                            "style": "medium",
+                            "items": [
+                                "<span class='quote'>get()</span>: current values.",
+                                "<span class='quote'>getInitialData()</span>: the values passed in <span class='quote'>data</span> at creation. Animations do not change them; <span class='quote'>resetData()</span> brings every value back to them.",
+                                "<span class='quote'>getFrom()</span> / <span class='quote'>getTo()</span>: start and target values set by the last call (<span class='quote'>set</span>, <span class='quote'>goTo</span>, <span class='quote'>goFrom</span>, <span class='quote'>goFromTo</span>), already available right after the call. A value given as a function is returned as the number it produced. With <span class='quote'>reverse: true</span> the keys passed are swapped. With <span class='quote'>relative</span> they are absolute (start/target, not the offset). At the end of the run or after <span class='quote'>stop()</span> both are equal to the current value.",
+                                "<span class='quote'>getFromNativeType()</span> / <span class='quote'>getToNativeType()</span>: like <span class='quote'>getFrom()</span> / <span class='quote'>getTo()</span>, but a value given as a function is returned as the function itself. With <span class='quote'>relative</span> that function returns the offset, not the absolute value.",
+                                "<span class='quote'>getType()</span>: <span class='quote'>'TWEEN'</span>, <span class='quote'>'SPRING'</span> or <span class='quote'>'LERP'</span>.",
+                                "<span class='quote'>getId()</span>: unique id of the instance.",
+                                "<span class='quote'>isActive()</span>: <span class='quote'>true</span> while the tween is moving and while it is paused with a run still pending (as timelines); <span class='quote'>false</span> at rest and after <span class='quote'>stop()</span>. The motion starts on the next frame: right after <span class='quote'>goTo()</span> it is still <span class='quote'>false</span>."
+                            ]
+                        }
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "<span class='quote'>goFrom()</span> and <span class='quote'>goFromTo()</span> apply the start value immediately: <span class='quote'>get()</span> returns it in the same tick. While paused, a timeTween keeps <span class='quote'>getFrom()</span> at the start of the run; spring and lerp set it to the current value (they don't use it for the motion)."
+                    },
+                    {
+                        "component": "mob-snippet",
+                        "props": {
+                            "source": "./snippets/mob-motion/getters.js",
+                            "numLines": 13
                         }
                     },
                     {

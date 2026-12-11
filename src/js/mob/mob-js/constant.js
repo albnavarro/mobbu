@@ -136,6 +136,11 @@ export const QUEQUE_TYPE_REPEATER = '__QUEQUE_REPEATER';
 /**
  * @type {string} ;
  */
+export const QUEQUE_TYPE_RENDER_COMPONENT = '__QUEQUE_RENDER_COMPONENT';
+
+/**
+ * @type {string} ;
+ */
 export const QUEQUE_TYPE_INVALIDATE = '__QUEQUE_INVALIDATE';
 
 /**

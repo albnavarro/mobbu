@@ -8,7 +8,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mobStore } from '../../../../src/js/mob/mob-core/store/index.js';
 import { storeMap } from '../../../../src/js/mob/mob-core/store/store-map.js';
-import { captureConsole, nextLoop } from './helpers.js';
+import {
+    captureConsole,
+    emptySnapshot,
+    mapSnapshot,
+    nextLoop,
+} from './helpers.js';
 
 const createPair = () => {
     const child = mobStore({ prop2: 0 });
@@ -160,4 +165,286 @@ test('dopo il destroy di entrambi storeMap torna alla dimensione iniziale', () =
     parent.destroy();
     child.destroy();
     assert.equal(storeMap.size, initialSize);
+});
+
+// Stato della mappa globale (storeMap): bindInstance / bindInstanceBy / unsubscribeBindInstance / watcherByProp.
+
+test('mappa: bindStore registra i due lati del collegamento', () => {
+    const { parent, child } = createPair();
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({ bindInstance: [child.getId()] })
+    );
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({ bindInstanceBy: [parent.getId()] })
+    );
+    parent.destroy();
+    child.destroy();
+});
+
+test('mappa: bindStore con array di più store', () => {
+    const childA = mobStore({ a: 0 });
+    const childB = mobStore({ b: 0 });
+    const parent = mobStore({ p: 0 });
+    parent.bindStore([childA, childB]);
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({ bindInstance: [childA.getId(), childB.getId()] })
+    );
+    for (const child of [childA, childB]) {
+        assert.deepEqual(
+            mapSnapshot(child),
+            emptySnapshot({ bindInstanceBy: [parent.getId()] })
+        );
+    }
+    parent.destroy();
+    assert.deepEqual(mapSnapshot(childA), emptySnapshot());
+    assert.deepEqual(mapSnapshot(childB), emptySnapshot());
+    childA.destroy();
+    childB.destroy();
+});
+
+test('mappa: bind falliti (conflitto, doppio, su sé stesso, circolare) non lasciano tracce', (t) => {
+    captureConsole(t);
+    const a = mobStore({ x: 0 });
+    const conflict = mobStore({ x: 1 });
+    const child = mobStore({ c: 0 });
+
+    a.bindStore(conflict);
+    assert.deepEqual(mapSnapshot(a), emptySnapshot());
+    assert.deepEqual(mapSnapshot(conflict), emptySnapshot());
+
+    a.bindStore(child);
+    a.bindStore(child);
+    a.bindStore(a);
+    child.bindStore(a);
+    assert.deepEqual(
+        mapSnapshot(a),
+        emptySnapshot({ bindInstance: [child.getId()] })
+    );
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({ bindInstanceBy: [a.getId()] })
+    );
+
+    a.destroy();
+    conflict.destroy();
+    child.destroy();
+});
+
+test('mappa: watch del parent su prop collegata vive nel child, unsubscribe tracciato nel parent', () => {
+    const { parent, child } = createPair();
+    parent.watch('prop2', () => {});
+    parent.watch('prop2', () => {});
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({ boundUnsubscribe: 2, bindInstance: [child.getId()] })
+    );
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({
+            watchers: { prop2: 2 },
+            metadata: 2,
+            bindInstanceBy: [parent.getId()],
+        })
+    );
+    parent.destroy();
+    child.destroy();
+});
+
+test('mappa: unwatch di una prop collegata pulisce child e parent (anche chiamato due volte)', () => {
+    const { parent, child } = createPair();
+    const unwatch = parent.watch('prop2', () => {});
+    parent.watch('prop2', () => {});
+    unwatch();
+    unwatch();
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({ boundUnsubscribe: 1, bindInstance: [child.getId()] })
+    );
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({
+            watchers: { prop2: 1 },
+            metadata: 1,
+            bindInstanceBy: [parent.getId()],
+        })
+    );
+    parent.destroy();
+    child.destroy();
+});
+
+test('mappa: watch misti (prop propria + collegata) si puliscono ognuno nel proprio store', () => {
+    const { parent, child } = createPair();
+    const unwatchOwn = parent.watch('prop1', () => {});
+    const unwatchBound = parent.watch('prop2', () => {});
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({
+            watchers: { prop1: 1 },
+            metadata: 1,
+            boundUnsubscribe: 1,
+            bindInstance: [child.getId()],
+        })
+    );
+    unwatchBound();
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({
+            watchers: { prop1: 1 },
+            metadata: 1,
+            bindInstance: [child.getId()],
+        })
+    );
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({ bindInstanceBy: [parent.getId()] })
+    );
+    unwatchOwn();
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({ bindInstance: [child.getId()] })
+    );
+    parent.destroy();
+    child.destroy();
+});
+
+test('mappa: i watch del child stesso non sono toccati da unwatch/destroy del parent', () => {
+    const { parent, child } = createPair();
+    child.watch('prop2', () => {});
+    const unwatch = parent.watch('prop2', () => {});
+    unwatch();
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({
+            watchers: { prop2: 1 },
+            metadata: 1,
+            bindInstanceBy: [parent.getId()],
+        })
+    );
+    parent.watch('prop2', () => {});
+    parent.destroy();
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({ watchers: { prop2: 1 }, metadata: 1 })
+    );
+    child.destroy();
+});
+
+test('mappa: destroy del parent con watch collegati attivi svuota il child', () => {
+    const { parent, child } = createPair();
+    parent.watch('prop2', () => {});
+    parent.watch('prop2', () => {}, { wait: true });
+    parent.destroy();
+    assert.equal(mapSnapshot(parent), undefined);
+    assert.deepEqual(mapSnapshot(child), emptySnapshot());
+    child.destroy();
+});
+
+test('mappa: due parent sullo stesso child, il destroy di uno rimuove solo i suoi watcher', () => {
+    const child = mobStore({ c: 0 });
+    const parentA = mobStore({ a: 0 });
+    const parentB = mobStore({ b: 0 });
+    parentA.bindStore(child);
+    parentB.bindStore(child);
+    parentA.watch('c', () => {});
+    parentB.watch('c', () => {});
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({
+            watchers: { c: 2 },
+            metadata: 2,
+            bindInstanceBy: [parentA.getId(), parentB.getId()],
+        })
+    );
+
+    parentA.destroy();
+    assert.deepEqual(
+        mapSnapshot(child),
+        emptySnapshot({
+            watchers: { c: 1 },
+            metadata: 1,
+            bindInstanceBy: [parentB.getId()],
+        })
+    );
+    assert.deepEqual(
+        mapSnapshot(parentB),
+        emptySnapshot({ boundUnsubscribe: 1, bindInstance: [child.getId()] })
+    );
+
+    parentB.destroy();
+    assert.deepEqual(mapSnapshot(child), emptySnapshot());
+    child.destroy();
+});
+
+test('mappa: catena a tre livelli, destroy dall’alto verso il basso', () => {
+    const leaf = mobStore({ leaf: 0 });
+    const middle = mobStore({ middle: 0 });
+    const top = mobStore({ top: 0 });
+    middle.bindStore(leaf);
+    top.bindStore(middle);
+    middle.watch('leaf', () => {});
+    top.watch('middle', () => {});
+    assert.deepEqual(
+        mapSnapshot(middle),
+        emptySnapshot({
+            watchers: { middle: 1 },
+            metadata: 1,
+            boundUnsubscribe: 1,
+            bindInstance: [leaf.getId()],
+            bindInstanceBy: [top.getId()],
+        })
+    );
+
+    top.destroy();
+    assert.deepEqual(
+        mapSnapshot(middle),
+        emptySnapshot({ boundUnsubscribe: 1, bindInstance: [leaf.getId()] })
+    );
+    middle.destroy();
+    assert.deepEqual(mapSnapshot(leaf), emptySnapshot());
+    leaf.destroy();
+});
+
+test('mappa: destroy nell’ordine sbagliato, il child si toglie dalla bindInstance del parent', (t) => {
+    captureConsole(t);
+    const initialSize = storeMap.size;
+    const { parent, child } = createPair();
+    const unwatch = parent.watch('prop2', () => {});
+    child.destroy();
+    // L'unsubscribe collegato resta (array di funzioni senza id dello store): innocuo, liberato da unwatch/destroy.
+    assert.deepEqual(
+        mapSnapshot(parent),
+        emptySnapshot({ boundUnsubscribe: 1 })
+    );
+    unwatch();
+    assert.deepEqual(mapSnapshot(parent), emptySnapshot());
+    parent.destroy();
+    assert.equal(storeMap.size, initialSize);
+});
+
+test('mappa: child distrutto per primo con due parent, entrambi lo tolgono dalla bindInstance', (t) => {
+    captureConsole(t);
+    const child = mobStore({ c: 0 });
+    const other = mobStore({ o: 0 });
+    const parentA = mobStore({ a: 0 });
+    const parentB = mobStore({ b: 0 });
+    parentA.bindStore([child, other]);
+    parentB.bindStore(child);
+    child.destroy();
+    assert.deepEqual(
+        mapSnapshot(parentA),
+        emptySnapshot({ bindInstance: [other.getId()] })
+    );
+    assert.deepEqual(mapSnapshot(parentB), emptySnapshot());
+    assert.deepEqual(
+        mapSnapshot(other),
+        emptySnapshot({ bindInstanceBy: [parentA.getId()] })
+    );
+    assert.equal(parentA.getProp('c'), undefined);
+    assert.equal(parentA.getProp('o'), 0);
+    parentA.destroy();
+    parentB.destroy();
+    other.destroy();
 });

@@ -61,6 +61,19 @@
             }
         },
         {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium"
+            },
+            "content": "<span class='quote'>renderComponent</span> returns a Promise resolved when the new components are parsed. The render is also tracked by <a href='./#mobJs-tick'>tick</a>, so <span class='quote'>await MobJs.tick()</span> covers it even when the Promise is not awaited."
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "style": "small"
+            }
+        },
+        {
             "component": "mob-snippet",
             "props": {
                 "source": "./snippets/mob-js/runtime.js",

@@ -46,7 +46,7 @@
             "component": "mob-snippet",
             "props": {
                 "source": "./snippets/mob-motion/default-type.d.ts",
-                "numLines": 157
+                "numLines": 160
             }
         },
         {
@@ -279,13 +279,47 @@
             "props": {
                 "style": "medium"
             },
-            "content": "Default sequencer parameters"
+            "content": "Default sequencer parameters.<br/>The duration must be a number greater than 0: other values log a warning and keep the current value."
         },
         {
             "component": "mob-snippet",
             "props": {
                 "source": "./snippets/mob-motion/default-sequencer.js",
                 "numLines": 8
+            }
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "style": "small"
+            }
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "id": "syncTimeline",
+                "label": "syncTimeline"
+            }
+        },
+        {
+            "component": "mob-title",
+            "props": {
+                "tag": "h3"
+            },
+            "content": "syncTimeline"
+        },
+        {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium"
+            },
+            "content": "Default syncTimeline parameters.<br/>The duration (milliseconds) is used when a syncTimeline is created without a valid duration; the sequencers added to the timeline are scaled to it.<br/>It must be a number greater than 0: other values log a warning and keep the current value."
+        },
+        {
+            "component": "mob-snippet",
+            "props": {
+                "source": "./snippets/mob-motion/default-sync-timeline.js",
+                "numLines": 7
             }
         },
         {

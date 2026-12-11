@@ -3,7 +3,7 @@
  *
  * Vedi test/docs/MOB-JS.md §3–§4, STRUTTURA.md §7.
  */
-import { MobJs, htmlObject } from '@mobJs';
+import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import { settle } from './browser-harness.js';
 
 /**
@@ -89,4 +89,30 @@ export const navigate = (url, { params, skipTransition, timeout } = {}) => {
     const loaded = routeLoaded(`navigate(${url})`, timeout);
     MobJs.loadUrl({ url, params, skipTransition });
     return loaded;
+};
+
+/**
+ * `settle()` ripetuto finché le code di MobJs (`queque`, `repeaterQueque`, `invalidateQueque`) restano vuote per
+ * `quiet` giri consecutivi. Per i controlli sullo stato interno dopo cascate (bindProps → repeat/invalidate del
+ * figlio → bindProps dei nipoti): non dipende dal fatto che un solo `tick()` copra tutta la cascata (INCOERENZA 30,
+ * corretta: vedi `tick-cascade.test.js`) né dai 2 frame di `settle()` sotto carico.
+ *
+ * @param {object} [options]
+ * @param {number} [options.quiet] - Giri consecutivi a code vuote richiesti.
+ * @param {number} [options.max] - Giri massimi prima di lanciare.
+ * @returns {Promise<void>}
+ */
+export const settleQueues = async ({ quiet = 2, max = 100 } = {}) => {
+    const busy = () =>
+        MobJsInternal.queque.size +
+        MobJsInternal.repeaterQueque.size +
+        MobJsInternal.invalidateQueque.size;
+
+    let streak = 0;
+    for (let i = 0; i < max; i++) {
+        await settle();
+        streak = busy() === 0 ? streak + 1 : 0;
+        if (streak >= quiet) return;
+    }
+    throw new Error(`settleQueues: code ancora attive dopo ${max} giri`);
 };

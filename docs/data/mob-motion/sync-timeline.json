@@ -149,7 +149,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Total animation duration in milliseconds."
+                        "content": "Total animation duration in milliseconds, a number greater than 0 (default: 1000, configurable with <span class='quote'>MobMotionCore.setDefault({ syncTimeline: { duration } })</span>; other values log a warning and use the default). The sequencers added to the timeline are scaled to this duration."
                     },
                     {
                         "component": "mob-spacer",
@@ -241,7 +241,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Registers one or more sequencers or masterSequencers to the timeline."
+                        "content": "Registers one or more sequencers or masterSequencers to the timeline. Their ranges (segments, labels, <span class='quote'>add()</span> callbacks), defined in sequencer units, are scaled to the timeline duration, also those defined after <span class='quote'>add()</span> and those of sequencers added later to a masterSequencer. A sequencer belongs to one timeline at a time: adding it to another one rescales it to the new duration."
                     },
                     {
                         "component": "mob-snippet",
@@ -334,7 +334,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Starts playback from specific labels (defined in sequencers). Both methods return Promises that resolve upon timeline completion."
+                        "content": "Starts playback from specific labels (defined in sequencers). Both methods return Promises that resolve upon timeline completion. If the label is not found a warning is logged and playback starts from 0."
                     },
                     {
                         "component": "mob-snippet",

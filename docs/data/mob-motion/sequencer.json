@@ -150,7 +150,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "The duration property defines a numerical range (default: 10) within which properties can vary independently. Think of it like a musical sequencer where you can adjust individual instrument timing within a 2.30 minute track. When used with <a href='./#mobMotion-sync-timeline'>syncTimeline</a> or <a href='./#mobMotion-scrolltrigger'>scrollTrigger</a>, the actual duration scales proportionally to this value."
+                        "content": "The duration property defines a numerical range (a number greater than 0, default: 10; other values log a warning and use the default) within which properties can vary independently. Think of it like a musical sequencer where you can adjust individual instrument timing within a 2.30 minute track. When used with <a href='./#mobMotion-sync-timeline'>syncTimeline</a> or <a href='./#mobMotion-scrolltrigger'>scrollTrigger</a>, the actual duration scales proportionally to this value.<br/>The duration of a sequencer is an abstract unit, not a time: with a syncTimeline it is mapped to the duration of the timeline (default 1000ms), so with the default values 10 sequencer units last 1000ms."
                     },
                     {
                         "component": "mob-title",
@@ -298,7 +298,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "<strong>The first parameter</strong> allows you to modify one or more parameters of the state. Accepts numeric values or dynamic functions for runtime adjustments."
+                        "content": "<strong>The first parameter</strong> allows you to modify one or more parameters of the state. Accepts numeric values or functions returning a number. Unlike <span class='quote'>timeTween</span>, <span class='quote'>spring</span> and <span class='quote'>lerp</span> (where the function is read once per call), the sequencer keeps the function and reads it on every <span class='quote'>draw()</span>, also when the value is held at the start or end of its segment: the result follows the function in real time. The same applies to the values of <span class='quote'>goFrom()</span> and <span class='quote'>goFromTo()</span>."
                     },
                     {
                         "component": "mob-paragraph",
@@ -461,7 +461,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Create reference points for navigation with <a href='./#mobMotion-sync-timeline'>syncTimeline</a>."
+                        "content": "Create reference points for navigation with <a href='./#mobMotion-sync-timeline'>syncTimeline</a>. The name must be a non-empty string and the time a number: otherwise a warning is logged and the label is not added."
                     },
                     {
                         "component": "mob-snippet",
@@ -605,6 +605,45 @@
                         "props": {
                             "source": "./snippets/mob-motion/on-stop.js",
                             "numLines": 12
+                        }
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": {
+                            "id": "getters",
+                            "label": "getters"
+                        }
+                    },
+                    {
+                        "component": "mob-title",
+                        "props": {
+                            "tag": "h3"
+                        },
+                        "content": "getters"
+                    },
+                    {
+                        "component": "mob-list",
+                        "props": {
+                            "style": "medium",
+                            "items": [
+                                "<span class='quote'>getType()</span>: <span class='quote'>'sequencer'</span> (also for a master sequencer).",
+                                "<span class='quote'>getDuration()</span>: the <span class='quote'>duration</span> of the sequencer (default 10). Adding the sequencer to a <span class='quote'>syncTimeline</span> does not change it.",
+                                "<span class='quote'>getLabels()</span>: the labels as <span class='quote'>{ name, time }</span>, in insertion order (duplicates are kept). When the sequencer is added to a <span class='quote'>syncTimeline</span>, times are scaled to the timeline duration."
+                            ]
+                        }
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "The sequencer does not expose its values: read them with <span class='quote'>subscribe()</span>.<br/>Segments, labels and <span class='quote'>add()</span> callbacks are always defined in sequencer units (0 → duration), also after the sequencer is added to a <span class='quote'>syncTimeline</span>: they are scaled to the timeline duration. Adding the same sequencer to another syncTimeline rescales it from the original values: the last timeline wins."
+                    },
+                    {
+                        "component": "mob-snippet",
+                        "props": {
+                            "source": "./snippets/mob-motion/sequencer-getters.js",
+                            "numLines": 14
                         }
                     },
                     {

@@ -24,7 +24,9 @@ import {
     ATTR_MOBJS_REPEAT,
     ATTR_PROPS,
     ATTR_WEAK_BIND_EVENTS,
+    QUEQUE_TYPE_RENDER_COMPONENT,
 } from '../../constant';
+import { incrementTickQueuque } from '../../queque/tick';
 import {
     MAIN_STORE_PARSER_ASYNC,
     PARSER_ASYNC_RENDER_COMPONENT,
@@ -121,45 +123,61 @@ export const getParamsForComponentFunction = ({
             clean = true,
         }) => {
             /**
-             * Remove all children inside attachTo. If needed.
+             * Track runtime render in main queue: `tick()` awaits it like repeater/invalidate, even if the returned
+             * Promise is not awaited.
              */
-            if (clean) {
-                destroyComponentInsideNodeById({ id, container: attachTo });
-                attachTo.textContent = '';
-            }
+            const decrementQueue = incrementTickQueuque({
+                state: '',
+                componentId: id,
+                moduleId: '',
+                type: QUEQUE_TYPE_RENDER_COMPONENT,
+            });
 
-            /**
-             * Attach new component
-             */
-            if (MobCore.checkType(String, component)) {
-                attachTo.insertAdjacentHTML(
-                    position,
-                    /** @type {string} */ (component)
+            try {
+                /**
+                 * Remove all children inside attachTo. If needed.
+                 */
+                if (clean) {
+                    destroyComponentInsideNodeById({ id, container: attachTo });
+                    attachTo.textContent = '';
+                }
+
+                /**
+                 * Attach new component
+                 */
+                if (MobCore.checkType(String, component)) {
+                    attachTo.insertAdjacentHTML(
+                        position,
+                        /** @type {string} */ (component)
+                    );
+                } else {
+                    attachTo.insertAdjacentElement(
+                        position,
+                        /** @type {any} */ (component)
+                    );
+                }
+
+                /**
+                 * Render
+                 */
+                mainStore.set(
+                    MAIN_STORE_PARSER_ASYNC,
+                    {
+                        element: attachTo,
+                        persistent: componentIsPersistent(id),
+                        source: PARSER_ASYNC_RENDER_COMPONENT,
+                    },
+                    { emit: false }
                 );
-            } else {
-                attachTo.insertAdjacentElement(
-                    position,
-                    /** @type {any} */ (component)
-                );
+
+                await mainStore.emitAsync(MAIN_STORE_PARSER_ASYNC);
+                resetMainStoreAsyncParser();
+            } finally {
+                /**
+                 * Always release the queue: an error in parse must not leave `tick()` pending.
+                 */
+                decrementQueue();
             }
-
-            /**
-             * Render
-             */
-            mainStore.set(
-                MAIN_STORE_PARSER_ASYNC,
-                {
-                    element: attachTo,
-                    persistent: componentIsPersistent(id),
-                    source: PARSER_ASYNC_RENDER_COMPONENT,
-                },
-                { emit: false }
-            );
-
-            await mainStore.emitAsync(MAIN_STORE_PARSER_ASYNC);
-            resetMainStoreAsyncParser();
-
-            return;
         },
         getChildren: (/** @type {string} */ componentName) => {
             return getChildrenIdByName({ id, componentName });

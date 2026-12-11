@@ -715,3 +715,111 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 - Trovata **INCOERENZA 29**: spring e lerp consegnano un passo prima della pausa (`initRaf` esegue il frame di default
   prima della `callback`). Decisione dell'utente: accettata (caso limite, già noto), annotata come possibile
   miglioramento, nessun `todo`. Il test fissa il comportamento attuale (al più un valore in pausa, poi fermo).
+
+### 2026-12-11 — Store: stato della mappa globale in watch/unwatch e bindStore
+
+- Richiesta dell'utente: test granulari sullo stato interno di `storeMap`, non solo sul comportamento dei callback.
+- Nuovo helper `mapSnapshot(store)` / `emptySnapshot()` in `test/node/mob-core/store/helpers.js`: watcher per prop
+  (`watcherByProp`), `watcherMetadata`, `unsubscribeBindInstance`, `bindInstance`, `bindInstanceBy`.
+- `watch.test.js` (+9): watch/unwatch singoli e multipli, prop rimossa a 0 watcher, unwatch doppio, ordine inverso,
+  proxi, immediate, prop inesistente, unwatch durante la notifica, destroy con watcher attivi.
+- `bind-store.test.js` (+11): due lati del bind (anche array), bind falliti senza tracce, watch collegati nel child con
+  unsubscribe nel parent, unwatch collegato (anche doppio), watch misti, watch propri del child intatti, destroy del
+  parent, due parent sullo stesso child, catena a tre livelli, ordine di destroy sbagliato.
+- Rosso verificato (backup nello scratchpad, poi ripristinato): tolta la `delete` della prop vuota (8 rossi), della
+  `watcherMetadata` (12), il filtro dell'unsubscribe collegato (3), l'unsubscribe collegato nel destroy (5), la pulizia di
+  `bindInstanceBy` (6).
+- Corretto su decisione dell'utente: col destroy del child prima del parent, il parent conservava l'id del child in
+  `bindInstance` (innocuo: tutti i lettori saltano gli id mancanti). Ora `destroy.js` lo toglie dai parent
+  (`removeSelfIdFromBindInstance` in `bind-store.js`). Lasciato `unsubscribeBindInstance` (funzioni senza id dello
+  store, innocue, liberate da unwatch/destroy del parent). 2 test, rossi sul codice precedente.
+- Suite: Node 658, browser 318, verdi. tsc, eslint, prettier puliti.
+
+### 2026-12-11 — MobJs: mappe di passaggio vuote a render concluso
+
+- Richiesta dell'utente: verificare lo stato interno delle mappe che i moduli usano per passare i dati utente dal parse
+  all'inizializzazione (es. `bindEffectMap`). Comportamento non documentato.
+- Niente namespace nuovo: si usa `MobJsInternal`. Aggiunto solo `eventToAdd` (delegate-events, ora esportato).
+- Classificazione in `MOB-JS.md` §5 (di passaggio / legate al componente / registri degli eventi delegati). Sonda
+  sulla pagina di `memory.test.js`: tutte le mappe di passaggio già a 0 dopo il render.
+- `transit-maps.test.js` (11 test): controllo assoluto (size 0, con chiavi nel messaggio) dopo ogni passo. Scenari:
+  montaggio con tutti i moduli, repeat/invalidate, annidati, bindProps, setState nello stesso tick, click delegato,
+  `renderComponent`, contenuto senza slot corrispondente, `remove`, rotte.
+- Scoperti scrivendo il test (comportamento atteso, non incoerenze): durante la costruzione della lista la prop del
+  repeat è congelata, quindi i setState successivi nello stesso tick vengono scartati (vince il primo); `loadUrl` durante
+  un caricamento viene ignorato (nessuna rotta interrotta da testare); il contenuto senza slot corrispondente non viene
+  scartato (nome inesistente → slot senza nome, nessuno slot → root del componente).
+- Rosso verificato (backup nello scratchpad, poi ripristinato): tolta la `delete` in `bindEffect` (tutti rossi) e in
+  `getPropsFromParent`. Nel secondo caso `memory.test.js` non vede il residuo al cambio rotta (lo svuota
+  `removeOrphanTempIds`), mentre il nuovo test lo segnala al primo montaggio.
+- Suite browser: 329, verde.
+
+### 2026-12-11 — MobJs: registri degli eventi delegati
+
+- Esportati da `MobJsInternal`: `eventTargetRefs`, `activeHandlers`, `eventRegistered` (delegate-events).
+- `delegate-registry.test.js` (8 test): stesse chiavi nei tre registri e uguali ai tipi della pagina, riferimenti vivi
+  e uno per elemento, `eventToAdd` vuota, listener su `#root` (spia su add/removeEventListener) = `activeHandlers`,
+  callback eseguita una volta sola. Scenari: rotta senza eventi, `:FORCE`, repeat che aggiunge/svuota un tipo,
+  ri-registrazione, rotte ripetute.
+- Potatura pigra (solo a fine parse): `memory.test.js` esclude i tre registri dallo snapshot (dopo `remove` senza parse
+  resterebbero pieni).
+- Rosso verificato (backup nello scratchpad, poi ripristinato): senza `cleanDelegateEvent()`, senza
+  `removeEventListener` nella potatura, senza il controllo `eventRegistered` (listener doppi).
+- Chiarimento con l'utente su delegateEvents e cambio rotta: la callback parte dopo `tick()` (repeat/invalidate/bindProps
+  conclusi), un evento per tick. Il caricamento della rotta non è nella coda di `tick()` e il blocco si rilascia a fine
+  callback: un `loadUrl` durante un caricamento è scartato da `routeIsLoading`. Il commento "If route is loading skip
+  action" in `handleAction` non corrispondeva al codice (nessun controllo su `routeIsLoading`): su decisione dell'utente corretto solo il commento.
+- Suite browser: 337, verde.
+
+### 2026-12-11 — Solidità dei test sulle mappe (stress) e INCOERENZA 30
+
+- Stress su `transit-maps`, `delegate-registry`, `memory`: CPU ×4 × 5 e velocità normale × 10 verdi; a CPU ×20
+  `transit-maps` falliva a intermittenza con `queque` non vuota dopo `settle()` (scenari con cascata: bindProps verso
+  `Group` → repeat/invalidate dei figli → bindProps dei nipoti).
+- Causa, **INCOERENZA 30** (corretta, vedi voce successiva): `MobJs.tick()` può risolversi prima della fine della
+  cascata. Il watcher di `bindProps` attende `repeaterTick()` e `invalidateTick()` **prima** di `incrementTickQueuque`
+  (`modules/bind-props/index.js`): in quell'intervallo la coda è vuota e `tick()` si risolve. Sonda: anche a velocità
+  normale, dopo il solo `await MobJs.tick()` il DOM dei figli non è ancora quello finale; a ×20 la coda torna piena dopo
+  la risoluzione. La doc (`tick.json`) dice "awaits full computation of bindProps, repeaters, invalidate". Finora
+  nascosto dai 2 frame di `settle()`.
+- Test resi robusti senza toccare la libreria: nuovo `settleQueues()` in `test/infra/mob-js-app.js` (`settle()` ripetuto
+  finché le tre code restano vuote per 2 giri consecutivi, come previsto da `MOB-JS.md` §3 "estendere settle in modo
+  documentato"). `transit-maps.test.js` lo usa in ogni attesa e dentro `assertTransitEmpty`.
+- Dopo la modifica: CPU ×20 × 10 verde (3 file), rosso ri-verificato togliendo la `delete` di `bindEffect`. Suite
+  browser: 337, verde.
+
+### 2026-12-11 — INCOERENZA 30 corretta
+
+- Decisione dell'utente: correggere la libreria.
+- `modules/bind-props/index.js`: il watcher di bindProps chiama `incrementTickQueuque` **prima** di
+  `await repeaterTick()`/`invalidateTick()` e decrementa anche nell'uscita anticipata (`isWatchRunning`). Nessun
+  deadlock: `repeaterTick`/`invalidateTick` leggono code proprie e nessun repeat/invalidate attende la coda principale
+  (`tick()` è atteso solo da `load-page`, `delegate-events`, `bind-events`).
+- `tick-cascade.test.js` (5 test), solo `await MobJs.tick()` senza frame: nodi di repeat/invalidate del figlio, stato dei
+  nipoti via bindProps (key conservata), bindProps su due livelli, repeat esterno + figli nuovi; dopo `tick()` nessuna
+  operazione entra più nelle code. 4 rossi sul codice precedente.
+- `settleQueues()` resta in `transit-maps.test.js` (attesa indipendente dai tempi).
+- Stress: CPU ×20 × 6 e ×4 × 5 verdi (`tick-cascade`, `transit-maps`, `memory`, `matrioska`). Suite: Node 658, browser
+  342, verdi.
+- Doc aggiornata (richiesta dell'utente): `docs/data/mob-js/tick.json` descrive la cascata coperta da `tick` e cosa non
+  attende (scritture DOM di bindText/bindObject/bindEffect al frame successivo, `renderComponent` con la sua Promise,
+  caricamento della rotta). Tolto "runtime components" dalla lista: `renderComponent` non entra nella coda (sonda: con
+  `renderComponent` non atteso il componente è pronto dopo `tick()` solo per tempistica). Nota anche in
+  `queque/readme.md` e nella tabella di `MOB-JS.md` §3.
+
+### 2026-12-11 — `renderComponent` nella coda di `tick()`; INCOERENZA 31
+
+- Decisione dell'utente: uniformare il rendering a runtime con repeat/invalidate.
+- `renderComponent` (`parse/steps/get-params-for-component.js`) chiama `incrementTickQueuque` (nuovo
+  `QUEQUE_TYPE_RENDER_COMPONENT` in `constant.js`) all'inizio e decrementa in un `finally` dopo il parse. La Promise
+  restituita è invariata.
+- `tick-render-component.test.js` (4 test): parse reso lento in modo deterministico (componente async nel repeat del
+  runtime), `renderComponent` non atteso montato con la cascata al termine di `tick()`, due in parallelo, Promise
+  attesa invariata, `onMount` che attende `tick()` senza blocchi. 2 rossi sul codice precedente.
+- Trovata **INCOERENZA 31**: un componente la cui funzione (es. async) attende `MobJs.tick()`, renderizzato da
+  `repeat`/`invalidate`/`renderComponent`, blocca per sempre `tick()` (il rendering è in coda e attende la funzione).
+  Con `repeat` succedeva già sul codice precedente; con `renderComponent` è nuovo (prima funzionava). Decisione
+  dell'utente: accettato come limite documentato (alternativa: attendere in `onMount`). Nessun test: il blocco lascia la
+  coda piena per il resto della pagina.
+- Doc: `tick.json` (runtime components di nuovo nella lista, nota sul limite), `runtime.json` (Promise e `tick`),
+  `queque/readme.md`.

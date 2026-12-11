@@ -15,7 +15,11 @@ export {
     bindTextToInitializeMap,
 } from './modules/bind-text';
 export {
+    activeHandlers,
     eventDelegationMap,
+    eventRegistered,
+    eventTargetRefs,
+    eventToAdd,
     tempDelegateEventMap,
 } from './modules/delegate-events';
 export { getNumberOfActiveInvalidate } from './modules/invalidate/action/get/get-number-of-active-invalidate';

@@ -392,6 +392,13 @@
                         "content": "goTo"
                     },
                     {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "Values (in <span class='quote'>set</span>, <span class='quote'>goTo</span>, <span class='quote'>goFrom</span>, <span class='quote'>goFromTo</span>) can be numeric or a function returning a number. The step keeps the function and reads it each time it runs: every <span class='quote'>play()</span> and every loop use the value returned at that moment. During the step the value does not change.<br/>With a tween created with <span class='quote'>relative: true</span> the values of the steps are offsets from the current value, as outside the timeline. The values written by the timeline itself (initial data on <span class='quote'>play()</span>, <span class='quote'>autoSet</span> blocks, the steps applied by <span class='quote'>playFrom()</span>) are always absolute: with <span class='quote'>autoSet</span> every loop restarts from the initial data, with <span class='quote'>autoSet: false</span> the loops add up."
+                    },
+                    {
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-motion/async-timeline-go-to.js",

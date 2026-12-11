@@ -21,7 +21,48 @@
                 "boxed": true,
                 "note": true
             },
-            "content": "Async function that awaits full computation of: <ul> <li>bindProps </li> <li>repeaters </li> <li>invalidate </li> <li>runtime components </li> </ul>"
+            "content": "Async function that awaits full computation of: <ul> <li>bindProps </li> <li>repeaters </li> <li>invalidate </li> <li>runtime components ( <span class='quote'>renderComponent</span>, even when its Promise is not awaited ) </li> </ul>"
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "style": "small"
+            }
+        },
+        {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium"
+            },
+            "content": "<span class='quote'>tick</span> also awaits the whole cascade triggered by a state change: a <span class='quote'>bindProps</span> that updates a child, the <span class='quote'>repeat</span> / <span class='quote'>invalidate</span> of that child, and the <span class='quote'>bindProps</span> of the grandchildren they render. When the Promise resolves, components are created and their state is updated."
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "style": "small"
+            }
+        },
+        {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium"
+            },
+            "content": "Not awaited by <span class='quote'>tick</span>: <ul><li>DOM writes of <span class='quote'>bindText</span>, <span class='quote'>bindObject</span> and <span class='quote'>bindEffect</span>: they are applied in the next animation frame.</li><li>Route loading: use <span class='quote'>onRouteLoading</span> or <span class='quote'>afterRouteChange</span>.</li></ul>"
+        },
+        {
+            "component": "mob-spacer",
+            "props": {
+                "style": "small"
+            }
+        },
+        {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium",
+                "boxed": true,
+                "note": true
+            },
+            "content": "Do not await <span class='quote'>tick</span> inside a component function ( e.g. an async component ) rendered by <span class='quote'>repeat</span>, <span class='quote'>invalidate</span> or <span class='quote'>renderComponent</span>: <span class='quote'>tick</span> waits for that render to finish, and the render waits for the component function, so neither ever resolves. Await it in <span class='quote'>onMount</span> instead."
         },
         {
             "component": "mob-spacer",

@@ -10,6 +10,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, getNow } from '../../../infra/fake-browser.js';
 import { setupClock, track, flush } from './helpers.js';
+import { captureConsole } from '../../mob-core/store/helpers.js';
 
 const { MobTween, MobTimeline } =
     await import('../../../../src/js/mob/mob-motion/index.js');
@@ -88,6 +89,50 @@ export const syncTimeline = (hz) => {
         for (let i = 1; i < values.length; i++)
             assert.ok(values[i][1] >= values[i - 1][1]);
         assert.equal(timeline.isActive(), false);
+        timeline.destroy();
+    });
+
+    // Default della sync timeline (1000ms), non quello del sequencer (10, unità astratta scalata sulla timeline).
+    // Prima una timeline senza duration valida durava 10ms.
+    for (const [label, duration, warningCount] of /** @type {const} */ ([
+        ['senza duration', undefined, 0],
+        ['duration non valida (0)', 0, 1],
+    ])) {
+        test(`@${hz}Hz ${label}: default 1000ms, il sequencer è scalato su quella durata`, async (t) => {
+            const warnings = captureConsole(t);
+            const { timeline, last, elapsed } = create({ duration });
+            assert.equal(warnings.length, warningCount);
+            const play = timeline.play();
+            const done = settledAt(play, elapsed);
+            // A metà corsa (con 10ms sarebbe già finita): tolleranza larga, lo sfasamento di avvio non è l'oggetto del test.
+            await run(500);
+            assert.ok(
+                Math.abs((last() ?? NaN) - 50) <= 10,
+                `a 500ms: ${last()}`
+            );
+            await run(1000);
+            assert.equal(last(), 100);
+            assert.ok(
+                done.at >= 1000 && done.at - 1000 <= 3 * frameMs + 1,
+                `risolta a ${done.at}`
+            );
+            timeline.destroy();
+        });
+    }
+
+    test(`@${hz}Hz setDuration dopo add: la timeline dura la nuova durata, il sequencer la copre tutta`, async () => {
+        const { timeline, last, elapsed } = create();
+        timeline.setDuration(2000);
+        const done = settledAt(timeline.play(), elapsed);
+        // A metà corsa: con il sequencer scalato sulla durata vecchia sarebbe già a 100.
+        await run(1000);
+        assert.ok(Math.abs((last() ?? NaN) - 50) <= 10, `a 1000ms: ${last()}`);
+        await run(1500);
+        assert.equal(last(), 100);
+        assert.ok(
+            done.at >= 2000 && done.at - 2000 <= 3 * frameMs + 1,
+            `risolta a ${done.at}`
+        );
         timeline.destroy();
     });
 
@@ -202,6 +247,17 @@ export const syncTimeline = (hz) => {
         await run(1000);
         assert.equal(fromReverse.state, 'resolved');
         assert.ok((last() ?? 100) <= 1);
+        timeline.destroy();
+    });
+
+    // INCOERENZA 38 (corretta): il warning non scattava mai, la timeline partiva da 0 in silenzio.
+    test(`@${hz}Hz playFrom con label inesistente: warning, parte da 0`, async (t) => {
+        const warnings = captureConsole(t);
+        const { timeline, values } = create();
+        track(timeline.playFrom('missing'));
+        await run(2 * frameMs);
+        assert.ok(values[0][1] <= 2, `${values[0][1]}`);
+        assert.equal(warnings.length, 1);
         timeline.destroy();
     });
 

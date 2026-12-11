@@ -16,6 +16,7 @@ import {
 @type {import('../../animation/tween/type.js').EaseTypes}
 */
 const defaultPreset = 'easeOutQuad';
+const defaultDuration = 500;
 
 /**
 @type {MobTimeTween}
@@ -125,11 +126,22 @@ export const MobBodyScroll = (() => {
         /**
          * Props
          */
-        const duration = valueIsNumberAndReturnDefault(
+        const durationParsed = valueIsNumberAndReturnDefault(
             data?.duration,
             'bodyScroll: duration',
-            500
+            defaultDuration
         );
+
+        /**
+         * 0 is valid (immediate scroll). A negative value would be refused by the tween, that falls back to the global
+         * tween duration: use the module default instead.
+         */
+        if (durationParsed < 0)
+            console.warn(
+                `bodyScroll: duration: '${durationParsed}' is not valid, must be a Number greater than or equal to 0`
+            );
+
+        const duration = durationParsed >= 0 ? durationParsed : defaultDuration;
 
         shouldUseOverflow = valueIsBooleanAndReturnDefault(
             data?.overflow,
@@ -157,7 +169,7 @@ export const MobBodyScroll = (() => {
             await tween.goFromTo(
                 { val: window.scrollY },
                 { val: targetParsed },
-                { duration: Math.max(1, duration) }
+                { duration }
             );
 
             /**

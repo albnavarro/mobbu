@@ -13,7 +13,18 @@ import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';
 import { mountApp, navigate } from '../../infra/mob-js-app.js';
 
 /**
- * Size di tutte le Map/Set esportate da MobJsInternal, più i contatori di repeat/invalidate attivi.
+ * Registri degli eventi delegati: potati solo alla fine di un parse (`cleanDelegateEvent`), quindi dopo un `remove`
+ * senza parse restano pieni fino al parse successivo. Coperti da `delegate-registry.test.js`.
+ */
+const LAZY_REGISTRIES = new Set([
+    'eventTargetRefs',
+    'activeHandlers',
+    'eventRegistered',
+]);
+
+/**
+ * Size di tutte le Map/Set esportate da MobJsInternal (tranne `LAZY_REGISTRIES`), più i contatori di
+ * repeat/invalidate attivi.
  *
  * @returns {Record<string, number>}
  */
@@ -21,6 +32,7 @@ const snapshot = () => {
     /** @type {Record<string, number>} */
     const sizes = {};
     for (const [name, value] of Object.entries(MobJsInternal)) {
+        if (LAZY_REGISTRIES.has(name)) continue;
         if (value instanceof Map || value instanceof Set)
             sizes[name] = value.size;
     }

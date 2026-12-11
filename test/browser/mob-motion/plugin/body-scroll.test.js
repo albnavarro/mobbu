@@ -103,6 +103,20 @@ await test('duration: 0 (usato dagli anchor): arriva in pochi frame', async () =
     ok(elapsed < 250, `durata ${Math.round(elapsed)}ms`);
 });
 
+await test('duration negativa: warning, durata di default del modulo (500ms)', async () => {
+    await scrollToY(0);
+    /** @type {{ elapsed: number } | undefined} */
+    let result;
+    const { warn } = await captureConsole(async () => {
+        result = await record(() => MobBodyScroll.to(1500, { duration: -5 }));
+    });
+    eq(warn.length, 1);
+    ok(/bodyScroll: duration/.test(warn[0]), warn[0]);
+    eq(window.scrollY, 1500);
+    const elapsed = result?.elapsed ?? 0;
+    ok(elapsed >= 450 && elapsed < 900, `durata ${Math.round(elapsed)}ms`);
+});
+
 await test('verso l’alto e target 0/assente: torna in cima', async () => {
     await scrollToY(2500);
     await MobBodyScroll.to(1000, { duration: 100 });

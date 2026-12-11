@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { captureConsole } from '../../mob-core/store/helpers.js';
 
-const { MobMotionCore, MobTween } =
+const { MobMotionCore, MobTween, MobTimeline } =
     await import('../../../../src/js/mob/mob-motion/index.js');
 const { MobCore } = await import('../../../../src/js/mob/mob-core/index.js');
 
@@ -78,6 +78,9 @@ test('valori di default', () => {
     assert.deepEqual(MobMotionCore.getDefault('sequencer'), {
         duration: 10,
         ease: 'easeLinear',
+    });
+    assert.deepEqual(MobMotionCore.getDefault('syncTimeline'), {
+        duration: 1000,
     });
     assert.deepEqual(MobMotionCore.getDefault('scrollTrigger'), {
         springConfig: 'default',
@@ -191,6 +194,42 @@ test('setDefault con valori non validi: warning, resta il valore corrente', (t) 
     assert.equal(warnings.length, 3, warnings.join('\n'));
 });
 
+// Le durate di sequencer, syncTimeline e parallaxTween sono divisori: devono essere > 0 anche in setDefault.
+// tween.duration resta un numero qualsiasi (0 = tween istantaneo, come nel costruttore).
+test('setDefault: durate di sequencer, syncTimeline, parallaxTween <= 0 rifiutate', (t) => {
+    setForTest(t, {
+        sequencer: { duration: 20 },
+        syncTimeline: { duration: 2000 },
+        parallaxTween: { duration: 30 },
+    });
+    const warnings = captureConsole(t);
+    MobMotionCore.setDefault({
+        sequencer: { duration: 0 },
+        syncTimeline: { duration: -100 },
+        parallaxTween: { duration: 0 },
+    });
+    assert.equal(MobMotionCore.getDefault('sequencer').duration, 20);
+    assert.equal(MobMotionCore.getDefault('syncTimeline').duration, 2000);
+    assert.equal(MobMotionCore.getDefault('parallaxTween').duration, 30);
+    assert.equal(warnings.length, 3, warnings.join('\n'));
+    assert.match(warnings[0], /sequencer\.duration: 0.*greater than 0/);
+});
+
+test('setDefault: tween.duration negativa rifiutata, 0 accettato', (t) => {
+    setForTest(t, { tween: { duration: 500 } });
+    const warnings = captureConsole(t);
+    MobMotionCore.setDefault({ tween: { duration: -1 } });
+    assert.equal(MobMotionCore.getDefault('tween').duration, 500);
+    assert.equal(warnings.length, 1, warnings.join('\n'));
+    assert.match(
+        warnings[0],
+        /tween\.duration: -1.*greater than or equal to 0/
+    );
+    MobMotionCore.setDefault({ tween: { duration: 0 } });
+    assert.equal(MobMotionCore.getDefault('tween').duration, 0);
+    assert.equal(warnings.length, 1);
+});
+
 test('mq con valori non numerici: warning, restano i breakpoint correnti', (t) => {
     setForTest(t, { mq: { desktop: 1100 } });
     const warnings = captureConsole(t);
@@ -279,6 +318,52 @@ test('i moduli creati dopo setDefault usano i nuovi default', (t) => {
     assert.equal(
         MobTween.createSequencer({ data: { x: 0 } }).getDuration(),
         25
+    );
+});
+
+// La durata di default della sync timeline è configurabile; quella passata al costruttore ha la precedenza.
+test('sync timeline: senza duration valida usa syncTimeline.duration', (t) => {
+    captureConsole(t);
+    setForTest(t, {
+        sequencer: { duration: 25 },
+        syncTimeline: { duration: 2500 },
+    });
+    // La sync timeline non ha getDuration: la durata si legge dalla label a metà del sequencer, scalata su di essa.
+    /** @param {Record<string, any>} data */
+    const halfLabel = (data) => {
+        const sequencer = MobTween.createSequencer({
+            data: { x: 0 },
+            duration: 10,
+        }).label('half', 5);
+        MobTimeline.createSyncTimeline(data).add(sequencer);
+        return sequencer.getLabels()[0].time;
+    };
+    assert.equal(halfLabel({}), 1250);
+    assert.equal(halfLabel({ duration: 0 }), 1250);
+    assert.equal(halfLabel({ duration: 300 }), 150);
+});
+
+test('setDefault syncTimeline.duration non numerica: warning, resta il valore corrente', (t) => {
+    const warnings = captureConsole(t);
+    setForTest(t, { syncTimeline: { duration: 'abc' } });
+    assert.deepEqual(MobMotionCore.getDefault('syncTimeline'), {
+        duration: 1000,
+    });
+    assert.equal(warnings.length, 1);
+});
+
+// Lo scroller tween usava il default del sequencer invece di parallaxTween.duration.
+test('scroller tween: senza duration usa parallaxTween.duration', (t) => {
+    setForTest(t, {
+        sequencer: { duration: 25 },
+        parallaxTween: { duration: 40 },
+    });
+    assert.equal(
+        MobTween.createScrollerTween({
+            from: { x: 0 },
+            to: { x: 1 },
+        }).getDuration(),
+        40
     );
 });
 

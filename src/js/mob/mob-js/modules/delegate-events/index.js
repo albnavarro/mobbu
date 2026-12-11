@@ -34,28 +34,28 @@ export const eventDelegationMap = new WeakMap();
  *
  * @type {Map<string, WeakRef<Element>[]>}
  */
-const eventTargetRefs = new Map();
+export const eventTargetRefs = new Map();
 
 /**
  * Track all active hanndlers
  *
  * @type {Map<string, (arg0: any) => void>}
  */
-const activeHandlers = new Map(); // eventKey -> boundHandler
+export const activeHandlers = new Map(); // eventKey -> boundHandler
 
 /**
  * Track all event that SHOULD BE active
  *
  * @type {Set<string>}
  */
-const eventToAdd = new Set();
+export const eventToAdd = new Set();
 
 /**
  * Track all event REGISTERED
  *
  * @type {Set<string>}
  */
-const eventRegistered = new Set();
+export const eventRegistered = new Set();
 
 /**
  * Store props and return a unique identifier
@@ -128,7 +128,8 @@ async function handleAction(eventKey, event) {
      *
      * - Serialize event execution: one per app tick.
      * - Lock is released in finally to prevent deadlock on callback exception.
-     * - If route is loading skip action
+     * - Route loading is not part of the tick queue and is not checked here: a `loadUrl` fired while a route is loading
+     *   is discarded by the router (`routeIsLoading`).
      * - Force value skip tick check.
      */
     if (!force && !getFireEvent()) return;

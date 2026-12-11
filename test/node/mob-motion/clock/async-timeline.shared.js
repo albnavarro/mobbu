@@ -239,6 +239,72 @@ export const asyncTimeline = (hz) => {
         timeline.destroy();
     });
 
+    // Il passo conserva la funzione: è rivalutata ogni volta che il passo parte (nuovo play, nuovo giro).
+    // INCOERENZA 39 (corretta): con duration 0 il time tween passava per x: 0 (ease con 0 / 0 = NaN) per un paio di
+    // frame prima che la timeline lo portasse alla destinazione (10 → 0 → 100).
+    test(`@${hz}Hz passo con duration 0: salta alla destinazione senza valori intermedi, la sequenza prosegue`, async () => {
+        const { b, moves } = create();
+        const a = MobTween.createTimeTween({ data: { x: 10 }, duration: 200 });
+        /** @type {number[]} */
+        const seen = [];
+        a.subscribe(({ x }) => seen.push(x));
+        const timeline = createTimeline()
+            .goTo(a, { x: 100 }, { duration: 0 })
+            .goTo(b, { y: 50 });
+        const promise = track(timeline.play());
+        await run(800);
+        assert.equal(promise.state, 'resolved');
+        assert.deepEqual(a.get(), { x: 100 });
+        assert.deepEqual(b.get(), { y: 50 });
+        assert.deepEqual([...new Set(seen)], [10, 100]);
+        // b parte dopo e dura i suoi 300ms.
+        const [bMove] = moves('b');
+        assert.equal(bMove.to, 50);
+        assert.ok(
+            Math.abs(bMove.end - bMove.start - 300) <= 3 * frameMs,
+            `b dura ${bMove.end - bMove.start}`
+        );
+        timeline.destroy();
+        a.destroy();
+    });
+
+    test(`@${hz}Hz valori come funzioni: rivalutati a ogni play()`, async () => {
+        const { a } = create();
+        let target = 100;
+        const timeline = createTimeline().goTo(a, { x: () => target });
+        track(timeline.play());
+        await run(400);
+        assert.deepEqual(a.get(), { x: 100 });
+        target = 60;
+        const promise = track(timeline.play());
+        await run(400);
+        assert.equal(promise.state, 'resolved');
+        assert.deepEqual(a.get(), { x: 60 });
+        timeline.destroy();
+    });
+
+    test(`@${hz}Hz valori come funzioni: rivalutati a ogni giro (repeat)`, async () => {
+        const { a, moves } = create();
+        let target = 100;
+        const timeline = createTimeline({ repeat: 2 })
+            .goTo(a, { x: () => target })
+            .goTo(a, { x: 0 });
+        timeline.onLoopEnd(() => (target = 40));
+        const promise = track(timeline.play());
+        await run(2000);
+        assert.equal(promise.state, 'resolved');
+        assert.deepEqual(
+            moves('a').map(({ from, to }) => [from, to]),
+            [
+                [0, 100],
+                [100, 0],
+                [0, 40],
+                [40, 0],
+            ]
+        );
+        timeline.destroy();
+    });
+
     test(`@${hz}Hz suspend: si ferma dopo il passo corrente, resume riprende`, async () => {
         const { a, b } = create();
         const timeline = createTimeline()
@@ -704,6 +770,95 @@ export const asyncTimeline = (hz) => {
                 log.every(([, , value]) => value === 0),
                 `valori dopo stop: ${JSON.stringify(log.filter(([, , v]) => v !== 0))}`
             );
+        });
+    }
+
+    /**
+     * INCOERENZA 42: tween con `relative: true` nel costruttore dentro una timeline. I valori dei passi restano
+     * spostamenti dal valore corrente (come fuori dalla timeline); i valori che la timeline scrive per conto suo (dati
+     * iniziali di `play()`, blocchi `autoSet`, riallineamento di `playFrom`) sono assoluti.
+     */
+    for (const [kind, createRelative] of /** @type {const} */ ([
+        [
+            'time tween',
+            (/** @type {number} */ x) =>
+                MobTween.createTimeTween({
+                    data: { x },
+                    duration: 200,
+                    relative: true,
+                }),
+        ],
+        [
+            'spring',
+            (/** @type {number} */ x) =>
+                MobTween.createSpring({ data: { x }, relative: true }),
+        ],
+        [
+            'lerp',
+            (/** @type {number} */ x) =>
+                MobTween.createLerp({ data: { x }, relative: true }),
+        ],
+    ])) {
+        for (const initial of [0, 10]) {
+            test(`@${hz}Hz ${kind} relative nel costruttore (da ${initial}): play due volte, ogni volta dai dati iniziali`, async () => {
+                const tween = createRelative(initial);
+                const timeline = createTimeline().goTo(tween, { x: 100 });
+                const first = track(timeline.play());
+                await run(6000);
+                assert.equal(first.state, 'resolved');
+                assert.equal(Math.round(tween.get().x), initial + 100);
+                const second = track(timeline.play());
+                await run(6000);
+                assert.equal(second.state, 'resolved');
+                assert.equal(Math.round(tween.get().x), initial + 100);
+                timeline.destroy();
+            });
+
+            test(`@${hz}Hz ${kind} relative nel costruttore (da ${initial}): repeat 3 con autoSet, ogni giro riparte dai dati iniziali`, async () => {
+                const tween = createRelative(initial);
+                const timeline = createTimeline({ repeat: 3 }).goTo(tween, {
+                    x: 100,
+                });
+                const promise = track(timeline.play());
+                await run(15_000);
+                assert.equal(promise.state, 'resolved');
+                assert.equal(Math.round(tween.get().x), initial + 100);
+                timeline.destroy();
+            });
+
+            test(`@${hz}Hz ${kind} relative nel costruttore (da ${initial}): playFrom(label) somma gli spostamenti dei passi`, async () => {
+                const tween = createRelative(initial);
+                const timeline = createTimeline()
+                    .goTo(tween, { x: 100 })
+                    .label({ name: 'L' })
+                    .goTo(tween, { x: 50 });
+                const promise = track(timeline.playFrom('L'));
+                await run(8000);
+                assert.equal(promise.state, 'resolved');
+                assert.equal(Math.round(tween.get().x), initial + 150);
+                timeline.destroy();
+            });
+        }
+
+        test(`@${hz}Hz ${kind} relative nel costruttore, autoSet false: i giri si sommano (rotazione continua), fuori dalla timeline resta relative`, async () => {
+            const tween = createRelative(10);
+            const timeline = createTimeline({
+                repeat: 3,
+                autoSet: false,
+            }).goTo(tween, { x: 100 });
+            const promise = track(timeline.play());
+            await run(15_000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 310);
+
+            /**
+             * Prima di `timeline.destroy()`, che distrugge anche i tween.
+             */
+            const external = track(tween.goTo({ x: 5 }));
+            await run(6000);
+            assert.equal(external.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 315);
+            timeline.destroy();
         });
     }
 };

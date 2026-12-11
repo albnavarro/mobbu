@@ -48,15 +48,15 @@ Tempo del POC: ~1s in totale, avvio di Chrome compreso.
 Ogni modulo usa un meccanismo diverso; un test deve attendere quello giusto. Mappa ricavata dal codice
 (2026-12-09):
 
-| Cosa                                                           | Meccanismo                                                                            | Dove                                                                      |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queque` è vuota, ciclando con `awaitNextLoop` | `queque/tick.js`, `queque/readme.md`                                      |
-| `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                            | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
-| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                   | `modules/bind-effetc/index.js:256-331`                                    |
-| `bindProps`                                                    | `useNextLoop`                                                                         | `modules/bind-props/index.js:280`                                         |
-| `repeat` (watch)                                               | `useNextLoop(async …)`                                                                | `modules/repeater/watch/index.js:319`                                     |
-| `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                | `modules/invalidate/action/initialize/inizialize-invalidate-watch.js:106` |
-| eventi delegati                                                | `await tick()` prima del callback                                                     | `modules/delegate-events/index.js`                                        |
+| Cosa                                                           | Meccanismo                                                                                                                                                                | Dove                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queque` è vuota, ciclando con `awaitNextLoop`; copre la cascata bindProps → repeat/invalidate del figlio → nipoti (INCOERENZA 30) | `queque/tick.js`, `queque/readme.md`                                      |
+| `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                                                                                                                | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
+| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                                                                                                       | `modules/bind-effetc/index.js:256-331`                                    |
+| `bindProps`                                                    | `useNextLoop`                                                                                                                                                             | `modules/bind-props/index.js:288`                                         |
+| `repeat` (watch)                                               | `useNextLoop(async …)`                                                                                                                                                    | `modules/repeater/watch/index.js:319`                                     |
+| `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                                                                                                    | `modules/invalidate/action/initialize/inizialize-invalidate-watch.js:106` |
+| eventi delegati                                                | `await tick()` prima del callback                                                                                                                                         | `modules/delegate-events/index.js`                                        |
 
 Helper `settle()` (nel POC): `await MobJs.tick()` + 2 `requestAnimationFrame`. Verificato per `bindText`. Se un
 caso richiede di più (repeat annidati, invalidate con componenti figli), **estendere `settle` in modo
@@ -96,6 +96,30 @@ Stato a livello di modulo (grep 2026-12-09), tutto vivo per la durata della pagi
 dei **test di memoria**. Schema: misurare le size → montare/smontare (cambio rotta, `remove`, repeat che svuota) →
 `settle()` → le size devono tornare al valore iniziale. Fonte: `docs/data/mob-js/memory-management.json` e
 l'overlay di debug dell'app (`src/js/component/common/debug/`), che legge le stesse mappe.
+
+**Mappe di passaggio** (`transit-maps.test.js`, comportamento interno non documentato). Alcune strutture trasportano
+i dati utente dal parse all'inizializzazione e devono essere **vuote** a render concluso (dopo `settle()`), anche con
+la pagina montata. Il controllo è assoluto (size 0), non relativo come nei test di memoria. Classificazione
+(2026-12-11, da dove avvengono `set`/`delete`):
+
+- **di passaggio (attese a 0)**: `bindEffectMap`, `bindEventMap`, `bindObjectToInitializeMap`,
+  `bindObjectPlaceholderMap`, `bindTextToInitializeMap`, `bindTextPlaceholderMap`, `bindPropsMap`,
+  `bindComponentTobindId`, `staticPropsMap`, `tempDelegateEventMap`, `eventToAdd`, `onMountCallbackMap`,
+  `slotPlaceholder`, `userPlaceholder`, `currentRepeaterValueMap` (letta e cancellata in creazione), `repeatIdHostMap`/
+  `invalidateIdHostMap` (segnaposto rimosso al primo accesso al parent), `activeRepeatMap` (repeat in aggiornamento),
+  `queque`, `repeaterQueque`, `invalidateQueque`;
+- **legate alla vita del componente**: `componentMap`, `instanceMap`, `repeatIdsMap`, `repeatInstancesMap`,
+  `invalidateIdsMap`, `invalidateInstancesMap`, `nonPersisitentComponentSet`;
+- **registri degli eventi delegati** (una voce per tipo di evento): `eventTargetRefs`, `activeHandlers`,
+  `eventRegistered` (`delegate-registry.test.js`). La potatura (`cleanDelegateEvent`) è **pigra**: gira solo alla
+  fine di un parse, quindi dopo un `remove` senza parse i registri restano pieni fino al parse successivo; per questo
+  `memory.test.js` li esclude dallo snapshot. Invarianti dopo ogni parse: stesse chiavi nei tre registri, uguali ai
+  tipi usati dalla pagina, riferimenti tutti vivi e uno per elemento, listener davvero attaccati a `#root` (spia su
+  add/removeEventListener) uguali a `activeHandlers`.
+
+Rete di sicurezza: `removeOrphanTempIds` (a ogni cambio rotta) svuota `bindPropsMap`, `bindComponentTobindId`,
+`staticPropsMap`, `bindEventMap`. Un residuo in queste mappe sparisce alla rotta successiva e i test relativi non lo
+vedono; il controllo assoluto con la pagina montata sì (verificato togliendo la `delete` in `getPropsFromParent`).
 
 Conseguenza per l'isolamento: `inizializeApp` si chiama **una volta per pagina** → una pagina per file
 (`STRUTTURA.md` §4). Per scenari diversi nello stesso file si usano rotte diverse (`MobJs.loadUrl`).
@@ -156,6 +180,17 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
       MobJs): non coperta.
 - [x] cambio rotta: componenti della pagina precedente distrutti, mappe di `MobJsInternal` tornate alla size
       iniziale.
+- [x] mappe di passaggio vuote a render concluso, dopo ogni passo (`transit-maps.test.js`): montaggio con tutti i
+      moduli, repeat/invalidate (inserimento, rimozione, riordino, svuotamento), annidati nell'item, bindProps verso
+      figli e slot, setState concatenati nello stesso tick, click delegato, `renderComponent`, contenuto senza slot
+      corrispondente, `remove`, cambio rotta ripetuto.
+- [x] `tick()` attende tutta la cascata bindProps → repeat/invalidate del figlio → bindProps dei nipoti, senza i
+      frame di `settle()` (`tick-cascade.test.js`, INCOERENZA 30 corretta).
+- [x] `renderComponent` nella coda di `tick()`: montato con la sua cascata anche senza `await`, in parallelo, `onMount`
+      che attende `tick()` senza blocchi (`tick-render-component.test.js`). Limite accettato: INCOERENZA 31.
+- [x] registri degli eventi delegati (`delegate-registry.test.js`): un listener per tipo (`:FORCE` sotto lo stesso
+      tipo), riferimenti aggiunti senza listener nuovi, tipo rimasto senza elementi tolto alla potatura con listener
+      scollegato dalla root, ri-registrazione, rotta senza eventi a 0, andata e ritorno senza accumulo.
 - [x] repeat che svuota la lista: nessun residuo in `repeatInstancesMap` ecc. (`eventDelegationMap` è una WeakMap:
       senza size, fuori dal controllo).
 - [x] watcher di `bindEffect`/`bindText`/`bindObject` su nodi nativi dentro repeat/invalidate

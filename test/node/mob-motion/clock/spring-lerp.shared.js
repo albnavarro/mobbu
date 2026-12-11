@@ -406,6 +406,49 @@ export const springLerp = (hz) => {
             tween.destroy();
         });
 
+        // Come il time tween (e diversamente dal sequencer): la funzione è letta alla chiamata, non a ogni frame.
+        test(`@${hz}Hz ${kind}: valori come funzioni letti alla chiamata, non durante la corsa`, async () => {
+            let target = 40;
+            const tween = create();
+            const destination = { x: () => target };
+            track(tween.goTo(destination));
+            await run(100);
+            target = 80;
+            await run(4000);
+            assert.equal(tween.get().x, 40);
+
+            track(tween.goTo(destination));
+            await run(4000);
+            assert.equal(tween.get().x, 80);
+            tween.destroy();
+        });
+
+        test(`@${hz}Hz ${kind}: set, goFrom, goFromTo con funzioni; NativeType restituisce la funzione`, async () => {
+            let from = 10;
+            const to = () => 30;
+            const tween = create();
+
+            track(tween.set({ x: () => from }));
+            await run(100);
+            assert.equal(tween.get().x, 10);
+
+            from = 60;
+            track(tween.goFromTo({ x: () => from }, { x: to }));
+            assert.equal(tween.getToNativeType().x, to);
+            assert.equal(typeof tween.getFromNativeType().x, 'function');
+            assert.deepEqual(tween.getFrom(), { x: 60 });
+            assert.deepEqual(tween.getTo(), { x: 30 });
+            await run(4000);
+            assert.equal(tween.get().x, 30);
+
+            const values = record(tween);
+            track(tween.goFrom({ x: () => from }));
+            await run(4000);
+            assert.ok(values[0][1] > 40, `${values[0][1]}`);
+            assert.equal(tween.get().x, 30);
+            tween.destroy();
+        });
+
         test(`@${hz}Hz ${kind}: onComplete con il valore finale, loop fermo a fine animazione`, async () => {
             const tween = create();
             /** @type {number[]} */
