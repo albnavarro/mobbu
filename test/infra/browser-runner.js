@@ -35,6 +35,8 @@ import {
     formatNote,
     formatSummary,
     formatTest,
+    relative,
+    saveSummary,
 } from './report.js';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
@@ -342,6 +344,19 @@ const runFile = async (file) => {
 // ---- esecuzione ----
 let passed = 0;
 let failed = 0;
+/** @type {{ file: string; name: string }[]} */
+const failures = [];
+
+/**
+ * Conta un fallimento e lo registra per il riassunto cumulativo di `run.js`.
+ *
+ * @param {string} file
+ * @param {string} name
+ */
+const fail = (file, name) => {
+    failed++;
+    failures.push({ file: relative(file), name });
+};
 let todo = 0;
 let currentBlock = '';
 const startedAt = Date.now();
@@ -373,12 +388,12 @@ try {
             // Come node:test: un todo non conta né come pass né come fail.
             if (r.todo) todo++;
             else if (r.ok) passed++;
-            else failed++;
+            else fail(file, r.name);
             write(formatTest(r));
         }
 
         if (!results) {
-            failed++;
+            fail(file, `timeout (${TIMEOUT_MS}ms)`);
             write(
                 formatTest({
                     name: `timeout (${TIMEOUT_MS}ms): done() non chiamato`,
@@ -386,7 +401,7 @@ try {
                 })
             );
         } else if (results.length === 0) {
-            failed++;
+            fail(file, 'nessun test nel file');
             write(formatTest({ name: 'nessun test nel file', ok: false }));
         }
 
@@ -395,7 +410,7 @@ try {
         for (const error of errors) {
             if (reported.some((text) => text.includes(error.split('\n')[0])))
                 continue;
-            failed++;
+            fail(file, `errore di pagina: ${error.split('\n')[0]}`);
             write(formatTest({ name: 'errore di pagina', ok: false, error }));
         }
 
@@ -411,14 +426,14 @@ try {
     await rm(profileDir, { recursive: true, force: true }).catch(() => {});
 }
 
-write(
-    formatSummary({
-        env: 'Browser',
-        files: files.length,
-        pass: passed,
-        fail: failed,
-        todo,
-        duration: Date.now() - startedAt,
-    })
-);
+const summary = {
+    env: 'Browser',
+    files: files.length,
+    pass: passed,
+    fail: failed,
+    todo,
+    duration: Date.now() - startedAt,
+};
+saveSummary({ ...summary, failures });
+write(formatSummary(summary));
 process.exitCode = failed === 0 ? 0 : 1;

@@ -11,7 +11,7 @@
 import { advance } from '../../../infra/fake-browser.js';
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { setupClock, track } from './helpers.js';
+import { guardLoopStop, setupClock, track } from './helpers.js';
 
 const { MobTween, MobTimeline } =
     await import('../../../../src/js/mob/mob-motion/index.js');
@@ -20,6 +20,7 @@ const HZ = 60;
 const frame = () => advance(1000 / HZ, HZ);
 
 before(() => setupClock(HZ));
+guardLoopStop(HZ);
 
 /**
  * Sequencer lineare 0 → 100 sulla prop `x`, tra `start` e `end`, con l'ultimo valore ricevuto.

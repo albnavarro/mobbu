@@ -965,3 +965,29 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 - Doc: `store.json` allineato al readme (`getId`, `setProxiReadOnlyProp`, `freezeProp` / `unFreezeProp` in "Other
   functions", snippet `other.js`; frase duplicata in §`__transform`; "explicitly define" nel computed con dipendenze
   esplicite); `MOB-CORE.md` con le voci 59, 60 e 61.
+
+### 2026-12-12 — Il loop rAF si ferma a fine animazione (`loop-stop`) e rete di sicurezza dopo ogni test clock
+
+- `test/node/mob-motion/clock/loop-stop.shared.js` + `loop-stop-{60,120}hz.test.js` (66 test per frequenza): time
+  tween, spring e lerp con stagger in cache (`subscribeCache`), sync timeline con sequencer staggerato e con
+  `createStaggers` + master sequencer, async timeline con tween staggerati. Percorsi: fine naturale, `stop` con e senza
+  `clearCache`, pausa → resume / stop / destroy, pause/resume ripetuti, `goTo` sopra `goTo`, `play` sopra `play`,
+  `reverse`, `unsubscribe` a metà, `destroy` a metà. Ogni scenario controlla causa (`getCacheCounter() === 0`) ed
+  effetto (`pendingFrames() === 0`).
+- Catena: un subscriber in cache che disegna un sequencer staggerato con `draw({ useFrame: true })`, l'unico percorso
+  di MobMotion che chiama `useCache.update({ frame: 0 })` dentro `handleCache.fire` (segnalibro `firedFrame`). Un
+  `goTo`/`set` chiamato dallo stesso callback disegna in un `useFrame` e non passa da lì.
+- Pausa, comportamento fissato: lo stagger in pausa NON ferma il loop (`freeze` lascia le entry nella cache, contatore
+  > 0); senza entry in cache spring e lerp in pausa lasciano fermare il loop, il time tween no (disegna in pausa per
+  accumulare `#pauseTime`).
+- Verifica con mutazioni su `handle-cache.js` (backup in scratchpad): `clean` o `unsubscribe` senza scalare il
+  contatore, `unFreeze` senza spostare le chiavi, senza `firedFrame`. Tutte e quattro fanno fallire `loop-stop`.
+- `clock/helpers.js`: `assertIdle(label)` e `guardLoopStop(hz)`, un `afterEach` che fa avanzare il clock solo finché il
+  loop è vivo (max 5s finti) e poi richiede loop fermo e cache vuota. Registrato in tutti i file clock che usano
+  `setupClock` (`time-tween`, `spring-lerp`, `stagger-clock`, `sync-timeline`, `async-timeline`, `master-sequencer`,
+  `tween-getters`, `loop-stop`): 660 test verdi, nessun test esistente lasciava il loop acceso.
+- Lerp che non si assesta (fix `9cab1111f`, `lerpGetValuesOnDraw`: settled anche quando l'arrotondamento a 4 decimali
+  annulla il passo). Sweep velocity/precision in `loop-stop`: il blocco avviene a distanza ≈
+  `0.00005 * fps / (60 * velocity)`, oltre `precision` il lerp non arriva mai e il loop non si ferma. Con i default
+  (0.06 / 0.01) nessuna frequenza ci arriva: nessun test esistente vedeva la regressione. Togliendo il fix: a 120Hz
+  falliscono 0.06/0.001 (il caso originale), 0.005/0.01 e 0.02/0.0001; a 60Hz solo 0.02/0.0001.

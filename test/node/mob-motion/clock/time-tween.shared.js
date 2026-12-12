@@ -10,7 +10,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, getNow } from '../../../infra/fake-browser.js';
 import { captureConsole } from '../../mob-core/store/helpers.js';
-import { setupClock, track, flush } from './helpers.js';
+import { guardLoopStop, setupClock, track, flush } from './helpers.js';
 
 const { MobTween } = await import('../../../../src/js/mob/mob-motion/index.js');
 const { MobCore } = await import('../../../../src/js/mob/mob-core/index.js');
@@ -41,6 +41,8 @@ export const timeTween = (hz) => {
     const run = (/** @type {number} */ ms) => advance(ms, hz);
 
     before(() => setupClock(hz));
+
+    guardLoopStop(hz);
 
     test(`@${hz}Hz goTo: valore finale esatto, Promise risolta, durata = duration`, async () => {
         const tween = createTween();

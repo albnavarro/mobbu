@@ -13,7 +13,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, getNow, pendingFrames } from '../../../infra/fake-browser.js';
-import { setupClock, track } from './helpers.js';
+import { guardLoopStop, setupClock, track } from './helpers.js';
 
 const { MobTween } = await import('../../../../src/js/mob/mob-motion/index.js');
 const { MobCore } = await import('../../../../src/js/mob/mob-core/index.js');
@@ -88,6 +88,7 @@ export const staggerClock = (hz) => {
         // Senza warmup `instantFps` resta 60: lo stagger deve scalare con la frequenza reale.
         MobCore.store.set('instantFps', hz);
     });
+    guardLoopStop(hz);
 
     for (const kind of /** @type {const} */ (['tween', 'spring'])) {
         for (const method of /** @type {const} */ ([

@@ -1,7 +1,46 @@
 /**
  * Helper condivisi dai test di MobMotion con il clock finto (non è un file di test: non matcha `*.test.js`).
  */
-import { advance, warmup } from '../../../infra/fake-browser.js';
+import { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { advance, pendingFrames, warmup } from '../../../infra/fake-browser.js';
+
+/**
+ * Il loop rAF è fermo e la cache di MobCore vuota. Controlla anche la causa (`getCacheCounter`), non solo l'effetto: una
+ * entry di `useCache` mai consegnata tiene vivo il loop all'infinito (vedi `loop-stop.shared.js`).
+ *
+ * @param {string} label
+ */
+export const assertIdle = async (label) => {
+    const { MobCore } =
+        await import('../../../../src/js/mob/mob-core/index.js');
+    assert.equal(
+        MobCore.useCache.getCacheCounter(),
+        0,
+        `${label}: entry di useCache non consegnate`
+    );
+    assert.equal(pendingFrames(), 0, `${label}: il loop rAF è ancora attivo`);
+};
+
+/**
+ * Rete di sicurezza: dopo ogni test (che distrugge o ferma le proprie animazioni) il loop deve fermarsi. Fa avanzare il
+ * clock solo finché il loop è vivo, al massimo `maxMs` finti: i test già puliti non costano nulla.
+ *
+ * Va registrato al livello del file (o della funzione condivisa), accanto a `before(() => setupClock(hz))`.
+ *
+ * @param {number} hz
+ * @param {number} [maxMs]
+ */
+export const guardLoopStop = (hz, maxMs = 5000) => {
+    afterEach(async (context) => {
+        let elapsed = 0;
+        while (pendingFrames() > 0 && elapsed < maxMs) {
+            await advance(100, hz);
+            elapsed += 100;
+        }
+        await assertIdle(`dopo "${context.name}"`);
+    });
+};
 
 /**
  * Warm-up degli fps e primo avvio del loop di MobCore, oltre i 2000ms di `firstRunDuration` (in cui `fps` vale

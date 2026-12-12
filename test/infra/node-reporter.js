@@ -16,6 +16,8 @@ import {
     formatNote,
     formatSummary,
     formatTest,
+    relative,
+    saveSummary,
 } from './report.js';
 
 /** @param {any} error */
@@ -31,6 +33,14 @@ const formatError = (error) => {
 export default async function* nodeReporter(source) {
     /** @type {string[]} */
     let pending = [];
+    /**
+     * Test falliti del file in corso: il file vero arriva con il suo `test:summary`.
+     *
+     * @type {string[]}
+     */
+    let pendingFailures = [];
+    /** @type {{ file: string; name: string }[]} */
+    const failures = [];
     let currentBlock = '';
     let files = 0;
     const startedAt = Date.now();
@@ -47,6 +57,8 @@ export default async function* nodeReporter(source) {
                     data.todo === undefined || data.todo === false
                         ? undefined
                         : String(data.todo === true ? 'todo' : data.todo);
+                if (type === 'test:fail' && !todo)
+                    pendingFailures.push(data.name);
                 pending.push(
                     formatTest({
                         name: data.name,
@@ -87,18 +99,27 @@ export default async function* nodeReporter(source) {
                     }
                     yield formatFile(data.file) + pending.join('');
                     pending = [];
+                    failures.push(
+                        ...pendingFailures.map((name) => ({
+                            file: relative(data.file),
+                            name,
+                        }))
+                    );
+                    pendingFailures = [];
                     break;
                 }
 
                 const { passed, failed, todo, cancelled } = data.counts;
-                yield formatSummary({
+                const summary = {
                     env: 'Node',
                     files,
                     pass: passed,
                     fail: failed + cancelled,
                     todo,
                     duration: Date.now() - startedAt,
-                });
+                };
+                saveSummary({ ...summary, failures });
+                yield formatSummary(summary);
                 break;
             }
 

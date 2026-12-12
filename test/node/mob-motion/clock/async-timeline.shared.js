@@ -12,7 +12,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, getNow } from '../../../infra/fake-browser.js';
-import { setupClock, track, flush } from './helpers.js';
+import { guardLoopStop, setupClock, track, flush } from './helpers.js';
 
 const { MobTween, MobTimeline } =
     await import('../../../../src/js/mob/mob-motion/index.js');
@@ -99,6 +99,8 @@ export const asyncTimeline = (hz) => {
     before(async () => {
         await setupClock(hz);
     });
+
+    guardLoopStop(hz);
 
     test(`@${hz}Hz sequenza: goTo, add, addAsync in ordine, durate rispettate, Promise risolta`, async () => {
         const { a, b, elapsed, moves } = create();

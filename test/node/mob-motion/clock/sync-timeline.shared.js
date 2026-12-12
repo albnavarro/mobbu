@@ -9,7 +9,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, getNow } from '../../../infra/fake-browser.js';
-import { setupClock, track, flush } from './helpers.js';
+import { guardLoopStop, setupClock, track, flush } from './helpers.js';
 import { captureConsole } from '../../mob-core/store/helpers.js';
 
 const { MobTween, MobTimeline } =
@@ -69,6 +69,8 @@ export const syncTimeline = (hz) => {
     };
 
     before(() => setupClock(hz));
+
+    guardLoopStop(hz);
 
     test(`@${hz}Hz play: valori lineari nel tempo, valore finale esatto, Promise a duration`, async () => {
         const { timeline, values, last, elapsed } = create();

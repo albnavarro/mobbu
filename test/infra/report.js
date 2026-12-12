@@ -5,6 +5,7 @@
  * Gira in NODE. Colori con `util.styleText`, che li disattiva da solo se l'output non è un terminale o con
  * `NO_COLOR`.
  */
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { styleText } from 'node:util';
 
@@ -150,4 +151,95 @@ export const formatSummary = ({ env, files, pass, fail, todo, duration }) => {
         `${(duration / 1000).toFixed(1)}s`,
     ];
     return `\n${styleText('bold', `ℹ ${env}`)} · ${parts.join(' · ')}\n`;
+};
+
+/**
+ * Sommario di un ambiente salvato per il riassunto cumulativo di `run.js`.
+ *
+ * @typedef {object} EnvSummary
+ * @property {string} env
+ * @property {number} files
+ * @property {number} pass
+ * @property {number} fail
+ * @property {number} todo
+ * @property {number} duration - Millisecondi.
+ * @property {{ file: string; name: string }[]} failures - Test falliti (file relativo alla radice del repo).
+ */
+
+/**
+ * Variabile d'ambiente con la cartella dei sommari: la imposta `run.js` per i runner che lancia. Senza (runner lanciato
+ * da solo, es. `npm run test:node`) non si scrive nulla.
+ */
+export const SUMMARY_DIR_ENV = 'MOB_TEST_SUMMARY_DIR';
+
+/**
+ * Salva il sommario di un ambiente per `run.js`. Scrittura sincrona: il reporter di node:test e il runner browser
+ * stanno per terminare.
+ *
+ * @param {EnvSummary} summary
+ * @returns {void}
+ */
+export const saveSummary = (summary) => {
+    const dir = process.env[SUMMARY_DIR_ENV];
+    if (!dir) return;
+    writeFileSync(
+        path.join(dir, `${summary.env.toLowerCase()}.json`),
+        JSON.stringify(summary)
+    );
+};
+
+/**
+ * Riassunto cumulativo di Node e Browser, in fondo all'output di `run.js`: una riga per ambiente, il totale e l'elenco
+ * dei test falliti (così non si perdono sopra un output browser lungo).
+ *
+ * @param {object} params
+ * @param {EnvSummary[]} params.summaries
+ * @param {string[]} params.missing - Ambienti lanciati senza sommario (runner terminato prima della fine).
+ * @returns {string}
+ */
+export const formatTotal = ({ summaries, missing }) => {
+    const total = summaries.reduce(
+        (acc, { files, pass, fail, todo, duration }) => ({
+            files: acc.files + files,
+            pass: acc.pass + pass,
+            fail: acc.fail + fail,
+            todo: acc.todo + todo,
+            duration: acc.duration + duration,
+        }),
+        { files: 0, pass: 0, fail: 0, todo: 0, duration: 0 }
+    );
+
+    const lines = [
+        ...summaries.map((summary) => formatSummary(summary).trim()),
+        ...missing.map((env) =>
+            styleText(
+                'red',
+                `✖ ${env} · nessun sommario: il runner si è interrotto prima della fine (vedi output sopra)`
+            )
+        ),
+        formatSummary({ env: 'Totale', ...total }).trim(),
+    ];
+
+    const failures = summaries.flatMap(({ env, failures }) =>
+        failures.map(
+            ({ file, name }) =>
+                `  ${styleText('red', '✖')} ${styleText('dim', `${env} · ${file}`)} › ${name}`
+        )
+    );
+
+    const ok = total.fail === 0 && missing.length === 0;
+    const status = ok
+        ? styleText(['bold', 'green'], '✔ tutti i test passano')
+        : styleText(['bold', 'red'], '✖ ci sono fallimenti');
+
+    return [
+        '',
+        formatEnv('Riassunto Node + Browser').trim(),
+        '',
+        ...lines,
+        ...(failures.length > 0 ? ['', 'Falliti:', ...failures] : []),
+        '',
+        status,
+        '',
+    ].join('\n');
 };

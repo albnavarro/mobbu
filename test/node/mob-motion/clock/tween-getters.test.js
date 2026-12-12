@@ -10,7 +10,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { advance } from '../../../infra/fake-browser.js';
-import { setupClock, track } from './helpers.js';
+import { guardLoopStop, setupClock, track } from './helpers.js';
 
 const { MobTween } = await import('../../../../src/js/mob/mob-motion/index.js');
 
@@ -52,6 +52,7 @@ const state = (tween) => ({
 });
 
 before(() => setupClock(HZ));
+guardLoopStop(HZ);
 
 for (const [kind, { type, create }] of Object.entries(KINDS)) {
     test(`${kind}: prima di ogni chiamata tutti i getter restituiscono data`, () => {
