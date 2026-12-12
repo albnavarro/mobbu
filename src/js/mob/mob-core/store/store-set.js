@@ -325,22 +325,25 @@ const setObj = ({
     /**
      * Check type of each propierties. Warning per chiave; nel set una chiave sbagliata rifiuta tutto il payload (voce
      * 49), alla dichiarazione le chiavi sbagliate sono raccolte e gestite insieme a quelle troppo profonde (voce 55).
-     *
-     * @type {string[]}
      */
-    const wrongTypeKeys = [];
-    for (const [subProp, subVal] of Object.entries(valueTransformed)) {
-        if (checkType(type[prop][subProp], subVal)) continue;
+    const wrongTypeKeys = Object.entries(valueTransformed).flatMap(
+        ([subProp, subVal]) => {
+            const isTypeValid = checkType(type[prop][subProp], subVal);
 
-        storeSetObjTypeWarning(
-            prop,
-            subProp,
-            subVal,
-            type[prop][subProp],
-            logStyle
-        );
-        wrongTypeKeys.push(subProp);
-    }
+            if (!isTypeValid) {
+                storeSetObjTypeWarning(
+                    prop,
+                    subProp,
+                    subVal,
+                    type[prop][subProp],
+                    logStyle
+                );
+                return [subProp];
+            }
+
+            return [];
+        }
+    );
 
     if (!initalizeStep && wrongTypeKeys.length > 0) return;
 
@@ -355,14 +358,10 @@ const setObj = ({
      *   descrive il valore salvato, che non cambia. L'errore è segnalato dal warning.
      * - Dichiarazione: vedi sotto, insieme alle chiavi di tipo sbagliato.
      * - Un solo warning per chiamata: il messaggio riporta l'intero payload, ripeterlo per ogni chiave non aggiunge nulla.
-     *
-     * @type {string[]}
      */
-    const deepKeys = [];
-    for (const [key, value] of Object.entries(valueTransformed)) {
-        if (type[prop][key] === TYPE_IS_ANY || maxDepth(value) === 0) continue;
-        deepKeys.push(key);
-    }
+    const deepKeys = Object.entries(valueTransformed).flatMap(([key, value]) =>
+        type[prop][key] === TYPE_IS_ANY || maxDepth(value) === 0 ? [] : [key]
+    );
 
     if (deepKeys.length > 0) {
         storeSetObjDepthWarning(prop, valueTransformed, logStyle);
@@ -665,17 +664,11 @@ const fireComputed = (instanceId) => {
      * - Filtriamo i computed da aaggiornare controllando utilizzando solo quelli che hanno una `keys` tracciata in
      *   computedPropsQueque.
      */
-    const computedToRun = new Set();
-
-    for (const prop of computedPropsQueque) {
-        const dependents = computedByProp.get(prop);
-
-        if (dependents) {
-            for (const computedProp of dependents) {
-                computedToRun.add(computedProp);
-            }
-        }
-    }
+    const computedToRun = new Set(
+        [...computedPropsQueque].flatMap((prop) => [
+            ...(computedByProp.get(prop) ?? []),
+        ])
+    );
 
     /**
      * Filtriamo da callbackComputed gli item che hanno un match cone computedToRun
