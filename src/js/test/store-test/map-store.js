@@ -118,9 +118,9 @@ export const initTestMapStore = async () => {
     console.log(test.debugValidate());
 
     test.set('prop2', 'uuu');
-    test.quickSetProp('prop1', 3);
-    test.quickSetProp('prop1', 30);
-    test.quickSetProp('prop1', 130);
+    test.set('prop1', 3);
+    test.set('prop1', 30);
+    test.set('prop1', 130);
 
     setTimeout(() => {
         console.log(test.debug());

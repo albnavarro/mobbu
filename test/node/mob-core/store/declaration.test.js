@@ -362,7 +362,9 @@ test('tipo sbagliato alla dichiarazione in un gruppo: false sulla chiave, le alt
     assert.deepEqual(store.getProp('g'), { x: 'a', y: 1, z: 0 });
     assert.deepEqual(store.getValidation().g, { x: false, y: false, z: true });
     assert.deepEqual(validated, ['y']);
-    assert.ok(warnings.some((w) => w.includes('g.x propierties: a is not a Number')));
+    assert.ok(
+        warnings.some((w) => w.includes('g.x propierties: a is not a Number'))
+    );
     assert.ok(
         warnings.some((w) =>
             w.includes('property g fail validation during definition')

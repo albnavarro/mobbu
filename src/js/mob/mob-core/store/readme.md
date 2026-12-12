@@ -104,9 +104,9 @@ One of the advantages of this approach is the ability to use `set` or `update` t
 In this case, after the definition it will no longer be possible to add new properties; to add new properties dynamically use any
 
 When using a `controlled object` but nesting it more than two levels deep (any plain object as the value of a
-property of the group, unless the property is `any`), a warning is logged and its validation status is set to
-false: at definition the data is still added to the store, with `set`/`update` the new value is rejected and the
-previous one is kept. Arrays are allowed.
+property of the group, unless the property is `any`), a warning is logged: at definition the data is still added to
+the store and its validation status is set to false, with `set`/`update` the new value is rejected and the previous
+one is kept, with its validation status. Arrays are allowed.
 
 How `set`/`update` handle invalid data in a `controlled object`:
 
@@ -121,7 +121,7 @@ How `set`/`update` handle invalid data in a `controlled object`:
 Structural errors are programming errors: the store warns and doesn't apply an inconsistent `set`. `__strict` is data
 validation: invalid values are dropped silently, as with a single property.
 Structural errors are checked before validation: a rejected `set` doesn't call `__validate` and doesn't change the
-validation status, except `false` on a key nested too deep.
+validation status, which keeps describing the stored values (the error is reported by the warning).
 At definition the data is already in the store and is kept: a key with a wrong `__type` or nested too deep gets a
 warning and validation `false` (its `__validate` is not called), the other keys are validated normally.
 
@@ -212,7 +212,7 @@ is not called).
 ### \_\_transform
 
 Transformation function `(value, previousValue)` that processes values before type check and validation.
-It is not applied to the initial `__value` nor by `quickSetProp`.
+It is not applied to the initial `__value`.
 
 Prefer idempotent transforms (clamp, round, format: applying them twice gives the same result). The transform also
 runs on values read from the store and written back, which are already transformed. With `(val) => val * 2`, after
@@ -222,9 +222,9 @@ runs on values read from the store and written back, which are already transform
 Inside a `controlled object` the transform is applied only to the keys whose new value differs from the current
 one: `update` with spread (or `proxi.myObject = { ...proxi.myObject, myProps: 1 }`), which passes every key again,
 doesn't transform the unchanged keys a second time. With an idempotent transform the result is then the same as a
-single property, as long as the current value already went through the transform: the initial `__value` and a value
-written by `quickSetProp` are not transformed, so with `__value: 15` and a clamp to 10 a `set` of 15 gives 10 on a
-single property and leaves 15 in a `controlled object`. With a non idempotent transform a value equal to the current
+single property, as long as the current value already went through the transform: the initial `__value` is not
+transformed, so with `__value: 15` and a clamp to 10 a `set` of 15 gives 10 on a single property and leaves 15 in a
+`controlled object`. With a non idempotent transform a value equal to the current
 one is not transformed (8 stays 8, on a single property it becomes 16).
 
 ### \_\_validate
@@ -884,31 +884,6 @@ interface StoreOne extends WithSource<Store2> {
 
 Returns the unique ID of the store.
 
-### quickSetProp
-
-With `quickSetProp`, you can mutate a property while skipping the entire validation cycle (transform, type, validate, strict and skipEqual). This is useful for animations or situations where performance is a critical factor.
-
-The value is considered valid: the validation status is set to `true` (in a `controlled object` only on the keys passed,
-the others keep their status), `getValidation()` and watchers receive the same value. Watchers are fired, related
-computed are not, unless `fireComputed` is set.
-
-It is a targeted option, to use with care. The only check kept is the shape of the property, so that the next `set`
-calls keep working:
-
-- a `controlled object` accepts only objects, merged with its current keys (as `set`); a key not declared rejects the
-  whole value with a warning;
-- any other property (unless its type is `any`) doesn't accept objects: warning and nothing is set;
-- `any` accepts every value, replaced without merge.
-
-With primitive values the check costs two `typeof`.
-
-- `emit`: fire watchers. Default: `true`.
-- `fireComputed`: recompute related computed. Default: `false`.
-
-```JavaScript
-myStore.quickSetProp('prop', 10, { emit: true, fireComputed: false });
-```
-
 ### setProxiReadOnlyProp
 
 Utility to define which properties, when used through a proxy, will be read-only. Useful for integrations with other modules.
@@ -917,7 +892,7 @@ Utility to define which properties, when used through a proxy, will be read-only
 
 `freezeProp(prop)` makes a property temporarily immutable: `set`, `update` and proxy writes are skipped silently (no
 warning, no watcher, the `update` function is not called) until `unFreezeProp(prop)`. `emit` still fires the
-watchers. Used by MobJs (component `freezeProp`, repeat/invalidate rendering); `quickSetProp` is not affected.
+watchers. Used by MobJs (component `freezeProp`, repeat/invalidate rendering).
 
 ### Built-in objects Map/Set
 

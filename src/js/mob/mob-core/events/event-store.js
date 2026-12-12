@@ -25,14 +25,6 @@ export const eventStore = mobStore(
         },
 
         /**
-         * Frame Event
-         */
-        currentFrame: {
-            __value: 0,
-            __type: Number,
-        },
-
-        /**
          * Initial fps value
          */
         instantFps: {

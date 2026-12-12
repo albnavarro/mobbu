@@ -82,6 +82,8 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   non `'any'` (`dataDepth === 0` per passare; gli array restano ammessi). Dichiarazione: dato aggiunto, validation
   `false`, warning. `set`: rifiutato, validation `false`, warning. Test in `write.test.js` e `declaration.test.js`
   (2 rossi sul codice precedente). Doc precisata (readme, `docs/data/mob-core/store.json`).
+- **Rivista** (2026-12-12, voce 58): nel `set` la validation resta invariata anche sulla chiave profonda; la
+  dichiarazione non cambia.
 
 ### 4. `deepClone` non usato
 
@@ -180,7 +182,7 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   §__type in `store/readme.md` e `docs/data/mob-core/store.json`. I warning a ogni scrittura e "fail validation during
   definition" tolti con la voce 52.
 
-### 51. `quickSetProp` di un valore semplice su un gruppo: il `set` successivo lancia `TypeError` — **corretto**
+### 51. `quickSetProp` di un valore semplice su un gruppo: il `set` successivo lancia `TypeError` — **corretto**, poi **superata** (voce 57)
 
 - **Dove**: `src/js/mob/mob-core/store/store-set.js`, `storeQuickSetEntrypoint` e `setProp` (riga
   `fnTransformation[prop]?.(val, oldVal)`).
@@ -214,6 +216,17 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   set successivi senza TypeError"; il test verde "sostituisce senza merge" rimosso. Doc: readme §quickSetProp e sezione nuova in
   `docs/data/mob-core/store.json` (prima assente dal sito), snippet `quick-set-prop.js`. Tipo
   (`type.d.ts`): il valore di `quickSetProp` è `Partial<T[K]>`, come `set` (merge sui gruppi).
+- **Estensione** (2026-12-12, review del lavoro; decisione dell'utente): la guardia non controllava la profondità.
+  `quickSetProp('g', { x: { a: 1 } })` scriveva un terzo livello; da lì ogni `update`/proxi con spread del gruppo
+  (che ripassa `x`) era rifiutato dal controllo di profondità di `setObj`, e la validation di `x` diventava `false`.
+  Ora un oggetto semplice come valore di una chiave non `'any'` rifiuta tutto con warning
+  (`storeQuickSetDepthWarning`), validation invariata come gli altri rifiuti della guardia; array e chiavi `'any'`
+  ammessi (come `set`). Costo solo sul percorso dei gruppi: un `isPlainObject` per chiave. Il `__type` delle chiavi
+  resta non controllato (scopo di `quickSetProp`): una chiave di tipo sbagliato blocca allo stesso modo gli spread
+  finché un `set` non la riporta valida; documentato nel readme. Test in `group-options.test.js`: "… chiave troppo
+  profonda …", "… rifiutato per profondità: update e proxi con spread restano utilizzabili" (2 rossi sul codice
+  precedente), "… oggetti ammessi nelle chiavi 'any', array nelle altre" (verde, non regressione).
+- **Superata** (2026-12-12): `quickSetProp` rimosso dallo store, voce 57.
 
 ### 52. `__validate` che restituisce `undefined`: warning solo nei gruppi — **corretto** (validate deve restituire un booleano)
 
@@ -306,6 +319,7 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   rossi sul codice precedente. Restano verdi i test della voce 3 (`write.test.js`, `declaration.test.js`). Doc: regole
   di scarto in `store/readme.md` e `docs/data/mob-core/store.json` (errori strutturali prima della validazione).
   Misura: `set` valido di un gruppo invariato rispetto a `HEAD` (nel rumore).
+- **Rivista** (2026-12-12, voce 58): tolto anche il `false` sulla chiave profonda nel `set`.
 
 ### 55. Tipo sbagliato alla dichiarazione: validation mancante (prop singola e tutte le chiavi del gruppo) — **corretto**
 
@@ -325,7 +339,7 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   restano verdi i test della voce 3 e 54. Doc: regole di scarto e §__type in `store/readme.md` e
   `docs/data/mob-core/store.json`.
 
-### 56. `quickSetProp`: validation `true` nel watch ma non nello stato, booleano anche sui gruppi — **corretto**
+### 56. `quickSetProp`: validation `true` nel watch ma non nello stato, booleano anche sui gruppi — **corretto**, poi **superata** (voce 57)
 
 - **Dove**: `src/js/mob/mob-core/store/store-set.js`, `storeQuickSetEntrypoint` (`validationValue: true` costante).
 - **Cosa**: il watch riceveva sempre `true` mentre `getValidation()` restava invariato: dopo `set('n', -1)` (validation
@@ -343,6 +357,58 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   `validationStatusObject`, invariato con un helper separato o con il valore del watch costante), gruppi ~+22 ns
   (180 → 203 ns, la copia). Interno: `quickSetProp` è usato solo dall'eventStore (`currentFrame`, `instantFps`),
   una chiamata per frame. Costo accettato dall'utente (2026-12-12).
+- **Superata** (2026-12-12): `quickSetProp` rimosso dallo store, voce 57.
+
+### 57. `quickSetProp`: opzione dello store cresciuta oltre il suo scopo, usata solo per il contatore dei frame — **rimosso**
+
+- **Dove**: `src/js/mob/mob-core/store/` (`storeQuickSetEntrypoint`, `getQuickSetValue` in `store-set.js`, metodo in
+  `index.js`, tipi, warning); `events/raf-utils/handle-frame.js` e `load-fps.js` (unici usi).
+- **Cosa**: nato come scrittura senza controlli per le animazioni, con le voci 51, 56 e la review successiva ha
+  accumulato guardia di forma, merge sui gruppi, controllo di profondità, scrittura della validation: un secondo
+  percorso di scrittura da tenere coerente con `set`, con casi limite propri (chiave di tipo sbagliato in un gruppo
+  che blocca gli spread successivi).
+- **Analisi** (2026-12-12, review del lavoro sullo store): usi reali solo due. `handle-frame.js` scrive
+  `currentFrame` a ogni frame (3 punti), `load-fps.js` scrive `instantFps` una volta a fine misura. Nessun `watch` né
+  computed su nessuna delle due prop: a ogni frame si pagavano `checkIfPropIsComputed` (copia del Set dei computed),
+  la copia dello stato in `updateMainMap` e `runCallbackQueqe` su una lista vuota. Lettori di `currentFrame`:
+  `handleFrameIndex.add`, `handleCache` (3 punti); di `instantFps`: `handle-frame`, `load-fps`,
+  `MobCore.getInstantFps()`, `stagger-utils` (via `MobCore.store.get()`).
+- **Esito** (2026-12-12): **rimosso** (decisione dell'utente). `currentFrame` esce da `eventStore`: variabile di modulo
+  in `events/raf-utils/frame-state.js` (`getCurrentFrame`/`setCurrentFrame`, nessun osservatore: nessuno lo osserva;
+  modulo separato per evitare l'import circolare con handle-frame). `instantFps` resta in `eventStore`, scritto con
+  `set` (una scrittura per misura, API pubblica invariata). `quickSetProp` eliminato da store, tipi
+  (`MobStorequickSetProp`, `MobStoreQuickSetEntryPoint`, `EventStore.currentFrame`), warning, readme, `store.json`,
+  snippet, JSDoc di `createStore`, pagina di prova `store-test/map-store.js`. Test: eliminati quelli di
+  `quickSetProp` (`write.test.js`, `group-options.test.js`, una riga in `computed.test.js` e `lifecycle.test.js`);
+  `frame-limit.test.js` usa `setCurrentFrame`, i test dello stagger `MobCore.store.set('instantFps', …)`. Voci 51 e
+  56 superate. **Rottura di API**: `store.quickSetProp` (documentato nel sito) e `MobCore.store` senza
+  `currentFrame` (`get().currentFrame`, `watch('currentFrame')`; mai documentato nel sito).
+
+### 58. Gruppi: `set` rifiutato per profondità scrive `false` nella validation senza notificarlo — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj` (controllo di profondità, ramo del `set`).
+- **Cosa**: `set('g', { x: { a: 1 } })` su `{ x: 1, y: 0 }`: valore invariato, nessun watch, ma
+  `getValidation().g.x` diventa `false`. Il `false` resta nello stato e arriva nei watch successivi: dopo
+  `set('g', { y: 5 })` il watch riceve valore `{ x: 1, y: 5 }` con validation `{ x: false, y: true }`, finché `x`
+  non è riscritta.
+- **Effetto**: validation che non descrive il valore salvato (x vale 1, valido), lo stesso difetto corretto dalla
+  voce 54 per le altre chiavi. Unico errore strutturale del `set` che tocca la validation: valore non oggetto, chiave
+  non dichiarata e tipo sbagliato la lasciano invariata (voce 49).
+- **Analisi** (2026-12-12, review del lavoro): il `false` veniva dalla voce 3 (2026-12-09), mantenuto nella voce 54.
+  Dopo la voce 57 nel percorso `set` non può entrare un valore troppo profondo: il `false` del `set` non descrive mai
+  il valore salvato. Alla dichiarazione sì (il dato è nello store), e lì resta. Nessun consumatore interno: MobJs non
+  legge la validation, solo il debug overlay e la pagina di prova. Opzioni: (A) togliere il `false` nel `set`;
+  (B) tenerlo e notificare il watch (valore invariato, validation nuova): la validation descriverebbe il tentativo e
+  non il valore salvato, contro `__strict` come filtro (le chiavi scartate tengono la validation dell'ultimo valore
+  accettato), da estendere al tipo per coerenza, watch e binding rieseguiti a ogni `set` rifiutato; (C) documentarlo.
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente: opzione A). Il `set` troppo profondo esce come quello
+  di tipo sbagliato: warning, nessuna scrittura di valore né di validation. Regola unica: la validation descrive il
+  valore salvato; un errore strutturale è segnalato dal warning. Dichiarazione invariata (`false` sulla chiave, voci 3
+  e 55). Test: `write.test.js` ("… oggetto di un livello → warning, nessuna modifica, validation invariata"),
+  `group-options.test.js` ("profondità rifiutata: validation invariata, anche sulla chiave profonda, nessuna
+  scrittura", "… il watch del set successivo riceve la validation dei valori salvati", "… più chiavi profonde: un solo
+  warning per set"); 4 rossi sul codice precedente. Doc: readme §Default (controlled) object e regole di scarto,
+  `docs/data/mob-core/store.json`.
 
 ## MobCore — utility
 

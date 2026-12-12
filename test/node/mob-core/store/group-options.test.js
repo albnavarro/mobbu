@@ -1,9 +1,9 @@
 /**
  * Gruppi (oggetti a due livelli, `setObj`) incrociati con le opzioni delle prop avanzate: `__type`, `__transform`,
- * `__validate`, `__strict`, `__skipEqual`; più `update`, proxi, `emit`, computed e `quickSetProp` su un gruppo.
+ * `__validate`, `__strict`, `__skipEqual`; più `update`, proxi, `emit` e computed su un gruppo.
  * Dove il gruppo si comporta come la prop singola (`setProp`) il test lo confronta esplicitamente.
  *
- * Spec: src/js/mob/mob-core/store/readme.md (§Default (controlled) object, §State params, §quickSetProp).
+ * Spec: src/js/mob/mob-core/store/readme.md (§Default (controlled) object, §State params).
  * Codice: store/store-set.js (setObj, setProp), store-utils.js (getPropRecursive).
  */
 import { test } from 'node:test';
@@ -131,7 +131,7 @@ test('__transform idempotente (clamp): gruppo e prop singola danno lo stesso ris
     store.destroy();
 });
 
-test('__transform idempotente (clamp): valore corrente non trasformato (__value fuori range, quickSetProp), set dello stesso valore diverge', () => {
+test('__transform idempotente (clamp): valore corrente non trasformato (__value fuori range), set dello stesso valore diverge', () => {
     /** @param {number} v */
     const clamp = (v) => Math.min(Math.max(v, 0), 10);
     const store = mobStore({
@@ -142,13 +142,6 @@ test('__transform idempotente (clamp): valore corrente non trasformato (__value 
     store.set('g', { x: 15 });
     assert.equal(store.getProp('single'), 10);
     assert.equal(store.getProp('g').x, 15);
-
-    store.quickSetProp('single', 20);
-    store.quickSetProp('g', { x: 20 });
-    store.set('single', 20);
-    store.set('g', { x: 20 });
-    assert.equal(store.getProp('single'), 10);
-    assert.equal(store.getProp('g').x, 20);
     store.destroy();
 });
 
@@ -415,7 +408,7 @@ test('__strict in un gruppo: se tutte le chiavi falliscono nessuna modifica, nes
     store.destroy();
 });
 
-test('__strict come filtro: la chiave scartata è invisibile al watch, la validation resta quella dell\'ultimo valore accettato', () => {
+test("__strict come filtro: la chiave scartata è invisibile al watch, la validation resta quella dell'ultimo valore accettato", () => {
     const store = mobStore({
         g: {
             x: { __value: 0, __validate: (v) => v >= 0, __strict: true },
@@ -449,7 +442,11 @@ test('payload vuoto su un gruppo: no-op silenzioso, nessuna scrittura, nessun wa
     store.set('g', {});
     store.update('g', () => ({}));
 
-    assert.equal(store.getProp('g'), value, 'stesso oggetto: nessuna scrittura');
+    assert.equal(
+        store.getProp('g'),
+        value,
+        'stesso oggetto: nessuna scrittura'
+    );
     assert.equal(store.getValidation().g, validation);
     assert.equal(calls.length, 0);
     assert.deepEqual(warnings, []);
@@ -531,207 +528,6 @@ test('computed con target un gruppo: il risultato parziale fa merge con le altre
     store.set('n', 5);
     await nextLoop();
     assert.deepEqual(store.getProp('g'), { x: 10, y: 0 });
-    store.destroy();
-});
-
-// quickSetProp e forma della prop (INCOERENZA 51, corretta il 2026-12-12): nessun controllo su transform, tipo,
-// validate, strict, skipEqual, ma la forma dichiarata è preservata (oggetto ↔ non oggetto) e sui gruppi fa merge.
-
-const SHAPE_WARNING = 'quickSetProp';
-
-test('quickSetProp su un gruppo: merge con le chiavi esistenti, watch con (nuovo, vecchio) distinti', () => {
-    const store = mobStore({ g: { x: 0, y: 0 } });
-    const calls = record(store, 'g');
-    store.quickSetProp('g', { x: 1 });
-    assert.deepEqual(store.getProp('g'), { x: 1, y: 0 });
-    assert.deepEqual(calls, [
-        [
-            { x: 1, y: 0 },
-            { x: 0, y: 0 },
-            { x: true, y: true },
-        ],
-    ]);
-
-    store.set('g', { y: 2 });
-    assert.deepEqual(
-        store.getProp('g'),
-        { x: 1, y: 2 },
-        'la chiave y resta utilizzabile'
-    );
-    store.destroy();
-});
-
-test('quickSetProp su un gruppo: nessun controllo su tipo e validate delle chiavi', () => {
-    const store = mobStore({
-        g: {
-            x: {
-                __value: 0,
-                __type: Number,
-                __validate: (v) => v >= 0,
-                __strict: true,
-            },
-        },
-    });
-    store.quickSetProp('g', { x: 'a' });
-    assert.deepEqual(store.getProp('g'), { x: 'a' });
-    store.destroy();
-});
-
-test('quickSetProp su un gruppo con una chiave non dichiarata: warning, tutto rifiutato, nessun watch', (t) => {
-    const warnings = captureConsole(t);
-    const store = mobStore({ g: { x: 0, y: 0 } });
-    let calls = 0;
-    store.watch('g', () => calls++);
-    store.quickSetProp('g', { x: 1, z: 1 });
-    assert.deepEqual(store.getProp('g'), { x: 0, y: 0 });
-    assert.equal(calls, 0);
-    assert.ok(
-        warnings.some((w) => w.includes(SHAPE_WARNING) && w.includes("'z'"))
-    );
-    store.destroy();
-});
-
-test('quickSetProp di un valore non oggetto su un gruppo: warning, valore invariato, set successivi senza TypeError', (t) => {
-    const warnings = captureConsole(t);
-    const store = mobStore({ g: { x: 0 } });
-    let calls = 0;
-    store.watch('g', () => calls++);
-    store.quickSetProp('g', 5);
-    assert.deepEqual(store.getProp('g'), { x: 0 });
-    assert.equal(calls, 0);
-    assert.ok(warnings.some((w) => w.includes(SHAPE_WARNING)));
-
-    assert.doesNotThrow(() => store.set('g', 7));
-    store.set('g', { x: 1 });
-    assert.deepEqual(store.getProp('g'), { x: 1 });
-    store.destroy();
-});
-
-test('quickSetProp di un oggetto su una prop semplice: warning, valore invariato, set successivi senza TypeError', (t) => {
-    const warnings = captureConsole(t);
-    const store = mobStore({ count: 0 });
-    let calls = 0;
-    store.watch('count', () => calls++);
-    store.quickSetProp('count', { a: 1 });
-    assert.equal(store.getProp('count'), 0);
-    assert.equal(calls, 0);
-    assert.ok(warnings.some((w) => w.includes(SHAPE_WARNING)));
-
-    assert.doesNotThrow(() => store.set('count', { a: 2 }));
-    store.set('count', 5);
-    assert.equal(store.getProp('count'), 5);
-    store.destroy();
-});
-
-// quickSetProp e validation (INCOERENZA 56, corretta il 2026-12-12): la validation `true` passata al watch è scritta
-// anche nello stato; sui gruppi un nuovo oggetto (copia alla scrittura) con `true` solo sulle chiavi passate.
-
-test('quickSetProp su prop singola: validation true scritta nello stato, uguale a quella del watch', () => {
-    const store = mobStore({ n: { __value: 1, __validate: (v) => v > 0 } });
-    /** @type {any[]} */
-    const received = [];
-    store.watch('n', (_v, _o, validation) => received.push(validation));
-
-    store.set('n', -1);
-    assert.equal(store.getValidation().n, false);
-
-    store.quickSetProp('n', 5);
-    assert.deepEqual(received, [false, true]);
-    assert.equal(store.getValidation().n, true);
-    store.destroy();
-});
-
-test('quickSetProp su un gruppo: true solo sulle chiavi passate, le altre invariate, nuovo oggetto', () => {
-    const store = mobStore({
-        g: {
-            x: { __value: 1, __validate: (v) => v > 0 },
-            y: { __value: 1, __validate: (v) => v > 0 },
-        },
-    });
-    const calls = record(store, 'g');
-    store.set('g', { x: -1, y: -1 });
-    const before = store.getValidation().g;
-
-    store.quickSetProp('g', { x: 5 });
-
-    assert.deepEqual(before, { x: false, y: false }, 'non mutato');
-    assert.deepEqual(store.getValidation().g, { x: true, y: false });
-    assert.deepEqual(calls[1][2], { x: true, y: false });
-    assert.equal(calls[1][2], store.getValidation().g);
-    store.destroy();
-});
-
-test('quickSetProp con emit false: validation aggiornata comunque (come il valore)', () => {
-    const store = mobStore({
-        n: { __value: 1, __validate: (v) => v > 0 },
-        g: { x: { __value: 1, __validate: (v) => v > 0 } },
-    });
-    store.set('n', -1);
-    store.set('g', { x: -1 });
-
-    store.quickSetProp('n', 5, { emit: false });
-    store.quickSetProp('g', { x: 5 }, { emit: false });
-
-    assert.equal(store.getValidation().n, true);
-    assert.deepEqual(store.getValidation().g, { x: true });
-    store.destroy();
-});
-
-test('quickSetProp rifiutato per la forma: validation invariata', (t) => {
-    captureConsole(t);
-    const store = mobStore({
-        n: { __value: 1, __validate: (v) => v > 0 },
-        g: { x: { __value: 1, __validate: (v) => v > 0 } },
-    });
-    store.set('n', -1);
-    store.set('g', { x: -1 });
-
-    store.quickSetProp('n', { a: 1 });
-    store.quickSetProp('g', 5);
-    store.quickSetProp('g', { z: 1 });
-
-    assert.equal(store.getValidation().n, false);
-    assert.deepEqual(store.getValidation().g, { x: false });
-    store.destroy();
-});
-
-test("quickSetProp su 'any': validation true come booleano", () => {
-    const store = mobStore({
-        data: { __value: { a: 1 }, __type: 'any', __validate: (v) => v.a > 0 },
-    });
-    /** @type {any[]} */
-    const received = [];
-    store.watch('data', (_v, _o, validation) => received.push(validation));
-    store.set('data', { a: -1 });
-    store.quickSetProp('data', { a: 2 });
-    assert.deepEqual(received, [false, true]);
-    assert.equal(store.getValidation().data, true);
-    store.destroy();
-});
-
-test("quickSetProp su 'any': qualunque valore, sostituito senza merge e senza warning", (t) => {
-    const warnings = captureConsole(t);
-    const store = mobStore({
-        data: { __value: { a: 1, b: 2 }, __type: 'any' },
-    });
-    store.quickSetProp('data', { a: 3 });
-    assert.deepEqual(store.getProp('data'), { a: 3 });
-    store.quickSetProp('data', 5);
-    assert.equal(store.getProp('data'), 5);
-    store.quickSetProp('data', { c: 1 });
-    assert.deepEqual(store.getProp('data'), { c: 1 });
-    assert.deepEqual(warnings, []);
-    store.destroy();
-});
-
-test('quickSetProp su prop non oggetto: primitivi, array, Map e funzioni scambiabili senza warning (nessun controllo di tipo)', (t) => {
-    const warnings = captureConsole(t);
-    const store = mobStore({ value: 0 });
-    for (const next of ['a', [1], new Map(), () => {}, null, undefined, 3]) {
-        store.quickSetProp('value', next);
-        assert.equal(store.getProp('value'), next);
-    }
-    assert.deepEqual(warnings, []);
     store.destroy();
 });
 
@@ -1010,16 +806,19 @@ test('getValidation restituisce lo stato interno (sola lettura per convenzione, 
 });
 
 // Profondità controllata prima della validazione (INCOERENZA 54, corretta il 2026-12-12), come gli altri errori
-// strutturali: un set rifiutato non chiama le validate e non tocca la validation, tranne il false sulla chiave profonda.
+// strutturali: un set rifiutato non chiama le validate e non tocca la validation, nemmeno sulla chiave profonda
+// (INCOERENZA 58, 2026-12-12: la validation descrive il valore salvato, che non è cambiato).
 
-test('profondità rifiutata: la validation delle altre chiavi resta invariata, false solo sulla chiave profonda', (t) => {
+test('profondità rifiutata: validation invariata, anche sulla chiave profonda, nessuna scrittura', (t) => {
     captureConsole(t);
     const store = mobStore({
         g: { x: 1, y: { __value: 1, __validate: (v) => v > 0 } },
     });
+    const validation = store.getValidation().g;
     store.set('g', { x: { a: 1 }, y: -5 });
     assert.deepEqual(store.getProp('g'), { x: 1, y: 1 });
-    assert.deepEqual(store.getValidation().g, { x: false, y: true });
+    assert.equal(store.getValidation().g, validation, 'stesso oggetto');
+    assert.deepEqual(validation, { x: true, y: true });
     store.destroy();
 });
 
@@ -1049,20 +848,51 @@ test('profondità rifiutata: nessuna __validate chiamata, nessun warning di vali
     store.destroy();
 });
 
-test('profondità rifiutata: la validation ricevuta prima da un watcher non cambia (copia alla scrittura)', (t) => {
+test('profondità rifiutata: il watch del set successivo riceve la validation dei valori salvati', (t) => {
     captureConsole(t);
-    const store = mobStore({ g: { x: 1, y: 1 } });
+    const store = mobStore({
+        g: { x: { __value: 1, __validate: (v) => v > 0 }, y: 0 },
+    });
     /** @type {any[]} */
-    const validations = [];
-    store.watch('g', (_value, _oldValue, validation) =>
-        validations.push(validation)
+    const calls = [];
+    store.watch('g', (value, _oldValue, validation) =>
+        calls.push([value, validation])
     );
 
-    store.set('g', { y: 2 });
     store.set('g', { x: { a: 1 } });
+    store.set('g', { y: 5 });
 
-    assert.deepEqual(validations, [{ x: true, y: true }]);
-    assert.deepEqual(store.getValidation().g, { x: false, y: true });
+    assert.deepEqual(calls, [
+        [
+            { x: 1, y: 5 },
+            { x: true, y: true },
+        ],
+    ]);
+    store.destroy();
+});
+
+test('profondità rifiutata con più chiavi profonde: un solo warning per set', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ g: { x: 1, y: 1 } });
+    warnings.length = 0;
+
+    store.set('g', { x: { a: 1 }, y: { b: 1 } });
+
+    assert.equal(warnings.filter((w) => w.includes('depth > 1')).length, 1);
+    assert.deepEqual(store.getValidation().g, { x: true, y: true });
+    store.destroy();
+});
+
+test('profondità alla dichiarazione con più chiavi profonde: un warning per chiave, uno solo da setObj', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({
+        g: { inner: { deep: 1 }, other: { deep: 2 }, ok: 1 },
+    });
+    assert.equal(
+        warnings.filter((w) => w.includes('depth of up to 2 levels')).length,
+        2
+    );
+    assert.equal(warnings.filter((w) => w.includes('depth > 1')).length, 1);
     store.destroy();
 });
 

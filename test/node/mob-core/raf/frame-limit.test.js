@@ -7,13 +7,13 @@
  * ripete la sequenza di `render`/`nextTickFn` di handle-frame.js — `handleFrameIndex.fire(N)` → `handleCache.fire(N)` →
  * `currentFrame++` → reset se `currentFrame >= limite`. Se quella sequenza cambia, va aggiornato `runFrame` qui sotto.
  *
- * Moduli interni (non esposti da MobCore): handle-cache.js, handle-frame-index.js, event-store.js.
+ * Moduli interni (non esposti da MobCore): handle-cache.js, handle-frame-index.js, frame-state.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleCache } from '../../../../src/js/mob/mob-core/events/raf-utils/handle-cache.js';
 import { handleFrameIndex } from '../../../../src/js/mob/mob-core/events/raf-utils/handle-frame-index.js';
-import { eventStore } from '../../../../src/js/mob/mob-core/events/event-store.js';
+import { setCurrentFrame } from '../../../../src/js/mob/mob-core/events/raf-utils/frame-state.js';
 
 /** Stesso valore di `currentFrameLimit` in handle-frame.js. */
 const LIMIT = 10_000_000;
@@ -23,7 +23,7 @@ let currentFrame = 0;
 /** @param {number} value */
 const setFrame = (value) => {
     currentFrame = value;
-    eventStore.quickSetProp('currentFrame', currentFrame);
+    setCurrentFrame(currentFrame);
 };
 
 /** Un frame del loop, nell'ordine di handle-frame.js. Restituisce il frame "reale" (senza reset) appena eseguito. */

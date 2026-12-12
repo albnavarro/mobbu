@@ -160,7 +160,7 @@ test('cascata: serve un loop per livello', async () => {
     store.destroy();
 });
 
-test('il target di un computed è bloccato: set, update, quickSetProp e proxi ignorati', (t) => {
+test('il target di un computed è bloccato: set, update e proxi ignorati', (t) => {
     const warnings = captureConsole(t);
     const store = mobStore({ sum: 0, a: 1 });
     const proxi = store.getProxi();
@@ -168,7 +168,6 @@ test('il target di un computed è bloccato: set, update, quickSetProp e proxi ig
 
     store.set('sum', 99);
     store.update('sum', () => 99);
-    store.quickSetProp('sum', 99);
     assert.throws(() => {
         proxi.sum = 99;
     }, TypeError);

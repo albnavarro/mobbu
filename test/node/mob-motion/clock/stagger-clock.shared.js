@@ -86,7 +86,7 @@ export const staggerClock = (hz) => {
     before(async () => {
         await setupClock(hz);
         // Senza warmup `instantFps` resta 60: lo stagger deve scalare con la frequenza reale.
-        MobCore.store.quickSetProp('instantFps', hz);
+        MobCore.store.set('instantFps', hz);
     });
 
     for (const kind of /** @type {const} */ (['tween', 'spring'])) {

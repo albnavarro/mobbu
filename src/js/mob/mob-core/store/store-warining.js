@@ -13,34 +13,6 @@ export const storeObjectValueNotAnyWarning = (prop, style) => {
 };
 
 /**
- * @param {string} prop
- * @param {boolean} isObject - The property holds an object (controlled object).
- * @param {string} style
- * @returns {void}
- */
-export const storeQuickSetShapeWarning = (prop, isObject, style) => {
-    console.warn(
-        isObject
-            ? `%c MobStore quickSetProp: '${prop}' is a controlled object, only objects are allowed (they are merged with the current keys).`
-            : `%c MobStore quickSetProp: '${prop}' is not an object, objects are allowed only with __type 'any'.`,
-        style
-    );
-};
-
-/**
- * @param {string} prop
- * @param {string} key
- * @param {string} style
- * @returns {void}
- */
-export const storeQuickSetKeysWarning = (prop, key, style) => {
-    console.warn(
-        `%c MobStore quickSetProp: key '${key}' doesn't exist in controlled object '${prop}', nothing is set.`,
-        style
-    );
-};
-
-/**
  * @param {number} data
  * @param {string} style
  * @returns {void}

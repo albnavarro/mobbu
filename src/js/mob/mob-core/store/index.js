@@ -1,9 +1,5 @@
 import { getUnivoqueId } from '../utils';
-import {
-    storeComputedEntryPoint,
-    storeQuickSetEntrypoint,
-    storeSetEntryPoint,
-} from './store-set';
+import { storeComputedEntryPoint, storeSetEntryPoint } from './store-set';
 import { updateMainMap } from './store-map';
 import { inizializeAllProps, inizializeValidation } from './initial-validation';
 import { watchEntryPoint } from './store-watch';
@@ -166,22 +162,6 @@ export const mobStore = (data = {}) => {
         },
         getBoundedProxi: () => {
             return getProxiEntryPoint({ instanceId, strategy: PROXI_BOUNDED });
-        },
-        quickSetProp: (
-            /** @type {string} */ prop,
-            /** @type {any} */ value,
-            { fireComputed = false, emit = true } = {}
-        ) => {
-            const isComputed = checkIfPropIsComputed({ instanceId, prop });
-            if (isComputed) return;
-
-            storeQuickSetEntrypoint({
-                instanceId,
-                prop,
-                value,
-                fireComputed,
-                fireCallback: emit,
-            });
         },
         watch: (
             /** @type{string|(() => any)} */ prop,

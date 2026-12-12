@@ -1,7 +1,7 @@
 /**
- * Scrittura: set, update, quickSetProp, Map/Set.
+ * Scrittura: set, update, Map/Set.
  *
- * Spec: src/js/mob/mob-core/store/readme.md (§Set, §Update, §quickSetProp, §Built-in objects Map/Set),
+ * Spec: src/js/mob/mob-core/store/readme.md (§Set, §Update, §Built-in objects Map/Set),
  * docs/data/mob-core/store.json. Codice: store/index.js, store-set.js.
  */
 import { test } from 'node:test';
@@ -54,16 +54,16 @@ test('set su un gruppo: sotto-chiave con oggetto annidato → warning di profond
 });
 
 // INCOERENZA 3 (test/docs/INCOERENZE.md), corretta il 2026-12-09: un oggetto semplice dentro un
-// gruppo è già il terzo livello.
+// gruppo è già il terzo livello. Validation invariata nel set (INCOERENZA 58, 2026-12-12).
 
-test('set su un gruppo: sotto-chiave con oggetto di un livello → warning, nessuna modifica, validation false', (t) => {
+test('set su un gruppo: sotto-chiave con oggetto di un livello → warning, nessuna modifica, validation invariata', (t) => {
     const warnings = captureConsole(t);
     const store = mobStore({ position: { x: 0, y: 0 } });
     let calls = 0;
     store.watch('position', () => calls++);
     store.set('position', { x: { a: 1 }, y: 5 });
     assert.deepEqual(store.getProp('position'), { x: 0, y: 0 });
-    assert.equal(store.getValidation().position.x, false);
+    assert.equal(store.getValidation().position.x, true);
     assert.equal(calls, 0);
     assert.ok(warnings.some((w) => w.includes('depth > 1')));
     store.destroy();
@@ -207,73 +207,6 @@ test('set/update con { emit: false }: valore aggiornato, nessun watch, nessun co
     assert.equal(store.getProp('count'), 2);
     assert.equal(calls, 0);
     assert.equal(store.getProp('double'), 0, 'computed non ricalcolato');
-    store.destroy();
-});
-
-test('quickSetProp salta transform/validate/strict/type ma fa scattare i watch con validation true', () => {
-    const store = mobStore({
-        count: {
-            __value: 1,
-            __type: Number,
-            __transform: (value) => value * 2,
-            __validate: (value) => value > 0,
-            __strict: true,
-        },
-    });
-    const calls = [];
-    store.watch('count', (value, oldValue, validation) =>
-        calls.push([value, oldValue, validation])
-    );
-    store.quickSetProp('count', -5);
-    assert.equal(store.getProp('count'), -5);
-    store.quickSetProp('count', 'a');
-    assert.equal(store.getProp('count'), 'a');
-    assert.deepEqual(calls, [
-        [-5, 1, true],
-        ['a', -5, true],
-    ]);
-    store.destroy();
-});
-
-test('quickSetProp non salta i valori uguali', () => {
-    const store = mobStore({ count: 1 });
-    let calls = 0;
-    store.watch('count', () => calls++);
-    store.quickSetProp('count', 1);
-    assert.equal(calls, 1);
-    store.destroy();
-});
-
-test('quickSetProp con { emit: false }: nessun watch', () => {
-    const store = mobStore({ count: 1 });
-    let calls = 0;
-    store.watch('count', () => calls++);
-    store.quickSetProp('count', 2, { emit: false });
-    assert.equal(store.getProp('count'), 2);
-    assert.equal(calls, 0);
-    store.destroy();
-});
-
-test('quickSetProp: i computed scattano solo con { fireComputed: true }', async () => {
-    const store = mobStore({ count: 1, double: 0 });
-    store.computed('double', ({ count }) => count * 2, ['count']);
-
-    store.quickSetProp('count', 5);
-    await nextLoop();
-    assert.equal(store.getProp('double'), 2);
-
-    store.quickSetProp('count', 6, { fireComputed: true });
-    await nextLoop();
-    assert.equal(store.getProp('double'), 12);
-    store.destroy();
-});
-
-test('quickSetProp su una prop inesistente: ignorato senza warning', (t) => {
-    const warnings = captureConsole(t);
-    const store = mobStore({ count: 0 });
-    store.quickSetProp('missing', 1);
-    assert.equal(Object.hasOwn(store.get(), 'missing'), false);
-    assert.equal(warnings.length, 0);
     store.destroy();
 });
 

@@ -207,7 +207,7 @@ export const loadFps = ({ force = false, duration = 20 } = {}) => {
                 });
             }
 
-            eventStore.quickSetProp('instantFps', averageFPS);
+            eventStore.set('instantFps', averageFPS);
             isFpsReady = true;
             pendingPromise = null;
             resolve({ averageFPS });

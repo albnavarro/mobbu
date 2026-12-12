@@ -157,7 +157,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "When using a <span class='quote'>controlled object</span> but nesting it more than two levels deep (any plain object as the value of a property of the group, unless the property is <span class='quote'>any</span>), a warning is logged and its validation status is set to false: at definition the data is still added to the store, with <span class='quote'>set</span>/<span class='quote'>update</span> the new value is rejected and the previous one is kept. Arrays are allowed."
+                        "content": "When using a <span class='quote'>controlled object</span> but nesting it more than two levels deep (any plain object as the value of a property of the group, unless the property is <span class='quote'>any</span>), a warning is logged: at definition the data is still added to the store and its validation status is set to false, with <span class='quote'>set</span>/<span class='quote'>update</span> the new value is rejected and the previous one is kept, with its validation status. Arrays are allowed."
                     },
                     {
                         "component": "mob-paragraph",
@@ -181,7 +181,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Structural errors are programming errors: the store warns and doesn't apply an inconsistent <span class='quote'>set</span>. <span class='quote'>__strict</span> is data validation: invalid values are dropped silently, as with a single property.<br />Structural errors are checked before validation: a rejected <span class='quote'>set</span> doesn't call <span class='quote'>__validate</span> and doesn't change the validation status, except <span class='quote'>false</span> on a key nested too deep.<br />At definition the data is already in the store and is kept: a key with a wrong <span class='quote'>__type</span> or nested too deep gets a warning and validation <span class='quote'>false</span> (its <span class='quote'>__validate</span> is not called), the other keys are validated normally."
+                        "content": "Structural errors are programming errors: the store warns and doesn't apply an inconsistent <span class='quote'>set</span>. <span class='quote'>__strict</span> is data validation: invalid values are dropped silently, as with a single property.<br />Structural errors are checked before validation: a rejected <span class='quote'>set</span> doesn't call <span class='quote'>__validate</span> and doesn't change the validation status, which keeps describing the stored values (the error is reported by the warning).<br />At definition the data is already in the store and is kept: a key with a wrong <span class='quote'>__type</span> or nested too deep gets a warning and validation <span class='quote'>false</span> (its <span class='quote'>__validate</span> is not called), the other keys are validated normally."
                     },
                     {
                         "component": "mob-snippet",
@@ -365,7 +365,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Prefer idempotent transforms (clamp, round, format: applying them twice gives the same result). The transform also runs on values read from the store and written back, which are already transformed. With <span class='quote'>(val) => val * 2</span>, after <span class='quote'>set('myProp', 4)</span> the store holds 8: <span class='quote'>proxi.myProp = proxi.myProp</span> gives 16, and <span class='quote'>update('myProp', (val) => val + 1)</span> receives 8 (the stored value, not 4) and gives 18, not 10. It is not applied to the initial <span class='quote'>__value</span> nor by <span class='quote'>quickSetProp</span>.<br />Inside a <span class='quote'>controlled object</span> the transform is applied only to the keys whose new value differs from the current one: <span class='quote'>update</span> with spread (or a proxi assignment with spread), which passes every key again, doesn't transform the unchanged keys a second time. With an idempotent transform the result is then the same as a single property, as long as the current value already went through the transform: the initial <span class='quote'>__value</span> and a value written by <span class='quote'>quickSetProp</span> are not transformed, so with <span class='quote'>__value: 15</span> and a clamp to 10 a <span class='quote'>set</span> of 15 gives 10 on a single property and leaves 15 in a <span class='quote'>controlled object</span>. With a non idempotent transform a value equal to the current one is not transformed (8 stays 8, on a single property it becomes 16)."
+                        "content": "Prefer idempotent transforms (clamp, round, format: applying them twice gives the same result). The transform also runs on values read from the store and written back, which are already transformed. With <span class='quote'>(val) => val * 2</span>, after <span class='quote'>set('myProp', 4)</span> the store holds 8: <span class='quote'>proxi.myProp = proxi.myProp</span> gives 16, and <span class='quote'>update('myProp', (val) => val + 1)</span> receives 8 (the stored value, not 4) and gives 18, not 10. It is not applied to the initial <span class='quote'>__value</span>.<br />Inside a <span class='quote'>controlled object</span> the transform is applied only to the keys whose new value differs from the current one: <span class='quote'>update</span> with spread (or a proxi assignment with spread), which passes every key again, doesn't transform the unchanged keys a second time. With an idempotent transform the result is then the same as a single property, as long as the current value already went through the transform: the initial <span class='quote'>__value</span> is not transformed, so with <span class='quote'>__value: 15</span> and a clamp to 10 a <span class='quote'>set</span> of 15 gives 10 on a single property and leaves 15 in a <span class='quote'>controlled object</span>. With a non idempotent transform a value equal to the current one is not transformed (8 stays 8, on a single property it becomes 16)."
                     },
                     {
                         "component": "mob-spacer",
@@ -1412,71 +1412,6 @@
                         "props": {
                             "source": "./snippets/mob-core/store-type-bind-store.ts",
                             "numLines": 10
-                        }
-                    },
-                    {
-                        "component": "mob-spacer",
-                        "props": {
-                            "id": "store-quick-set-prop",
-                            "label": "QuickSetProp"
-                        }
-                    },
-                    {
-                        "component": "mob-title",
-                        "props": {
-                            "tag": "h3"
-                        },
-                        "content": "quickSetProp"
-                    },
-                    {
-                        "component": "mob-paragraph",
-                        "props": {
-                            "style": "medium"
-                        },
-                        "content": "With <span class='quote'>quickSetProp</span> you can mutate a property while skipping the entire validation cycle (transform, type, validate, strict and skipEqual). This is useful for animations or situations where performance is a critical factor.<br />The value is considered valid: the validation status is set to <span class='quote'>true</span> (in a <strong>controlled object</strong> only on the keys passed, the others keep their status), <span class='quote'>getValidation()</span> and watchers receive the same value.<br />Watchers are fired, related computed are not, unless <span class='quote'>fireComputed</span> is set."
-                    },
-                    {
-                        "component": "mob-paragraph",
-                        "props": {
-                            "style": "medium",
-                            "boxed": true,
-                            "note": true
-                        },
-                        "content": "It is a targeted option, to use with care. The only check kept is the shape of the property, so that the next <span class='quote'>set</span> calls keep working:"
-                    },
-                    {
-                        "component": "mob-list",
-                        "props": {
-                            "style": "medium",
-                            "items": [
-                                "a <span class='quote'>controlled object</span> accepts only objects, merged with its current keys (as <span class='quote'>set</span>); a key not declared rejects the whole value with a warning.",
-                                "any other property (unless its type is <span class='quote'>any</span>) doesn't accept objects: warning and nothing is set.",
-                                "<span class='quote'>any</span> accepts every value, replaced without merge."
-                            ]
-                        }
-                    },
-                    {
-                        "component": "mob-paragraph",
-                        "props": {
-                            "style": "medium"
-                        },
-                        "content": "With primitive values the check costs two <span class='quote'>typeof</span>."
-                    },
-                    {
-                        "component": "mob-list",
-                        "props": {
-                            "style": "medium",
-                            "items": [
-                                "<span class='quote'>emit</span>: fire watchers. Default: <span class='quote'>true</span>.",
-                                "<span class='quote'>fireComputed</span>: recompute related computed. Default: <span class='quote'>false</span>."
-                            ]
-                        }
-                    },
-                    {
-                        "component": "mob-snippet",
-                        "props": {
-                            "source": "./snippets/mob-core/quick-set-prop.js",
-                            "numLines": 4
                         }
                     },
                     {

@@ -43,7 +43,7 @@ in entrambi i runner.
 Leggere: `MOB-CORE.md` §1–§7.
 
 - [x] Dichiarazione e lettura.
-- [x] Scrittura (`set`, `update`, `quickSetProp`, Map/Set).
+- [x] Scrittura (`set`, `update`, Map/Set; `quickSetProp` rimosso, INCOERENZA 57).
 - [x] Reattività (`watch` + opzioni, `emit`, `emitAsync`, `computed` in tutte le forme).
 - [x] Proxi e `setProxiReadOnlyProp`.
 - [x] `bindStore`.
@@ -256,7 +256,7 @@ Leggere: `INCOERENZE.md`.
     - `goTo` accetta `start`/`end` fuori da `[0, duration]` senza warning (validati solo come numeri): non testato, la
       doc non dice nulla.
     - Lo stagger è scalato su `instantFps` (60 di default senza warm-up): nei test si forza con
-      `MobCore.store.quickSetProp('instantFps', …)`.
+      `MobCore.store.set('instantFps', …)` (prima `quickSetProp`, rimosso: INCOERENZA 57).
     - Helper `captureConsole` importato da `test/node/mob-core/store/helpers.js` anche nei test di MobMotion.
 - Incoerenze annotate: 6 (`from` numerico e `random` non scalano `each` sugli fps), 7 (`setDefault` riparte dai
   default a ogni chiamata: nell'app `MobPageScroller` annulla il `defaultMq: tablet` di `main.js`).
@@ -922,3 +922,19 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 - Snippet `default-controlled-object.js` (e stesso esempio nel readme): commento sull'input atteso dal transform
   (numero dell'opzione; una stringa è ritrasformata, `'option2'` → `'optionoption2'`, e fallisce `__validate`,
   verificato). `numLines` in `store.json` 20 → 22.
+
+### 2026-12-12 — `quickSetProp` rimosso dallo store (INCOERENZA 57)
+
+- Usato solo da `handle-frame.js` (`currentFrame`, a ogni frame) e `load-fps.js` (`instantFps`, una volta a fine
+  misura); nessun osservatore su nessuna delle due prop.
+- `currentFrame` → `events/raf-utils/frame-state.js` (`getCurrentFrame`/`setCurrentFrame`), letto da
+  `handleFrameIndex.add` e `handleCache`; tolto da `eventStore` e da `EventStore`. `instantFps` resta nello store,
+  scritto con `set`.
+- Eliminati metodo, entrypoint, guardia, warning, tipi, doc (readme, `store.json`, snippet) e test di `quickSetProp`;
+  `frame-limit.test.js` e i test dello stagger adattati. Voci 51 e 56 superate.
+
+### 2026-12-12 — INCOERENZA 58: `set` troppo profondo non tocca più la validation
+
+- Il `false` sulla chiave profonda nel `set` non descriveva il valore salvato e arrivava nei watch successivi.
+  Opzione A (decisione dell'utente): uscita come per il tipo sbagliato, validation invariata; la dichiarazione resta
+  com'è. 4 test aggiornati/nuovi, rossi sul codice precedente; readme, `store.json`, voci 3 e 54 rimandano alla 58.

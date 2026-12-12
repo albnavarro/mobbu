@@ -16,8 +16,6 @@ import {
 } from './store-utils';
 import {
     storeComputedKeyUsedWarning,
-    storeQuickSetKeysWarning,
-    storeQuickSetShapeWarning,
     storeSetObjDepthWarning,
     storeSetObjectPropWarning,
     storeSetObjectValWarning,
@@ -38,7 +36,9 @@ import {
 /**
  * Esegue `__validate` (test/docs/INCOERENZE.md voce 52). Usata da setProp e setObj, una sola chiamata per valore.
  *
- * - Nessuna funzione (prop avanzata con `__value` oggetto senza 'any', voce 50): nessuna validazione → `true`.
+ * - Nessuna funzione (prop avanzata con `__value` oggetto senza 'any', voce 50: la validate è salvata per prop, la
+ *   ricerca per chiave dà `undefined`): nessuna validazione → `true`. Uso non supportato, segnalato in dichiarazione:
+ *   una chiave con il nome di un metodo di `Function.prototype` (`toString`, `call`, ...) non è coperta.
  * - `true` / `false`: restituito così com'è.
  * - Qualunque altro valore (undefined, numeri, stringhe, null): warning e `false` (non valido). La validate deve
  *   restituire un booleano: nessuna conversione truthy/falsy, per evitare effetti collaterali.
@@ -348,31 +348,29 @@ const setObj = ({
      * - Un gruppo ha al massimo due livelli (prop dello store + chiavi del gruppo): qualunque oggetto semplice come valore
      *   di una chiave non `any` è già il terzo livello (`maxDepth` conta solo oggetti semplici, gli array restano
      *   ammessi).
-     * - Set: validation `false` sulla chiave troppo profonda (copia alla scrittura, voce 53), il resto invariato, uscita.
+     * - Set: rifiutato come per il tipo, validation invariata anche sulla chiave troppo profonda (voce 58): la validation
+     *   descrive il valore salvato, che non cambia. L'errore è segnalato dal warning.
      * - Dichiarazione: vedi sotto, insieme alle chiavi di tipo sbagliato.
+     * - Un solo warning per chiamata: il messaggio riporta l'intero payload, ripeterlo per ogni chiave non aggiunge nulla.
      *
      * @type {string[]}
      */
     const deepKeys = [];
     for (const [key, value] of Object.entries(valueTransformed)) {
         if (type[prop][key] === TYPE_IS_ANY || maxDepth(value) === 0) continue;
-
-        storeSetObjDepthWarning(prop, valueTransformed, logStyle);
         deepKeys.push(key);
     }
 
-    if (!initalizeStep && deepKeys.length > 0) {
-        validationStatusObject[prop] = { ...validationStatusObject[prop] };
-        for (const key of deepKeys) validationStatusObject[prop][key] = false;
-
-        updateMainMap(instanceId, { ...state, validationStatusObject });
-        return;
+    if (deepKeys.length > 0) {
+        storeSetObjDepthWarning(prop, valueTransformed, logStyle);
     }
+
+    if (!initalizeStep && deepKeys.length > 0) return;
 
     /**
      * Dichiarazione con errori strutturali (tipo, voce 55; profondità, voce 3): i dati sono già nello store e restano.
-     * Le chiavi sbagliate ricevono `false` senza chiamare la loro validate (come nel set, voce 54), le altre sono validate
-     * normalmente: la validation del gruppo resta completa, un booleano per chiave.
+     * Le chiavi sbagliate ricevono `false` senza chiamare la loro validate (il valore salvato non è valido), le altre
+     * sono validate normalmente: la validation del gruppo resta completa, un booleano per chiave.
      */
     if (initalizeStep && (wrongTypeKeys.length > 0 || deepKeys.length > 0)) {
         const invalidKeys = new Set([...wrongTypeKeys, ...deepKeys]);
@@ -400,13 +398,13 @@ const setObj = ({
     }
 
     /**
-     * Validate each key once and filter all props that pass the strict check. The validation result is kept for
+     * Valida ogni chiave una sola volta e filtra quelle che passano il controllo strict. Il risultato è conservato per
      * validationStatusObject.
      *
-     * - La validazione viene effettuata sempre a prescindere che il dato sia effettivamante cambiato
-     * - Questo garantisce piu sicurezza.
-     * - Object ( controlled ) non e sepcifco per le performance.
-     * - Per le performance conviene utilizzare una propietá normale.
+     * - La validazione viene effettuata sempre, a prescindere che il dato sia effettivamente cambiato.
+     * - Questo garantisce più sicurezza.
+     * - L'oggetto (controlled) non è pensato per le performance.
+     * - Per le performance conviene utilizzare una proprietà normale.
      */
     const strictObjectResult = Object.entries(valueTransformed)
         .map((item) => {
@@ -435,12 +433,10 @@ const setObj = ({
     if (areStrictFailed) return;
 
     /**
-     * Get new Object with only validate and strick passed
+     * Get new Object with only the keys that passed the strict check
      */
     const newValParsedByStrict = Object.fromEntries(
-        strictObjectResult
-            .map(({ item }) => item)
-            .map(([key, val]) => [key, val])
+        strictObjectResult.map(({ item }) => item)
     );
 
     /**
@@ -611,152 +607,6 @@ export const storeSetEntryPoint = ({
         useStrict,
         initalizeStep,
     });
-};
-
-/**
- * Oggetto semplice, con uscita rapida per i primitivi (percorso caldo di quickSetProp: `currentFrame` a ogni frame).
- *
- * @param {any} value
- * @returns {boolean}
- */
-const isPlainObject = (value) =>
-    typeof value === 'object' && value !== null && storeType.isObject(value);
-
-const QUICK_SET_REJECTED = Symbol('quick-set-rejected');
-
-/**
- * Guardia di forma di quickSetProp (test/docs/INCOERENZE.md voce 51).
- *
- * - Nessun controllo su transform, tipo, validate, strict, skipEqual: quickSetProp resta un'opzione mirata per le
- *   performance.
- * - La forma dichiarata va però preservata: `set` sceglie setObj/setProp dal valore corrente, mentre type, transform,
- *   validate, validationStatusObject hanno la forma dichiarata. Un gruppo che diventa un valore semplice (o il
- *   contrario) manda in TypeError i `set` successivi.
- * - Gruppo: merge con le chiavi esistenti (come set/update); una chiave non dichiarata rifiuta tutto (come set).
- * - `any`: nessuna guardia, qualunque valore.
- * - Funzione separata e chiamata solo se uno dei due valori è di tipo `object`: il percorso dei primitivi
- *   (`currentFrame` a ogni frame) resta piccolo e ottimizzabile dal JIT.
- *
- * @param {Object} params
- * @param {string} params.prop
- * @param {Record<string, any>} params.type
- * @param {any} params.oldVal
- * @param {any} params.value
- * @returns {any} Il valore da scrivere, o `QUICK_SET_REJECTED`.
- */
-const getQuickSetValue = ({ prop, type, oldVal, value }) => {
-    if (type[prop] === TYPE_IS_ANY) return value;
-
-    const isOldObject = isPlainObject(oldVal);
-
-    if (isOldObject !== isPlainObject(value)) {
-        storeQuickSetShapeWarning(prop, isOldObject, getLogStyle());
-        return QUICK_SET_REJECTED;
-    }
-
-    if (!isOldObject) return value;
-
-    for (const key of Object.keys(value)) {
-        if (!Object.hasOwn(oldVal, key)) {
-            storeQuickSetKeysWarning(prop, key, getLogStyle());
-            return QUICK_SET_REJECTED;
-        }
-    }
-
-    return { ...oldVal, ...value };
-};
-
-/**
- * Set value without type/validattion/etc.. check.
- *
- * @param {import('./type').MobStoreQuickSetEntryPoint} param
- * @returns {void}
- */
-export const storeQuickSetEntrypoint = ({
-    instanceId,
-    prop,
-    value,
-    fireComputed,
-    fireCallback,
-}) => {
-    const state = getStateFromMainMap(instanceId);
-    if (!state) return;
-
-    const { store, watcherByProp, bindInstanceBy, validationStatusObject } =
-        state;
-    if (!Object.hasOwn(store, prop)) return;
-
-    /**
-     * Update value and fire callback associated
-     */
-    const oldVal = store[prop];
-
-    /**
-     * Guardia di forma solo se c'è un oggetto di mezzo (vedi getQuickSetValue): per i primitivi due `typeof`.
-     */
-    const newValue =
-        typeof oldVal === 'object' || typeof value === 'object'
-            ? getQuickSetValue({ prop, type: state.type, oldVal, value })
-            : value;
-
-    if (newValue === QUICK_SET_REJECTED) return;
-
-    /**
-     * Finally set new value
-     */
-    store[prop] = newValue;
-
-    /**
-     * Validation (test/docs/INCOERENZE.md voce 56): quickSetProp non valida, il valore è considerato valido e lo stato lo
-     * registra, così watch e `getValidation()` concordano.
-     *
-     * - Prop singola e `any`: `true`.
-     * - Gruppo: nuovo oggetto (copia alla scrittura, voce 53) con `true` solo sulle chiavi passate; le altre non cambiano
-     *   valore e mantengono il loro stato.
-     * - Primitivi (`currentFrame` a ogni frame): un `typeof` e un confronto, nessuna scrittura se già `true`.
-     * - Costo misurato rispetto a HEAD (2M chiamate, mediana di 7): primitivi ~+6 ns (127 → 133 ns, l'accesso per chiave
-     *   a validationStatusObject; un helper separato non cambia nulla), gruppi ~+22 ns (180 → 203 ns, la copia).
-     */
-    if (
-        typeof newValue === 'object' &&
-        state.type[prop] !== TYPE_IS_ANY &&
-        isPlainObject(newValue)
-    ) {
-        validationStatusObject[prop] = { ...validationStatusObject[prop] };
-        for (const key of Object.keys(value)) {
-            validationStatusObject[prop][key] = true;
-        }
-    } else if (validationStatusObject[prop] !== true) {
-        validationStatusObject[prop] = true;
-    }
-
-    /**
-     * `validationStatusObject` è lo stesso oggetto dello stato, aggiornato in place: lo spread non serve.
-     */
-    updateMainMap(instanceId, { ...state, store });
-
-    if (fireCallback)
-        runCallbackQueqe({
-            watcherByProp,
-            prop,
-            newValue,
-            oldValue: oldVal,
-            validationValue: validationStatusObject[prop],
-            instanceId,
-        });
-
-    /**
-     * Should use computed.
-     */
-    if (!fireComputed) return;
-
-    /**
-     * AddToComputedWaitLsit get and update map.
-     */
-    addToComputedWaitLsit({ instanceId, prop });
-    for (const id of bindInstanceBy) {
-        addToComputedWaitLsit({ instanceId: id, prop });
-    }
 };
 
 /**

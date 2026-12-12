@@ -76,7 +76,7 @@ solo per `test/node/mob-motion/**`.
   `async-timeline.shared.js`.
 - I subscriber ricevono i valori con `useFrame`: un frame dopo il calcolo. `unsubscribe` e `stop` lasciano passare
   il valore del frame già in coda.
-- Stagger: `MobCore.store.quickSetProp('instantFps', hz)` dopo `setupClock`, altrimenti `each` resta scalato a 60.
+- Stagger: `MobCore.store.set('instantFps', hz)` dopo `setupClock`, altrimenti `each` resta scalato a 60.
 - Spring e lerp integrano per frame: l'invarianza si verifica contro traiettorie di riferimento con tolleranza, non
   per uguaglianza.
 - `pendingFrames()` (`fake-browser.js`) dice se il loop è fermo.

@@ -72,7 +72,6 @@ export interface MobStoreReturnType<T extends StoreDefaultMap> {
     getProp: MobStoregetProp<T>;
     set: MobStoreSet<T>;
     update: MobStoreUpdate<T>;
-    quickSetProp: MobStorequickSetProp<T>;
     watch: MobStoreWatch<T>;
     computed: MobStoreComputed<T>;
     emit: MobStoreEmit<T>;
@@ -142,15 +141,6 @@ interface MobStoreUpdate<T> {
         }
     ): void;
 }
-
-export type MobStorequickSetProp<T> = <K extends keyof T>(
-    prop: Extract<K, string>,
-    value: Partial<T[K]>,
-    options?: {
-        fireComputed?: boolean;
-        emit?: boolean;
-    }
-) => void;
 
 interface MobStoreWatch<T> {
     <K extends keyof T>(
@@ -257,14 +247,6 @@ export interface storeSetAction {
     initalizeStep?: boolean;
 }
 
-export interface MobStoreQuickSetEntryPoint {
-    instanceId: string;
-    prop: string;
-    value: any | ((arg0: any) => any);
-    fireComputed: boolean;
-    fireCallback: boolean;
-}
-
 export interface MobStoreWatchAction {
     prop: string;
     callback: (
@@ -313,7 +295,7 @@ export interface MobStoreComplexObject<T, K> {
 
     /**
      * Function to transform value. This function will have the current value and old value as input parameter. Not
-     * applied to the initial value nor by quickSetProp. Inside a controlled object it is applied only to the keys whose new value differs
+     * applied to the initial value. Inside a controlled object it is applied only to the keys whose new value differs
      * from the current one: prefer idempotent transforms.
      */
     __transform?: (value: T[K], previousValue: T[K]) => T[K];

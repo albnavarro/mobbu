@@ -1,5 +1,5 @@
 import { getUnivoqueId } from '../../utils';
-import { eventStore } from '../event-store';
+import { getCurrentFrame } from './frame-state.js';
 
 /**
  * Increment and decrement when we add or fire a item. hadleFrame use that to check if the requestAnimationFrame have to
@@ -119,7 +119,7 @@ const add = (fn = () => {}) => {
 const update = ({ id, callbackObject, frame }) => {
     if (!subscriberMap.has(id)) return;
 
-    const { currentFrame } = eventStore.get();
+    const currentFrame = getCurrentFrame();
 
     /**
      * Frame must be positive.
@@ -173,7 +173,7 @@ const freeze = (id) => {
     const item = subscriberMap.get(id);
     if (!item || item.freeze.active) return;
 
-    const { currentFrame } = eventStore.get();
+    const currentFrame = getCurrentFrame();
 
     item.freeze = {
         active: true,
@@ -197,7 +197,7 @@ const unFreeze = ({ id }) => {
     const item = subscriberMap.get(id);
     if (!item || !item.freeze.active) return;
 
-    const { currentFrame } = eventStore.get();
+    const currentFrame = getCurrentFrame();
     const { atFrame } = item.freeze;
 
     /**

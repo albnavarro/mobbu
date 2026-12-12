@@ -64,7 +64,6 @@ test('dopo destroy i metodi non lanciano e restituiscono valori vuoti', async ()
     assert.equal(typeof store.watch('count', () => {}), 'function');
     store.set('count', 1);
     store.update('count', (v) => v);
-    store.quickSetProp('count', 1);
     store.emit('count');
     assert.equal(await store.emitAsync('count'), '');
     store.destroy();

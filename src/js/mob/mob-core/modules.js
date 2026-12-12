@@ -52,7 +52,7 @@ import { handleNativeScrollEnd } from './events/scroll-utils/handle-scroll-nativ
  * property will not be updated if it doesn't match, you will have a warning. To store an object use 'Any' (`Object` is
  * intentionally omitted) or a controlled object. Support Constructor || String. Es: __type: Number || __type: 'Number'
  *
- * `__transform`: Function `(value, previousValue)` applied before type check and validation, not to the initial value nor by `quickSetProp`.
+ * `__transform`: Function `(value, previousValue)` applied before type check and validation, not to the initial value.
  *
  * `__validate`: Validation function. This function will have the current value and old value as input parameter and
  * must return a boolean (any other value logs a warning and is considered not valid). The validation status of each
@@ -108,7 +108,6 @@ import { handleNativeScrollEnd } from './events/scroll-utils/handle-scroll-nativ
  *     myStore.getProp();
  *     myStore.set();
  *     myStore.update();
- *     myStore.quickSetProp();
  *     myStore.getProxi();
  *     myStore.getSelfProxi();
  *     myStore.getBoundedProxi();

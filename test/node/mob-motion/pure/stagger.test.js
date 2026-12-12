@@ -55,11 +55,11 @@ const run = (length, stagger = {}) => {
  */
 const withInstantFps = (fps, fn) => {
     const previous = MobCore.store.getProp('instantFps');
-    MobCore.store.quickSetProp('instantFps', fps);
+    MobCore.store.set('instantFps', fps);
     try {
         fn();
     } finally {
-        MobCore.store.quickSetProp('instantFps', previous);
+        MobCore.store.set('instantFps', previous);
     }
 };
 

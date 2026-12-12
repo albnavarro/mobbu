@@ -8,7 +8,7 @@ Il resto di MobCore è in §8.
 ## 1. Fonti della specifica
 
 - `src/js/mob/mob-core/store/readme.md`: documentazione tecnica completa, sezione per metodo (righe: Watch 529,
-  Emit 583, Emit async 599, Computed 638, BindStore 750, quickSetProp 820, Map/Set 828, Destroy 864).
+  Emit 583, Emit async 599, Computed 638, BindStore 750, Map/Set 828, Destroy 864; `quickSetProp` rimosso, voce 57).
 - `docs/data/mob-core/store.json`: documentazione del sito (scritta a mano, versionata).
 - `src/js/mob/mob-core/store/type.d.ts`: firme dei metodi e opzioni.
 
@@ -45,7 +45,7 @@ Se un giorno serve testare `MobCore.*` dal barrel in Node, basta importare prima
 Metodi restituiti da `mobStore()` (`store/index.js`):
 
 `getId`, `bindStore`, `get`, `getProp`, `set`, `update`, `getProxi`, `getSelfProxi`, `getBoundedProxi`,
-`quickSetProp`, `watch`, `computed`, `emit`, `emitAsync`, `setProxiReadOnlyProp`, `getValidation`, `debug`,
+`watch`, `computed`, `emit`, `emitAsync`, `setProxiReadOnlyProp`, `getValidation`, `debug`,
 `debugStore`, `debugValidate`, `destroy`.
 
 Dichiarazione delle prop:
@@ -60,16 +60,15 @@ Dichiarazione delle prop:
 
 ## 4. Semantica temporale (fondamentale per i test)
 
-| Operazione                               | Quando scattano i callback                                                                                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set` / `update` → `watch` senza opzioni | **Sincrono**, dentro `set`. Riceve `(new, old, validation)`.                                                                                                                          |
-| `watch` con `{ wait: true }`             | Loop successivo (`useNextLoop` = `setTimeout(0)`), **una volta**, con l'ultimo valore. Verificato: `set(1); set(2)` → `[]` subito, `[[2, 0]]` dopo il loop.                           |
-| `watch` con `{ immediate: true }`        | Fine del loop corrente (`useNextLoop`), via `emit`: scattano tutti i watcher della prop (§1).                                                                                         |
-| `computed`                               | Ricalcolo al loop successivo. Il valore iniziale è calcolato subito alla dichiarazione.                                                                                               |
-| `emit(prop)`                             | Sincrono, tutti i watcher della prop.                                                                                                                                                 |
-| `emitAsync(prop)`                        | Restituisce una Promise che attende i watcher async.                                                                                                                                  |
-| `set(..., { emit: false })`              | Nessun watcher; i computed collegati non scattano.                                                                                                                                    |
-| `quickSetProp`                           | Salta validazione/transform/strict, **ma fa scattare i watch**. Verificato: con `__strict` + `__validate: v > 0`, `quickSetProp('count', -5)` → valore `-5`, watch chiamato con `-5`. |
+| Operazione                               | Quando scattano i callback                                                                                                                                  |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set` / `update` → `watch` senza opzioni | **Sincrono**, dentro `set`. Riceve `(new, old, validation)`.                                                                                                |
+| `watch` con `{ wait: true }`             | Loop successivo (`useNextLoop` = `setTimeout(0)`), **una volta**, con l'ultimo valore. Verificato: `set(1); set(2)` → `[]` subito, `[[2, 0]]` dopo il loop. |
+| `watch` con `{ immediate: true }`        | Fine del loop corrente (`useNextLoop`), via `emit`: scattano tutti i watcher della prop (§1).                                                               |
+| `computed`                               | Ricalcolo al loop successivo. Il valore iniziale è calcolato subito alla dichiarazione.                                                                     |
+| `emit(prop)`                             | Sincrono, tutti i watcher della prop.                                                                                                                       |
+| `emitAsync(prop)`                        | Restituisce una Promise che attende i watcher async.                                                                                                        |
+| `set(..., { emit: false })`              | Nessun watcher; i computed collegati non scattano.                                                                                                          |
 
 Per attendere `useNextLoop` in un test: `await new Promise((r) => setTimeout(r, 0))`. Se un callback a sua volta
 accoda un altro `useNextLoop` (computed a cascata), serve un loop per livello: usare un helper
@@ -118,7 +117,7 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `set` con merge su oggetti annidati.
 - [x] `update(prop, fn)` e opzione `clone`.
 - [x] `set(..., { emit: false })`.
-- [x] `quickSetProp`.
+- [x] ~~`quickSetProp`~~: rimosso dallo store (INCOERENZA 57), test eliminati.
 - [x] Map/Set: mutazione + `emit`, `update` con `clone: true`, `__skipEqual: false`.
 
 **Gruppi × opzioni** (`group-options.test.js`)
@@ -126,9 +125,9 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `__type`, `__transform` (argomenti, solo chiavi passate, non all'init, + `__strict`), `__validate` (oggetto per
       chiave nel watch, solo chiavi passate rivalidate, fallita all'init), `__strict` (tutte le chiavi scartate, via
       proxi), `__skipEqual: false` per chiave, array con/senza `__type`.
-- [x] `update` con spread, `emit`, computed con target gruppo, `quickSetProp` con oggetto.
+- [x] `update` con spread, `emit`, computed con target gruppo.
 - [x] `__transform` saltato per valori uguali al corrente (INCOERENZA 48, voluto); idempotente uguale alla prop singola
-      solo con valore corrente già trasformato (`__value` fuori range, `quickSetProp`); non idempotente sulla prop
+      solo con valore corrente già trasformato (`__value` fuori range); non idempotente sulla prop
       singola: riscrittura e `update` ritrasformano il valore salvato.
 - [x] Regole di scarto: errori strutturali tutto o niente con warning, `__strict` per chiave (INCOERENZA 49, voluto).
 - [x] Tipo sbagliato alla dichiarazione: dato mantenuto, validation `false` sulla chiave senza validate, altre chiavi
@@ -137,15 +136,14 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
       vuoto `{}` no-op silenzioso (nessuna scrittura, watch, warning).
 - [x] Prop avanzata con `__value` oggetto senza `'any'`: warning in dichiarazione, opzioni ignorate (INCOERENZA 50,
       corretto).
-- [x] `quickSetProp`: forma preservata, merge sui gruppi, nessun altro controllo (INCOERENZA 51, corretto).
-- [x] `quickSetProp` e validation: `true` scritto nello stato (gruppi: solo chiavi passate, copia alla scrittura), watch
-      e `getValidation()` concordano, anche con `emit: false` (INCOERENZA 56, corretto).
+- [x] ~~`quickSetProp` (forma, merge, validation; INCOERENZE 51 e 56)~~: superato, `quickSetProp` rimosso dallo store
+      (INCOERENZA 57), test eliminati.
 - [x] `__validate` non booleana: warning e non valido, prop singola e gruppo; una chiamata per chiave; nessun errore
       con oggetti senza prototipo, funzioni, symbol (INCOERENZA 52, corretto).
 - [x] Validation dei gruppi nel watch stabile (copia alla scrittura); `getValidation` riferimento diretto come `get`
       (INCOERENZA 53).
-- [x] Profondità controllata prima della validazione: `set` rifiutato senza validate né validation aggiornata
-      (INCOERENZA 54, corretto).
+- [x] Profondità controllata prima della validazione: `set` rifiutato senza validate, validation invariata anche
+      sulla chiave profonda (INCOERENZE 54 e 58, corretto); un solo warning per `set`.
 
 **Reattività**
 

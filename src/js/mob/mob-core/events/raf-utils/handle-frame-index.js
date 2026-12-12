@@ -1,4 +1,5 @@
 import { eventStore } from '../event-store.js';
+import { getCurrentFrame } from './frame-state.js';
 
 /**
  * @type {Map<number, import('./type.js').HandleFrameCallbak[]>}
@@ -84,7 +85,7 @@ const fire = ({ currentFrame, time, fps }) => {
  * @param {number} index
  */
 const add = (callback, index) => {
-    const currentFrame = eventStore.getProp('currentFrame');
+    const currentFrame = getCurrentFrame();
 
     /**
      * Current frame already fired (added by a handleFrameIndex / handleCache callback): run at the next frame.

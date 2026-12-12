@@ -5,6 +5,7 @@ import { handleNextFrame } from './handle-next-frame.js';
 import { handleFrameIndex } from './handle-frame-index.js';
 import { catchAnimationReject } from '../error-handler/catch-animation-reject.js';
 import { loadFps } from './load-fps.js';
+import { setCurrentFrame } from './frame-state.js';
 import { eventStore } from '../event-store.js';
 import { defaultTimestep, getTime } from './time.js';
 import { useNextLoop } from '../../utils/next-tick.js';
@@ -271,7 +272,7 @@ const startShouldMakeSomething = () => {
  */
 const performFrameCounterReset = () => {
     currentFrame = 0;
-    eventStore.quickSetProp('currentFrame', currentFrame);
+    setCurrentFrame(currentFrame);
     handleFrameIndex.updateKeys(currentFrameLimit);
     handleCache.updateFrameId(currentFrameLimit);
 };
@@ -331,7 +332,7 @@ const nextTickFn = () => {
          * - Avendo una cosa vuota basta resettare currentFrame per poter partire da un counter 0.
          */
         currentFrame = 0;
-        eventStore.quickSetProp('currentFrame', currentFrame);
+        setCurrentFrame(currentFrame);
         handleFrameIndex.resetFiredFrame();
         handleCache.resetFiredFrame();
     }
@@ -448,7 +449,7 @@ const render = (timestamp) => {
      * Update currentFrame
      */
     currentFrame++;
-    eventStore.quickSetProp('currentFrame', currentFrame);
+    setCurrentFrame(currentFrame);
 
     /**
      * Reset props
