@@ -1,9 +1,5 @@
 import { UNTYPED } from './store-type';
-import {
-    inizializeSpecificProp,
-    inizializeStoreData,
-    maxDepth,
-} from './store-utils';
+import { inizializeSpecificProp, inizializeStoreData } from './store-utils';
 import {
     STORE_SKIP_EQUAL_KEY,
     STORE_STRICT_KEY,
@@ -17,11 +13,6 @@ import {
  * @returns {import('./type').StoreMapValue}
  */
 export const inizializeInstance = (data) => {
-    /**
-     * @type {number}
-     */
-    const dataDepth = maxDepth(data);
-
     return {
         watcherByProp: new Map(),
         watcherMetadata: new Map(),
@@ -29,7 +20,6 @@ export const inizializeInstance = (data) => {
         computedPropsQueque: new Set(),
         computedByProp: new Map(),
         validationStatusObject: {},
-        dataDepth,
         computedRunning: false,
         store: inizializeStoreData({
             data,

@@ -62,7 +62,9 @@ import { handleNativeScrollEnd } from './events/scroll-utils/handle-scroll-nativ
  * the validation function is successful. The default value is `false`.
  *
  * `__skipEqual`: If the value is equal to the previous one, the property will not be updated. The watches will not be
- * executed and the property will have no effect on the computed related to it. The default value is `true`.
+ * executed and the property will have no effect on the computed related to it. The validation
+ * status is not changed either. In a controlled object the skip applies to the whole `set`, not to each key. The
+ * default value is `true`.
  *
  * @example
  *     ```javascript

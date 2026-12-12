@@ -280,7 +280,7 @@ test('__validate fallita alla dichiarazione in un gruppo: warning, valore impost
     store.destroy();
 });
 
-test('valore uguale con __validate non-strict che fallisce: validation aggiornata a false, nessun watch (singola e gruppo)', () => {
+test('valore uguale con __validate non-strict che fallisce: saltato da skipEqual, validation invariata, nessun watch (singola e gruppo, INCOERENZA 60)', () => {
     let valid = true;
     const store = mobStore({
         n: { __value: 1, __validate: () => valid },
@@ -295,8 +295,8 @@ test('valore uguale con __validate non-strict che fallisce: validation aggiornat
     store.set('g', { x: 1 });
 
     assert.equal(calls, 0, 'skipEqual');
-    assert.equal(store.getValidation().n, false);
-    assert.deepEqual(store.getValidation().g, { x: false });
+    assert.equal(store.getValidation().n, true);
+    assert.deepEqual(store.getValidation().g, { x: true });
     store.destroy();
 });
 
@@ -914,5 +914,175 @@ test('profondità alla dichiarazione: dati nello store, chiavi valide validate, 
     assert.deepEqual(store.getProp('g'), { inner: { deep: 1 }, ok: 1 });
     assert.deepEqual(store.getValidation().g, { inner: false, ok: true });
     assert.equal(calls, 1);
+    store.destroy();
+});
+
+// Gruppo dichiarato con una chiave non valida (INCOERENZA 59, voluto e documentato il 2026-12-12): il dato resta nello
+// store (voci 3 e 55), ogni scrittura con spread (`update`, proxi) ripassa la chiave e viene rifiutata per intero, come
+// ogni errore strutturale (voce 49). Si corregge la chiave con un `set` esplicito; un `set` senza la chiave funziona.
+
+test('gruppo dichiarato con una chiave di tipo sbagliato: update e proxi con spread rifiutati, set della chiave la corregge', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({
+        g: {
+            x: { __value: 'a', __type: Number },
+            y: { __value: 0, __type: Number },
+        },
+    });
+    warnings.length = 0;
+    const calls = record(store, 'g');
+
+    store.update('g', (g) => ({ ...g, y: 5 }));
+    const proxi = store.getProxi();
+    proxi.g = { ...proxi.g, y: 6 };
+
+    assert.deepEqual(store.getProp('g'), { x: 'a', y: 0 });
+    assert.equal(calls.length, 0);
+    assert.deepEqual(store.getValidation().g, { x: false, y: true });
+    assert.equal(
+        warnings.filter((w) => w.includes('a is not a Number')).length,
+        2
+    );
+
+    store.set('g', { y: 5 });
+    assert.deepEqual(store.getProp('g'), { x: 'a', y: 5 });
+
+    store.set('g', { x: 1 });
+    store.update('g', (g) => ({ ...g, y: 6 }));
+    assert.deepEqual(store.getProp('g'), { x: 1, y: 6 });
+    assert.deepEqual(store.getValidation().g, { x: true, y: true });
+    assert.equal(calls.length, 3);
+    store.destroy();
+});
+
+test('gruppo dichiarato con una chiave troppo profonda: update e proxi con spread rifiutati, set della chiave la corregge', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ g: { x: { a: 1 }, y: 0 } });
+    warnings.length = 0;
+    const calls = record(store, 'g');
+
+    store.update('g', (g) => ({ ...g, y: 5 }));
+    const proxi = store.getProxi();
+    proxi.g = { ...proxi.g, y: 6 };
+
+    assert.deepEqual(store.getProp('g'), { x: { a: 1 }, y: 0 });
+    assert.equal(calls.length, 0);
+    assert.deepEqual(store.getValidation().g, { x: false, y: true });
+    assert.equal(warnings.filter((w) => w.includes('depth > 1')).length, 2);
+
+    store.set('g', { y: 5 });
+    assert.deepEqual(store.getProp('g'), { x: { a: 1 }, y: 5 });
+
+    store.set('g', { x: 1 });
+    store.update('g', (g) => ({ ...g, y: 6 }));
+    assert.deepEqual(store.getProp('g'), { x: 1, y: 6 });
+    assert.deepEqual(store.getValidation().g, { x: true, y: true });
+    assert.equal(calls.length, 3);
+    store.destroy();
+});
+
+// Valore uguale saltato da skipEqual (INCOERENZA 60, corretta il 2026-12-12): la validation non viene riscritta, come
+// per un set rifiutato (voce 58): descrive il valore salvato, che non è cambiato. Validate basata su `oldValue`; il
+// caso con stato esterno è in §__validate ("valore uguale con __validate non-strict che fallisce").
+
+test('valore uguale saltato da skipEqual: validation invariata, nessun watch (singola e gruppo)', () => {
+    const store = mobStore({
+        n: {
+            __value: 1,
+            __type: Number,
+            __validate: (v, old) => v !== old,
+        },
+        g: {
+            x: {
+                __value: 1,
+                __type: Number,
+                __validate: (v, old) => v !== old,
+            },
+            y: 0,
+        },
+    });
+    store.set('n', 2);
+    store.set('g', { x: 2 });
+    assert.equal(store.getValidation().n, true);
+    assert.deepEqual(store.getValidation().g, { x: true, y: true });
+
+    const calls = record(store, 'g');
+    let callsN = 0;
+    store.watch('n', () => callsN++);
+
+    store.set('n', 2);
+    store.set('g', { x: 2 });
+
+    assert.equal(callsN, 0, 'skipEqual');
+    assert.equal(calls.length, 0, 'skipEqual');
+    assert.equal(store.getValidation().n, true);
+    assert.deepEqual(store.getValidation().g, { x: true, y: true });
+    store.destroy();
+});
+
+// skipEqual nei gruppi vale per l'intero set, non per chiave (INCOERENZA 61, voluto e documentato il 2026-12-12): se
+// almeno una chiave cambia il set non è saltato e la validation di tutte le chiavi passate è riscritta, anche di quelle
+// uguali al valore salvato. `update` con spread ripassa ogni chiave; un `set` con le sole chiavi che cambiano no.
+
+test('gruppo, chiave invariata passata insieme a una che cambia: validation riscritta e notificata; set senza la chiave non la tocca', () => {
+    let valid = true;
+    const store = mobStore({
+        g: {
+            x: {
+                __value: 1,
+                __type: Number,
+                __validate: (v, old) => v !== old,
+            },
+            y: 0,
+            z: { __value: 1, __validate: () => valid },
+        },
+    });
+    store.set('g', { x: 2 });
+    assert.deepEqual(store.getValidation().g, { x: true, y: true, z: true });
+
+    /** @type {any[]} */
+    const validations = [];
+    store.watch('g', (_v, _o, validation) => validations.push(validation));
+
+    // Set con la sola chiave che cambia: x e z non sono passate, la loro validation resta.
+    valid = false;
+    store.set('g', { y: 1 });
+    assert.deepEqual(store.getValidation().g, { x: true, y: true, z: true });
+
+    // Spread: x (validate su oldValue) e z (stato esterno) sono ripassate uguali e rivalidate.
+    store.update('g', (g) => ({ ...g, y: 2 }));
+    assert.deepEqual(store.getProp('g'), { x: 2, y: 2, z: 1 });
+    assert.deepEqual(store.getValidation().g, { x: false, y: true, z: false });
+    assert.deepEqual(validations, [
+        { x: true, y: true, z: true },
+        { x: false, y: true, z: false },
+    ]);
+
+    // Tutte le chiavi uguali: set saltato, validation invariata (voce 60).
+    valid = true;
+    store.update('g', (g) => ({ ...g }));
+    assert.deepEqual(store.getValidation().g, { x: false, y: true, z: false });
+    assert.equal(validations.length, 2);
+    store.destroy();
+});
+
+test('valore uguale con __skipEqual false: validation riscritta e watch chiamato (singola e gruppo)', () => {
+    let valid = true;
+    const store = mobStore({
+        n: { __value: 1, __validate: () => valid, __skipEqual: false },
+        g: { x: { __value: 1, __validate: () => valid, __skipEqual: false } },
+    });
+    /** @type {any[]} */
+    const validations = [];
+    store.watch('n', (_v, _o, validation) => validations.push(validation));
+    store.watch('g', (_v, _o, validation) => validations.push(validation));
+
+    valid = false;
+    store.set('n', 1);
+    store.set('g', { x: 1 });
+
+    assert.deepEqual(validations, [false, { x: false }]);
+    assert.equal(store.getValidation().n, false);
+    assert.deepEqual(store.getValidation().g, { x: false });
     store.destroy();
 });

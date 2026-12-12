@@ -410,6 +410,90 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   warning per set"); 4 rossi sul codice precedente. Doc: readme §Default (controlled) object e regole di scarto,
   `docs/data/mob-core/store.json`.
 
+### 59. Gruppo dichiarato con una chiave non valida: ogni `update`/proxi con spread è rifiutato — **voluto, documentato**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj` (controllo del tipo e della profondità, ramo del `set`).
+- **Cosa**: `mobStore({ g: { x: { __value: 'a', __type: Number }, y: 0 } })` (oppure `g: { x: { a: 1 }, y: 0 }`,
+  troppo profonda): il dato resta nello store con validation `{ x: false, y: true }` (voci 3 e 55). Da lì
+  `update('g', (g) => ({ ...g, y: 5 }))` e `proxi.g = { ...proxi.g, y: 5 }` ripassano `x`: tipo o profondità
+  sbagliati, tutto il payload è rifiutato con warning (voce 49), `y` non cambia. Funziona solo `set('g', { y: 5 })`
+  senza `x`, oppure correggere prima `x` con un `set` esplicito.
+- **Effetto**: un errore di dichiarazione (già segnalato dal warning) blocca in silenzio tutte le scritture con spread
+  del gruppo, con un warning a ogni tentativo che indica `x` e non la scrittura in corso. Coerente con le regole di
+  scarto, ma non documentato nel readme. Era lo stesso caso annotato per `quickSetProp` nella voce 51 (estensione);
+  dopo la voce 57 l'unica strada che porta a questo stato è la dichiarazione.
+- **Analisi** (2026-12-12, check globale dopo la voce 58): il transform ha già lo stesso problema risolto per lo spread
+  (voce 48): salta le chiavi il cui valore è uguale a quello salvato. Lo store non distingue una chiave invariata dello
+  spread da un valore passato esplicitamente, ma qui la differenza è innocua: una chiave uguale al valore salvato non
+  cambia lo store. Opzioni: (A) voluto, documentarlo nel readme (regole di scarto) e fissarlo con un test; (B) i
+  controlli strutturali (tipo, profondità) saltano le chiavi uguali al valore salvato, che tengono la loro validation
+  senza chiamarne la validate; le altre chiavi seguono le regole attuali.
+- **Test** (`todo`, descrivono l'opzione B): `group-options.test.js` → "gruppo dichiarato con una chiave di tipo
+  sbagliato: update e proxi con spread aggiornano le altre chiavi", "gruppo dichiarato con una chiave troppo
+  profonda: …". Rossi sul codice attuale (`y` resta 0). Con l'opzione A si riscrivono per fissare il rifiuto.
+- **Esito** (2026-12-12): **voluto, documentato** (decisione dell'utente: opzione A). Un errore di dichiarazione è un
+  errore di programmazione già segnalato dal warning: lo store non diventa tollerante ai dati non validi, la regola
+  "un errore strutturale rifiuta tutto il payload" resta senza eccezioni. Codice invariato. Test riscritti in
+  `group-options.test.js` ("gruppo dichiarato con una chiave di tipo sbagliato / troppo profonda: update e proxi con
+  spread rifiutati, set della chiave la corregge"): spread rifiutati con warning, valore e validation invariati, nessun
+  watch; `set` senza la chiave funziona; un `set` esplicito della chiave la corregge e lo spread torna a funzionare.
+  Doc: regole di scarto in `store/readme.md` e `docs/data/mob-core/store.json`.
+
+### 60. Valore uguale saltato da `skipEqual`: la validation è riscritta senza notificare il watch — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setProp` (`validationStatusObject[prop] = isValidated` prima
+  del controllo `isEqual`) e `setObj` (validation per chiave scritta prima di `isPrevValueEqualNew`). Lo stato persiste
+  anche senza `updateMainMap`: `validationStatusObject` è lo stesso oggetto condiviso dalla copia superficiale dello
+  stato.
+- **Cosa**: con una `__validate` che dipende dal valore precedente o da stato esterno, `set('n', 2)` su `n: 1` dà
+  validation `true` e notifica il watch; un secondo `set('n', 2)` è saltato da `skipEqual` (nessun watch), ma
+  `validate(2, 2)` → `false` è scritto nello stato. Stesso comportamento nei gruppi per chiave. Con validate che
+  dipendono solo dal valore il risultato non cambia mai: il caso esiste solo con validate impure o basate su `oldValue`.
+- **Effetto**: validation che cambia senza che nessun watch lo sappia; il watch successivo la riceve con un valore che
+  non l'ha prodotta. Stesso tipo di difetto della voce 58. Con `__strict` non succede: la scrittura esce prima.
+- **Stato attuale fissato da un test**: `group-options.test.js` → "valore uguale con __validate non-strict che
+  fallisce: validation aggiornata a false, nessun watch (singola e gruppo)" (aggiunto in `c81b96732` come test di
+  caratterizzazione; il comportamento non è nel readme).
+- **Opzioni**: (A) un `set` saltato da `skipEqual` non tocca la validation, come un `set` rifiutato (voce 58: la
+  validation descrive il valore salvato, che non è cambiato); costo nullo, la validate resta chiamata. (B) voluto:
+  la validation descrive l'ultimo tentativo, documentarlo nel readme (§`__skipEqual` / §`__validate`). (C) notificare
+  il watch quando la validation cambia anche a valore uguale.
+- **Test** (`todo`, descrive l'opzione A): `group-options.test.js` → "valore uguale saltato da skipEqual: validation
+  invariata, nessun watch (singola e gruppo)". Rosso sul codice attuale (singola: `false` invece di `true`; gruppo
+  verificato a parte, `{ x: false, y: true }`). In contraddizione con il test di caratterizzazione sopra: alla
+  decisione si elimina uno dei due (A → togliere `todo` ed eliminare quello di caratterizzazione; B → eliminare il
+  `todo`, documentare).
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente: opzione A). `setProp`: il controllo `isEqual` precede la
+  scrittura della validation. `setObj`: `isPrevValueEqualNew` è calcolato prima della copia (voce 53) e della scrittura
+  della validation per chiave. La validate resta chiamata (serve a `__strict`, che filtra prima del confronto); la
+  dichiarazione non cambia (`initalizeStep` non esce su valore uguale). Test in `group-options.test.js`: `todo` tolto
+  ("valore uguale saltato da skipEqual: validation invariata, nessun watch (singola e gruppo)"); il test di
+  caratterizzazione riscritto con l'esito nuovo ("… saltato da skipEqual, validation invariata, nessun watch …",
+  validate con stato esterno); entrambi rossi sul codice precedente. Nuovo, verde anche prima (non regressione):
+  "valore uguale con __skipEqual false: validation riscritta e watch chiamato". Doc: §`__skipEqual` in
+  `store/readme.md` e `docs/data/mob-core/store.json`, JSDoc di `createStore` (`modules.js`) e `type.d.ts`.
+
+### 61. Gruppi: `skipEqual` vale per l'intero `set`, una chiave invariata ripassata riceve una nuova validation — **voluto, documentato**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj` (validate di ogni chiave passata, `isPrevValueEqualNew`
+  calcolato sull'intero gruppo).
+- **Cosa**: `g: { x: { __value: 1, __validate: (v, old) => v !== old }, y: 0 }`, dopo `set('g', { x: 2 })` la validation
+  è `{ x: true, y: true }`. `update('g', (g) => ({ ...g, y: 5 }))` ripassa `x` uguale: il `set` non è saltato (`y`
+  cambia), `validate(2, 2)` → `false`, validation `{ x: false, y: true }` con `x` ancora 2. Stesso esito con una
+  validate a stato esterno. `set('g', { y: 5 })` senza `x` non la tocca.
+- **Effetto**: è il caso della voce 60 a livello di chiave. Una prop singola nello stesso caso è saltata; il
+  `__transform` dei gruppi salta già le chiavi uguali (voce 48). Qui però il watch è notificato e riceve la nuova
+  validation: non c'è uno stato che cambia in silenzio. Con validate che dipendono solo dal valore il risultato non
+  cambia mai.
+- **Analisi** (2026-12-12, check finale dello store dopo le voci 59 e 60): il readme diceva già "called once for each
+  key passed to `set`" e il commento in `setObj` che la validazione è sempre eseguita. Opzioni: (A) voluto,
+  documentarlo in §`__skipEqual`; (B) le chiavi uguali al valore salvato, con `skipEqual` attivo, tengono la loro
+  validation quando il `set` passa per altre chiavi.
+- **Esito** (2026-12-12): **voluto, documentato** (decisione dell'utente: opzione A). Codice invariato, commento in
+  `setObj`. Test in `group-options.test.js`: "gruppo, chiave invariata passata insieme a una che cambia: validation
+  riscritta e notificata; set senza la chiave non la tocca" (verde, fissa il comportamento). Doc: §`__skipEqual` in
+  `store/readme.md` e `docs/data/mob-core/store.json`, JSDoc di `createStore` (`modules.js`) e `type.d.ts`.
+
 ## MobCore — utility
 
 ### 5. `LinkedList`: i nodi rimossi restano validi

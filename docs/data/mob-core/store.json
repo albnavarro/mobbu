@@ -181,7 +181,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Structural errors are programming errors: the store warns and doesn't apply an inconsistent <span class='quote'>set</span>. <span class='quote'>__strict</span> is data validation: invalid values are dropped silently, as with a single property.<br />Structural errors are checked before validation: a rejected <span class='quote'>set</span> doesn't call <span class='quote'>__validate</span> and doesn't change the validation status, which keeps describing the stored values (the error is reported by the warning).<br />At definition the data is already in the store and is kept: a key with a wrong <span class='quote'>__type</span> or nested too deep gets a warning and validation <span class='quote'>false</span> (its <span class='quote'>__validate</span> is not called), the other keys are validated normally."
+                        "content": "Structural errors are programming errors: the store warns and doesn't apply an inconsistent <span class='quote'>set</span>. <span class='quote'>__strict</span> is data validation: invalid values are dropped silently, as with a single property.<br />Structural errors are checked before validation: a rejected <span class='quote'>set</span> doesn't call <span class='quote'>__validate</span> and doesn't change the validation status, which keeps describing the stored values (the error is reported by the warning).<br />At definition the data is already in the store and is kept: a key with a wrong <span class='quote'>__type</span> or nested too deep gets a warning and validation <span class='quote'>false</span> (its <span class='quote'>__validate</span> is not called), the other keys are validated normally.<br />Until that key is fixed, every write that passes it again is rejected as a whole, <span class='quote'>update</span> with spread and proxi assignments with spread included. Fix the key with an explicit <span class='quote'>set</span>; a <span class='quote'>set</span> without the key works."
                     },
                     {
                         "component": "mob-snippet",
@@ -365,7 +365,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Prefer idempotent transforms (clamp, round, format: applying them twice gives the same result). The transform also runs on values read from the store and written back, which are already transformed. With <span class='quote'>(val) => val * 2</span>, after <span class='quote'>set('myProp', 4)</span> the store holds 8: <span class='quote'>proxi.myProp = proxi.myProp</span> gives 16, and <span class='quote'>update('myProp', (val) => val + 1)</span> receives 8 (the stored value, not 4) and gives 18, not 10. It is not applied to the initial <span class='quote'>__value</span>.<br />Inside a <span class='quote'>controlled object</span> the transform is applied only to the keys whose new value differs from the current one: <span class='quote'>update</span> with spread (or a proxi assignment with spread), which passes every key again, doesn't transform the unchanged keys a second time. With an idempotent transform the result is then the same as a single property, as long as the current value already went through the transform: the initial <span class='quote'>__value</span> is not transformed, so with <span class='quote'>__value: 15</span> and a clamp to 10 a <span class='quote'>set</span> of 15 gives 10 on a single property and leaves 15 in a <span class='quote'>controlled object</span>. With a non idempotent transform a value equal to the current one is not transformed (8 stays 8, on a single property it becomes 16)."
+                        "content": "Prefer idempotent transforms (clamp, round, format: applying them twice gives the same result). The transform also runs on values read from the store and written back, which are already transformed. With <span class='quote'>(val) => val * 2</span>, after <span class='quote'>set('myProp', 4)</span> the store holds 8: <span class='quote'>proxi.myProp = proxi.myProp</span> gives 16, and <span class='quote'>update('myProp', (val) => val + 1)</span> receives 8 (the stored value, not 4) and gives 18, not 10.<br />Inside a <span class='quote'>controlled object</span> the transform is applied only to the keys whose new value differs from the current one: <span class='quote'>update</span> with spread (or a proxi assignment with spread), which passes every key again, doesn't transform the unchanged keys a second time. With an idempotent transform the result is then the same as a single property, as long as the current value already went through the transform: the initial <span class='quote'>__value</span> is not transformed, so with <span class='quote'>__value: 15</span> and a clamp to 10 a <span class='quote'>set</span> of 15 gives 10 on a single property and leaves 15 in a <span class='quote'>controlled object</span>. With a non idempotent transform a value equal to the current one is not transformed (8 stays 8, on a single property it becomes 16)."
                     },
                     {
                         "component": "mob-spacer",
@@ -405,7 +405,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "If the value equals the previous one, the property won't update.<br /> This prevents watch execution and makes the property irrelevant to its related computed values.<br/> Default: <span class='quote'>true</span>."
+                        "content": "If the value equals the previous one, the property won't update.<br /> This prevents watch execution and makes the property irrelevant to its related computed values.<br />The validation status is not changed either: <span class='quote'>__validate</span> is called, but a skipped <span class='quote'>set</span> keeps the status of the stored value, as a rejected one (relevant only if <span class='quote'>__validate</span> depends on the previous value or on external state).<br />In a <span class='quote'>controlled object</span> the skip applies to the whole <span class='quote'>set</span>, not to each key: the <span class='quote'>set</span> is skipped only if every key is equal. When at least one key changes, the validation of every key passed is rewritten, the unchanged ones included: <span class='quote'>update</span> with spread passes every key again, so a <span class='quote'>__validate</span> based on the previous value (<span class='quote'>(val, old) => val !== old</span>) fails on the unchanged keys. Pass only the keys that change or keep <span class='quote'>__validate</span> dependent on the value only.<br/> Default: <span class='quote'>true</span>."
                     },
                     {
                         "component": "mob-spacer",
@@ -531,7 +531,7 @@
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-core/store-type-add-typescript.ts",
-                            "numLines": 14
+                            "numLines": 13
                         }
                     },
                     {
@@ -1285,7 +1285,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Use proxy to automatically define dependencies."
+                        "content": "Use proxy to explicitly define dependencies."
                     },
                     {
                         "component": "mob-snippet",
@@ -1536,10 +1536,70 @@
                         }
                     },
                     {
+                        "component": "mob-title",
+                        "props": {
+                            "tag": "h4"
+                        },
+                        "content": "getId()"
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "Returns the unique ID of the store."
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": {
+                            "style": "small"
+                        }
+                    },
+                    {
+                        "component": "mob-title",
+                        "props": {
+                            "tag": "h4"
+                        },
+                        "content": "setProxiReadOnlyProp()"
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "Utility to define which properties, when used through a proxy, will be read-only. Useful for integrations with other modules."
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": {
+                            "style": "small"
+                        }
+                    },
+                    {
+                        "component": "mob-title",
+                        "props": {
+                            "tag": "h4"
+                        },
+                        "content": "freezeProp() / unFreezeProp()"
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "<span class='quote'>freezeProp(prop)</span> makes a property temporarily immutable: <span class='quote'>set</span>, <span class='quote'>update</span> and proxy writes are skipped silently (no warning, no watcher, the <span class='quote'>update</span> function is not called) until <span class='quote'>unFreezeProp(prop)</span>. <span class='quote'>emit</span> still fires the watchers. Used by MobJs (component <span class='quote'>freezeProp</span>, repeat/invalidate rendering)."
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": {
+                            "style": "small"
+                        }
+                    },
+                    {
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-core/other.js",
-                            "numLines": 2
+                            "numLines": 7
                         }
                     },
                     {

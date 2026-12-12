@@ -144,6 +144,12 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
       (INCOERENZA 53).
 - [x] Profondità controllata prima della validazione: `set` rifiutato senza validate, validation invariata anche
       sulla chiave profonda (INCOERENZE 54 e 58, corretto); un solo warning per `set`.
+- [x] Gruppo dichiarato con una chiave non valida (tipo o profondità): `update` e proxi con spread rifiutati, `set`
+      senza la chiave funziona, `set` esplicito della chiave la corregge (INCOERENZA 59, voluto).
+- [x] Valore uguale saltato da `skipEqual`: validation invariata, nessun watch, prop singola e gruppo; con
+      `__skipEqual: false` validation riscritta e watch chiamato (INCOERENZA 60, corretto).
+- [x] `skipEqual` nei gruppi vale per l'intero `set`: chiave invariata ripassata dallo spread insieme a una che
+      cambia, validation riscritta e notificata; `set` senza la chiave non la tocca (INCOERENZA 61, voluto).
 
 **Reattività**
 

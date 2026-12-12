@@ -938,3 +938,30 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 - Il `false` sulla chiave profonda nel `set` non descriveva il valore salvato e arrivava nei watch successivi.
   Opzione A (decisione dell'utente): uscita come per il tipo sbagliato, validation invariata; la dichiarazione resta
   com'è. 4 test aggiornati/nuovi, rossi sul codice precedente; readme, `store.json`, voci 3 e 54 rimandano alla 58.
+
+### 2026-12-12 — Check globale dello store dopo la rimozione di `quickSetProp`: INCOERENZE 59 e 60 aperte
+
+- Verificati diff da `c81b96732`, riferimenti residui (nessuno fuori da `test/docs`), contatore dei frame
+  (`frame-state.js` scritto negli stessi 3 punti di `handle-frame.js`), `instantFps` via `set`, tipi, readme,
+  `store.json`. `tsc` ed eslint puliti; suite Node 952 pass, browser 347 pass.
+- Aperte due voci, con test `todo` in `group-options.test.js` (rossi sul codice attuale): 59 (gruppo dichiarato con
+  una chiave non valida, spread sempre rifiutati) e 60 (validation riscritta su un `set` saltato da `skipEqual`).
+
+### 2026-12-12 — INCOERENZA 59 documentata, 60 corretta
+
+- 59 (opzione A): gruppo dichiarato con una chiave non valida, gli spread restano rifiutati; documentato (regole di
+  scarto in readme e `store.json`), test riscritti per fissare il rifiuto e la correzione con `set` esplicito.
+- 60 (opzione A): un `set` saltato da `skipEqual` non tocca più la validation (`setProp`, `setObj`). 2 test rossi sul
+  codice precedente, 1 di non regressione (`__skipEqual: false`). Doc §`__skipEqual`, JSDoc `createStore`, `type.d.ts`.
+
+### 2026-12-12 — Check finale dello store: INCOERENZA 61 documentata, pulizia
+
+- Verificati codice, test, tipi, readme e `store.json` dopo le voci 59 e 60: coerenti. Unico punto di comportamento,
+  voce 61 (opzione A): nei gruppi `skipEqual` vale per l'intero `set`, una chiave invariata ripassata dallo spread
+  riceve una nuova validation. Documentato (§`__skipEqual`, JSDoc, `type.d.ts`), 1 test che fissa il comportamento.
+- Pulizia: tolti `dataDepth` dallo stato (calcolato, mai letto), `storeComputedWarning` e il tipo
+  `MobStoreSetEntryPoint` (mai usati); il warning di `emit` su prop inesistente dice "emit method" (diceva "set data
+  method"); refuso in `type.d.ts`.
+- Doc: `store.json` allineato al readme (`getId`, `setProxiReadOnlyProp`, `freezeProp` / `unFreezeProp` in "Other
+  functions", snippet `other.js`; frase duplicata in §`__transform`; "explicitly define" nel computed con dipendenze
+  esplicite); `MOB-CORE.md` con le voci 59, 60 e 61.

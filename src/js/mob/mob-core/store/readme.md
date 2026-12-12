@@ -124,6 +124,9 @@ Structural errors are checked before validation: a rejected `set` doesn't call `
 validation status, which keeps describing the stored values (the error is reported by the warning).
 At definition the data is already in the store and is kept: a key with a wrong `__type` or nested too deep gets a
 warning and validation `false` (its `__validate` is not called), the other keys are validated normally.
+Until that key is fixed, every write that passes it again is rejected as a whole: `update` with spread and
+`proxi.myObject = { ...proxi.myObject, myProp: 1 }` included. Fix the key with an explicit `set` (`set('myObject', { key:
+validValue })`); a `set` without the key works.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -240,6 +243,13 @@ a `set` that updates the validation writes a new object. `getValidation()` retur
 
 If the value equals the previous one, the property won't update.
 This prevents watch execution and makes the property irrelevant to its related computed values.
+The validation status is not changed either: `__validate` is called, but a skipped `set` keeps the status of the stored
+value, as a rejected one (relevant only if `__validate` depends on the previous value or on external state).
+In a `controlled object` the skip applies to the whole `set`, not to each key: the `set` is skipped only if every
+key is equal. When at least one key changes, the validation of every key passed is rewritten, the unchanged ones
+included: `update` with spread passes every key again, so a `__validate` based on the previous value
+(`(val, old) => val !== old`) fails on the unchanged keys. Pass only the keys that change (`set('myObject', { myProp:
+1 })`) or keep `__validate` dependent on the value only.
 Default: `true`.
 
 ### \_\_strict

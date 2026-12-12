@@ -25,19 +25,6 @@ export const storeDepthWarning = (data, style) => {
 };
 
 /**
- * @param {String[]} keys
- * @param {string} prop
- * @param {string} style
- * @returns {void}
- */
-export const storeComputedWarning = (keys, prop, style) => {
-    console.warn(
-        `%c one of this key ${keys} defined in computed method of prop to monitor '${prop}' prop not exist`,
-        style
-    );
-};
-
-/**
  * @param {string} prop
  * @param {string} style
  * @returns {void}
@@ -183,7 +170,7 @@ export const storeGetPropWarning = (prop, style) => {
  */
 export const storeEmitWarning = (prop, style) => {
     console.warn(
-        `%c trying to execute set data method: store.${prop} not exist`,
+        `%c trying to execute emit method: store.${prop} not exist`,
         style
     );
 };

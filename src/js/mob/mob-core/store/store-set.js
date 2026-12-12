@@ -176,12 +176,10 @@ const setProp = ({
     if (!isValidated && useStrict && strict[prop] === true) return;
 
     /**
-     * Update validation array.
-     */
-    validationStatusObject[prop] = isValidated;
-
-    /**
      * Check if last value is equal new value. if true and skipEqual is true for this prop return.
+     *
+     * - Prima di scrivere la validation (test/docs/INCOERENZE.md voce 60): un set saltato da skipEqual non tocca la
+     *   validation, che descrive il valore salvato (non cambiato), come un set rifiutato (voce 58).
      */
     const isEqual = Boolean(
         skipEqual[prop] === true &&
@@ -189,6 +187,11 @@ const setProp = ({
     );
 
     if (isEqual && !initalizeStep) return;
+
+    /**
+     * Update validation array.
+     */
+    validationStatusObject[prop] = isValidated;
 
     /**
      * Finally set new value
@@ -405,6 +408,9 @@ const setObj = ({
      * - Questo garantisce più sicurezza.
      * - L'oggetto (controlled) non è pensato per le performance.
      * - Per le performance conviene utilizzare una proprietà normale.
+     * - Conseguenza voluta (readme §__skipEqual, test/docs/INCOERENZE.md voce 61): skipEqual vale per l'intero set, non
+     *   per chiave. Se il set non è saltato, anche una chiave uguale al valore salvato (ripassata da uno spread) riceve
+     *   il nuovo esito della validate. Differenza visibile solo con validate basate su `oldValue` o su stato esterno.
      */
     const strictObjectResult = Object.entries(valueTransformed)
         .map((item) => {
@@ -440,29 +446,6 @@ const setObj = ({
     );
 
     /**
-     * Copia alla scrittura (test/docs/INCOERENZE.md voce 53), come il valore del gruppo (`store[prop] = { ...}`): watch ed
-     * emit ricevono `validationStatusObject[prop]`, che non deve cambiare dopo. Da qui in poi si scrive solo sul nuovo
-     * oggetto, non ancora consegnato a nessuno.
-     */
-    validationStatusObject[prop] = { ...validationStatusObject[prop] };
-
-    /**
-     * Store the validation result of the keys that passed the strict check in validationStatusObject (keys discarded by
-     * strict keep their previous status).
-     */
-    for (const { item, isValid: validateResult } of strictObjectResult) {
-        const [subProp] = item;
-        /**
-         * In creation step advise if some props is not valid
-         */
-        if (!validateResult && initalizeStep) {
-            storeValidationFailInCreation(prop, logStyle);
-        }
-
-        validationStatusObject[prop][subProp] = validateResult;
-    }
-
-    /**
      * Update value and fire callback associated
      */
     const oldObjectValues = store[prop];
@@ -490,8 +473,34 @@ const setObj = ({
     /**
      * If shouldSkipEqual = true and previous object is equal new object return. If at least one modified property of
      * the object has skipEqual set to false then the entire object is considered mutated even if all values are equal
+     *
+     * - Prima di scrivere la validation (test/docs/INCOERENZE.md voce 60): un set saltato da skipEqual non tocca la
+     *   validation, che descrive i valori salvati (non cambiati), come un set rifiutato (voce 58).
      */
     if (isPrevValueEqualNew && !initalizeStep) return;
+
+    /**
+     * Copia alla scrittura (test/docs/INCOERENZE.md voce 53), come il valore del gruppo (`store[prop] = { ...}`): watch ed
+     * emit ricevono `validationStatusObject[prop]`, che non deve cambiare dopo. Da qui in poi si scrive solo sul nuovo
+     * oggetto, non ancora consegnato a nessuno.
+     */
+    validationStatusObject[prop] = { ...validationStatusObject[prop] };
+
+    /**
+     * Store the validation result of the keys that passed the strict check in validationStatusObject (keys discarded by
+     * strict keep their previous status).
+     */
+    for (const { item, isValid: validateResult } of strictObjectResult) {
+        const [subProp] = item;
+        /**
+         * In creation step advise if some props is not valid
+         */
+        if (!validateResult && initalizeStep) {
+            storeValidationFailInCreation(prop, logStyle);
+        }
+
+        validationStatusObject[prop][subProp] = validateResult;
+    }
 
     /**
      * Finally update Object.
