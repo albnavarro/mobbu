@@ -2,10 +2,10 @@ import { MobCore } from '@mobCore';
 
 const myStore = MobCore.createStore({
     props1: {
-        __value: 0,
+        __value: 1,
         __type: Number,
         __transform: (val) => {
-            return val * 2;
+            return Math.round(val);
         },
         __validate: (val) => {
             return val > 0;

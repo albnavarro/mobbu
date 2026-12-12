@@ -16,7 +16,8 @@ import {
 } from './store-utils';
 import {
     storeComputedKeyUsedWarning,
-    storeObjectIsNotAnyWarning,
+    storeQuickSetKeysWarning,
+    storeQuickSetShapeWarning,
     storeSetObjDepthWarning,
     storeSetObjectPropWarning,
     storeSetObjectValWarning,
@@ -26,12 +27,44 @@ import {
     storeSetPropTypeWarning,
     storeSetPropValWarning,
     storeSetWarning,
+    storeValidateNotBooleanWarning,
     storeValidationFailInCreation,
 } from './store-warining';
 
 /**
  * ## SET
  */
+
+/**
+ * Esegue `__validate` (test/docs/INCOERENZE.md voce 52). Usata da setProp e setObj, una sola chiamata per valore.
+ *
+ * - Nessuna funzione (prop avanzata con `__value` oggetto senza 'any', voce 50): nessuna validazione → `true`.
+ * - `true` / `false`: restituito così com'è.
+ * - Qualunque altro valore (undefined, numeri, stringhe, null): warning e `false` (non valido). La validate deve
+ *   restituire un booleano: nessuna conversione truthy/falsy, per evitare effetti collaterali.
+ *
+ * - Argomenti posizionali ed etichetta del warning costruita solo quando serve: è chiamata a ogni set, per ogni chiave.
+ *
+ * @param {any} fn
+ * @param {any} value
+ * @param {any} oldValue
+ * @param {string} prop
+ * @param {string} [subProp] - Chiave del gruppo, assente per una prop singola.
+ * @returns {boolean}
+ */
+const runValidate = (fn, value, oldValue, prop, subProp) => {
+    if (typeof fn !== 'function') return true;
+
+    const result = fn(value, oldValue);
+    if (result === true || result === false) return result;
+
+    storeValidateNotBooleanWarning(
+        subProp === undefined ? prop : `${prop}.${subProp}`,
+        result,
+        getLogStyle()
+    );
+    return false;
+};
 
 /**
  * @param {Object} param
@@ -113,9 +146,12 @@ const setProp = ({
     /**
      * Get validate status
      */
-    const isValidated = /** @type {Object<string, function>} */ (fnValidate)[
+    const isValidated = runValidate(
+        fnValidate[prop],
+        valueTransformed,
+        oldVal,
         prop
-    ]?.(valueTransformed, oldVal);
+    );
 
     /**
      * In creation step advise that validation is failed.
@@ -253,10 +289,14 @@ const setObj = ({
                   /**
                    * Trasforma il valore solo se il dato è effettivamente cambiato.
                    *
-                   * - Confrontiamo il nuovo valore con il vecchio valore trasformato
-                   * - Se coincidono non abbiamo bisogno di traformarlo
-                   * - Questo permetti di modificare una sola propietá senza triggere un nuovo transform in una propietá
-                   *   non mutata.
+                   * - Confrontiamo il nuovo valore (grezzo) con il vecchio valore (già trasformato).
+                   * - Se coincidono non lo trasformiamo.
+                   * - Questo permette a `update` con spread (o `proxi.g = { ...proxi.g, x }`), che ripassa tutte le
+                   *   chiavi, di non ritrasformare le chiavi non mutate: con un transform non idempotente (`v => v * 2`)
+                   *   il valore deriverebbe a ogni scrittura.
+                   * - Conseguenza voluta (documentata in readme §__transform, test/docs/INCOERENZE.md voce 48): un valore
+                   *   grezzo passato esplicitamente e uguale a quello corrente non viene trasformato. Con transform
+                   *   idempotenti (clamp, round, format) il risultato è identico a quello della prop singola.
                    */
                   if (checkEquality(type[prop][subProp], subVal, subValOld))
                       return [subProp, subVal];
@@ -296,22 +336,60 @@ const setObj = ({
     }
 
     /**
-     * Filter all props that pass the strict check.
+     * Depth check: errore strutturale, controllato prima della validazione come tipo e chiavi (test/docs/INCOERENZE.md
+     * voci 49 e 54). Un set rifiutato non chiama le validate e non tocca la validation delle altre chiavi.
+     *
+     * - Un gruppo ha al massimo due livelli (prop dello store + chiavi del gruppo): qualunque oggetto semplice come valore
+     *   di una chiave non `any` è già il terzo livello (`maxDepth` conta solo oggetti semplici, gli array restano
+     *   ammessi).
+     * - Set: validation `false` sulla chiave troppo profonda (copia alla scrittura, voce 53), il resto invariato, uscita.
+     * - Dichiarazione: i dati sono già nello store (voce 3), le chiavi vengono validate tutte; `false` sulla chiave troppo
+     *   profonda dopo la validazione.
+     *
+     * @type {string[]}
+     */
+    const deepKeys = [];
+    for (const [key, value] of Object.entries(valueTransformed)) {
+        if (type[prop][key] === TYPE_IS_ANY || maxDepth(value) === 0) continue;
+
+        storeSetObjDepthWarning(prop, valueTransformed, logStyle);
+        deepKeys.push(key);
+    }
+
+    if (!initalizeStep && deepKeys.length > 0) {
+        validationStatusObject[prop] = { ...validationStatusObject[prop] };
+        for (const key of deepKeys) validationStatusObject[prop][key] = false;
+
+        updateMainMap(instanceId, { ...state, validationStatusObject });
+        return;
+    }
+
+    /**
+     * Validate each key once and filter all props that pass the strict check. The validation result is kept for
+     * validationStatusObject.
+     *
+     * - La validazione viene effettuata sempre a prescindere che il dato sia effettivamante cambiato
+     * - Questo garantisce piu sicurezza.
+     * - Object ( controlled ) non e sepcifco per le performance.
+     * - Per le performance conviene utilizzare una propietá normale.
      */
     const strictObjectResult = Object.entries(valueTransformed)
         .map((item) => {
             const [subProp, subVal] = item;
-            const subValOld = store[prop][subProp];
+            const isValid = runValidate(
+                fnValidate[prop][subProp],
+                subVal,
+                store[prop][subProp],
+                prop,
+                subProp
+            );
 
-            return useStrict && strict[prop][subProp] === true
-                ? {
-                      strictCheck: fnValidate[prop][subProp]?.(
-                          subVal,
-                          subValOld
-                      ),
-                      item,
-                  }
-                : { strictCheck: true, item };
+            return {
+                strictCheck:
+                    !useStrict || strict[prop][subProp] !== true || isValid,
+                item,
+                isValid,
+            };
         })
         .filter(({ strictCheck }) => strictCheck === true);
 
@@ -331,36 +409,23 @@ const setObj = ({
     );
 
     /**
-     * Validate value (value passed to setObj is a Object to merge with original) and store the result in
-     * validationStatusObject arr id there is no validation return true, otherwise get boolean value from fnValidate
-     * obj
-     *
-     * - La validazione viene effettuata sempre a prescindere che il dato sia effettivamante cambiato
-     * - QUesto garantisce piu sicurezza.
-     * - Object ( controlled ) non e sepcifco per le performance.
-     * - Per le performance conviene utilizzare una propietá normale.
+     * Copia alla scrittura (test/docs/INCOERENZE.md voce 53), come il valore del gruppo (`store[prop] = { ...}`): watch ed
+     * emit ricevono `validationStatusObject[prop]`, che non deve cambiare dopo. Da qui in poi si scrive solo sul nuovo
+     * oggetto, non ancora consegnato a nessuno.
      */
-    for (const item of Object.entries(newValParsedByStrict)) {
-        const [subProp, subVal] = item;
-        const subValOld = store[prop][subProp];
+    validationStatusObject[prop] = { ...validationStatusObject[prop] };
 
-        /**
-         * If in first level we have an object without the 'Any' type specified is interpreted like nested object, so
-         * fail the fnValidate function if we set a different key with set methods. Because the new key doesn't exist in
-         * original object, so log a warning. The only way to use obj is specify 'Any' key to not broke the globe object
-         * logic.
-         */
-        const validateResult = fnValidate[prop][subProp]?.(subVal, subValOld);
-
+    /**
+     * Store the validation result of the keys that passed the strict check in validationStatusObject (keys discarded by
+     * strict keep their previous status).
+     */
+    for (const { item, isValid: validateResult } of strictObjectResult) {
+        const [subProp] = item;
         /**
          * In creation step advise if some props is not valid
          */
         if (!validateResult && initalizeStep) {
             storeValidationFailInCreation(prop, logStyle);
-        }
-
-        if (validateResult === undefined) {
-            storeObjectIsNotAnyWarning(logStyle, TYPE_IS_ANY);
         }
 
         validationStatusObject[prop][subProp] = validateResult;
@@ -382,42 +447,13 @@ const setObj = ({
         (subProp) => skipEqual[prop][subProp] === true
     );
 
-    let arePropsDepthValid = true;
-
     /**
-     * - Depth check, skip seObject if depth is not respected and objecy is not ANY
-     * - Check depth BEFORE .every() to properly block execution
+     * Dichiarazione con chiavi troppo profonde: validation `false` su quelle chiavi, nessuna scrittura (i dati sono già
+     * nello store).
      */
-    for (const [key, value] of Object.entries(newValParsedByStrict)) {
-        const isCustomObject = type[prop][key] === TYPE_IS_ANY;
-        const dataDepth = maxDepth(value);
+    if (deepKeys.length > 0) {
+        for (const key of deepKeys) validationStatusObject[prop][key] = false;
 
-        /**
-         * Un gruppo ha al massimo due livelli (prop dello store + chiavi del gruppo): qualunque oggetto semplice come
-         * valore di una chiave non `any` è già il terzo livello (`maxDepth` conta solo oggetti semplici, gli array
-         * restano ammessi).
-         */
-        if (isCustomObject || dataDepth === 0) {
-            continue;
-        }
-
-        storeSetObjDepthWarning(prop, valueTransformed, logStyle);
-
-        /**
-         * First time value is checked ( initialize ) set validation to false if datadeph is wrong
-         */
-        validationStatusObject[prop][key] = false;
-
-        /**
-         * Skip setObject
-         */
-        arePropsDepthValid = false;
-    }
-
-    /**
-     * Persist validation status and exit if depth check failed
-     */
-    if (!arePropsDepthValid) {
         updateMainMap(instanceId, { ...state, validationStatusObject });
         return;
     }
@@ -554,6 +590,59 @@ export const storeSetEntryPoint = ({
 };
 
 /**
+ * Oggetto semplice, con uscita rapida per i primitivi (percorso caldo di quickSetProp: `currentFrame` a ogni frame).
+ *
+ * @param {any} value
+ * @returns {boolean}
+ */
+const isPlainObject = (value) =>
+    typeof value === 'object' && value !== null && storeType.isObject(value);
+
+const QUICK_SET_REJECTED = Symbol('quick-set-rejected');
+
+/**
+ * Guardia di forma di quickSetProp (test/docs/INCOERENZE.md voce 51).
+ *
+ * - Nessun controllo su transform, tipo, validate, strict, skipEqual: quickSetProp resta un'opzione mirata per le
+ *   performance.
+ * - La forma dichiarata va però preservata: `set` sceglie setObj/setProp dal valore corrente, mentre type, transform,
+ *   validate, validationStatusObject hanno la forma dichiarata. Un gruppo che diventa un valore semplice (o il
+ *   contrario) manda in TypeError i `set` successivi.
+ * - Gruppo: merge con le chiavi esistenti (come set/update); una chiave non dichiarata rifiuta tutto (come set).
+ * - `any`: nessuna guardia, qualunque valore.
+ * - Funzione separata e chiamata solo se uno dei due valori è di tipo `object`: il percorso dei primitivi
+ *   (`currentFrame` a ogni frame) resta piccolo e ottimizzabile dal JIT.
+ *
+ * @param {Object} params
+ * @param {string} params.prop
+ * @param {Record<string, any>} params.type
+ * @param {any} params.oldVal
+ * @param {any} params.value
+ * @returns {any} Il valore da scrivere, o `QUICK_SET_REJECTED`.
+ */
+const getQuickSetValue = ({ prop, type, oldVal, value }) => {
+    if (type[prop] === TYPE_IS_ANY) return value;
+
+    const isOldObject = isPlainObject(oldVal);
+
+    if (isOldObject !== isPlainObject(value)) {
+        storeQuickSetShapeWarning(prop, isOldObject, getLogStyle());
+        return QUICK_SET_REJECTED;
+    }
+
+    if (!isOldObject) return value;
+
+    for (const key of Object.keys(value)) {
+        if (!Object.hasOwn(oldVal, key)) {
+            storeQuickSetKeysWarning(prop, key, getLogStyle());
+            return QUICK_SET_REJECTED;
+        }
+    }
+
+    return { ...oldVal, ...value };
+};
+
+/**
  * Set value without type/validattion/etc.. check.
  *
  * @param {import('./type').MobStoreQuickSetEntryPoint} param
@@ -578,9 +667,19 @@ export const storeQuickSetEntrypoint = ({
     const oldVal = store[prop];
 
     /**
+     * Guardia di forma solo se c'è un oggetto di mezzo (vedi getQuickSetValue): per i primitivi due `typeof`.
+     */
+    const newValue =
+        typeof oldVal === 'object' || typeof value === 'object'
+            ? getQuickSetValue({ prop, type: state.type, oldVal, value })
+            : value;
+
+    if (newValue === QUICK_SET_REJECTED) return;
+
+    /**
      * Finally set new value
      */
-    store[prop] = value;
+    store[prop] = newValue;
 
     updateMainMap(instanceId, { ...state, store });
 
@@ -588,7 +687,7 @@ export const storeQuickSetEntrypoint = ({
         runCallbackQueqe({
             watcherByProp,
             prop,
-            newValue: value,
+            newValue,
             oldValue: oldVal,
             validationValue: true,
             instanceId,

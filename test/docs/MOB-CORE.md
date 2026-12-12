@@ -121,6 +121,26 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `quickSetProp`.
 - [x] Map/Set: mutazione + `emit`, `update` con `clone: true`, `__skipEqual: false`.
 
+**Gruppi × opzioni** (`group-options.test.js`)
+
+- [x] `__type`, `__transform` (argomenti, solo chiavi passate, non all'init, + `__strict`), `__validate` (oggetto per
+      chiave nel watch, solo chiavi passate rivalidate, fallita all'init), `__strict` (tutte le chiavi scartate, via
+      proxi), `__skipEqual: false` per chiave, array con/senza `__type`.
+- [x] `update` con spread, `emit`, computed con target gruppo, `quickSetProp` con oggetto.
+- [x] `__transform` saltato per valori uguali al corrente (INCOERENZA 48, voluto); idempotente uguale alla prop singola
+      solo con valore corrente già trasformato (`__value` fuori range, `quickSetProp`); non idempotente sulla prop
+      singola: riscrittura e `update` ritrasformano il valore salvato.
+- [x] Regole di scarto: errori strutturali tutto o niente con warning, `__strict` per chiave (INCOERENZA 49, voluto).
+- [x] Prop avanzata con `__value` oggetto senza `'any'`: warning in dichiarazione, opzioni ignorate (INCOERENZA 50,
+      corretto).
+- [x] `quickSetProp`: forma preservata, merge sui gruppi, nessun altro controllo (INCOERENZA 51, corretto).
+- [x] `__validate` non booleana: warning e non valido, prop singola e gruppo; una chiamata per chiave; nessun errore
+      con oggetti senza prototipo, funzioni, symbol (INCOERENZA 52, corretto).
+- [x] Validation dei gruppi nel watch stabile (copia alla scrittura); `getValidation` riferimento diretto come `get`
+      (INCOERENZA 53).
+- [x] Profondità controllata prima della validazione: `set` rifiutato senza validate né validation aggiornata
+      (INCOERENZA 54, corretto).
+
 **Reattività**
 
 - [x] `watch` sincrono, `(new, old, validation)`; unsubscribe.

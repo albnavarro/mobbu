@@ -42,26 +42,26 @@ import { handleTabHandler } from './events/tab-handler/handle-tab.js';
 import { handleNativeScrollEnd } from './events/scroll-utils/handle-scroll-native-end.js';
 
 /**
- * MobStore initialization. The store accepts single properties or objects Each individual property can be initialized
- * with a simple value or via a more complex setup. A complex set-up is created through a function that must return an
- * object with the property `value` and at least one of the following properties: `type` || `validation` || `skipEqual`
+ * MobStore initialization. The store accepts single properties or objects (controlled objects, max two levels). Each
+ * individual property can be initialized with a simple value or via an advanced setup: an object with the property
+ * `__value` and, optionally, `__type`, `__transform`, `__validate`, `__strict`, `__skipEqual`.
  *
- * || `strict`
+ * `__value`: Initial value.
  *
- * `value`: Initial value.
+ * `__type`: Supported types: `String|Number|Function|Array|Boolean|Element|HTMLElement|Map|Set|NodeList|"Any"`. The
+ * property will not be updated if it doesn't match, you will have a warning. To store an object use 'Any' (`Object` is
+ * intentionally omitted) or a controlled object. Support Constructor || String. Es: __type: Number || __type: 'Number'
  *
- * `type`: Supported types: `String|Number|Object|Function|Array|Boolean|Element|HTMLElement|Map|Set|NodeList|"Any"`.
- * The property will not be updated if it doesn't match, you will have a warning. For custom Object use 'Any'. Support
- * Constructor || String. Es: type: Number || type: 'Number'
+ * `__transform`: Function `(value, previousValue)` applied before type check and validation, not to the initial value nor by `quickSetProp`.
  *
- * `validation`: Validation function to parse value. This function will have the current value and old value as input
- * parameter and will return a boolean value. The validation status of each property will be displayed in the watchers
- * and will be retrievable using the getValidation() method.
+ * `__validate`: Validation function. This function will have the current value and old value as input parameter and
+ * must return a boolean (any other value logs a warning and is considered not valid). The validation status of each
+ * property will be displayed in the watchers and will be retrievable using the getValidation() method.
  *
- * `strict`: If set to true, the validation function will become blocking and the property will be updated only if the
- * validation function is successful. THe default value is `false`.
+ * `__strict`: If set to true, the validation function will become blocking and the property will be updated only if
+ * the validation function is successful. The default value is `false`.
  *
- * `skipEqual`: If the value is equal to the previous one, the property will not be updated. The watches will not be
+ * `__skipEqual`: If the value is equal to the previous one, the property will not be updated. The watches will not be
  * executed and the property will have no effect on the computed related to it. The default value is `true`.
  *
  * @example
@@ -73,49 +73,56 @@ import { handleNativeScrollEnd } from './events/scroll-utils/handle-scroll-nativ
  *     });
  *
  *     const myStore = MobCore.createStore({
- *         myProp: () => ({
- *             value: 10,
- *             type: Number,
- *             validate: (val, oldVal) => val < 10,
- *             strict: true,
- *             skipEqual: false,
- *         }),
- *         myPropWithObject: () => ({
- *             value: { prop: { prop1: 1}},
- *             type: 'Any',
- *         }),
+ *         myProp: {
+ *             __value: 1,
+ *             __type: Number,
+ *             __validate: (val, oldVal) => val < 10,
+ *             __strict: true,
+ *             __skipEqual: false,
+ *         },
+ *         myPropWithObject: {
+ *             __value: { prop: { prop1: 1 } },
+ *             __type: 'Any',
+ *         },
  *         myObject: {
- *             prop1: () => ({
- *                 value: 0,
- *                 type: Number,
- *                 validate: (val, oldVal) => val < 10,
- *                 strict: true,
- *                 skipEqual: true,
- *             }),
- *             prop2: () => ({
- *                 value: document.createElement('div'),
- *                 type: Element,
- *             }),
+ *             prop1: {
+ *                 __value: 0,
+ *                 __type: Number,
+ *                 __validate: (val, oldVal) => val < 10,
+ *                 __strict: true,
+ *                 __skipEqual: true,
+ *             },
+ *             prop2: {
+ *                 __value: document.createElement('div'),
+ *                 __type: Element,
+ *             },
  *         }
  *     });
  *
  *
  *
  *     Available methods:
- *     myStore.set();
- *     myStore.setProp();
- *     myStore.setProp();
- *     myStore.setObj();
- *     myStore.computed();
+ *     myStore.getId();
+ *     myStore.bindStore();
  *     myStore.get();
  *     myStore.getProp();
- *     myStore.getValidation();
+ *     myStore.set();
+ *     myStore.update();
+ *     myStore.quickSetProp();
+ *     myStore.getProxi();
+ *     myStore.getSelfProxi();
+ *     myStore.getBoundedProxi();
+ *     myStore.setProxiReadOnlyProp();
+ *     myStore.freezeProp();
+ *     myStore.unFreezeProp();
  *     myStore.watch();
+ *     myStore.computed();
  *     myStore.emit();
  *     myStore.emitAsync();
+ *     myStore.getValidation();
+ *     myStore.debug();
  *     myStore.debugStore();
  *     myStore.debugValidate();
- *     myStore.setStyle();
  *     myStore.destroy();
  *     ```;
  *

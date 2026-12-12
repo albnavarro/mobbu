@@ -1,6 +1,46 @@
 import { getTypeName } from './store-type';
 
 /**
+ * @param {string} prop
+ * @param {string} style
+ * @returns {void}
+ */
+export const storeObjectValueNotAnyWarning = (prop, style) => {
+    console.warn(
+        `%c MobStore error: the property ${prop} has an object as __value without __type 'any': use __type 'any' to store an object, or declare a controlled object (keys without __). As it is, the property behaves like a controlled object and its __type, __transform, __validate, __strict and __skipEqual are ignored.`,
+        style
+    );
+};
+
+/**
+ * @param {string} prop
+ * @param {boolean} isObject - The property holds an object (controlled object).
+ * @param {string} style
+ * @returns {void}
+ */
+export const storeQuickSetShapeWarning = (prop, isObject, style) => {
+    console.warn(
+        isObject
+            ? `%c MobStore quickSetProp: '${prop}' is a controlled object, only objects are allowed (they are merged with the current keys).`
+            : `%c MobStore quickSetProp: '${prop}' is not an object, objects are allowed only with __type 'any'.`,
+        style
+    );
+};
+
+/**
+ * @param {string} prop
+ * @param {string} key
+ * @param {string} style
+ * @returns {void}
+ */
+export const storeQuickSetKeysWarning = (prop, key, style) => {
+    console.warn(
+        `%c MobStore quickSetProp: key '${key}' doesn't exist in controlled object '${prop}', nothing is set.`,
+        style
+    );
+};
+
+/**
  * @param {number} data
  * @param {string} style
  * @returns {void}
@@ -213,13 +253,23 @@ export const storeWatchWarning = (prop, style) => {
 };
 
 /**
+ * @param {string} label - `prop` or `prop.key`.
+ * @param {any} result
  * @param {string} style
- * @param {string} CUSTOM_OBJECT
  * @returns {void}
  */
-export const storeObjectIsNotAnyWarning = (style, CUSTOM_OBJECT) => {
+export const storeValidateNotBooleanWarning = (label, result, style) => {
+    /**
+     * Oggetti e funzioni descritti dal tipo: `String()` lancia su un oggetto senza prototipo e stampa il sorgente di una
+     * funzione.
+     */
+    const isPrimitive =
+        result === null ||
+        (typeof result !== 'object' && typeof result !== 'function');
+    const received = isPrimitive ? String(result) : `a ${typeof result}`;
+
     console.warn(
-        `%c Validation Object error: validation function return undefined or have you used Object instead '${CUSTOM_OBJECT}' ?`,
+        `%c MobStore error: the validate function of '${label}' must return a boolean, received ${received}: the value is considered not valid.`,
         style
     );
 };

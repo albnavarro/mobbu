@@ -823,3 +823,102 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
   coda piena per il resto della pagina.
 - Doc: `tick.json` (runtime components di nuovo nella lista, nota sul limite), `runtime.json` (Promise e `tick`),
   `queque/readme.md`.
+
+### 2026-12-12 — Store: gruppi × opzioni; INCOERENZE 48–53
+
+- Analisi della copertura prop singola vs gruppo (`setProp` / `setObj`) per `__type`, `__transform`, `__validate`,
+  `__strict`, `__skipEqual`: la prop singola era coperta, i gruppi quasi solo per merge, chiavi e profondità.
+- `test/node/mob-core/store/group-options.test.js`: 16 test verdi (comportamenti fissati, anche a confronto con la
+  prop singola) + 7 `todo` per le **INCOERENZE 48–53** (transform saltato nel gruppo, tipo tutto-o-niente vs strict per
+  chiave, `__value` oggetto senza `'any'`, `TypeError` dopo `quickSetProp`, validate `undefined`, validation per
+  riferimento). Da analizzare una per una con l'utente.
+- Checklist `MOB-CORE.md` §6: nuova sezione "Gruppi × opzioni".
+
+### 2026-12-12 — INCOERENZA 48: voluta, documentata
+
+- Il transform saltato nei gruppi per valori uguali al corrente è il fix `1f0b03ba0` (lo spread non ritrasforma le
+  chiavi invariate). Doc `__transform` (readme, `store.json`), commento in `setObj`, 3 test verdi al posto del `todo`.
+
+### 2026-12-12 — INCOERENZA 49: voluta, documentata; aperta la 54
+
+- Tipo tutto o niente vs `__strict` per chiave: regole presenti dal `setObj` originale (`a50f91623`). Errori strutturali
+  (valore, chiave, tipo, profondità) rifiutano tutto con warning, `__strict` scarta la chiave in silenzio. Tabella in
+  readme e lista in `store.json`; 2 test verdi al posto del `todo`.
+- **INCOERENZA 54**: il controllo di profondità rifiuta il `set` dopo che la validation delle altre chiavi è già stata
+  aggiornata (`todo` in `group-options.test.js`).
+
+### 2026-12-12 — INCOERENZA 50: corretta (warning in dichiarazione)
+
+- Prop avanzata con `__value` oggetto senza `'any'`: nessun uso nell'app né negli snippet. Nuovo warning dedicato in
+  dichiarazione (`getDataRecursive`, `storeObjectValueNotAnyWarning`); comportamento a runtime invariato (uso non
+  supportato). 3 test (1 rosso sul codice precedente), doc §__type. Warning a ogni scrittura: con la voce 52.
+
+### 2026-12-12 — INCOERENZA 51: corretta (guardia di forma e merge in `quickSetProp`)
+
+- Due `TypeError` simmetrici dopo un cambio di forma via `quickSetProp`. Guardia in `getQuickSetValue`, chiamata solo
+  se c'è un oggetto di mezzo: gruppo → solo oggetti con merge, chiave non dichiarata rifiuta tutto; prop non `'any'` →
+  niente oggetti. Misurato contro `HEAD`: numeri invariati (~127 ns), gruppi +~55 ns (merge). 7 test (4 rossi prima),
+  readme §quickSetProp.
+
+### 2026-12-12 — INCOERENZA 52: corretta (`__validate` deve restituire un booleano)
+
+- `runValidate` comune a `setProp`/`setObj`: non booleano → warning e non valido (decisione dell'utente, nessuna
+  conversione truthy). Gruppo: validate una volta per chiave anche con strict. Prop della voce 50: niente più warning a
+  ogni scrittura. 16 test nuovi (12 rossi prima), un test di `declaration.test.js` aggiornato, doc §__validate.
+
+### 2026-12-12 — INCOERENZA 53: watch corretto, `getValidation` voluto
+
+- Validation dei gruppi con copia alla scrittura (come il valore): il watch/emit riceve un oggetto stabile.
+  `getValidation()` resta un riferimento diretto come `get`/`getProp` (documentato: sola lettura, proxi per copie
+  congelate). Ottimizzata anche `runValidate` (voce 52): `set` di gruppo allineato a `HEAD`. 3 test, doc §Get,
+  §Get props, §__validate.
+
+### 2026-12-12 — INCOERENZA 54: corretta; voci 48–54 chiuse
+
+- Profondità controllata prima della validazione in `setObj` (come gli altri errori strutturali): un `set` rifiutato non
+  chiama le validate e non tocca la validation, tranne il `false` sulla chiave profonda; dichiarazione invariata
+  (voce 3). 4 test (2 rossi prima), doc regole di scarto.
+- Tutte le incoerenze 48–54 dello store (gruppi × opzioni) hanno un esito; nessun `todo` aperto. Suite: Node 952,
+  browser 347, verdi.
+
+### 2026-12-12 — Readme dello store allineato al codice
+
+- Vecchia sintassi `() => ({ value, type })` sostituita con `__value`/`__type` ("Nested object", "State params" in
+  readme e `store.json`, snippet `set-proxi-map-set.js`). Corretta la frase "with any … no validation is applied":
+  con `'any'` salta solo il controllo del tipo, `__validate`/`__strict`/`__transform`/`__skipEqual` valgono sul valore
+  intero (verificato). Refuso `}),` corretto in due esempi del readme e in `set-params.js`. Tutti i blocchi JavaScript
+  del readme passano `node --check` (tranne due interfacce TypeScript etichettate JavaScript).
+
+### 2026-12-12 — Controllo di coerenza sulle modifiche dello store
+
+- Riletto tutto il diff (codice, test, readme, `store.json`, snippet, build): coerente. Corretti i punti rimasti
+  indietro:
+    - warning della validate non booleana: `String(result)` lanciava `TypeError` su un oggetto senza prototipo (anche
+      alla dichiarazione); oggetti e funzioni ora descritti con il tipo. Nuovo test, rosso sulla versione precedente.
+    - `group-options.test.js`: l'helper `record` non copia più la validation (ogni test che lo usa verifica la voce
+      53), commento di sezione aggiornato.
+    - `INCOERENZE.md`: gli esiti 48, 51–54 citano i nomi attuali dei test.
+    - `type.d.ts`: `quickSetProp` accetta `Partial<T[K]>` (merge sui gruppi, voce 51); commenti di `__type`
+      (`Object` tolto), `__transform`, `__validate` allineati al readme.
+    - JSDoc di `createStore` (`mob-core/modules.js`) e di `getDataRecursive`: sintassi `__value`/`__type`, elenco dei
+      metodi reali.
+    - readme/`store.json` §Get: con `bindStore` l'oggetto di primo livello è nuovo, i valori restano quelli interni.
+    - esempio "Advanced implementations" (readme, `advanced-use.js`): transform idempotente (`Math.round`) e
+      `__value` valido (prima dava il warning di validazione fallita alla dichiarazione); `**` → `__` nel testo.
+    - sito: sezione `quickSetProp` aggiunta a `docs/data/mob-core/store.json` (tra BindStore e Map/Set, come nel
+      readme), snippet `docs/snippets/mob-core/quick-set-prop.js`.
+    - §`__transform`: l'equivalenza gruppo/singola con transform idempotenti vale solo se il valore corrente è già
+      trasformato (non per `__value` iniziale o `quickSetProp`); documentati anche gli effetti dei transform non
+      idempotenti sulla prop singola (riscrittura, `update`). 2 test nuovi in `group-options.test.js` (voce 48).
+
+### 2026-12-12 — Secondo controllo di coerenza (stage)
+
+- Doc §`__validate` (readme, `store.json`): la validate di un gruppo è chiamata per le chiavi passate, non per un
+  `set` rifiutato da un errore strutturale; la validation ricevuta dal watch non cambia, ma un nuovo oggetto è scritto
+  solo dai `set` che aggiornano la validation (non da quelli rifiutati o scartati del tutto da `__strict`).
+- JSDoc `createStore` e `type.d.ts`: il transform non è applicato da `quickSetProp` (allineati al readme).
+- Esempio di §`__transform` corretto: `update` riceve il valore salvato (già trasformato); "da 3 restituisce 8"
+  partiva dal `__value` iniziale, mai trasformato, e non mostrava la doppia trasformazione.
+- Snippet `default-controlled-object.js` (e stesso esempio nel readme): commento sull'input atteso dal transform
+  (numero dell'opzione; una stringa è ritrasformata, `'option2'` → `'optionoption2'`, e fallisce `__validate`,
+  verificato). `numLines` in `store.json` 20 → 22.

@@ -6,7 +6,7 @@ const myStore = MobCore.createStore({
         prop: {
             __value: 0,
             __type: Number,
-        }),
+        },
         prop2: {
             __value: 0,
             __type: Number,

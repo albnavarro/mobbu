@@ -1155,10 +1155,9 @@ export const asyncTimeline = (hz) => {
 
             test(`@${hz}Hz freeMode ${freeMode}, autoSet ${autoSet}: tween spostato dall'esterno prima di play(), parte ${fromCurrent ? 'da lì' : 'dai dati iniziali'}`, async () => {
                 const a = createLinear({ x: 0 });
-                const timeline = createTimeline({ autoSet, freeMode }).goTo(
-                    a,
-                    { x: 100 }
-                );
+                const timeline = createTimeline({ autoSet, freeMode }).goTo(a, {
+                    x: 100,
+                });
                 a.setImmediate({ x: 70 });
                 const values = recordKey(a);
                 const promise = track(timeline.play());
@@ -1357,7 +1356,7 @@ export const asyncTimeline = (hz) => {
         assert.equal(a.get().x, 10);
         const backward = values.slice(loops[0][2], loops[1][2]);
         const peak = backward.indexOf(100);
-        assert.ok(peak > 0, 'il giro all\'indietro non arriva a 100');
+        assert.ok(peak > 0, "il giro all'indietro non arriva a 100");
         assert.ok(
             backward.slice(0, peak).some((value) => value > 20 && value < 90),
             'salita senza valori intermedi'

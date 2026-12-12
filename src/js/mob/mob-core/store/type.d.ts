@@ -145,7 +145,7 @@ interface MobStoreUpdate<T> {
 
 export type MobStorequickSetProp<T> = <K extends keyof T>(
     prop: Extract<K, string>,
-    value: T[K],
+    value: Partial<T[K]>,
     options?: {
         fireComputed?: boolean;
         emit?: boolean;
@@ -304,21 +304,24 @@ export interface MobStoreComplexObject<T, K> {
     __value: T[K];
 
     /**
-     * Supported types: `String|Number|Object|Function|Array|Boolean|Element|HTMLElement|Map|Set|NodeList|"Any"`. The
-     * property will not be updated if it doesn't match, you will have a warning. For custom Object use 'Any'. Support
-     * Constructor || String. Es: type: Number || type: 'Number'
+     * Supported types: `String|Number|Function|Array|Boolean|Element|HTMLElement|Map|Set|NodeList|"Any"`. The property
+     * will not be updated if it doesn't match, you will have a warning. To store an object use 'Any' (`Object` is
+     * intentionally omitted: a plain object as `__value` without 'Any' logs a warning at definition) or a controlled
+     * object. Support Constructor || String. Es: __type: Number || __type: 'Number'
      */
     __type?: any;
 
     /**
-     * Function to transform value. This function will have the current value and old value as input parameter.
+     * Function to transform value. This function will have the current value and old value as input parameter. Not
+     * applied to the initial value nor by quickSetProp. Inside a controlled object it is applied only to the keys whose new value differs
+     * from the current one: prefer idempotent transforms.
      */
     __transform?: (value: T[K], previousValue: T[K]) => T[K];
 
     /**
      * Validation function to parse value. This function will have the current value and old value as input parameter
-     * and will return a boolean value. The validation status of each property will be displayed in the watchers and
-     * will be retrievable using the getValidation() method.
+     * and must return a boolean: any other value logs a warning and is considered not valid. The validation status of
+     * each property will be displayed in the watchers and will be retrievable using the getValidation() method.
      */
     __validate?: (value: T[K], previousValue: T[K]) => boolean;
 

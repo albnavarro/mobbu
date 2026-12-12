@@ -128,9 +128,16 @@ test("__type Object non equivale ad 'any': si comporta come un gruppo (merge) e 
     const store = mobStore({
         data: { __value: { a: 1, b: 2 }, __type: Object },
     });
+    // Warning dedicato in dichiarazione (INCOERENZE 50 e 52), nessun warning a ogni scrittura.
+    assert.ok(
+        warnings.some((w) =>
+            w.includes("has an object as __value without __type 'any'")
+        )
+    );
+    warnings.length = 0;
     store.set('data', { a: 3 });
     assert.deepEqual(store.getProp('data'), { a: 3, b: 2 });
-    assert.ok(warnings.some((w) => w.includes("instead 'ANY'")));
+    assert.deepEqual(warnings, []);
     store.destroy();
 });
 

@@ -95,6 +95,218 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
 - **Esito** (2026-12-09): `deepClone` resta nel codice, non usato per ora (decisione dell'utente). Doc di `update`
   precisata: `clone` è una copia superficiale (`store/readme.md`, `docs/data/mob-core/store.json`).
 
+### 48. Gruppi, `__transform`: saltato se il valore grezzo è uguale al vecchio valore trasformato — **voluto, documentato**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj` (blocco "Transform value",
+  `checkEquality(…, subVal, subValOld)`).
+- **Cosa**: per ogni chiave il gruppo applica `__transform` solo se il valore **grezzo** passato è diverso dal vecchio
+  valore **già trasformato**. La prop singola (`setProp`) trasforma sempre.
+- **Effetto**: con `__transform: v => v * 2`, dopo `set(4)` (→ 8) un `set(8)` dà 16 sulla prop singola e 8 nel
+  gruppo. Il commento nel codice dichiara l'intento (non ritrasformare le chiavi non cambiate, utile con lo spread di
+  `update`), ma il confronto è tra grandezze diverse (grezzo vs trasformato).
+- **Test**: `test/node/mob-core/store/group-options.test.js` → "nuovo valore uguale al vecchio già trasformato".
+- **Da decidere**: (a) trasformare sempre come `setProp` (lo spread di `update` ritrasforma anche le chiavi non
+  cambiate: con transform non idempotenti cambia il valore); (b) saltare il transform solo per le chiavi non presenti
+  nel payload, o (c) confrontare con `checkEquality` dopo il transform; (d) voluto, documentarlo.
+- **Analisi** (2026-12-12): il controllo è stato introdotto apposta (`1f0b03ba0`, "transform only mutated props"):
+  `update` con spread e `proxi.g = { ...proxi.g, x }` ripassano tutte le chiavi; senza controllo un transform non
+  idempotente deriva a ogni scrittura su un'altra chiave (`v => v * 2`: 8 → 16 → 32). Lo store vede solo il valore:
+  non può distinguere una chiave invariata dello spread da un valore grezzo che coincide col valore trasformato, quindi
+  (a), (b), (c) reintroducono la deriva (lo spread si usa anche con `set` e con il proxi). La differenza dalla prop
+  singola esiste solo con transform non idempotenti; con quelli idempotenti saltare o applicare dà lo stesso valore.
+  Transform in `src/js`: tutti idempotenti (`toUpperCase`, `Math.round`, `clamp`, ordinamento) tranne
+  `src/js/test/store-test/store-test.js` (`obj.prop4`, `value + 1`, pagina di prova); `matrioska` dipende da `oldVal`
+  ma è una prop singola. Al contrario è la prop singola a derivare: `update('n', v => v)` ritrasforma (lasciato così).
+- **Esito** (2026-12-12): **voluto, documentato** (decisione dell'utente). Codice invariato, commento in `setObj`
+  precisato. Doc: `store/readme.md` e `docs/data/mob-core/store.json` (§`__transform`: nei gruppi transform solo sulle
+  chiavi cambiate, consigliati transform idempotenti). Test in `group-options.test.js`: il `todo` diventa "un valore
+  uguale a quello corrente non è trasformato, sulla prop singola sì"; nuovi "lo spread di update e del proxi non
+  ritrasforma le chiavi invariate" e "__transform idempotente (clamp): gruppo e prop singola danno lo stesso
+  risultato". Precisazione (2026-12-12, controllo di coerenza): l'equivalenza con
+  transform idempotenti vale solo se il valore corrente è già passato dal transform; `__value` iniziale e
+  `quickSetProp` non trasformano (`__value: 15` con clamp a 10: `set` di 15 → 10 sulla singola, 15 nel gruppo).
+  Documentato in readme e `store.json` con l'effetto dei transform non idempotenti anche sulla prop singola
+  (riscrittura e `update` ritrasformano); test "valore corrente non trasformato (__value fuori range,
+  quickSetProp)…" e "rilettura e riscrittura, update +1 ritrasformano".
+
+### 49. Gruppi: `__type` sbagliato rifiuta tutto il payload, `__strict` solo la chiave — **voluto, documentato**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj` ("Check type of each propierties" vs
+  "Filter all props that pass the strict check").
+- **Cosa**: `set('g', { x: 'a', y: 5 })` con `x: Number` rifiuta anche `y` (valido). Con `__strict` e validazione
+  fallita su `x`, invece, `y` viene scritto.
+- **Effetto**: due regole diverse di scarto nello stesso `set`; il risultato dipende da quale controllo fallisce.
+- **Test**: `group-options.test.js` → "una chiave di tipo sbagliato è scartata, le altre scritte".
+- **Da decidere**: (a) tipo per chiave come `__strict` (il test `todo` descrive questa); (b) voluto: il tipo è un
+  errore di programmazione, tutto o niente; documentarlo nel readme.
+- **Analisi** (2026-12-12): le due regole sono nel `setObj` originale (`a50f91623`, 2023-03, `simpleStore.js`:
+  "Filter all props that pass the strict check… If all Object prop fail strict check return"), scarto per chiave di
+  `__strict` voluto. In `setObj` tutti i controlli strutturali (valore non oggetto, chiave inesistente, tipo,
+  profondità) rifiutano tutto il payload con warning; solo `__strict` (validazione dei dati) scarta per chiave, in
+  silenzio. Stessa distinzione della prop singola (tipo → warning e rifiuto, strict → rifiuto silenzioso). Allineare il
+  tipo a `__strict` lo renderebbe l'eccezione fra i controlli strutturali.
+- **Esito** (2026-12-12): **voluto, documentato** (decisione dell'utente). Codice invariato. Doc: regole di scarto in
+  `store/readme.md` e `docs/data/mob-core/store.json` (§Default (controlled) object). Test in
+  `group-options.test.js`: il `todo` diventa "una chiave di tipo sbagliato rifiuta tutto il payload, anche le chiavi
+  valide"; nuovo "errori strutturali rifiutano tutto il payload con warning, __strict scarta solo la chiave in
+  silenzio". Trovata durante l'analisi la voce 54.
+
+### 50. Prop avanzata con `__value` oggetto senza `'any'`: `__skipEqual`, `__validate`, `__strict` ignorati — **corretto** (warning in dichiarazione)
+
+- **Dove**: `src/js/mob/mob-core/store/store-utils.js`, `getPropRecursive`; `store-set.js`, `setObj`.
+- **Cosa**: `{ data: { __value: { a: 1 }, __validate, __strict } }` finisce in `setObj` (il valore è un oggetto e il
+  tipo non è `'any'`), ma le opzioni sono salvate per prop (`fnValidate.data`, `strict.data`, `skipEqual.data`), non
+  per chiave. `setObj` legge `fnValidate.data.a`, `skipEqual.data.a`: tutti `undefined`.
+- **Effetto**: un `set` con valore identico fa scattare il watch; `__validate`/`__strict` non hanno effetto; a ogni
+  scrittura (e alla dichiarazione) il warning "validation function return undefined or have you used Object instead
+  'ANY'"; alla dichiarazione anche "fail validation during definition". Stesso caso di `__type: Object` (test in
+  `declaration.test.js`, che fissa solo il warning). Il readme dice che `Object` è omesso di proposito.
+- **Test**: `group-options.test.js` → due test "prop avanzata con __value oggetto senza 'any'".
+- **Da decidere**: (a) trattarla come gruppo applicando le opzioni della prop a ogni chiave; (b) rifiutarla in
+  dichiarazione con un warning chiaro (suggerire `'any'` o il gruppo); (c) voluto, il warning basta; in quel caso
+  riscrivere i test per fissare l'attuale.
+- **Analisi** (2026-12-12): nessun uso in `src/js` né in `docs/snippets` (tutte le prop avanzate con un oggetto,
+  letterale o da variabile, dichiarano `'any'`; `__type: Object` mai usato). Il caso era previsto: il warning di
+  `setObj` dice "have you used Object instead 'ANY'?", e il readme (§__type) dice che `Object` è omesso di proposito.
+  Difetti: warning a ogni scrittura invece che in dichiarazione, "fail validation during definition" fuorviante,
+  messaggio condiviso con la validate che restituisce `undefined` (voce 52). Scartate: (a) semantica nuova senza caso
+  d'uso; promozione automatica ad `'any'` (implicita, contraddice la doc, il `set` passerebbe da merge a sostituzione).
+- **Esito** (2026-12-12): **corretto** con un warning dedicato in dichiarazione (decisione dell'utente), il resto resta
+  com'è (uso non supportato). `store-utils.js`, `getDataRecursive`: al primo livello, prop avanzata con `__value`
+  oggetto semplice e tipo diverso da `'any'` (qualunque maiuscola) → `storeObjectValueNotAnyWarning`
+  (`store-warining.js`). Dentro un gruppo non serve: è già un errore di profondità. Test in `group-options.test.js`: i
+  due `todo` diventano "si comporta come un gruppo, … ignorati" (fissa l'attuale); nuovi "un warning dedicato alla
+  dichiarazione" (rosso sul codice precedente) e "nessun warning dedicato per 'any' …, gruppi, Map, Set, array". Doc:
+  §__type in `store/readme.md` e `docs/data/mob-core/store.json`. I warning a ogni scrittura e "fail validation during
+  definition" tolti con la voce 52.
+
+### 51. `quickSetProp` di un valore semplice su un gruppo: il `set` successivo lancia `TypeError` — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `storeQuickSetEntrypoint` e `setProp` (riga
+  `fnTransformation[prop]?.(val, oldVal)`).
+- **Cosa**: `quickSetProp` non fa controlli (come da doc): `quickSetProp('g', 5)` su un gruppo scrive `5`. Il `set`
+  successivo passa da `setProp` (il valore corrente non è più un oggetto) e chiama `fnTransformation.g`, che è
+  l'oggetto delle trasformazioni per chiave → `TypeError: fnTransformation[prop] is not a function`.
+- **Effetto**: crash invece di un warning. Anche `quickSetProp('g', { x: 1 })` su `{ x, y }` sostituisce senza merge
+  e perde `y` per sempre (`set('g', { y })` → warning chiave inesistente): fissato come comportamento attuale in un
+  test verde.
+- **Test**: `group-options.test.js` → "quickSetProp di un valore semplice su un gruppo, poi set".
+- **Da decidere**: (a) `setProp` usa le opzioni solo se sono funzioni (`typeof … === 'function'`); (b) `quickSetProp`
+  su un gruppo fa merge o avvisa; (c) voluto (uso improprio), documentare nel readme di `quickSetProp`.
+- **Analisi** (2026-12-12): i crash sono due, simmetrici. Gruppo ← `5` poi `set('g', 7)` → `TypeError` in `setProp`;
+  prop semplice ← `{ a: 1 }` poi `set('count', { a: 2 })` → `TypeError` in `setObj`
+  (`validationStatusObject[prop]` è un booleano). Negli altri casi lo stato resta bloccato con warning; un gruppo ←
+  `{ x: 1 }` perde `y` per sempre. Causa: `storeSetEntryPoint` sceglie `setObj`/`setProp` dal valore corrente, i
+  metadati della prop hanno la forma dichiarata; solo `quickSetProp` può cambiare forma. Uso: solo `eventStore`
+  (`currentFrame` a ogni frame, `instantFps`, numeri) e `store-test/map-store.js`; MobJs non lo espone. Scartate:
+  difese in `setProp`/`setObj` (stato incoerente), percorso dalla forma dichiarata (rompe il caso della voce 50).
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente: guardia di forma + merge sui gruppi; `quickSetProp` resta
+  un'opzione mirata, con il minor costo possibile). `store-set.js`: `getQuickSetValue`, chiamata solo se uno dei due
+  valori è di tipo `object`. Gruppo: solo oggetti, merge con le chiavi esistenti, chiave non dichiarata → tutto
+  rifiutato (come `set`, voce 49); prop non `'any'`: oggetti rifiutati; `'any'`: qualunque valore. Warning
+  `storeQuickSetShapeWarning`, `storeQuickSetKeysWarning`. Nessun controllo su transform, tipo, validate, strict,
+  skipEqual. **Misure** (Node, 2M chiamate con un watcher, mediana di 7, alternando `HEAD` e nuovo codice): numero
+  ~125–127 → ~127–128 ns/chiamata (nel rumore); gruppo ~146–153 → ~204–207 ns/chiamata (merge + controllo chiavi). Una
+  prima versione con la guardia inline costava ~+5 ns anche sui numeri (funzione più grande, peggio ottimizzata):
+  spostata in una funzione separata. Test in `group-options.test.js`: 7 test (merge, nessun controllo di tipo,
+  chiave non dichiarata, i due cambi di forma senza `TypeError`, `'any'`, primitivi/array/Map/funzioni); 4 rossi sul
+  codice precedente; il `todo` diventa "quickSetProp di un valore non oggetto su un gruppo: warning, valore invariato,
+  set successivi senza TypeError"; il test verde "sostituisce senza merge" rimosso. Doc: readme §quickSetProp e sezione nuova in
+  `docs/data/mob-core/store.json` (prima assente dal sito), snippet `quick-set-prop.js`. Tipo
+  (`type.d.ts`): il valore di `quickSetProp` è `Partial<T[K]>`, come `set` (merge sui gruppi).
+
+### 52. `__validate` che restituisce `undefined`: warning solo nei gruppi — **corretto** (validate deve restituire un booleano)
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj` (`storeObjectIsNotAnyWarning`) vs `setProp`.
+- **Cosa**: nel gruppo una validate che restituisce `undefined` (es. `return` dimenticato) dà "validation function
+  return undefined or have you used Object instead 'ANY'". Sulla prop singola nessun warning: `getValidation().n` è
+  `undefined`, il watch riceve `undefined`.
+- **Effetto**: lo stesso errore dell'utente è segnalato o no a seconda di dove è dichiarata la prop.
+- **Test**: `group-options.test.js` → "__validate che restituisce undefined su prop singola".
+- **Da decidere**: (a) stesso warning anche in `setProp`; (b) togliere il warning dai gruppi (resta il caso
+  della voce 50 da coprire altrimenti); (c) voluto.
+- **Analisi** (2026-12-12): il problema riguarda ogni risultato non booleano. `undefined` con `__strict`: nel gruppo
+  nessun warning (chiave scartata prima del ciclo che avvisa). `1`/`'ok'` con `__strict`: la prop singola passa
+  (truthy), il gruppo scarta (`=== true`). `getValidation()` e il watch ricevevano il valore grezzo, la doc dice
+  "boolean result". Nel gruppo con `__strict` la validate era chiamata due volte per chiave (filtro strict + ciclo di
+  validation). Dopo la voce 50 la parte "have you used Object instead 'ANY'" era superflua e causava i warning a ogni
+  scrittura (e "fail validation during definition") sulle prop della voce 50. Le 13 `__validate` dell'app restituiscono
+  tutte booleani.
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente: non booleano = non valido, nessuna conversione
+  truthy/falsy; è compito dell'utente restituire un booleano). `store-set.js`: `runValidate` usata da `setProp` e
+  `setObj`: nessuna funzione → `true` (caso voce 50, nessun warning), `true`/`false` invariati, altro → warning
+  `storeValidateNotBooleanWarning` (`'prop'` o `'prop.key'`) e `false`. `setObj` valida ogni chiave una volta e
+  riusa il risultato per il filtro strict e per `validationStatusObject` (le chiavi scartate da strict mantengono lo
+  stato precedente, invariato). Tolto `storeObjectIsNotAnyWarning`. Comportamento cambiato: sulla prop singola una
+  validate truthy non booleana ora non è valida (nessun caso nell'app). Test in `group-options.test.js`: il `todo` è
+  sostituito dalla matrice "__validate → …, __strict …: stesso esito per prop singola e gruppo" (7 risultati × strict
+  sì/no: valore, validation nel watch e in `getValidation`, un warning per ciascuna); "chiamata una sola volta per
+  chiave a ogni set" con strict; prop della voce 50 "nessun warning a ogni scrittura". 12 rossi sul codice precedente.
+  Il warning descrive oggetti e funzioni con il tipo (`received a object`): `String()` lanciava `TypeError` su un
+  oggetto senza prototipo, già alla dichiarazione (test "oggetto senza prototipo o una funzione: warning senza
+  errori, non valido", rosso sulla prima versione del warning). `declaration.test.js` ("__type Object non equivale ad 'any'"): ora verifica il
+  warning di dichiarazione e nessun warning al `set`. Doc: §__validate in `store/readme.md` e
+  `docs/data/mob-core/store.json`.
+
+### 53. Validation di un gruppo: watch e `getValidation` ricevono il riferimento allo stato interno — **corretto** (watch) / **voluto, documentato** (`getValidation`)
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js` (`validationValue: validationStatusObject[prop]` in `setObj`),
+  `store-emit.js`, `store-debug.js` (`storeGetValidationEntryPoint` restituisce `validationStatusObject`).
+- **Cosa**: per un gruppo il terzo argomento del watch è l'oggetto `validationStatusObject[prop]`, mutato in place dai
+  `set` successivi. `getValidation()` restituisce l'intero `validationStatusObject` interno.
+- **Effetto**: un watcher che conserva la validation la vede cambiare dopo (`[{ x: false }]` diventa `[{ x: true }]`);
+  `getValidation().g.x = …` modifica lo stato dello store. Per le prop singole il watch riceve un booleano (copia),
+  ma `getValidation().n = …` muta comunque lo stato.
+- **Test**: `group-options.test.js` → "il watch riceve una copia, getValidation non espone lo stato interno".
+- **Da decidere**: (a) copia superficiale per il watch dei gruppi e per `getValidation` (costo: un oggetto per set di
+  un gruppo); (b) solo `getValidation` congelato/copia; (c) voluto (performance), documentarlo.
+- **Analisi** (2026-12-12): il valore di un gruppo segue già la copia alla scrittura (`store[prop] = { ...vecchio,
+...nuovo }`): nello stesso watch il valore ricevuto resta stabile, la validation no (stesso oggetto mutato in place;
+  vale anche per `emit`). `getValidation()` invece si comporta come `get()` e `getProp()`, che restituiscono lo stato
+  interno (verificato: `getProp('g').x = 99`, `get().n = 42` mutano lo store senza watch); la lettura protetta è il
+  proxi (copie congelate, voce 1). Uso: solo l'overlay di debug (`JSON.stringify`); MobJs non usa la validation.
+- **Esito** (2026-12-12): watch/emit **corretti** con la copia alla scrittura della validation dei gruppi (`setObj`:
+  `validationStatusObject[prop] = { ...validationStatusObject[prop] }` prima di scrivere); `getValidation()` **voluto,
+  documentato** come `get`/`getProp` (sola lettura per convenzione). Decisione dell'utente. Test in
+  `group-options.test.js`: il `todo` è sostituito da "validation di un gruppo nel watch: oggetto stabile, …",
+  "validation di un gruppo ricevuta da emit: non modificata dai set successivi" e "getValidation restituisce lo stato
+  interno (sola lettura per convenzione, come get e getProp)", con nuovo oggetto a ogni `set` di gruppo che aggiorna la validation (3 rossi sul
+  codice precedente). L'helper `record` del file non copia più la validation: tutti i test che lo usano verificano
+  anche la stabilità. Doc: §Get, §Get props,
+  §__validate in `store/readme.md` e `docs/data/mob-core/store.json`. **Misure** (`set` di un gruppo con una chiave
+  validata e un watcher, 500k chiamate, mediana di 7): la copia costa ~+12–16 ns (~2%). Nello stesso passaggio
+  ottimizzata `runValidate` della voce 52 (argomenti posizionali, etichetta del warning costruita solo quando serve,
+  validazione dentro il `map` del filtro strict senza oggetto intermedio): rispetto a `HEAD` il `set` di un gruppo
+  passa da ~+40–55 ns a nessuna differenza misurabile (655–668 ns contro 652–675 ns), copia inclusa.
+
+### 54. Gruppi: il controllo di profondità rifiuta il `set` ma la validation delle altre chiavi è già aggiornata — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setObj`: il ciclo di validazione (scrive
+  `validationStatusObject[prop][subProp]`) gira prima del controllo di profondità.
+- **Cosa**: `set('g', { x: { a: 1 }, y: -5 })` con `y: { __validate: v => v > 0 }`: il `set` è rifiutato (valori
+  invariati `{ x: 1, y: 1 }`), ma `getValidation().g` diventa `{ x: false, y: false }`. `y` riceve lo stato di un
+  valore (`-5`) mai scritto. Il `false` su `x` è voluto (voce 3).
+- **Effetto**: validation incoerente con il valore nello store. Gli altri rifiuti strutturali (tipo, chiave
+  inesistente, valore non oggetto) arrivano prima della validazione e non hanno il problema.
+- **Test**: `group-options.test.js` → "controllo di profondità fallito: la validation delle altre chiavi non è
+  aggiornata".
+- **Da decidere**: (a) spostare il controllo di profondità prima della validazione (mantenendo il `false` sulla chiave
+  troppo profonda); (b) voluto, documentarlo.
+- **Analisi** (2026-12-12): la profondità era l'unico errore strutturale (voce 49) controllato dopo la validazione:
+  oltre alla validation incoerente, le `__validate` venivano chiamate su un payload rifiutato (con risultato non
+  booleano anche il warning della voce 52 per valori mai scritti). Alla dichiarazione il percorso è diverso e va
+  mantenuto (voce 3): dati già nello store, chiavi valide validate, `false` sulla chiave profonda. Alternativa (b)
+  ripristinare la validation precedente (possibile con la copia alla scrittura della voce 53): scartata, le validate
+  sarebbero state comunque chiamate.
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente: opzione (a)). `setObj`: profondità controllata subito
+  dopo il tipo, prima della validazione. `set`: copia alla scrittura della validation, `false` sulle chiavi profonde,
+  resto invariato, uscita senza chiamare le validate. Dichiarazione: validazione di tutte le chiavi, poi `false` sulle
+  chiavi profonde (invariato). Test in `group-options.test.js`: il `todo` diventa "profondità rifiutata: la validation
+  delle altre chiavi resta invariata, false solo sulla chiave profonda"; nuovi "nessuna __validate chiamata …", "la validation ricevuta prima da un watcher non cambia", "profondità alla dichiarazione … (voce 3)"; 2
+  rossi sul codice precedente. Restano verdi i test della voce 3 (`write.test.js`, `declaration.test.js`). Doc: regole
+  di scarto in `store/readme.md` e `docs/data/mob-core/store.json` (errori strutturali prima della validazione).
+  Misura: `set` valido di un gruppo invariato rispetto a `HEAD` (nel rumore).
+
 ## MobCore — utility
 
 ### 5. `LinkedList`: i nodi rimossi restano validi
@@ -758,7 +970,7 @@ return;`) e `#firstRun`.
       `prevValueTo`, letto con `getToNativeType()` (assoluto);
     - valori funzione: con `relative` `getToNativeType()` restituisce la funzione che dà lo spostamento (voce 43), e
       `reduceTweenUntilIndex` la passa ai blocchi `autoSet` e a `playFrom` come valore assoluto.
-  `relative` nel singolo passo: warning e `tweenProps.relative = false` dopo la prima esecuzione. Senza `freeMode`
+- **`relative` nel singolo passo**: warning e `tweenProps.relative = false` dopo la prima esecuzione. Senza `freeMode`
   `play()` / `playReverse()` / `playFrom()` fanno prima un giro immediato invisibile (`isImmediate`): l'unica esecuzione
   relativa si consumava lì, il passo non era mai relativo in modo visibile (la nota "vale solo per il primo giro" della
   voce 42 era vera solo con `freeMode`).
@@ -782,9 +994,9 @@ return;`) e `#firstRun`.
   `canvas/n1` migrato da tween `relative` + `goTo({ rotate: 360 })` a `goFromTo({ rotate: 0 }, { rotate: 360 })`:
   probe con stagger (19 elementi, 25s, 60 e 120Hz), angolo modulo 360 identico a ogni frame prima e dopo; la vecchia
   configurazione sul codice nuovo resta ferma dal secondo giro.
-  Test in `async-timeline.shared.js` (in fondo al file, sostituiscono quelli della voce 42; tre tween, 60 e 120Hz,
-  spring sovrasmorzata per leggere il massimo senza rimbalzi): 31 per frequenza, tutti rossi sul codice precedente,
-  verdi ora. Doc: `async-timeline.json` (goTo, override dei parametri), `tween-spring-lerp.json` (`relative`).
+  Test in `async-timeline.shared.js` (sostituiscono quelli della voce 42; tre tween, 60 e 120Hz, spring sovrasmorzata
+  per leggere il massimo senza rimbalzi): 33 per frequenza (11 per tween), tutti rossi sul codice precedente, verdi
+  ora. Doc: `async-timeline.json` (goTo, override dei parametri), `tween-spring-lerp.json` (`relative`).
 
 ### 45. Lerp, `updatePrecision`: la precisione finisce in `#velocity` — **corretto**
 

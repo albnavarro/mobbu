@@ -5,6 +5,8 @@ const myStore = MobCore.createStore({
         myProps: {
             __value: 'option1',
             __type: String,
+            // Expects the option number: { myProps: 2 } → 'option2'.
+            // A string is transformed again ('option2' → 'optionoption2') and fails __validate.
             __transform: (val) => {
                 return `option${val}`;
             },

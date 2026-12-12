@@ -68,17 +68,17 @@ const myStore = MobCore.createStore({
 
 ## Advanced implementations
 
-Each state can be declared by explicitly specifying the following properties: value, type, transform, validate, skipEqual, strict. To avoid confusion with a simple declaration, each of these properties must be preceded by the ** character. To enable an advanced state, at least the **value property must be present.
+Each state can be declared by explicitly specifying the following properties: value, type, transform, validate, skipEqual, strict. To avoid confusion with a simple declaration, each of these properties must be preceded by the `__` character. To enable an advanced state, at least the `__value` property must be present.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
 
 const myStore = MobCore.createStore({
     props1: {
-        __value: 0,
+        __value: 1,
         __type: Number,
         __transform: (val) => {
-            return val * 2;
+            return Math.round(val);
         },
         __validate: (val) => {
             return val > 0;
@@ -89,7 +89,7 @@ const myStore = MobCore.createStore({
     props2: {
         __value: 'test',
         __type: String,
-    }),
+    },
 });
 ```
 
@@ -108,6 +108,21 @@ property of the group, unless the property is `any`), a warning is logged and it
 false: at definition the data is still added to the store, with `set`/`update` the new value is rejected and the
 previous one is kept. Arrays are allowed.
 
+How `set`/`update` handle invalid data in a `controlled object`:
+
+| Check                                       | Kind of error | Effect                                                                                        | Warning |
+| ------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------- | ------- |
+| value is not an object                      | structural    | the whole `set` is rejected                                                                   | yes     |
+| key not declared in the object              | structural    | the whole `set` is rejected                                                                   | yes     |
+| wrong `__type` on a key                     | structural    | the whole `set` is rejected, even valid keys                                                  | yes     |
+| nesting deeper than two levels              | structural    | the whole `set` is rejected                                                                   | yes     |
+| `__validate` fails on a key with `__strict` | runtime data  | only that key is discarded, the others are written; if every key is discarded nothing changes | no      |
+
+Structural errors are programming errors: the store warns and doesn't apply an inconsistent `set`. `__strict` is data
+validation: invalid values are dropped silently, as with a single property.
+Structural errors are checked before validation: a rejected `set` doesn't call `__validate` and doesn't change the
+validation status, except `false` on a key nested too deep.
+
 ```JavaScript
 import { MobCore } from '@mobCore';
 
@@ -116,13 +131,15 @@ const myStore = MobCore.createStore({
         myProps: {
             __value: 'option1',
             __type: String,
+            // Expects the option number: { myProps: 2 } → 'option2'.
+            // A string is transformed again ('option2' → 'optionoption2') and fails __validate.
             __transform: (val) => {
                 return `option${val}`;
             },
             __validate: (val) => {
                 return ['option1', 'option2'].includes(val);
             },
-        }),
+        },
         myProps2: {
             __value: [],
             __type: Array,
@@ -134,7 +151,8 @@ const myStore = MobCore.createStore({
 ## Nested object
 
 To use an object with infinite insertions, employ the **any** type.
-With any every type of object will be accepted and no validation is applied.
+With any every value is accepted (no type check) and replaced as a whole, without merge. `__validate`, `__strict`,
+`__transform` and `__skipEqual` (deep comparison) still apply, to the whole value.
 
 The `any` type can also be used to handle custom data, such as classes and other personalized data implementations. When using `any`, no dynamic type checking will be performed.
 
@@ -144,8 +162,8 @@ Note that this approach disables property-specific definitions for nested proper
 import { MobCore } from '@mobCore';
 
 const myStore = MobCore.createStore({
-    myProps: () => ({
-        value: {
+    myProps: {
+        __value: {
             prop: {
                 nestedProp: {
                     nestedProp: {
@@ -154,14 +172,14 @@ const myStore = MobCore.createStore({
                 },
             },
         },
-        type: 'any',
-    }),
+        __type: 'any',
+    },
 });
 ```
 
 ## State params
 
-Details of the parameters if defining a single state via an advanced implementation. Recall that in this case, the practice is to provide a function that returns an object with a `value` property and one of `validate`, `type`, `skipEqual` or `strict`.
+Details of the parameters if defining a single state via an advanced implementation. Recall that in this case the state is an object with a `__value` property and, optionally, `__type`, `__transform`, `__validate`, `__strict` and `__skipEqual`.
 
 ### \_\_value
 
@@ -171,6 +189,9 @@ Initial value
 
 The type can be defined as a native JavaScript object or in the form of a string.<br/>
 The `object` type has been intentionally omitted. Please refer to the `default controlled object` section or the `any` type.
+An advanced property whose `__value` is a plain object must use `__type: 'any'`: without it (or with `Object`) a warning
+is logged at definition, the property behaves like a `controlled object` and its `__type`, `__transform`,
+`__validate`, `__strict` and `__skipEqual` are ignored.
 
 - `Function` | 'Function'
 - `String` | 'String'
@@ -187,11 +208,29 @@ The `object` type has been intentionally omitted. Please refer to the `default c
 ### \_\_transform
 
 Transformation function `(value, previousValue)` that processes values before type check and validation.
-It is not applied to the initial `__value`.
+It is not applied to the initial `__value` nor by `quickSetProp`.
+
+Prefer idempotent transforms (clamp, round, format: applying them twice gives the same result). The transform also
+runs on values read from the store and written back, which are already transformed. With `(val) => val * 2`, after
+`set('myProp', 4)` the store holds 8: `proxi.myProp = proxi.myProp` gives 16, and
+`update('myProp', (val) => val + 1)` receives 8 (the stored value, not 4) and gives 18, not 10.
+
+Inside a `controlled object` the transform is applied only to the keys whose new value differs from the current
+one: `update` with spread (or `proxi.myObject = { ...proxi.myObject, myProps: 1 }`), which passes every key again,
+doesn't transform the unchanged keys a second time. With an idempotent transform the result is then the same as a
+single property, as long as the current value already went through the transform: the initial `__value` and a value
+written by `quickSetProp` are not transformed, so with `__value: 15` and a clamp to 10 a `set` of 15 gives 10 on a
+single property and leaves 15 in a `controlled object`. With a non idempotent transform a value equal to the current
+one is not transformed (8 stays 8, on a single property it becomes 16).
 
 ### \_\_validate
 
 Validation function that analyzes values. It receives both the current value and previous value as parameters, returning a boolean result. Each property's validation status appears as watch function parameters and can be retrieved via the `getValidation()` method.
+The function must return `true` or `false`: any other value (`undefined`, a number, a string, `null`) logs a warning
+and the value is considered not valid (with `__strict` it is not set). In a `controlled object` it is called once
+for each key passed to `set`, and not at all when the `set` is rejected by a structural error.
+In a `controlled object` the watch receives the validation as an object (one boolean per key): never changed afterwards:
+a `set` that updates the validation writes a new object. `getValidation()` returns the internal state, read-only like `get()`.
 
 ### \_\_skipEqual
 
@@ -522,6 +561,7 @@ Returns the entire store
 - use object destructuring to extract specific properties.
 
 get provides a direct access alternative to proxy-based state reading.
+The values are the internal state, not copies (with bindStore only the top-level object is new): treat them as read-only (mutating them changes the store without firing watchers). The proxi returns frozen copies of objects and arrays.
 
 ```JavaScript
 const { prop } = myStore.get();
@@ -532,6 +572,7 @@ const { prop } = myStore.get();
 Retrieves a specific property from the store.
 
 getProp offers a direct alternative to proxy-based state access for reading values.
+It returns the internal state, not a copy: treat it as read-only (mutating it changes the store without firing watchers). The proxi returns frozen copies of objects and arrays.
 
 ```JavaScript
 const myProp = myStore.getProp('myProp');
@@ -834,6 +875,16 @@ Returns the unique ID of the store.
 With `quickSetProp`, you can mutate a property while skipping the entire validation cycle (transform, type, validate, strict and skipEqual). This is useful for animations or situations where performance is a critical factor.
 
 Watchers are fired (validation value `true`), related computed are not, unless `fireComputed` is set.
+
+It is a targeted option, to use with care. The only check kept is the shape of the property, so that the next `set`
+calls keep working:
+
+- a `controlled object` accepts only objects, merged with its current keys (as `set`); a key not declared rejects the
+  whole value with a warning;
+- any other property (unless its type is `any`) doesn't accept objects: warning and nothing is set;
+- `any` accepts every value, replaced without merge.
+
+With primitive values the check costs two `typeof`.
 
 - `emit`: fire watchers. Default: `true`.
 - `fireComputed`: recompute related computed. Default: `false`.

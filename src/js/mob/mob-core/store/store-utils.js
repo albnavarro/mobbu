@@ -1,10 +1,11 @@
-import { STORE_VALUE_KEY } from './constant.js';
+import { STORE_TYPE_KEY, STORE_VALUE_KEY } from './constant.js';
 import { getLogStyle } from './log-style.js';
 import { getStateFromMainMap } from './store-map.js';
-import { checkType, storeType } from './store-type.js';
+import { checkType, storeType, TYPE_IS_ANY } from './store-type.js';
 import {
     storeComputedPropUsedWarning,
     storeDepthWarning,
+    storeObjectValueNotAnyWarning,
 } from './store-warining.js';
 
 /**
@@ -31,8 +32,26 @@ const isComplexState = (data) => {
 };
 
 /**
- * Get Main Store Object If use a function with validation check if there is a function that return an object: key: ()
- * => ({ value: 0, validate: (val) => ...., ... }),
+ * Prop avanzata con un oggetto semplice come `__value` e tipo diverso da `'any'` (assente, `Object`, ...).
+ *
+ * - Non è supportata (readme §__type): il valore finisce in `setObj` come un gruppo, ma le opzioni sono salvate per prop
+ *   e non per chiave, quindi `__type`, `__transform`, `__validate`, `__strict`, `__skipEqual` sono ignorate.
+ * - Il warning in dichiarazione indica la causa (test/docs/INCOERENZE.md voce 50).
+ *
+ * @param {any} value
+ * @returns {boolean}
+ */
+const isObjectValueNotAny = (value) => {
+    const type = value[STORE_TYPE_KEY];
+    const isAny =
+        storeType.isString(type) && type.toUpperCase() === TYPE_IS_ANY;
+
+    return !isAny && storeType.isObject(value[STORE_VALUE_KEY]);
+};
+
+/**
+ * Get Main Store Object. A prop can be a simple value, an advanced declaration (`key: { __value: 0, __validate: (val)
+ * => ..., ... }`) or a group of them (one level).
  *
  * Returns initial props value.
  *
@@ -52,6 +71,13 @@ export const getDataRecursive = (data, shouldRecursive = true) => {
              */
             if (shouldRecursive && !isComplex && storeType.isObject(value)) {
                 return [key, getDataRecursive(value, false)];
+            }
+
+            /**
+             * Alert object as __value without 'any' (first level only: inside a group it is already a depth error).
+             */
+            if (shouldRecursive && isComplex && isObjectValueNotAny(value)) {
+                storeObjectValueNotAnyWarning(key, getLogStyle());
             }
 
             /**
