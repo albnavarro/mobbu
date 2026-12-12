@@ -307,6 +307,43 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   di scarto in `store/readme.md` e `docs/data/mob-core/store.json` (errori strutturali prima della validazione).
   Misura: `set` valido di un gruppo invariato rispetto a `HEAD` (nel rumore).
 
+### 55. Tipo sbagliato alla dichiarazione: validation mancante (prop singola e tutte le chiavi del gruppo) — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `setProp` e `setObj` (controllo del tipo con `initalizeStep`).
+- **Cosa**: `mobStore({ n: { __value: 'a', __type: Number }, g: { x: { __value: 'a', __type: Number }, y: 0 } })`:
+  valori nello store e warning di tipo, ma `getValidation()` è `{ g: {} }`. `n` è `undefined`; nel gruppo mancano sia
+  `x` sia `y` (valida), perché il tipo sbagliato faceva uscire prima della validazione.
+- **Effetto**: validation non booleana, contro la voce 52; il primo watch del gruppo riceve un oggetto senza la chiave
+  sbagliata (`{ y: true }`). Incoerente con la profondità alla dichiarazione (voce 3: `false` sulla chiave, le altre
+  validate).
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente). Il tipo alla dichiarazione segue la regola della
+  profondità: dato già nello store e mantenuto, warning, validation `false` sulla chiave sbagliata senza chiamarne la
+  validate, chiavi valide validate normalmente. Prop singola: `false`, validate non chiamata. Le chiavi troppo
+  profonde alla dichiarazione seguono lo stesso percorso: la loro validate non è più chiamata (prima lo era, con il
+  risultato poi sovrascritto da `false`). Nel `set` nulla cambia: tipo sbagliato → tutto il payload rifiutato (voce
+  49). Test in `declaration.test.js` ("tipo sbagliato alla dichiarazione …", 5 test, rossi sul codice precedente);
+  restano verdi i test della voce 3 e 54. Doc: regole di scarto e §__type in `store/readme.md` e
+  `docs/data/mob-core/store.json`.
+
+### 56. `quickSetProp`: validation `true` nel watch ma non nello stato, booleano anche sui gruppi — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `storeQuickSetEntrypoint` (`validationValue: true` costante).
+- **Cosa**: il watch riceveva sempre `true` mentre `getValidation()` restava invariato: dopo `set('n', -1)` (validation
+  `false`) un `quickSetProp('n', 5)` passava `true` al watch e lasciava `false` nello stato. Su un gruppo il watch
+  riceveva il booleano `true` invece dell'oggetto per chiave di ogni altro percorso (`validation.x` → `undefined`).
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente: scrivere `true` nello stato, la doc "validation `true`"
+  resta valida). Prop singola e `any`: `true` (scritto solo se diverso). Gruppo: nuovo oggetto (copia alla scrittura,
+  voce 53) con `true` solo sulle chiavi passate, le altre mantengono il loro stato. Watch e `getValidation()` ricevono
+  lo stesso valore; aggiornata anche con `emit: false`; invariata se la forma è rifiutata (voce 51). Test in
+  `group-options.test.js` ("quickSetProp su prop singola: validation true scritta nello stato …", "… su un gruppo:
+  true solo sulle chiavi passate …", "… con emit false …", "… rifiutato per la forma …", "… su 'any' …"; 5 rossi sul
+  codice precedente, compreso il test esistente del merge sui gruppi aggiornato all'oggetto per chiave). Doc:
+  §quickSetProp in `store/readme.md` e `docs/data/mob-core/store.json`. **Misure** (2M chiamate, mediana di 7, copie
+  di HEAD e del lavoro nello scratchpad): primitivi ~+6 ns (127 → 133 ns; costo dell'accesso per chiave a
+  `validationStatusObject`, invariato con un helper separato o con il valore del watch costante), gruppi ~+22 ns
+  (180 → 203 ns, la copia). Interno: `quickSetProp` è usato solo dall'eventStore (`currentFrame`, `instantFps`),
+  una chiamata per frame. Costo accettato dall'utente (2026-12-12).
+
 ## MobCore — utility
 
 ### 5. `LinkedList`: i nodi rimossi restano validi

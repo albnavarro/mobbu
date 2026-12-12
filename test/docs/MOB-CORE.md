@@ -131,9 +131,15 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
       solo con valore corrente già trasformato (`__value` fuori range, `quickSetProp`); non idempotente sulla prop
       singola: riscrittura e `update` ritrasformano il valore salvato.
 - [x] Regole di scarto: errori strutturali tutto o niente con warning, `__strict` per chiave (INCOERENZA 49, voluto).
+- [x] Tipo sbagliato alla dichiarazione: dato mantenuto, validation `false` sulla chiave senza validate, altre chiavi
+      validate; prop singola `false` (INCOERENZA 55, corretto; test in `declaration.test.js`).
+- [x] `__strict` come filtro: chiave scartata invisibile al watch, validation dell'ultimo valore accettato; payload
+      vuoto `{}` no-op silenzioso (nessuna scrittura, watch, warning).
 - [x] Prop avanzata con `__value` oggetto senza `'any'`: warning in dichiarazione, opzioni ignorate (INCOERENZA 50,
       corretto).
 - [x] `quickSetProp`: forma preservata, merge sui gruppi, nessun altro controllo (INCOERENZA 51, corretto).
+- [x] `quickSetProp` e validation: `true` scritto nello stato (gruppi: solo chiavi passate, copia alla scrittura), watch
+      e `getValidation()` concordano, anche con `emit: false` (INCOERENZA 56, corretto).
 - [x] `__validate` non booleana: warning e non valido, prop singola e gruppo; una chiamata per chiave; nessun errore
       con oggetti senza prototipo, funzioni, symbol (INCOERENZA 52, corretto).
 - [x] Validation dei gruppi nel watch stabile (copia alla scrittura); `getValidation` riferimento diretto come `get`

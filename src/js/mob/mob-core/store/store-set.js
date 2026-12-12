@@ -140,6 +140,16 @@ const setProp = ({
     const isValidType = checkType(type[prop], valueTransformed);
     if (!isValidType) {
         storeSetPropTypeWarning(prop, valueTransformed, type[prop], logStyle);
+
+        /**
+         * Dichiarazione (test/docs/INCOERENZE.md voce 55): il dato è già nello store, la validation diventa `false`
+         * senza chiamare la validate (errore strutturale, come la profondità della voce 3).
+         */
+        if (initalizeStep) {
+            validationStatusObject[prop] = false;
+            updateMainMap(instanceId, { ...state, validationStatusObject });
+        }
+
         return;
     }
 
@@ -310,30 +320,26 @@ const setObj = ({
           );
 
     /**
-     * Check type of each propierties
+     * Check type of each propierties. Warning per chiave; nel set una chiave sbagliata rifiuta tutto il payload (voce
+     * 49), alla dichiarazione le chiavi sbagliate sono raccolte e gestite insieme a quelle troppo profonde (voce 55).
+     *
+     * @type {string[]}
      */
-    const isValidType = Object.entries(valueTransformed)
-        .map((item) => {
-            const [subProp, subVal] = item;
-            const typeResponse = checkType(type[prop][subProp], subVal);
+    const wrongTypeKeys = [];
+    for (const [subProp, subVal] of Object.entries(valueTransformed)) {
+        if (checkType(type[prop][subProp], subVal)) continue;
 
-            if (!typeResponse) {
-                storeSetObjTypeWarning(
-                    prop,
-                    subProp,
-                    subVal,
-                    type[prop][subProp],
-                    logStyle
-                );
-            }
-
-            return typeResponse;
-        })
-        .every((item) => item === true);
-
-    if (!isValidType) {
-        return;
+        storeSetObjTypeWarning(
+            prop,
+            subProp,
+            subVal,
+            type[prop][subProp],
+            logStyle
+        );
+        wrongTypeKeys.push(subProp);
     }
+
+    if (!initalizeStep && wrongTypeKeys.length > 0) return;
 
     /**
      * Depth check: errore strutturale, controllato prima della validazione come tipo e chiavi (test/docs/INCOERENZE.md
@@ -343,8 +349,7 @@ const setObj = ({
      *   di una chiave non `any` è già il terzo livello (`maxDepth` conta solo oggetti semplici, gli array restano
      *   ammessi).
      * - Set: validation `false` sulla chiave troppo profonda (copia alla scrittura, voce 53), il resto invariato, uscita.
-     * - Dichiarazione: i dati sono già nello store (voce 3), le chiavi vengono validate tutte; `false` sulla chiave troppo
-     *   profonda dopo la validazione.
+     * - Dichiarazione: vedi sotto, insieme alle chiavi di tipo sbagliato.
      *
      * @type {string[]}
      */
@@ -359,6 +364,36 @@ const setObj = ({
     if (!initalizeStep && deepKeys.length > 0) {
         validationStatusObject[prop] = { ...validationStatusObject[prop] };
         for (const key of deepKeys) validationStatusObject[prop][key] = false;
+
+        updateMainMap(instanceId, { ...state, validationStatusObject });
+        return;
+    }
+
+    /**
+     * Dichiarazione con errori strutturali (tipo, voce 55; profondità, voce 3): i dati sono già nello store e restano.
+     * Le chiavi sbagliate ricevono `false` senza chiamare la loro validate (come nel set, voce 54), le altre sono validate
+     * normalmente: la validation del gruppo resta completa, un booleano per chiave.
+     */
+    if (initalizeStep && (wrongTypeKeys.length > 0 || deepKeys.length > 0)) {
+        const invalidKeys = new Set([...wrongTypeKeys, ...deepKeys]);
+        validationStatusObject[prop] = { ...validationStatusObject[prop] };
+
+        for (const [subProp, subVal] of Object.entries(valueTransformed)) {
+            if (invalidKeys.has(subProp)) {
+                validationStatusObject[prop][subProp] = false;
+                continue;
+            }
+
+            const isValid = runValidate(
+                fnValidate[prop][subProp],
+                subVal,
+                store[prop][subProp],
+                prop,
+                subProp
+            );
+            if (!isValid) storeValidationFailInCreation(prop, logStyle);
+            validationStatusObject[prop][subProp] = isValid;
+        }
 
         updateMainMap(instanceId, { ...state, validationStatusObject });
         return;
@@ -446,17 +481,6 @@ const setObj = ({
     const shouldSkipEqual = Object.keys(newValParsedByStrict).every(
         (subProp) => skipEqual[prop][subProp] === true
     );
-
-    /**
-     * Dichiarazione con chiavi troppo profonde: validation `false` su quelle chiavi, nessuna scrittura (i dati sono già
-     * nello store).
-     */
-    if (deepKeys.length > 0) {
-        for (const key of deepKeys) validationStatusObject[prop][key] = false;
-
-        updateMainMap(instanceId, { ...state, validationStatusObject });
-        return;
-    }
 
     /**
      * Check if all old props value is equal new props value.
@@ -658,7 +682,8 @@ export const storeQuickSetEntrypoint = ({
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    const { store, watcherByProp, bindInstanceBy } = state;
+    const { store, watcherByProp, bindInstanceBy, validationStatusObject } =
+        state;
     if (!Object.hasOwn(store, prop)) return;
 
     /**
@@ -681,6 +706,33 @@ export const storeQuickSetEntrypoint = ({
      */
     store[prop] = newValue;
 
+    /**
+     * Validation (test/docs/INCOERENZE.md voce 56): quickSetProp non valida, il valore è considerato valido e lo stato lo
+     * registra, così watch e `getValidation()` concordano.
+     *
+     * - Prop singola e `any`: `true`.
+     * - Gruppo: nuovo oggetto (copia alla scrittura, voce 53) con `true` solo sulle chiavi passate; le altre non cambiano
+     *   valore e mantengono il loro stato.
+     * - Primitivi (`currentFrame` a ogni frame): un `typeof` e un confronto, nessuna scrittura se già `true`.
+     * - Costo misurato rispetto a HEAD (2M chiamate, mediana di 7): primitivi ~+6 ns (127 → 133 ns, l'accesso per chiave
+     *   a validationStatusObject; un helper separato non cambia nulla), gruppi ~+22 ns (180 → 203 ns, la copia).
+     */
+    if (
+        typeof newValue === 'object' &&
+        state.type[prop] !== TYPE_IS_ANY &&
+        isPlainObject(newValue)
+    ) {
+        validationStatusObject[prop] = { ...validationStatusObject[prop] };
+        for (const key of Object.keys(value)) {
+            validationStatusObject[prop][key] = true;
+        }
+    } else if (validationStatusObject[prop] !== true) {
+        validationStatusObject[prop] = true;
+    }
+
+    /**
+     * `validationStatusObject` è lo stesso oggetto dello stato, aggiornato in place: lo spread non serve.
+     */
     updateMainMap(instanceId, { ...state, store });
 
     if (fireCallback)
@@ -689,7 +741,7 @@ export const storeQuickSetEntrypoint = ({
             prop,
             newValue,
             oldValue: oldVal,
-            validationValue: true,
+            validationValue: validationStatusObject[prop],
             instanceId,
         });
 

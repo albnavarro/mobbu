@@ -311,4 +311,120 @@ test('tipo sbagliato senza __strict: warning, valore invariato, nessun watch', (
     store.destroy();
 });
 
+// Tipo sbagliato alla dichiarazione (INCOERENZA 55): come la profondità (voce 3), dato già nello store, warning,
+// validation `false` sulla chiave sbagliata senza chiamare la sua __validate, chiavi valide validate normalmente.
+
+test('tipo sbagliato alla dichiarazione su prop singola: valore nello store, warning, validation false, nessuna validate', (t) => {
+    const warnings = captureConsole(t);
+    let calls = 0;
+    const store = mobStore({
+        n: {
+            __value: 'a',
+            __type: Number,
+            __validate: () => {
+                calls++;
+                return true;
+            },
+            __strict: true,
+        },
+    });
+    assert.equal(store.getProp('n'), 'a');
+    assert.equal(store.getValidation().n, false);
+    assert.equal(calls, 0);
+    assert.ok(warnings.some((w) => w.includes('a is not a Number')));
+    store.destroy();
+});
+
+test('tipo sbagliato alla dichiarazione in un gruppo: false sulla chiave, le altre validate, nessuna validate sulla chiave sbagliata', (t) => {
+    const warnings = captureConsole(t);
+    /** @type {string[]} */
+    const validated = [];
+    const store = mobStore({
+        g: {
+            x: {
+                __value: 'a',
+                __type: Number,
+                __validate: () => {
+                    validated.push('x');
+                    return true;
+                },
+            },
+            y: {
+                __value: 1,
+                __validate: (v) => {
+                    validated.push('y');
+                    return v > 5;
+                },
+            },
+            z: 0,
+        },
+    });
+    assert.deepEqual(store.getProp('g'), { x: 'a', y: 1, z: 0 });
+    assert.deepEqual(store.getValidation().g, { x: false, y: false, z: true });
+    assert.deepEqual(validated, ['y']);
+    assert.ok(warnings.some((w) => w.includes('g.x propierties: a is not a Number')));
+    assert.ok(
+        warnings.some((w) =>
+            w.includes('property g fail validation during definition')
+        ),
+        'la validate fallita di y è segnalata'
+    );
+    store.destroy();
+});
+
+test('tipo sbagliato alla dichiarazione su tutte le chiavi di un gruppo: validation false su ognuna', (t) => {
+    captureConsole(t);
+    const store = mobStore({
+        g: {
+            x: { __value: 'a', __type: Number },
+            y: { __value: 1, __type: String },
+        },
+    });
+    assert.deepEqual(store.getValidation().g, { x: false, y: false });
+    store.destroy();
+});
+
+test('tipo e profondità sbagliati alla dichiarazione nello stesso gruppo: false su entrambe, validate non chiamate', (t) => {
+    captureConsole(t);
+    let calls = 0;
+    const store = mobStore({
+        g: {
+            typed: { __value: 'a', __type: Number },
+            inner: { deep: 1 },
+            ok: {
+                __value: 1,
+                __validate: () => {
+                    calls++;
+                    return true;
+                },
+            },
+        },
+    });
+    assert.deepEqual(store.getValidation().g, {
+        typed: false,
+        inner: false,
+        ok: true,
+    });
+    assert.equal(calls, 1);
+    store.destroy();
+});
+
+test('tipo sbagliato alla dichiarazione: il primo watch riceve la validation completa del gruppo', (t) => {
+    captureConsole(t);
+    const store = mobStore({
+        g: { x: { __value: 'a', __type: Number }, y: 0 },
+    });
+    /** @type {any[]} */
+    const validations = [];
+    store.watch('g', (_value, _oldValue, validation) =>
+        validations.push(validation)
+    );
+    store.set('g', { y: 1 });
+    assert.deepEqual(validations, [{ x: false, y: true }]);
+
+    store.set('g', { x: 3 });
+    assert.deepEqual(store.getValidation().g, { x: true, y: true });
+    store.destroy();
+});
+
 // __type Element/HTMLElement/NodeList: in browser, test/browser/mob-core/store-dom-types.test.js.

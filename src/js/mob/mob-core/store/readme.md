@@ -122,6 +122,8 @@ Structural errors are programming errors: the store warns and doesn't apply an i
 validation: invalid values are dropped silently, as with a single property.
 Structural errors are checked before validation: a rejected `set` doesn't call `__validate` and doesn't change the
 validation status, except `false` on a key nested too deep.
+At definition the data is already in the store and is kept: a key with a wrong `__type` or nested too deep gets a
+warning and validation `false` (its `__validate` is not called), the other keys are validated normally.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -192,6 +194,8 @@ The `object` type has been intentionally omitted. Please refer to the `default c
 An advanced property whose `__value` is a plain object must use `__type: 'any'`: without it (or with `Object`) a warning
 is logged at definition, the property behaves like a `controlled object` and its `__type`, `__transform`,
 `__validate`, `__strict` and `__skipEqual` are ignored.
+A `__value` of the wrong type logs a warning at definition: the value is kept, with validation `false` (`__validate`
+is not called).
 
 - `Function` | 'Function'
 - `String` | 'String'
@@ -242,6 +246,9 @@ Default: `true`.
 
 When true, the validation function acts as a blocker - the property updates only if validation succeeds.
 The initial `__value` is always set: if it fails validation, only a warning is logged.
+It is a declarative filter, not an error report: invalid values are dropped silently and the validation status keeps
+the last accepted value, so the filtering rule lives in the store definition instead of in every component that writes.
+To signal invalid input, use `__validate` without `__strict` and read the validation in the watch.
 Default: `false`.
 
 ## Typescript support:
@@ -405,8 +412,9 @@ myStore.set('myComplexObj', { prop: 10 });
 
 **Set options**
 
-- `emit`: Modifies data without triggering reactions (no callbacks fired), with `false` relate computed will not trigger.
-  Default: `true`.
+- `emit`: Modifies data without triggering reactions: watchers are not fired and related computed are not run. The value
+  is already stored, so a later `set` of the same value is skipped by `skipEqual`: use `emit(prop)` to realign watchers
+  and computed. Default: `true`.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -476,7 +484,9 @@ myStore.update('myObject', (obj) => {
 
 **Update options**
 
-- `emit`: Modifies data without triggering reactions (no callbacks fired), with `false` relate computed will not trigger.
+- `emit`: Modifies data without triggering reactions: watchers are not fired and related computed are not run. The value
+  is already stored, so a later `set` of the same value is skipped by `skipEqual`: use `emit(prop)` to realign watchers
+  and computed. Default: `true`.
 - `clone`: Passes the callback a **shallow** copy of the current value (`Map`, `Set`, object, array): top-level
   mutations do not touch the original, nested objects are still shared. Default: `false`.
 
@@ -503,22 +513,26 @@ myStore.update(
 );
 ```
 
-**Attenzione alle mutazioni degli oggetti**
+**Pay attention to mutations**
+
+Without `clone` the callback receives the stored value itself: a mutation is applied immediately, before `__type`,
+`__validate`, `__strict` and `skipEqual` run. The checks cannot undo it (a type warning is logged, but the value is
+already written) and old and new value are the same object, so `skipEqual` sees no change and no watcher is fired.
 
 ```javascript
-// Sbagliato: muta l'oggetto originale
+// Wrong: mutates the original object
 store.update('myObj', (obj) => {
     obj.nested = 1;
     return obj;
 });
 
-// Corretto: nuovo oggetto
+// Correct: new object
 store.update('myObj', (obj) => ({
     ...obj,
     nested: 1,
 }));
 
-// Corretto: con clone
+// Correct: with clone
 store.update(
     'myObj',
     (obj) => {
@@ -874,7 +888,9 @@ Returns the unique ID of the store.
 
 With `quickSetProp`, you can mutate a property while skipping the entire validation cycle (transform, type, validate, strict and skipEqual). This is useful for animations or situations where performance is a critical factor.
 
-Watchers are fired (validation value `true`), related computed are not, unless `fireComputed` is set.
+The value is considered valid: the validation status is set to `true` (in a `controlled object` only on the keys passed,
+the others keep their status), `getValidation()` and watchers receive the same value. Watchers are fired, related
+computed are not, unless `fireComputed` is set.
 
 It is a targeted option, to use with care. The only check kept is the shape of the property, so that the next `set`
 calls keep working:

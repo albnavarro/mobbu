@@ -181,7 +181,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Structural errors are programming errors: the store warns and doesn't apply an inconsistent <span class='quote'>set</span>. <span class='quote'>__strict</span> is data validation: invalid values are dropped silently, as with a single property.<br />Structural errors are checked before validation: a rejected <span class='quote'>set</span> doesn't call <span class='quote'>__validate</span> and doesn't change the validation status, except <span class='quote'>false</span> on a key nested too deep."
+                        "content": "Structural errors are programming errors: the store warns and doesn't apply an inconsistent <span class='quote'>set</span>. <span class='quote'>__strict</span> is data validation: invalid values are dropped silently, as with a single property.<br />Structural errors are checked before validation: a rejected <span class='quote'>set</span> doesn't call <span class='quote'>__validate</span> and doesn't change the validation status, except <span class='quote'>false</span> on a key nested too deep.<br />At definition the data is already in the store and is kept: a key with a wrong <span class='quote'>__type</span> or nested too deep gets a warning and validation <span class='quote'>false</span> (its <span class='quote'>__validate</span> is not called), the other keys are validated normally."
                     },
                     {
                         "component": "mob-snippet",
@@ -320,7 +320,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "The <span class='quote'>object</span> type has been intentionally omitted. Please refer to the default <strong>controlled object</strong> section or the <strong>any</strong> type.<br />An advanced property whose <span class='quote'>__value</span> is a plain object must use <span class='quote'>__type: 'any'</span>: without it (or with <span class='quote'>Object</span>) a warning is logged at definition, the property behaves like a <strong>controlled object</strong> and its <span class='quote'>__type</span>, <span class='quote'>__transform</span>, <span class='quote'>__validate</span>, <span class='quote'>__strict</span> and <span class='quote'>__skipEqual</span> are ignored."
+                        "content": "The <span class='quote'>object</span> type has been intentionally omitted. Please refer to the default <strong>controlled object</strong> section or the <strong>any</strong> type.<br />An advanced property whose <span class='quote'>__value</span> is a plain object must use <span class='quote'>__type: 'any'</span>: without it (or with <span class='quote'>Object</span>) a warning is logged at definition, the property behaves like a <strong>controlled object</strong> and its <span class='quote'>__type</span>, <span class='quote'>__transform</span>, <span class='quote'>__validate</span>, <span class='quote'>__strict</span> and <span class='quote'>__skipEqual</span> are ignored.<br />A <span class='quote'>__value</span> of the wrong type logs a warning at definition: the value is kept, with validation <span class='quote'>false</span> (<span class='quote'>__validate</span> is not called)."
                     },
                     {
                         "component": "mob-list",
@@ -425,7 +425,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "When <span class='quote'>true</span>, the validation function acts as a blocker - the property updates only if validation succeeds.<br />The initial <span class='quote'>__value</span> is always set: if it fails validation, only a warning is logged.<br />Default: <span class='quote'>false</span>."
+                        "content": "When <span class='quote'>true</span>, the validation function acts as a blocker - the property updates only if validation succeeds.<br />The initial <span class='quote'>__value</span> is always set: if it fails validation, only a warning is logged.<br />It is a declarative filter, not an error report: invalid values are dropped silently and the validation status keeps the last accepted value, so the filtering rule lives in the store definition instead of in every component that writes.<br />To signal invalid input, use <span class='quote'>__validate</span> without <span class='quote'>__strict</span> and read the validation in the watch.<br />Default: <span class='quote'>false</span>."
                     },
                     {
                         "component": "mob-spacer",
@@ -718,7 +718,7 @@
                             "tag": "h3",
                             "dots": false,
                             "items": [
-                                "<span class='quote'>emit</span>: &nbsp;Modifies data without triggering reactions (no callbacks fired).<br/> Default: <span class='quote'>true</span>."
+                                "<span class='quote'>emit</span>: &nbsp;Modifies data without triggering reactions: watchers are not fired and related computed are not run.<br/>The value is already stored, so a later <span class='quote'>set</span> of the same value is skipped by <span class='quote'>skipEqual</span>: use <span class='quote'>emit(prop)</span> to realign watchers and computed.<br/> Default: <span class='quote'>true</span>."
                             ]
                         }
                     },
@@ -819,7 +819,7 @@
                             "tag": "h3",
                             "dots": false,
                             "items": [
-                                "<span class='quote'>emit</span>: &nbsp;Performs silent updates (bypasses reactivity, no callbacks triggered).<br/> Default: <span class='quote'>true</span>.",
+                                "<span class='quote'>emit</span>: &nbsp;Performs silent updates: watchers are not fired and related computed are not run.<br/>The value is already stored, so a later <span class='quote'>set</span> of the same value is skipped by <span class='quote'>skipEqual</span>: use <span class='quote'>emit(prop)</span> to realign watchers and computed.<br/> Default: <span class='quote'>true</span>.",
                                 "<span class='quote'>clone</span>: &nbsp;Passes the callback a shallow copy of the current value (Map, Set, object, array): top-level mutations do not touch the original, nested objects are still shared.<br/> Default: <span class='quote'>false</span>."
                             ]
                         }
@@ -843,6 +843,13 @@
                             "tag": "h4"
                         },
                         "content": "Pay attention to mutations."
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "Without <span class='quote'>clone</span> the callback receives the stored value itself: a mutation is applied immediately, before <span class='quote'>__type</span>, <span class='quote'>__validate</span>, <span class='quote'>__strict</span> and <span class='quote'>skipEqual</span> run.<br />The checks cannot undo it (a type warning is logged, but the value is already written) and old and new value are the same object, so <span class='quote'>skipEqual</span> sees no change and no watcher is fired."
                     },
                     {
                         "component": "mob-snippet",
@@ -1426,7 +1433,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "With <span class='quote'>quickSetProp</span> you can mutate a property while skipping the entire validation cycle (transform, type, validate, strict and skipEqual). This is useful for animations or situations where performance is a critical factor.<br />Watchers are fired (validation value <span class='quote'>true</span>), related computed are not, unless <span class='quote'>fireComputed</span> is set."
+                        "content": "With <span class='quote'>quickSetProp</span> you can mutate a property while skipping the entire validation cycle (transform, type, validate, strict and skipEqual). This is useful for animations or situations where performance is a critical factor.<br />The value is considered valid: the validation status is set to <span class='quote'>true</span> (in a <strong>controlled object</strong> only on the keys passed, the others keep their status), <span class='quote'>getValidation()</span> and watchers receive the same value.<br />Watchers are fired, related computed are not, unless <span class='quote'>fireComputed</span> is set."
                     },
                     {
                         "component": "mob-paragraph",

@@ -1,5 +1,5 @@
 /**
- * Sbagliato: muta l'oggetto originale
+ * Wrong: mutates the original object
  */
 store.update('myObj', (obj) => {
     obj.nested = 1;
@@ -7,7 +7,7 @@ store.update('myObj', (obj) => {
 });
 
 /**
- * Corretto: nuovo oggetto
+ * Correct: new object
  */
 store.update('myObj', (obj) => ({
     ...obj,
@@ -15,7 +15,7 @@ store.update('myObj', (obj) => ({
 }));
 
 /**
- * Corretto: con clone
+ * Correct: with clone
  */
 store.update(
     'myObj',
