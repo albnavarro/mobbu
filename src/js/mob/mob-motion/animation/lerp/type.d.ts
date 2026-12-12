@@ -49,6 +49,7 @@ export type LerpGetValue = () => Record<string, number>;
 export type LerpGetValueNative = () => Record<string, number | (() => number)>;
 export type LerpGetType = () => string;
 export type LerpGetId = () => string;
+export type LerpGetRelative = () => boolean;
 export type LerpUpdateVelocity = (number) => void;
 export type LerpUpdatePrecision = (number) => void;
 export type LerpSubscribe = (cb: (arg0: any) => void) => () => void;

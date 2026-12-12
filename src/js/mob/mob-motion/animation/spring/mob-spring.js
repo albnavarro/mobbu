@@ -1019,6 +1019,22 @@ export default class MobSpring {
     }
 
     /**
+     * Get `relative` set in the constructor. A `relative` passed to a single call is temporary and does not change it.
+     *
+     * @example
+     *     ```javascript
+     *
+     *
+     *     const isRelative = mySpring.getRelative();
+     *     ```;
+     *
+     * @type {import('./type.js').SpringGetRelative}
+     */
+    getRelative() {
+        return this.#defaultProps.relative;
+    }
+
+    /**
      * Return active state: true while moving and while paused with a run still pending (as time tween and
      * timelines). `#isRunning` is false in pause because `resume()` uses it to restart the frames.
      *

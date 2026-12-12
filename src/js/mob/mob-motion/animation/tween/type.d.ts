@@ -102,6 +102,7 @@ export type TimeTweenGetValueNative = () => Record<
 >;
 export type TimeTweenGetType = () => string;
 export type TimeTweenGetId = () => string;
+export type TimeTweenGetRelative = () => boolean;
 export type TimeTweenUpdateEase = (arg0: EaseTypes) => void;
 export type TimeTweenSubscribe = (cb: (arg0: any) => void) => () => void;
 export type TimeTweenSubscribeCache = (

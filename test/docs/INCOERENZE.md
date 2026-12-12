@@ -725,6 +725,8 @@ return;`) e `#firstRun`.
 - **Nota sui test**: i test nuovi sono in fondo al file perché, messi prima, "passo che parte con la timeline in pausa"
   (time tween, 60Hz) falliva (`addAsync` risolto a 1333ms): quel test dipende dallo stato lasciato dai test che lo
   precedono. Non indagato.
+- **Superato** (2026-12-12) dalla voce 44: `relative` non è più ammesso nella timeline. L'approccio "passi relativi,
+  scritture interne assolute" copriva solo i casi in avanti; `canvas/n1` è stato migrato a `goFromTo`.
 
 ### 43. Punti minori della revisione delle modifiche in stage — **corretto**
 
@@ -740,6 +742,104 @@ return;`) e `#firstRun`.
   che dà lo spostamento e non il valore assoluto. Comportamento lasciato com'è, precisato in
   `tween-spring-lerp.json` (getters).
 - **Esito** (2026-12-11): **corretto** (richiesta dell'utente). I due test sono rossi sul codice precedente, verdi ora.
+
+### 44. Async timeline e `relative`: la voce 42 copre solo i casi in avanti — **corretto** (`relative` vietato)
+
+- **Dove**: `src/js/mob/mob-motion/animation/async-timeline/async-timeline.js` (`#run`, `#revertTween`, `set` / `goTo`
+  / `goFrom` / `goFromTo` con `inheritProps` e `forceFromTo`); `reduce-tween-until-index.js`; `settle-prev-value-to.js`.
+- **Cosa**: i getter dei tween restituiscono valori assoluti (voci 31 e 33), ma questo risolve solo la lettura. Quando
+  la timeline rimanda quei valori al tween (`goTo`, `set`, `goFromTo`), un tween `relative` li tratta come spostamenti:
+  il tween non può sapere se `{ x: 100 }` è un passo dell'utente o un valore calcolato dalla timeline. La voce 42
+  marcava come assolute solo alcune scritture interne. Restavano:
+    - `inheritProps` (default): il passo diventa `{ ...ereditatiAssoluti, ...spostamentiUtente }`, un oggetto con chiavi
+      di due nature e un solo flag;
+    - `forceFromTo`: `valuesFrom` sono i valori ereditati assoluti;
+    - reverse (`yoyo`, `playReverse`, `reverseNext`, `playFromReverse`): `#revertTween` scambia `valuesTo` con
+      `prevValueTo`, letto con `getToNativeType()` (assoluto);
+    - valori funzione: con `relative` `getToNativeType()` restituisce la funzione che dà lo spostamento (voce 43), e
+      `reduceTweenUntilIndex` la passa ai blocchi `autoSet` e a `playFrom` come valore assoluto.
+  `relative` nel singolo passo: warning e `tweenProps.relative = false` dopo la prima esecuzione. Senza `freeMode`
+  `play()` / `playReverse()` / `playFrom()` fanno prima un giro immediato invisibile (`isImmediate`): l'unica esecuzione
+  relativa si consumava lì, il passo non era mai relativo in modo visibile (la nota "vale solo per il primo giro" della
+  voce 42 era vera solo con `freeMode`).
+- **Effetto** (probe sul clock finto, 60Hz, uguale per i tre tween): `{ x: 0, y: 0 }`, `goTo({ x: 100 })` poi
+  `goTo({ y: 50 })` → x 200; `forceFromTo` 100 poi 50 → salto a 200, fine a 150; `yoyo` da 10 → 10 → 110 → 120 poi
+  scatto a 10 (con `autoSet: false` finisce a 120); `playReverse` da 10 → 110 → 120 → scatto a 10; `goTo({ x: () => 100 })`
+  da 10 → 110 poi scatto a 100 (`playFrom` finisce a 50 invece di 160).
+- **Scartato**: rendere `relative` coerente in tutti i casi. Interventi invasivi (conversione chiave per chiave dei
+  valori ereditati al momento dell'esecuzione, flag assoluto nel reverse, funzioni assolute in `reduceTweenUntilIndex`)
+  e semantica non definibile in alcuni casi (`goFromTo` relativo invertito, `yoyo` con `autoSet: false`).
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente): `relative` non è ammesso nella timeline, come nel
+  sequencer. `#run` passa sempre `relative: false` (prevale su quello del costruttore, `#mergeProps` del tween: fuori
+  dalla timeline il tween resta relativo); `reduceTweenUntilIndex` usa sempre `{ relative: false }`; i blocchi
+  `autoSet` tornano a `tweenProps: {}`; `relative` nel singolo passo dà il warning quando il passo viene aggiunto
+  (`set`, `goTo`, `goFrom`, `goFromTo`) ed è ignorato anche con `freeMode`. `relative` nel costruttore: nuovo getter
+  `getRelative()` nei tre tween (restituisce `#defaultProps.relative`, il valore del costruttore: `#relative` cambia a
+  ogni chiamata con il valore passato, quindi dopo un passo della timeline varrebbe `false`); la timeline dà un
+  warning una sola volta, quando il tween entra nella timeline (`#addTweenToStore`). Test: `tween-getters.test.js` →
+  "getRelative restituisce relative del costruttore, non quello della singola chiamata"; `async-timeline.shared.js` →
+  "un warning quando il tween entra nella timeline, nessuno per i tween non relativi" (rossi prima, verdi ora).
+  `canvas/n1` migrato da tween `relative` + `goTo({ rotate: 360 })` a `goFromTo({ rotate: 0 }, { rotate: 360 })`:
+  probe con stagger (19 elementi, 25s, 60 e 120Hz), angolo modulo 360 identico a ogni frame prima e dopo; la vecchia
+  configurazione sul codice nuovo resta ferma dal secondo giro.
+  Test in `async-timeline.shared.js` (in fondo al file, sostituiscono quelli della voce 42; tre tween, 60 e 120Hz,
+  spring sovrasmorzata per leggere il massimo senza rimbalzi): 31 per frequenza, tutti rossi sul codice precedente,
+  verdi ora. Doc: `async-timeline.json` (goTo, override dei parametri), `tween-spring-lerp.json` (`relative`).
+
+### 45. Lerp, `updatePrecision`: la precisione finisce in `#velocity` — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/lerp/mob-lerp.js`, `updatePrecision`.
+- **Cosa**: emerso aggiungendo `getRelative()` (voce 44). `updatePrecision(precision)` assegnava il valore validato a
+  `this.#velocity` invece che a `this.#precision`, e salvava in `#defaultProps` il `#precision` invariato.
+- **Effetto**: la precisione non cambiava mai: `#mergeProps` la rilegge da `#defaultProps` a ogni chiamata.
+  `#draw` legge `#velocity` a ogni frame, quindi chiamato durante la corsa `updatePrecision` cambiava la velocità
+  fino alla chiamata successiva (`updatePrecision(0.01)` → velocità 0.01 invece di 0.06). Prima di una chiamata
+  l'effetto sulla velocità spariva subito: per questo il test esistente "updateVelocity e updatePrecision" (con
+  `updatePrecision(0.01)`, uguale al default) passava.
+- **Esito** (2026-12-12): **corretto** (decisione dell'utente). `this.#precision = lerpPrecisionIsValid(precision)`.
+  Test in `spring-lerp.shared.js` (60 e 120Hz): "updatePrecision vale come precision del costruttore" (con
+  `updatePrecision(1)` l'arrivo coincide con `precision: 1` nel costruttore; prima 2500ms contro 1267ms a 60Hz) e
+  "updatePrecision durante la corsa non cambia la velocità". Rossi sul codice precedente, verdi ora.
+
+### 46. Async timeline: aggiungere un passo riporta il tween ai dati iniziali e ferma un tween in corsa — **voluto** (documentato)
+
+- **Dove**: `src/js/mob/mob-motion/animation/async-timeline/reduce-tween-until-index.js`, chiamato da `set`, `goTo`,
+  `goFrom`, `goFromTo` (sempre in `goTo` e `goFrom`, con `inheritProps` negli altri due).
+- **Cosa**: emerso scrivendo i test sulle opzioni del costruttore. Per calcolare i valori ereditati,
+  `reduceTweenUntilIndex` porta il tween ai valori di ogni passo precedente con `setImmediate` e alla fine lo riporta
+  ai dati iniziali (`tween.setImmediate(initialData)`). Lo fa quando il passo viene **aggiunto**, non quando la timeline
+  parte.
+- **Effetto** (time tween, 60Hz): `setImmediate({ x: 70 })`, poi `createAsyncTimeline().goTo(tween, { x: 100 })` senza
+  `play()` → il tween vale 0. Un tween in corsa (`goTo({ x: 100 })` da 300ms) su cui si definisce una timeline viene
+  fermato: la sua Promise è rifiutata e il valore torna a 0. Se lo anima un'altra timeline, la sua animazione si
+  tronca (da 38 salta a 100, la fine, per il blocco `autoSet`). La doc non lo dice. La doc di `freeMode` ("tweens start
+  from their current value") vale solo per i valori impostati dopo la definizione della timeline (test "tween
+  spostato dall'esterno prima di play()"); un valore impostato prima della definizione viene perso.
+- **Scartato**: calcolare i valori ereditati senza toccare il tween (unione dei `valuesTo` dei passi precedenti), o
+  salvare e ripristinare lo stato del tween (non evita lo stop di un tween in corsa). Servirebbe solo a sostenere la
+  creazione di timeline a runtime mentre i tween si muovono, con effetti collaterali non considerati.
+- **Esito** (2026-12-12): **voluto** (decisione dell'utente): prima si definisce, poi si anima. Comportamento
+  documentato in `async-timeline.json` (nota "Define first, then animate", dopo le note sulle opzioni): definire una
+  timeline, o aggiungerle passi mentre è in corsa, riporta i tween ai dati iniziali e ferma un tween in corsa; con
+  `freeMode` il valore corrente è quello impostato dopo la definizione. I due test `todo` diventano test che fissano il
+  comportamento: "aggiungere un passo riporta il tween ai dati iniziali, anche senza play()", "aggiungere un passo
+  ferma un tween in corsa: Promise rifiutata, dati iniziali" (60 e 120Hz).
+
+### 47. Async timeline: `goFrom` all'indietro non documentato, warning con il nome della sync timeline — **corretto**
+
+- **Dove**: `async-timeline.js`, `#revertTween`; `warning.js`, `timelineReverseGoFromWarning`.
+- **Cosa**: con un passo `goFrom`, `yoyo`, `playReverse()`, `playFromReverse()` e `reverseNext()` passano da
+  `#revertTween`, che dà un warning, ferma la timeline e rifiuta la Promise. Con `forceFromTo` il `goFrom` diventa un
+  `goFromTo` e si inverte (giro all'indietro: sale animando, poi il blocco `autoSet` torna ai dati iniziali, specchio
+  del giro in avanti). La doc non lo diceva. Il testo del warning inizia con "SyncTimeline:" (è l'async timeline) e
+  contiene un refuso ("revese").
+- **Test**: `async-timeline.shared.js` → "yoyo con un goFrom: warning, la timeline si ferma dopo il primo giro, Promise
+  rifiutata", "playReverse con un goFrom: warning, Promise rifiutata", "yoyo con un goFrom e forceFromTo: nessun
+  warning, il giro all'indietro sale animando" (verdi: fissano il comportamento).
+- **Esito** (2026-12-12): doc aggiornata (`async-timeline.json`, sezione goFrom), il codice vince. Warning corretto
+  (decisione dell'utente): "asyncTimeline: in reverse ( or yoyo mode ) only goTo, goFromTo and set are allowed, goFrom
+  makes no sense in this context. Enable forceFromTo to use goFrom in reverse mode". I due test del warning
+  controllano prefisso e testo (`/^asyncTimeline: .*reverse.*goFrom/`): rossi sul testo precedente, verdi ora.
 
 ## MobJs — base
 

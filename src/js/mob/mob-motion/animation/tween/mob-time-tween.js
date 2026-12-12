@@ -1029,6 +1029,22 @@ export default class MobTimeTween {
     }
 
     /**
+     * Get `relative` set in the constructor. A `relative` passed to a single call is temporary and does not change it.
+     *
+     * @example
+     *     ```javascript
+     *
+     *
+     *     const isRelative = myTween.getRelative();
+     *     ```;
+     *
+     * @type {import('./type.js').TimeTweenGetRelative}
+     */
+    getRelative() {
+        return this.#defaultProps.relative;
+    }
+
+    /**
      * Return active state.
      *
      * @returns {boolean}

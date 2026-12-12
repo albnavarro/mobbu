@@ -949,6 +949,22 @@ export default class MobLerp {
     }
 
     /**
+     * Get `relative` set in the constructor. A `relative` passed to a single call is temporary and does not change it.
+     *
+     * @example
+     *     ```javascript
+     *
+     *
+     *     const isRelative = myLerp.getRelative();
+     *     ```;
+     *
+     * @type {import('./type.js').LerpGetRelative}
+     */
+    getRelative() {
+        return this.#defaultProps.relative;
+    }
+
+    /**
      * Return active state: true while moving and while paused with a run still pending (as time tween and
      * timelines). `#isRunning` is false in pause because `resume()` uses it to restart the frames.
      *
@@ -993,7 +1009,7 @@ export default class MobLerp {
      * @type {import('./type.js').LerpUpdatePrecision}
      */
     updatePrecision(precision) {
-        this.#velocity = lerpPrecisionIsValid(precision);
+        this.#precision = lerpPrecisionIsValid(precision);
         this.#defaultProps = mergeDeep(this.#defaultProps, {
             precision: this.#precision,
         });

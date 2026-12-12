@@ -1,6 +1,6 @@
 /**
  * Metodi di lettura dello stato di time tween, spring e lerp: `get`, `getInitialData`, `getFrom`, `getTo`,
- * `getFromNativeType`, `getToNativeType`, `getType`, `getId`, `isActive`.
+ * `getFromNativeType`, `getToNativeType`, `getType`, `getId`, `getRelative`, `isActive`.
  *
  * Contratto comune ai tre tween, una sola frequenza (60Hz): i getter non dipendono dagli fps. Le differenze tra i tipi
  * sono dichiarate nei singoli test.
@@ -307,6 +307,27 @@ for (const [kind, { type, create }] of Object.entries(KINDS)) {
         await run(SETTLE);
         assert.deepEqual(tween.get(), { x: 20 });
         tween.destroy();
+    });
+
+    // getRelative: il valore del costruttore; quello passato a una singola chiamata non lo cambia.
+    test(`${kind}: getRelative restituisce relative del costruttore, non quello della singola chiamata`, async () => {
+        const plain = create({ x: 10 });
+        assert.equal(plain.getRelative(), false);
+        track(plain.goTo({ x: 5 }, { relative: true }));
+        assert.equal(plain.getRelative(), false);
+        await run(SETTLE);
+        assert.equal(plain.getRelative(), false);
+        plain.destroy();
+
+        const relative = create({ x: 10 }, { relative: true });
+        assert.equal(relative.getRelative(), true);
+        track(relative.goTo({ x: 5 }, { relative: false }));
+        assert.equal(relative.getRelative(), true);
+        await run(SETTLE);
+        assert.equal(relative.getRelative(), true);
+        relative.setImmediate({ x: 0 }, { relative: false });
+        assert.equal(relative.getRelative(), true);
+        relative.destroy();
     });
 
     // relative dal costruttore: vale per ogni chiamata; le chiavi non passate restano ferme anche con setImmediate.

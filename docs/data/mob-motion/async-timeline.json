@@ -221,6 +221,15 @@
                         "content": "<strong>FreeMode</strong> is a controversial option. Enabling it while disabling autoSet, inheritProps, and forceFromTo removes all safety systems from the timeline. This allows you to control individual tweens outside of the timeline, forcing the timeline itself to adapt. It is a difficult option to manage but remains available."
                     },
                     {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium",
+                            "boxed": true,
+                            "note": true
+                        },
+                        "content": "<strong>Define first, then animate.</strong> Adding a step (<span class='quote'>set</span>, <span class='quote'>goTo</span>, <span class='quote'>goFrom</span>, <span class='quote'>goFromTo</span>) computes the inherited values by moving the tween through the previous steps, then sets it back to its initial data. So defining a timeline sets its tweens to their initial data right away, even without <span class='quote'>play()</span>, and stops a tween that is running (its Promise is rejected; if another timeline is animating it, that animation is cut short). Create the timelines, with all their steps, before animating their tweens: do not add steps to a timeline that is playing. With <span class='quote'>freeMode</span> the current value used by <span class='quote'>play()</span> is the one set after the timeline is defined."
+                    },
+                    {
                         "component": "mob-spacer",
                         "props": {
                             "style": "medium"
@@ -310,7 +319,8 @@
                         "props": {
                             "style": "medium",
                             "items": [
-                                "<span class='quote'>delay</span>: Besides the native attributes of individual tweens, the new delay attribute is available.<br/> Delay can be used both inside and outside a group. If used inside a group without waitComplete, the delay can outlast the group: the timeline moves on and the tween starts anyway when its delay ends, running alongside the next steps. It is discarded only if, in the meantime, a later step has used the same tween (it would override it), the direction has changed (yoyo, reverseNext) or the timeline has been stopped."
+                                "<span class='quote'>delay</span>: Besides the native attributes of individual tweens, the new delay attribute is available.<br/> Delay can be used both inside and outside a group. If used inside a group without waitComplete, the delay can outlast the group: the timeline moves on and the tween starts anyway when its delay ends, running alongside the next steps. It is discarded only if, in the meantime, a later step has used the same tween (it would override it), the direction has changed (yoyo, reverseNext) or the timeline has been stopped.",
+                                "<span class='quote'>relative</span>: not allowed. It is discarded with a warning, and <span class='quote'>relative</span> set in the constructor of the tween is ignored inside the timeline (warning when the tween is added)."
                             ]
                         }
                     },
@@ -396,7 +406,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Values (in <span class='quote'>set</span>, <span class='quote'>goTo</span>, <span class='quote'>goFrom</span>, <span class='quote'>goFromTo</span>) can be numeric or a function returning a number. The step keeps the function and reads it each time it runs: every <span class='quote'>play()</span> and every loop use the value returned at that moment. During the step the value does not change.<br/>With a tween created with <span class='quote'>relative: true</span> the values of the steps are offsets from the current value, as outside the timeline. The values written by the timeline itself (initial data on <span class='quote'>play()</span>, <span class='quote'>autoSet</span> blocks, the steps applied by <span class='quote'>playFrom()</span>) are always absolute: with <span class='quote'>autoSet</span> every loop restarts from the initial data, with <span class='quote'>autoSet: false</span> the loops add up."
+                        "content": "Values (in <span class='quote'>set</span>, <span class='quote'>goTo</span>, <span class='quote'>goFrom</span>, <span class='quote'>goFromTo</span>) can be numeric or a function returning a number. The step keeps the function and reads it each time it runs: every <span class='quote'>play()</span> and every loop use the value returned at that moment. During the step the value does not change.<br/><span class='quote'>relative</span> is not allowed inside the timeline (as in the sequencer): every value is absolute. A tween created with <span class='quote'>relative: true</span> ignores it inside the timeline (warning when the tween is added) and stays relative outside; <span class='quote'>relative</span> passed to a single step is discarded with a warning. For a continuous rotation use <span class='quote'>goFromTo(tween, { rotate: 0 }, { rotate: 360 })</span> with <span class='quote'>repeat: -1</span>."
                     },
                     {
                         "component": "mob-snippet",
@@ -425,6 +435,13 @@
                             "source": "./snippets/mob-motion/async-timeline-go-from.js",
                             "numLines": 3
                         }
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium"
+                        },
+                        "content": "A <span class='quote'>goFrom</span> step cannot run backward: with <span class='quote'>yoyo</span>, <span class='quote'>playReverse()</span>, <span class='quote'>playFromReverse()</span> or <span class='quote'>reverseNext()</span> the timeline shows a warning and stops, and the Promise is rejected. With <span class='quote'>forceFromTo</span> the step becomes a <span class='quote'>goFromTo</span> and can be reversed."
                     },
                     {
                         "component": "mob-spacer",

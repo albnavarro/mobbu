@@ -18,6 +18,7 @@ import {
 import {
     asyncTimelineMetodsInsideGroupWarining,
     relativePropInsideTimelineWarning,
+    relativeTweenInsideTimelineWarning,
     timelineReverseGoFromWarning,
     timelineSetTweenFailWarining,
     timelineSetTweenLabelNotFoundWarining,
@@ -472,9 +473,17 @@ export default class MobAsyncTimeline {
             /**
              * Clone tween prop and remove from timeline props We need to manipulate props.
              *
-             * Immediate = true if we walk timeline only for set prevValueTo. relative props reset ( not allowed )
+             * Immediate = true if we walk timeline only for set prevValueTo.
+             *
+             * `relative` is not allowed inside the timeline: every value the timeline sends to a tween is absolute.
+             * Besides the steps, the timeline writes values computed from the tween itself ( inherited props,
+             * `prevValueTo` of the reverse, initial data, autoSet blocks ): with `relative` they would become offsets.
+             * `relative: false` of the call wins over the one of the constructor ( `#mergeProps` of the tween ), so a
+             * tween created with `relative: true` is absolute here and stays relative outside the timeline ( warning
+             * when the tween enters the timeline, `#addTweenToStore` ). A `relative` passed to a single step is
+             * discarded with a warning when the step is added.
              */
-            const newTweenProps = { ...tweenProps };
+            const newTweenProps = { ...tweenProps, relative: false };
             delete newTweenProps.delay;
 
             /*
@@ -498,15 +507,6 @@ export default class MobAsyncTimeline {
              * set new immediate prop to true.
              */
             if (isImmediate) newTweenProps.immediate = true;
-
-            /*
-             * If some tween use relative props the value is applied as relative
-             * only the in the this loop
-             */
-            if (tweenProps && 'relative' in tweenProps && tweenProps.relative) {
-                tweenProps.relative = false;
-                relativePropInsideTimelineWarning();
-            }
 
             /**
              * Current action data. Than we match key in object.
@@ -1174,6 +1174,11 @@ export default class MobAsyncTimeline {
         );
         if (tweenIsStored) return;
 
+        /**
+         * `relative` is not allowed inside the timeline ( see `#run` ): warn once, when the tween enters the timeline.
+         */
+        if (tween?.getRelative?.()) relativeTweenInsideTimelineWarning();
+
         const obj = { id: uniqueId, tween };
         this.#tweenStore.push(obj);
     }
@@ -1217,10 +1222,7 @@ export default class MobAsyncTimeline {
                             action: 'set',
                             valuesFrom: setValueTo,
                             valuesTo: setValueTo,
-                            /**
-                             * Absolute value: a tween with `relative: true` must not apply it as an offset.
-                             */
-                            tweenProps: { relative: false },
+                            tweenProps: {},
                             groupProps: { waitComplete: this.#waitComplete },
                         },
                     },
@@ -1252,10 +1254,7 @@ export default class MobAsyncTimeline {
                         action: 'set',
                         valuesFrom: setValueTo,
                         valuesTo: setValueTo,
-                        /**
-                         * Absolute value: a tween with `relative: true` must not apply it as an offset.
-                         */
-                        tweenProps: { relative: false },
+                        tweenProps: {},
                         groupProps: { waitComplete: this.#waitComplete },
                     },
                 },
@@ -1502,6 +1501,7 @@ export default class MobAsyncTimeline {
     set(tween, valuesSet = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
         tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
+        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
         /**
          * Get previousValues until this step and merge with user data
@@ -1537,6 +1537,7 @@ export default class MobAsyncTimeline {
     goTo(tween, valuesTo = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
         tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
+        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
         const inheritProps = reduceTweenUntilIndex({
             timeline: this.#tweenList,
@@ -1585,6 +1586,7 @@ export default class MobAsyncTimeline {
     goFrom(tween, valuesFrom = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
         tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
+        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
         const inheritProps = reduceTweenUntilIndex({
             timeline: this.#tweenList,
@@ -1632,6 +1634,7 @@ export default class MobAsyncTimeline {
     goFromTo(tween, valuesFrom = {}, valuesTo = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
         tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
+        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
         /**
          * Get previousValues until this step and merge with user data

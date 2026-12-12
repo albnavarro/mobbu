@@ -83,7 +83,6 @@ export const caterpillarN1Animation = ({ canvas, disableOffcanvas }) => {
         data: { rotate: 0 },
         stagger: { each: rotationEach, from: 'center' },
         ease: 'easeLinear',
-        relative: true,
     });
 
     /**
@@ -211,9 +210,13 @@ export const caterpillarN1Animation = ({ canvas, disableOffcanvas }) => {
 
     /**
      * Anim timeline.
+     *
+     * Continuous rotation: every loop goes from 0 to 360 ( 360 and 0 are the same angle, the restart is not visible ).
+     * `relative` is not allowed inside the timeline.
      */
-    rectTimeline.goTo(
+    rectTimeline.goFromTo(
         rotationTween,
+        { rotate: 0 },
         { rotate: 360 },
         { duration: rotationDuration }
     );

@@ -72,6 +72,7 @@ export type SpringGetValueNative = () => Record<
 >;
 export type SpringGetType = () => string;
 export type SpringGetId = () => string;
+export type SpringGetRelative = () => boolean;
 export type SpringUdateConfigProp = (arg0: Partial<SpringProps>) => void;
 export type SpringUdateConfig = (arg0: SpringChoiceConfig) => void;
 export type SpringSubscribe = (cb: (arg0: any) => void) => () => void;

@@ -33,17 +33,13 @@ export const reduceTweenUntilIndex = ({ timeline, tween, index }) => {
          * the current and the previous merged
          */
         /*
-         * A step with `relative: false` ( autoSet blocks ) holds absolute values: keep it also here. The other steps
-         * follow the tween ( `relative` of the constructor ).
+         * `relative` is not allowed inside the timeline: every step holds absolute values ( see `#run` ). Without
+         * `relative: false` a tween created with `relative: true` would add them to the current value, and
+         * `getToNativeType()` would return a function that gives the offset.
          */
-        const stepProps =
-            currentTween?.data?.tweenProps?.relative === false
-                ? { relative: false }
-                : {};
-
         currentTween?.data?.tween?.setImmediate?.(
             currentTween?.data?.valuesTo,
-            stepProps
+            { relative: false }
         );
         const currentValueTo = currentTween?.data?.tween?.getToNativeType?.();
 

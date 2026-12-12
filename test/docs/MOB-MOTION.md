@@ -166,8 +166,8 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
 - [x] spring: arrivo a riposo, `updateConfig`, `updateConfigProp`, stop; valori come funzioni letti alla chiamata.
 - [x] lerp: convergenza, `stop`; valori come funzioni letti alla chiamata.
 - [x] getter di stato comuni a time tween, spring, lerp (`tween-getters.test.js`, solo 60Hz: non dipendono dagli fps):
-      `get`, `getInitialData`, `getFrom`, `getTo`, `get*NativeType`, `getType`, `getId`, `isActive`, `resetData`;
-      stato alla chiamata, in corsa, all'arrivo, dopo `stop`, `set`/`setImmediate`, `goFrom`/`goFromTo`, `reverse`,
+      `get`, `getInitialData`, `getFrom`, `getTo`, `get*NativeType`, `getType`, `getId`, `getRelative` (valore del
+      costruttore), `isActive`, `resetData`; stato alla chiamata, in corsa, all'arrivo, dopo `stop`, `set`/`setImmediate`, `goFrom`/`goFromTo`, `reverse`,
       pausa; copie restituite; `relative` (spostamento dal valore corrente per tutti i metodi, solo chiavi passate,
       from/to assoluti) (INCOERENZE 30–33, corrette). Metodi pubblici solo per uso interno (`clearCurretPromise`,
       `validateInitialization`, `setData`, `freezeStagger`/`unFreezeStagger`): coperti indirettamente da timeline e
@@ -178,7 +178,16 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       dura il default `syncTimeline.duration` (1000ms), non i 10 del sequencer.
 - [x] async timeline: `add`, `addAsync`, gruppi, `label`, `reverseNext`, `suspend`, `stop`, loop; valori come
       funzioni rivalutati a ogni `play()` e a ogni giro; passo con `duration: 0` (salto alla destinazione senza
-      valori intermedi, INCOERENZA 39).
+      valori intermedi, INCOERENZA 39); `relative` ignorato nella timeline (costruttore, passo singolo con warning,
+      `inheritProps`, `forceFromTo`, yoyo, `playReverse`, valori funzione; INCOERENZE 42 e 44).
+- [x] async timeline, opzioni del costruttore (time tween lineare, 60 e 120Hz): un test per opzione che la distingue
+      dal suo opposto (`repeat` di default e `-1` con `stop`, `autoSet`, `freeMode` × `autoSet` su secondo `play()` e
+      su tween spostato prima di `play()`, `inheritProps`, `forceFromTo` dopo uno spostamento esterno) e le interazioni
+      dichiarate dalla doc: `freeMode` visibile solo con `autoSet: false`, `forceFromTo` attiva `inheritProps`,
+      `forceFromTo` con gruppo `waitComplete: false`, yoyo con `autoSet` / `freeMode` / `forceFromTo`, `goFrom`
+      all'indietro (warning e stop; con `forceFromTo` si inverte, INCOERENZA 47). Definire la timeline (o
+      aggiungere passi) riporta il tween ai dati iniziali e ferma un tween in corsa: voluto, prima si definisce poi si
+      anima (INCOERENZA 46).
 - [x] master sequencer pilotato a mano (`draw`) e in sync timeline. Scroller tween: coperto nel browser
       (`scroll-trigger.test.js`, `parallax.test.js`), non pilotato a mano in Node.
 - [x] MobCore raf-utils: `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, stop del loop

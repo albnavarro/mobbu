@@ -774,73 +774,112 @@ export const asyncTimeline = (hz) => {
     }
 
     /**
-     * INCOERENZA 42: tween con `relative: true` nel costruttore dentro una timeline. I valori dei passi restano
-     * spostamenti dal valore corrente (come fuori dalla timeline); i valori che la timeline scrive per conto suo (dati
-     * iniziali di `play()`, blocchi `autoSet`, riallineamento di `playFrom`) sono assoluti.
+     * INCOERENZE 42 e 44: `relative` non è ammesso nella timeline. Ogni chiamata della timeline al tween è assoluta:
+     * `relative` del costruttore è ignorato dentro la timeline (fuori resta valido), `relative` nel singolo passo è
+     * scartato con un warning quando il passo viene aggiunto.
+     *
+     * Spring sovrasmorzata (nessun rimbalzo): il valore massimo raggiunto distingue un passo assoluto da uno spostamento.
      */
-    for (const [kind, createRelative] of /** @type {const} */ ([
+    for (const [kind, createTween] of /** @type {const} */ ([
         [
             'time tween',
-            (/** @type {number} */ x) =>
+            (
+                /** @type {Record<string, number>} */ data,
+                /** @type {boolean} */ relative
+            ) =>
                 MobTween.createTimeTween({
-                    data: { x },
+                    data,
                     duration: 200,
-                    relative: true,
+                    ease: 'easeLinear',
+                    relative,
                 }),
         ],
         [
             'spring',
-            (/** @type {number} */ x) =>
-                MobTween.createSpring({ data: { x }, relative: true }),
+            (
+                /** @type {Record<string, number>} */ data,
+                /** @type {boolean} */ relative
+            ) =>
+                MobTween.createSpring({
+                    data,
+                    relative,
+                    configProps: { tension: 120, friction: 30 },
+                }),
         ],
         [
             'lerp',
-            (/** @type {number} */ x) =>
-                MobTween.createLerp({ data: { x }, relative: true }),
+            (
+                /** @type {Record<string, number>} */ data,
+                /** @type {boolean} */ relative
+            ) => MobTween.createLerp({ data, relative }),
         ],
     ])) {
-        for (const initial of [0, 10]) {
-            test(`@${hz}Hz ${kind} relative nel costruttore (da ${initial}): play due volte, ogni volta dai dati iniziali`, async () => {
-                const tween = createRelative(initial);
-                const timeline = createTimeline().goTo(tween, { x: 100 });
-                const first = track(timeline.play());
-                await run(6000);
-                assert.equal(first.state, 'resolved');
-                assert.equal(Math.round(tween.get().x), initial + 100);
-                const second = track(timeline.play());
-                await run(6000);
-                assert.equal(second.state, 'resolved');
-                assert.equal(Math.round(tween.get().x), initial + 100);
-                timeline.destroy();
-            });
+        const createRelative = (/** @type {number} */ x) =>
+            createTween({ x }, true);
 
-            test(`@${hz}Hz ${kind} relative nel costruttore (da ${initial}): repeat 3 con autoSet, ogni giro riparte dai dati iniziali`, async () => {
-                const tween = createRelative(initial);
-                const timeline = createTimeline({ repeat: 3 }).goTo(tween, {
-                    x: 100,
-                });
-                const promise = track(timeline.play());
-                await run(15_000);
-                assert.equal(promise.state, 'resolved');
-                assert.equal(Math.round(tween.get().x), initial + 100);
-                timeline.destroy();
-            });
+        /**
+         * Valori di `x` ricevuti dal tween, in ordine.
+         *
+         * @param {import('../../../../src/js/mob/mob-motion/animation/async-timeline/type.js').AsyncTimelineTween} tween
+         */
+        const record = (tween) => {
+            /** @type {number[]} */
+            const values = [];
+            tween.subscribe(({ x }) => values.push(x));
+            return values;
+        };
 
-            test(`@${hz}Hz ${kind} relative nel costruttore (da ${initial}): playFrom(label) somma gli spostamenti dei passi`, async () => {
-                const tween = createRelative(initial);
-                const timeline = createTimeline()
-                    .goTo(tween, { x: 100 })
-                    .label({ name: 'L' })
-                    .goTo(tween, { x: 50 });
-                const promise = track(timeline.playFrom('L'));
-                await run(8000);
-                assert.equal(promise.state, 'resolved');
-                assert.equal(Math.round(tween.get().x), initial + 150);
-                timeline.destroy();
-            });
-        }
+        /**
+         * Esiste un valore strettamente tra `min` e `max` dopo l'indice `from` ( un tratto animato, non un salto ).
+         *
+         * @param {number[]} values
+         * @param {number} from
+         * @param {number} min
+         * @param {number} max
+         */
+        const passesThrough = (values, from, min, max) =>
+            values.slice(from).some((value) => value > min && value < max);
 
-        test(`@${hz}Hz ${kind} relative nel costruttore, autoSet false: i giri si sommano (rotazione continua), fuori dalla timeline resta relative`, async () => {
+        test(`@${hz}Hz ${kind} relative nel costruttore: dentro la timeline i passi sono assoluti, play due volte`, async () => {
+            const tween = createRelative(10);
+            const timeline = createTimeline().goTo(tween, { x: 100 });
+            const first = track(timeline.play());
+            await run(6000);
+            assert.equal(first.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 100);
+            const second = track(timeline.play());
+            await run(6000);
+            assert.equal(second.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 100);
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore: repeat 3 con autoSet`, async () => {
+            const tween = createRelative(10);
+            const timeline = createTimeline({ repeat: 3 }).goTo(tween, {
+                x: 100,
+            });
+            const promise = track(timeline.play());
+            await run(15_000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 100);
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore: playFrom(label)`, async () => {
+            const tween = createRelative(10);
+            const timeline = createTimeline()
+                .goTo(tween, { x: 100 })
+                .label({ name: 'L' })
+                .goTo(tween, { x: 50 });
+            const promise = track(timeline.playFrom('L'));
+            await run(8000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 50);
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore, autoSet false: i giri non si sommano, fuori dalla timeline resta relative`, async () => {
             const tween = createRelative(10);
             const timeline = createTimeline({
                 repeat: 3,
@@ -849,7 +888,7 @@ export const asyncTimeline = (hz) => {
             const promise = track(timeline.play());
             await run(15_000);
             assert.equal(promise.state, 'resolved');
-            assert.equal(Math.round(tween.get().x), 310);
+            assert.equal(Math.round(tween.get().x), 100);
 
             /**
              * Prima di `timeline.destroy()`, che distrugge anche i tween.
@@ -857,8 +896,496 @@ export const asyncTimeline = (hz) => {
             const external = track(tween.goTo({ x: 5 }));
             await run(6000);
             assert.equal(external.state, 'resolved');
-            assert.equal(Math.round(tween.get().x), 315);
+            assert.equal(Math.round(tween.get().x), 105);
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore, inheritProps: le chiavi ereditate non diventano spostamenti`, async () => {
+            const tween = createTween({ x: 0, y: 0 }, true);
+            const timeline = createTimeline()
+                .goTo(tween, { x: 100 })
+                .goTo(tween, { y: 50 });
+            const promise = track(timeline.play());
+            await run(8000);
+            assert.equal(promise.state, 'resolved');
+            const { x, y } = tween.get();
+            assert.deepEqual([Math.round(x), Math.round(y)], [100, 50]);
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore, forceFromTo: nessun salto all'inizio del secondo passo`, async () => {
+            const tween = createRelative(0);
+            const values = record(tween);
+            const timeline = createTimeline({ forceFromTo: true })
+                .goTo(tween, { x: 100 })
+                .goTo(tween, { x: 50 });
+            const promise = track(timeline.play());
+            await run(8000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 50);
+            assert.ok(
+                Math.max(...values) <= 100.5,
+                `massimo ${Math.max(...values)}`
+            );
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore, yoyo: il ritorno torna ai dati iniziali animando`, async () => {
+            const tween = createRelative(10);
+            const values = record(tween);
+            const timeline = createTimeline({ repeat: 2, yoyo: true }).goTo(
+                tween,
+                { x: 100 }
+            );
+            const promise = track(timeline.play());
+            await run(15_000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 10);
+            const peak = values.findIndex((value) => value > 99.5);
+            assert.ok(peak !== -1, 'andata non completata');
+            assert.ok(
+                Math.max(...values) <= 100.5,
+                `massimo ${Math.max(...values)}`
+            );
+            assert.ok(
+                passesThrough(values, peak, 20, 80),
+                'ritorno senza valori intermedi'
+            );
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore, playReverse: dalla fine ai dati iniziali animando`, async () => {
+            const tween = createRelative(10);
+            const values = record(tween);
+            const timeline = createTimeline().goTo(tween, { x: 100 });
+            const promise = track(timeline.playReverse());
+            await run(8000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 10);
+            assert.ok(
+                Math.max(...values) <= 100.5,
+                `massimo ${Math.max(...values)}`
+            );
+            assert.ok(
+                passesThrough(values, 0, 20, 80),
+                'ritorno senza valori intermedi'
+            );
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore, valore funzione: nessuno scatto dal blocco autoSet finale`, async () => {
+            const tween = createRelative(10);
+            const values = record(tween);
+            const timeline = createTimeline().goTo(tween, { x: () => 100 });
+            const promise = track(timeline.play());
+            await run(6000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 100);
+            assert.ok(
+                Math.max(...values) <= 100.5,
+                `massimo ${Math.max(...values)}`
+            );
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel costruttore: un warning quando il tween entra nella timeline, nessuno per i tween non relativi`, (t) => {
+            /** @type {string[]} */
+            const warnings = [];
+            t.mock.method(console, 'warn', (/** @type {string} */ message) =>
+                warnings.push(message)
+            );
+            const relative = createRelative(10);
+            const plain = createTween({ x: 10 }, false);
+            const timeline = createTimeline()
+                .goTo(plain, { x: 50 })
+                .goTo(relative, { x: 100 })
+                .set(relative, { x: 0 })
+                .goFromTo(relative, { x: 0 }, { x: 20 })
+                .goTo(plain, { x: 0 });
+            assert.equal(warnings.length, 1);
+            assert.match(warnings[0], /relative/);
+            timeline.destroy();
+        });
+
+        test(`@${hz}Hz ${kind} relative nel singolo passo: warning quando il passo viene aggiunto, ignorato anche in freeMode`, async (t) => {
+            /** @type {string[]} */
+            const warnings = [];
+            t.mock.method(console, 'warn', (/** @type {string} */ message) =>
+                warnings.push(message)
+            );
+            const tween = createTween({ x: 10 }, false);
+            const timeline = createTimeline({
+                repeat: 3,
+                autoSet: false,
+                freeMode: true,
+            }).goTo(tween, { x: 100 }, { relative: true });
+            assert.equal(warnings.length, 1);
+            assert.match(warnings[0], /relative/);
+            const promise = track(timeline.play());
+            await run(15_000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(Math.round(tween.get().x), 100);
+            assert.equal(warnings.length, 1);
             timeline.destroy();
         });
     }
+
+    /**
+     * Opzioni del costruttore: un test per opzione che la distingue dal suo opposto, poi le interazioni dichiarate in
+     * docs/data/mob-motion/async-timeline.json. Un solo time tween lineare (le opzioni sono della timeline, non del tipo
+     * di tween). Lo schema ricorrente: il tween viene spostato dall'esterno (in un `add` o prima di `play()`) e si
+     * guarda da dove riparte il passo successivo.
+     */
+    const createLinear = (
+        /** @type {Record<string, number>} */ data,
+        duration = 200
+    ) => MobTween.createTimeTween({ data, duration, ease: 'easeLinear' });
+
+    /**
+     * Valori ricevuti dal tween per `key`, in ordine.
+     *
+     * @param {any} tween
+     * @param {string} [key]
+     */
+    const recordKey = (tween, key = 'x') => {
+        /** @type {number[]} */
+        const values = [];
+        tween.subscribe((/** @type {Record<string, number>} */ value) =>
+            values.push(value[key])
+        );
+        return values;
+    };
+
+    /**
+     * Indice del primo valore >= `threshold`.
+     *
+     * @param {number[]} values
+     * @param {number} threshold
+     */
+    const firstAtLeast = (values, threshold) =>
+        values.findIndex((value) => value >= threshold);
+
+    /**
+     * Esiste un valore strettamente tra `min` e `max` dall'indice `from` in poi.
+     *
+     * @param {number[]} values
+     * @param {number} from
+     * @param {number} min
+     * @param {number} max
+     */
+    const valueBetween = (values, from, min, max) =>
+        values.slice(from).some((value) => value > min && value < max);
+
+    test(`@${hz}Hz repeat: senza repeat un solo giro`, async () => {
+        const a = createLinear({ x: 0 });
+        let loopEnd = 0;
+        const timeline = MobTimeline.createAsyncTimeline({}).goTo(a, {
+            x: 100,
+        });
+        timeline.onLoopEnd(() => loopEnd++);
+        const promise = track(timeline.play());
+        await run(3000);
+        assert.equal(promise.state, 'resolved');
+        assert.equal(loopEnd, 0);
+        assert.equal(a.get().x, 100);
+        timeline.destroy();
+    });
+
+    test(`@${hz}Hz repeat -1: giri senza fine, stop rifiuta la Promise e ferma i giri`, async () => {
+        const a = createLinear({ x: 0 });
+        let loopEnd = 0;
+        const timeline = createTimeline({ repeat: -1 }).goTo(a, { x: 100 });
+        timeline.onLoopEnd(() => loopEnd++);
+        const promise = track(timeline.play());
+        await run(5000);
+        assert.equal(promise.state, 'pending');
+        assert.ok(loopEnd >= 10, `${loopEnd} giri in 5s`);
+        const loopsAtStop = loopEnd;
+        timeline.stop();
+        await run(2000);
+        assert.equal(promise.state, 'rejected');
+        assert.equal(loopEnd, loopsAtStop);
+        assert.equal(timeline.isActive(), false);
+        timeline.destroy();
+    });
+
+    for (const autoSet of [true, false]) {
+        test(`@${hz}Hz autoSet ${autoSet}: il secondo giro ${autoSet ? 'riparte dai dati iniziali' : 'riparte dal valore finale del primo'}`, async () => {
+            const a = createLinear({ x: 0 });
+            const values = recordKey(a);
+            const timeline = createTimeline({ repeat: 2, autoSet })
+                .goTo(a, { x: 100 })
+                .goTo(a, { x: 50 });
+            const promise = track(timeline.play());
+            await run(5000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(a.get().x, 50);
+            /**
+             * Dopo il primo arrivo a 100: secondo passo (100 → 50), poi il secondo giro.
+             */
+            const afterPeak = values.slice(firstAtLeast(values, 100));
+            assert.equal(Math.min(...afterPeak), autoSet ? 0 : 50);
+            timeline.destroy();
+        });
+    }
+
+    /**
+     * Doc: freeMode fa partire i tween dal valore corrente invece di riportarli ai dati iniziali; con `autoSet` (default)
+     * il blocco iniziale li riporta comunque ai dati iniziali, quindi l'effetto si vede solo con `autoSet: false`.
+     */
+    for (const autoSet of [true, false]) {
+        for (const freeMode of [true, false]) {
+            const fromCurrent = freeMode && !autoSet;
+            test(`@${hz}Hz freeMode ${freeMode}, autoSet ${autoSet}: il secondo play() parte ${fromCurrent ? 'dal valore corrente' : 'dai dati iniziali'}`, async () => {
+                const a = createLinear({ x: 0 });
+                const timeline = createTimeline({ autoSet, freeMode })
+                    .goTo(a, { x: 100 })
+                    .goTo(a, { x: 50 });
+                const first = track(timeline.play());
+                await run(3000);
+                assert.equal(first.state, 'resolved');
+                const values = recordKey(a);
+                const second = track(timeline.play());
+                await run(3000);
+                assert.equal(second.state, 'resolved');
+                assert.equal(a.get().x, 50);
+                assert.equal(Math.min(...values), fromCurrent ? 50 : 0);
+                timeline.destroy();
+            });
+
+            test(`@${hz}Hz freeMode ${freeMode}, autoSet ${autoSet}: tween spostato dall'esterno prima di play(), parte ${fromCurrent ? 'da lì' : 'dai dati iniziali'}`, async () => {
+                const a = createLinear({ x: 0 });
+                const timeline = createTimeline({ autoSet, freeMode }).goTo(
+                    a,
+                    { x: 100 }
+                );
+                a.setImmediate({ x: 70 });
+                const values = recordKey(a);
+                const promise = track(timeline.play());
+                await run(3000);
+                assert.equal(promise.state, 'resolved');
+                assert.equal(a.get().x, 100);
+                assert.equal(Math.min(...values), fromCurrent ? 70 : 0);
+                timeline.destroy();
+            });
+        }
+    }
+
+    /**
+     * InheritProps: il passo eredita le chiavi dei passi precedenti. `x` viene spostato a 30 tra i due passi; il secondo
+     * passo tocca solo `y`. `autoSet: false` perché il blocco finale riporterebbe comunque `x` a 100.
+     */
+    for (const [label, options, inherits] of /** @type {const} */ ([
+        ['inheritProps true', { inheritProps: true }, true],
+        ['inheritProps false', { inheritProps: false }, false],
+        [
+            'forceFromTo con inheritProps false (forceFromTo attiva inheritProps)',
+            { forceFromTo: true, inheritProps: false },
+            true,
+        ],
+    ])) {
+        test(`@${hz}Hz ${label}: le chiavi non passate ${inherits ? 'tornano al valore ereditato' : 'restano dove sono'}`, async () => {
+            const a = createLinear({ x: 0, y: 0 });
+            const timeline = createTimeline({ autoSet: false, ...options })
+                .goTo(a, { x: 100 })
+                .add(() => a.setImmediate({ x: 30 }))
+                .goTo(a, { y: 50 });
+            const promise = track(timeline.play());
+            await run(3000);
+            assert.equal(promise.state, 'resolved');
+            assert.deepEqual(a.get(), { x: inherits ? 100 : 30, y: 50 });
+            timeline.destroy();
+        });
+    }
+
+    /**
+     * ForceFromTo: un `goTo` diventa un `goFromTo` dal valore ereditato, quindi il passo non dipende da dove si trova
+     * il tween (doc: con autoSet elimina gli effetti collaterali). Senza: il passo parte dal valore corrente.
+     */
+    for (const forceFromTo of [true, false]) {
+        test(`@${hz}Hz forceFromTo ${forceFromTo}: dopo uno spostamento esterno il passo parte ${forceFromTo ? 'dal valore ereditato' : 'dal valore corrente'}`, async () => {
+            const a = createLinear({ x: 0 });
+            const values = recordKey(a);
+            const timeline = createTimeline({ forceFromTo })
+                .goTo(a, { x: 100 })
+                .add(() => a.setImmediate({ x: 30 }))
+                .goTo(a, { x: 50 });
+            const promise = track(timeline.play());
+            await run(3000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(a.get().x, 50);
+            /**
+             * Da 100 a 50 passa per (51, 99); da 30 a 50 no.
+             */
+            const peak = firstAtLeast(values, 100);
+            assert.equal(valueBetween(values, peak + 1, 51, 99), forceFromTo);
+            timeline.destroy();
+        });
+
+        /**
+         * Doc: con un gruppo `waitComplete: false` i tween più lunghi vengono troncati. Il passo successivo dello stesso
+         * tween parte dal valore ereditato (salto alla destinazione del gruppo) invece che da dove il tween è arrivato.
+         */
+        test(`@${hz}Hz forceFromTo ${forceFromTo}, gruppo waitComplete false: il tween più lungo ${forceFromTo ? 'salta alla destinazione' : 'riparte da dove è arrivato'}`, async () => {
+            const a = createLinear({ x: 0 }, 200);
+            const b = createLinear({ y: 0 }, 1000);
+            const values = recordKey(b, 'y');
+            const timeline = createTimeline({ forceFromTo })
+                .createGroup({ waitComplete: false })
+                .goTo(a, { x: 100 })
+                .goTo(b, { y: 100 })
+                .closeGroup()
+                .goTo(b, { y: 0 });
+            const promise = track(timeline.play());
+            await run(4000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(b.get().y, 0);
+            const max = Math.max(...values);
+            assert.ok(
+                forceFromTo ? max === 100 : max < 50,
+                `massimo di y: ${max}`
+            );
+            timeline.destroy();
+        });
+    }
+
+    /**
+     * Yoyo con le altre opzioni: il giro all'indietro torna sempre ai dati iniziali, quello in avanti ai valori finali.
+     */
+    for (const options of [
+        { autoSet: true },
+        { autoSet: false },
+        { autoSet: false, freeMode: true },
+        { forceFromTo: true },
+        { autoSet: false, forceFromTo: true },
+    ]) {
+        test(`@${hz}Hz yoyo con ${JSON.stringify(options)}: giri alterni tra dati iniziali e valori finali`, async () => {
+            const a = createLinear({ x: 10 });
+            /** @type {[string, number][]} */
+            const loops = [];
+            const timeline = createTimeline({
+                repeat: 3,
+                yoyo: true,
+                ...options,
+            })
+                .goTo(a, { x: 100 })
+                .goTo(a, { x: 50 });
+            timeline.onLoopEnd(({ direction }) =>
+                loops.push([direction, a.get().x])
+            );
+            const promise = track(timeline.play());
+            await run(6000);
+            assert.equal(promise.state, 'resolved');
+            assert.deepEqual(loops, [
+                ['forward', 50],
+                ['backward', 10],
+            ]);
+            assert.equal(a.get().x, 50);
+            timeline.destroy();
+        });
+    }
+
+    test(`@${hz}Hz yoyo con un goFrom: warning, la timeline si ferma dopo il primo giro, Promise rifiutata`, async (t) => {
+        /** @type {string[]} */
+        const warnings = [];
+        t.mock.method(console, 'warn', (/** @type {string} */ message) =>
+            warnings.push(message)
+        );
+        const a = createLinear({ x: 10 });
+        const timeline = createTimeline({ repeat: 2, yoyo: true }).goFrom(a, {
+            x: 100,
+        });
+        const promise = track(timeline.play());
+        await run(4000);
+        assert.equal(promise.state, 'rejected');
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0], /^asyncTimeline: .*reverse.*goFrom/);
+        assert.equal(timeline.isActive(), false);
+        assert.equal(a.get().x, 10);
+        timeline.destroy();
+    });
+
+    test(`@${hz}Hz playReverse con un goFrom: warning, Promise rifiutata`, async (t) => {
+        /** @type {string[]} */
+        const warnings = [];
+        t.mock.method(console, 'warn', (/** @type {string} */ message) =>
+            warnings.push(message)
+        );
+        const a = createLinear({ x: 10 });
+        const timeline = createTimeline().goFrom(a, { x: 100 });
+        const promise = track(timeline.playReverse());
+        await run(4000);
+        assert.equal(promise.state, 'rejected');
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0], /^asyncTimeline: .*reverse.*goFrom/);
+        timeline.destroy();
+    });
+
+    /**
+     * Con forceFromTo il goFrom diventa un goFromTo ( 100 → 10 ) e si può invertire. Il giro all'indietro è lo specchio
+     * di quello in avanti: sale animando da 10 a 100, poi il blocco autoSet lo riporta ai dati iniziali ( 10 ).
+     */
+    test(`@${hz}Hz yoyo con un goFrom e forceFromTo: nessun warning, il giro all'indietro sale animando`, async (t) => {
+        /** @type {string[]} */
+        const warnings = [];
+        t.mock.method(console, 'warn', (/** @type {string} */ message) =>
+            warnings.push(message)
+        );
+        const a = createLinear({ x: 10 });
+        const values = recordKey(a);
+        /** @type {[string, number, number][]} */
+        const loops = [];
+        const timeline = createTimeline({
+            repeat: 3,
+            yoyo: true,
+            forceFromTo: true,
+        }).goFrom(a, { x: 100 });
+        timeline.onLoopEnd(({ direction }) =>
+            loops.push([direction, a.get().x, values.length])
+        );
+        const promise = track(timeline.play());
+        await run(4000);
+        assert.equal(promise.state, 'resolved');
+        assert.equal(warnings.length, 0);
+        assert.deepEqual(
+            loops.map(([direction, x]) => [direction, x]),
+            [
+                ['forward', 10],
+                ['backward', 10],
+            ]
+        );
+        assert.equal(a.get().x, 10);
+        const backward = values.slice(loops[0][2], loops[1][2]);
+        const peak = backward.indexOf(100);
+        assert.ok(peak > 0, 'il giro all\'indietro non arriva a 100');
+        assert.ok(
+            backward.slice(0, peak).some((value) => value > 20 && value < 90),
+            'salita senza valori intermedi'
+        );
+        timeline.destroy();
+    });
+
+    /**
+     * INCOERENZA 46 (comportamento voluto, documentato: prima si definisce, poi si anima). Aggiungere un passo calcola
+     * i valori ereditati con `reduceTweenUntilIndex`, che porta il tween ai valori dei passi con `setImmediate` e alla
+     * fine lo riporta ai dati iniziali.
+     */
+    test(`@${hz}Hz aggiungere un passo riporta il tween ai dati iniziali, anche senza play()`, () => {
+        const a = createLinear({ x: 0 });
+        a.setImmediate({ x: 70 });
+        const timeline = createTimeline().goTo(a, { x: 100 });
+        assert.equal(a.get().x, 0);
+        timeline.destroy();
+    });
+
+    test(`@${hz}Hz aggiungere un passo ferma un tween in corsa: Promise rifiutata, dati iniziali`, async () => {
+        const a = createLinear({ x: 0 }, 1000);
+        const running = track(a.goTo({ x: 100 }));
+        await run(300);
+        const timeline = createTimeline().goTo(a, { x: 50 });
+        await run(2000);
+        assert.equal(running.state, 'rejected');
+        assert.equal(a.get().x, 0);
+        timeline.destroy();
+    });
 };

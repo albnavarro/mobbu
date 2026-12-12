@@ -257,6 +257,46 @@ export const springLerp = (hz) => {
         lerp.destroy();
     });
 
+    /**
+     * INCOERENZA 45: updatePrecision scriveva la precisione in `#velocity` e salvava in `#defaultProps` la precisione
+     * precedente.
+     */
+    test(`@${hz}Hz lerp: updatePrecision vale come precision del costruttore`, async () => {
+        const arrival = async (
+            /** @type {(lerp: any) => void} */ setup,
+            /** @type {number} */ precision = 0.01
+        ) => {
+            const lerp = MobTween.createLerp({ data: { x: 0 }, precision });
+            setup(lerp);
+            const start = getNow();
+            let doneAt = 0;
+            track(
+                lerp.goTo({ x: 100 }).then(() => (doneAt = getNow() - start))
+            );
+            await run(4000);
+            lerp.destroy();
+            return doneAt;
+        };
+        const fine = await arrival(() => {});
+        const constructor = await arrival(() => {}, 1);
+        const updated = await arrival((lerp) => lerp.updatePrecision(1));
+        assert.ok(constructor < fine - 500, `${constructor} vs ${fine}`);
+        assert.equal(updated, constructor);
+    });
+
+    test(`@${hz}Hz lerp: updatePrecision durante la corsa non cambia la velocità`, async () => {
+        const reference = MobTween.createLerp({ data: { x: 0 } });
+        const lerp = MobTween.createLerp({ data: { x: 0 } });
+        track(reference.goTo({ x: 100 }));
+        track(lerp.goTo({ x: 100 }));
+        await run(100);
+        lerp.updatePrecision(0.01);
+        await run(200);
+        assert.equal(lerp.get().x, reference.get().x);
+        reference.destroy();
+        lerp.destroy();
+    });
+
     for (const kind of ['spring', 'lerp']) {
         const create = () =>
             kind === 'spring'

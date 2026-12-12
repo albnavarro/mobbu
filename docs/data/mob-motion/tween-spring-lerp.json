@@ -205,7 +205,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "When true, every value of a call is an offset from the current value at the time of the call (only the keys passed move). It can be set in the constructor or per call. Starting from <span class='quote'>x: 10</span>:<br/>- <span class='quote'>goTo({ x: 5 })</span>, <span class='quote'>set({ x: 5 })</span>, <span class='quote'>setImmediate({ x: 5 })</span> → 15.<br/>- <span class='quote'>goFrom({ x: 5 })</span> → from 15 back to 10.<br/>- <span class='quote'>goFromTo({ x: 5 }, { x: 20 })</span> → from 15 to 30.<br/>A value given as a function is an offset too, read at each call. <span class='quote'>getFrom()</span> / <span class='quote'>getTo()</span> always return absolute values."
+                        "content": "When true, every value of a call is an offset from the current value at the time of the call (only the keys passed move). It can be set in the constructor or per call. Starting from <span class='quote'>x: 10</span>:<br/>- <span class='quote'>goTo({ x: 5 })</span>, <span class='quote'>set({ x: 5 })</span>, <span class='quote'>setImmediate({ x: 5 })</span> → 15.<br/>- <span class='quote'>goFrom({ x: 5 })</span> → from 15 back to 10.<br/>- <span class='quote'>goFromTo({ x: 5 }, { x: 20 })</span> → from 15 to 30.<br/>A value given as a function is an offset too, read at each call. <span class='quote'>getFrom()</span> / <span class='quote'>getTo()</span> always return absolute values.<br/>Inside an async timeline <span class='quote'>relative</span> is ignored (with a warning when the tween is added): the timeline always works with absolute values."
                     },
                     {
                         "component": "mob-title",
@@ -899,6 +899,7 @@
                                 "<span class='quote'>getFromNativeType()</span> / <span class='quote'>getToNativeType()</span>: like <span class='quote'>getFrom()</span> / <span class='quote'>getTo()</span>, but a value given as a function is returned as the function itself. With <span class='quote'>relative</span> that function returns the offset, not the absolute value.",
                                 "<span class='quote'>getType()</span>: <span class='quote'>'TWEEN'</span>, <span class='quote'>'SPRING'</span> or <span class='quote'>'LERP'</span>.",
                                 "<span class='quote'>getId()</span>: unique id of the instance.",
+                                "<span class='quote'>getRelative()</span>: <span class='quote'>relative</span> set in the constructor. A <span class='quote'>relative</span> passed to a single call does not change it.",
                                 "<span class='quote'>isActive()</span>: <span class='quote'>true</span> while the tween is moving and while it is paused with a run still pending (as timelines); <span class='quote'>false</span> at rest and after <span class='quote'>stop()</span>. The motion starts on the next frame: right after <span class='quote'>goTo()</span> it is still <span class='quote'>false</span>."
                             ]
                         }
@@ -914,7 +915,7 @@
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-motion/getters.js",
-                            "numLines": 13
+                            "numLines": 14
                         }
                     },
                     {

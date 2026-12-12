@@ -80,6 +80,15 @@ export const relativePropInsideTimelineWarning = () => {
 };
 
 /**
+ * @returns {void}
+ */
+export const relativeTweenInsideTimelineWarning = () => {
+    console.warn(
+        'tween created with relative: true, relative is ignored inside a timeline'
+    );
+};
+
+/**
  * @param {Function} val
  * @returns {void}
  */
@@ -94,7 +103,7 @@ export const timelineSuspendWarning = (val) => {
  */
 export const timelineReverseGoFromWarning = () => {
     console.warn(
-        `SyncTimeline: in revese ( or yoyo mode) only goTo || goFromTo || set action is allowed. Using goFrom makes no sense in this context. Enable forceFromTo to use from action in reverse mode`
+        `asyncTimeline: in reverse ( or yoyo mode ) only goTo, goFromTo and set are allowed, goFrom makes no sense in this context. Enable forceFromTo to use goFrom in reverse mode`
     );
 };
 

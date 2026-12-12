@@ -9,5 +9,6 @@ const toNative = myTween.getToNativeType(); // { x: 100, y: () => window.innerHe
 const fromNative = myTween.getFromNativeType();
 const type = myTween.getType(); // 'TWEEN' | 'SPRING' | 'LERP'
 const id = myTween.getId(); // unique id of the instance
+const isRelative = myTween.getRelative(); // relative of the constructor ( false )
 const isActive = myTween.isActive();
 myTween.resetData(); // back to initial data
