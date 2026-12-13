@@ -20,6 +20,7 @@ export const inizializeRepeatWatch = ({
     key,
     id,
     render,
+    missedUpdate,
 }) => {
     /**
      * Update component
@@ -37,6 +38,7 @@ export const inizializeRepeatWatch = ({
         id,
         repeatId,
         render,
+        missedUpdate,
     });
 
     addRepeatUnsubcribe({

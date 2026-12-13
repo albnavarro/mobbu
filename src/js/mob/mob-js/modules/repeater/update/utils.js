@@ -1,4 +1,5 @@
 import { setRepeatAttribute } from '../../../parse/steps/utils';
+import { setInvalidateRepeatContext } from '../../invalidate/action/set/set-invalidate-repeat-context';
 import { queryAllFutureComponent } from '../../../query/query-all-future-component';
 import { REPATE_PROXI_FAIL } from './constant';
 import { getRepeatProxi } from './get-proxi';
@@ -74,6 +75,19 @@ export const updateRepeaterWitoutKey = ({
                 observe: state,
                 repeatId,
                 key: undefined,
+            });
+
+            /**
+             * Invalidate inside the item: they re-render outside this render, give them the item context.
+             */
+            setInvalidateRepeatContext({
+                element: rawRender,
+                repeatContext: {
+                    repeatId,
+                    observe: state,
+                    key: '',
+                    current: proxiObject,
+                },
             });
 
             /**
@@ -161,6 +175,19 @@ export const updateRepeaterWithtKey = ({
     });
 
     /**
+     * Invalidate inside the item: they re-render outside this render, give them the item context.
+     */
+    setInvalidateRepeatContext({
+        element: fragment,
+        repeatContext: {
+            repeatId,
+            observe: state,
+            key: key ?? '',
+            current: proxiObject,
+        },
+    });
+
+    /**
      * Remove fragment as soon as possible from GC. TODO Is really necessary ?
      */
     return fragment;
@@ -230,6 +257,19 @@ export const getRepeatIntialRender = ({
             observe,
             repeatId,
             key: hasKey ? item?.[key] : '',
+        });
+
+        /**
+         * Invalidate inside the item: they re-render outside this render, give them the item context.
+         */
+        setInvalidateRepeatContext({
+            element: fragment,
+            repeatContext: {
+                repeatId,
+                observe,
+                key: hasKey ? key : '',
+                current: proxiObject,
+            },
         });
 
         /**

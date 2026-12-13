@@ -7,6 +7,11 @@ export interface BindObectToInitialize {
     id: string;
     keys: string[];
     render: () => string;
+
+    /**
+     * Output of the first render: compared when the watchers are created.
+     */
+    initialRender: string;
 }
 
 export type BindObjectWatcher = (arg0: {
@@ -14,4 +19,5 @@ export type BindObjectWatcher = (arg0: {
     keys: string[];
     render: () => string;
     element: HTMLElement;
+    initialRender: string;
 }) => void;

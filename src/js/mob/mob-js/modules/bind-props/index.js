@@ -234,6 +234,12 @@ export const applyBindProps = async ({
      * Update component props with parent values before onMounted() callback
      */
     if (!inizilizeWatcher) {
+        const parentState = getStateById(parentId ?? '');
+        bindPropsMap.set(moduleId, {
+            ...dynamicProps,
+            initialState: observeParsed.map((state) => parentState?.[state]),
+        });
+
         updateBindProp({
             componentId,
             observedState: observeParsed,
@@ -250,59 +256,78 @@ export const applyBindProps = async ({
      */
     let isWatchRunning = false;
 
-    const unWatchArray = observeParsed.map((/** @type {string} */ state) => {
-        return watchById(parentId, state, async () => {
-            /**
-             * Add watcher to active queuqe operation.
-             *
-             * - Registered before waiting repeater/invalidate: while this watcher waits, the main queue must not look
-             *   empty, otherwise `tick()` resolves with the bindProps cascade still pending ( child repeat/invalidate
-             *   and nested bindProps ).
-             * - RepeaterTick/invalidateTick use their own queue, so there is no deadlock with the main queue.
-             */
-            const decrementQueue = incrementTickQueuque({
-                state,
-                componentId,
-                moduleId: '',
-                type: QUEQUE_TYPE_BINDPROPS,
-            });
-
-            /**
-             * Fire bindProps after repeater.
-             */
-            await repeaterTick();
-            await invalidateTick();
-
-            /**
-             * Wait for all all props is settled.
-             */
-            if (isWatchRunning) {
-                decrementQueue();
-                return;
-            }
-
-            /**
-             * Fire watch only once if multiple props change. Wait the end of current block.
-             */
-            isWatchRunning = true;
-            MobCore.useNextLoop(() => {
-                updateBindProp({
-                    componentId,
-                    observedState: observeParsed,
-                    props,
-                    currentParentId: parentId ?? '',
-                    fireCallback: true,
-                });
-
-                isWatchRunning = false;
-
-                /**
-                 * Remove watcher to active queuqe operation.
-                 */
-                decrementQueue();
-            });
+    /**
+     * @param {string} state
+     */
+    const onUpdate = (state) => async () => {
+        /**
+         * Add watcher to active queuqe operation.
+         *
+         * - Registered before waiting repeater/invalidate: while this watcher waits, the main queue must not look
+         *   empty, otherwise `tick()` resolves with the bindProps cascade still pending ( child repeat/invalidate
+         *   and nested bindProps ).
+         * - RepeaterTick/invalidateTick use their own queue, so there is no deadlock with the main queue.
+         */
+        const decrementQueue = incrementTickQueuque({
+            state,
+            componentId,
+            moduleId: '',
+            type: QUEQUE_TYPE_BINDPROPS,
         });
-    });
+
+        /**
+         * Fire bindProps after repeater.
+         */
+        await repeaterTick();
+        await invalidateTick();
+
+        /**
+         * Wait for all all props is settled.
+         */
+        if (isWatchRunning) {
+            decrementQueue();
+            return;
+        }
+
+        /**
+         * Fire watch only once if multiple props change. Wait the end of current block.
+         */
+        isWatchRunning = true;
+        MobCore.useNextLoop(() => {
+            updateBindProp({
+                componentId,
+                observedState: observeParsed,
+                props,
+                currentParentId: parentId ?? '',
+                fireCallback: true,
+            });
+
+            isWatchRunning = false;
+
+            /**
+             * Remove watcher to active queuqe operation.
+             */
+            decrementQueue();
+        });
+    };
+
+    const unWatchArray = observeParsed.map((/** @type {string} */ state) =>
+        watchById(parentId, state, onUpdate(state))
+    );
+
+    /**
+     * Parent state changed between the first apply and this initialization ( the watchers did not exist yet, e.g.
+     * component inside a repeater item rendered while the parse was running ): run the missed update.
+     */
+    const { initialState } = dynamicProps;
+    const parentState = getStateById(parentId ?? '');
+    const missedState = initialState
+        ? observeParsed.find(
+              (state, index) => parentState?.[state] !== initialState[index]
+          )
+        : undefined;
+
+    if (missedState) onUpdate(missedState)();
 
     /**
      * Add unwatch function to store. So we lounch them on destroy.

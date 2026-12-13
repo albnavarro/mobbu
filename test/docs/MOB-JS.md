@@ -169,6 +169,46 @@ senza effetti per l'utente, descritto nei readme di MobJs e in `docs/data/mob-js
 ritardando di 20ms l'aggiornamento di `currentRepeaterState` nel watch: rosso solo per il confronto nella callback, il
 controllo a code ferme non lo vede.
 
+**Matrice di dati** (`repeat-matrix-*.test.js`, app e controlli in `repeat-matrix.shared.js`). Ogni
+`setState('items')` aggiorna insieme dieci varianti di primo livello (con e senza key × componente, componente con
+`observe` esplicito, nativo, wrapper con due componenti, `clean`) e due repeat interni (con e senza key) in ogni gruppo
+di un repeat esterno con key. Dopo ogni passo: i controlli di `repeat-proxi.test.js` (coerenza, proxi confrontati,
+`bindProps` dentro la callback), testo e `bindEffect` (`data-effect` = `label:index`, classe `even`) attesi calcolati
+dai dati (con key la prima voce per key), nodi conservati (con key per key, senza key per posizione, `clean` nessuno),
+click su ogni item (`bindEvents`: value/index e proxi; `delegateEvents` dei nativi: proxi). Dati:
+
+- `unique` / `duplicates-1` / `duplicates-2`: partenze (vuota, una voce, 3 e 6 uniche; doppioni adiacenti, sparsi,
+  tutte uguali, misti) × 22 operazioni (shuffle: inverti, ruota, scambia, casuale; aggiunta in testa/mezzo/coda, tre
+  sparse, doppione in testa/coda, raddoppio; rimozione in testa/mezzo/coda, alternata, tutte tranne una, svuota, togli
+  doppioni; misti: label nuove sulle stesse key, tutte key nuove, togli+aggiungi+rimescola, metà + testa e coda).
+- `fuzz-1..3`: 40 operazioni in catena per seed, key da un insieme di 8 (tornano e collidono), mutazioni dei gruppi,
+  2–3 `setState` nello stesso tick. Con più `setState` nello stesso tick resta il primo che cambia la prop (il watch
+  la congela, `freezePropById`): il test lo verifica sullo store.
+- `nested`: `items` e `groups` nello stesso tick (INCOERENZA 63, trovata dal fuzz e corretta: un placeholder già preso
+  dal parse, spostato dal repeat esterno, tornava in coda e il componente veniva registrato due volte).
+
+File divisi per stare sotto il timeout di 30s per file (il più lento ~17s).
+
+**Repeat e invalidate annidati** (`repeat-invalidate-*.test.js`, app e controlli in `repeat-invalidate.shared.js`).
+L'invalidate da solo non ha diff (ricostruisce tutto): il rischio sta nelle combinazioni con il repeat. Stato `items`,
+`groups`, `mode`; strutture: repeat con e senza key con, in ogni item, un invalidate su `mode` (componente con
+`bindProps`/`bindEvents` dal proxi, nodo nativo con `bindObject`) e uno su `items` (la stessa prop del repeat, testo
+statico letto dal proxi al render); invalidate su `mode` con due repeat su `items`; repeat su `groups` → invalidate su
+`mode` → due repeat su `items`. Dopo ogni passo: coerenza (anche mappe di invalidate e componenti di render
+precedenti), proxi confrontati, argomenti di `bindProps` nella callback, testo atteso, radici dei repeat conservate,
+blocchi degli invalidate ricostruiti se e solo se la prop osservata è cambiata, click sul componente dentro
+l'invalidate. Anche slot (radice dell'item = componente con slot con nome e senza nome, moduli dichiarati dall'host) e
+`bindProps` verso figli con repeat propri (`ChildList`, al primo livello e in ogni gruppo), e un invalidate annidato
+nell'invalidate dell'item (su `groups`: rinasce fuori dal render del repeat e deve conoscere comunque l'item). `fuzz-1..3`: 80 passi per seed (operazioni su `items`, gruppi, modo, più `setState` nello stesso tick in
+ordine casuale). `nested`: passi deterministici dell'INCOERENZA 64 (trovata dal fuzz). `repeat-nested-destroy.test.js`: INCOERENZA 65
+(rimozione di item con componente proprio e moduli annidati, trovata dal fuzz). `repeat-invalidate-hooks-fuzz-1..3`: lo stesso fuzz con
+`beforeUpdate` asincrono (attese diverse a rotazione) e `afterUpdate` su ogni repeat e invalidate, più un secondo
+aggiornamento su un'altra prop mentre i moduli aspettano (50 passi per seed). `repeat-async-update.test.js`:
+INCOERENZE 66 (invalidate nell'item e repeat lento sulla stessa prop) e 67 (modulo creato dal render di un repeat che
+perde un cambio prima di attaccare il watch). `repeat-bind-missed-update.test.js`: INCOERENZA 68 (la stessa finestra nei moduli
+bind di una riga nuova). `invalidate-bind-missed-update.test.js`: la 68 nel contenuto ricostruito da un
+invalidate.
+
 **Proxi scollegato** (`repeat-proxi-detached.test.js`, comportamento non documentato, fissato dal codice di
 `repeater/update/get-proxi.js`). Il proxi può essere letto dopo la rimozione del suo item (bind che scattano ancora una
 volta, callback differite, cleanup) e non deve lanciare:

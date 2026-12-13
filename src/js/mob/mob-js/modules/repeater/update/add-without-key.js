@@ -158,6 +158,15 @@ export const addWithoutKey = ({
                 });
                 removeAndDestroyById({ id: childId });
 
+                /**
+                 * Components of nested modules (repeat/invalidate inside the item) are not children of the item components:
+                 * destroy every component of the scope still inside the item, as for items without components.
+                 */
+                destroyComponentInsideNodeById({
+                    id,
+                    container: nestedParent,
+                });
+
                 if (elementWrapper) elementWrapper.remove();
             }
         }

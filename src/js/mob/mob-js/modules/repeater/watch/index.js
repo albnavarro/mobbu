@@ -8,6 +8,9 @@ import {
     unFreezePropById,
 } from '../../../component/action/freeze';
 import { removeAndDestroyById } from '../../../component/action/remove-and-destroy/remove-and-destroy-by-id';
+import { destroyComponentInsideNodeById } from '../../../component/action/remove-and-destroy/destroy-component-inside-node-by-id';
+import { destroyNestedInvalidate } from '../../invalidate/action/remove/remove-nested-invalidate';
+import { destroyNestedRepeat } from '../action/remove/remove-nested-repeat';
 import { incrementTickQueuque } from '../../../queque/tick';
 import { incrementRepeaterTickQueuque } from '../../../queque/tick-repeater';
 import { QUEQUE_TYPE_REPEATER } from '../../../constant';
@@ -47,6 +50,7 @@ export const watchRepeat = ({
     id = '',
     repeatId = '',
     render,
+    missedUpdate,
 }) => {
     const mainComponent = getElementById({ id });
 
@@ -71,317 +75,345 @@ export const watchRepeat = ({
      * Watcher is destroyed with the component tahu implement list repeater. repater works if data is an array ( is a
      * list so data must be an array )
      */
-    const unsubscribe = watch(
-        state,
-        async (/** @type {any[]} */ current, /** @type {any[]} */ previous) => {
-            if (!MobCore.checkType(Array, current)) return;
+    /**
+     * @param {any[]} current
+     * @param {any[]} previous
+     */
+    const onUpdate = async (current, previous) => {
+        if (!MobCore.checkType(Array, current)) return;
 
-            const repeaterParentElement = getRepeatParent({
-                id: repeatId,
-            });
+        const repeaterParentElement = getRepeatParent({
+            id: repeatId,
+        });
+
+        /**
+         * Add watcher to active queuqe operation.
+         */
+        const descrementQueue = incrementTickQueuque({
+            state,
+            componentId: id,
+            moduleId: repeatId,
+            type: QUEQUE_TYPE_REPEATER,
+        });
+
+        const descrementRepeaterQueue = incrementRepeaterTickQueuque({
+            state,
+            componentId: id,
+            repeatId,
+            type: QUEQUE_TYPE_REPEATER,
+        });
+
+        /**
+         * Secure step 1. Avoid state mutation during list construction. Useful when list component is async.
+         */
+        freezePropById({ id, prop: state });
+
+        /**
+         * Secure step 2 ( if step 1 fail, but i don't think ). Check if the same repeat is running Id true, skip
+         * and revert the new state to previous without fire watch So the data is consistent with dom
+         */
+        const repeatIsRunning = getActiveRepeater({
+            id,
+            state,
+            container: repeaterParentElement,
+        });
+
+        if (repeatIsRunning) {
+            /**
+             * If repater is running: back to previous state without fire callback
+             */
+            unFreezePropById({ id, prop: state });
+            setState(state, previous, { emit: false });
 
             /**
-             * Add watcher to active queuqe operation.
+             * Remove watcher to active queuqe operation.
              */
-            const descrementQueue = incrementTickQueuque({
-                state,
-                componentId: id,
-                moduleId: repeatId,
-                type: QUEQUE_TYPE_REPEATER,
-            });
+            descrementQueue();
+            descrementRepeaterQueue();
+            return;
+        }
 
-            const descrementRepeaterQueue = incrementRepeaterTickQueuque({
-                state,
-                componentId: id,
-                repeatId,
-                type: QUEQUE_TYPE_REPEATER,
-            });
+        /**
+         * Get current component inside repeater.
+         */
+        const childrenBeforeUdateByRepeatId = getRepeaterComponentChildren({
+            repeatId,
+        });
+
+        /**
+         * Run function before update.
+         *
+         * - Intentionally try/catch is omitted.
+         * - In case of user error app should crash.
+         */
+        if (mainComponent) {
+            await beforeUpdate();
+        }
+
+        /**
+         * Waiting `beforeUpdate()` async function completed repeater maybe destroyed
+         *
+         * - Topically nested repeater issue.
+         * - Should happen with nested repeater
+         * - In this case skip all repeater update.
+         * - Check if repeaterParentElement is still connected to the DOM too.
+         */
+        if (
+            !checkRepeaterExistence({ repeatId }) ||
+            !repeaterParentElement?.isConnected
+        ) {
+            /**
+             * If repeater is destroyed unfreeze prop
+             *
+             * - In this case state should not be reverted.
+             * - Here we check only repeater existence and exit if not.
+             */
+            unFreezePropById({ id, prop: state });
 
             /**
-             * Secure step 1. Avoid state mutation during list construction. Useful when list component is async.
+             * Remove watcher to active queuqe operation.
              */
-            freezePropById({ id, prop: state });
+            descrementQueue();
+            descrementRepeaterQueue();
+            return;
+        }
+
+        /**
+         * If clean destroy component inside repeater and clean refuse inside.
+         */
+        if (clean) {
+            for (const id of childrenBeforeUdateByRepeatId) {
+                removeAndDestroyById({ id });
+            }
 
             /**
-             * Secure step 2 ( if step 1 fail, but i don't think ). Check if the same repeat is running Id true, skip
-             * and revert the new state to previous without fire watch So the data is consistent with dom
+             * Destroy nested modules and the components of the scope still inside the container: components of
+             * nested repeat/invalidate are not children of the item components.
              */
-            const repeatIsRunning = getActiveRepeater({
+            if (repeaterParentElement) {
+                destroyNestedInvalidate({
+                    id,
+                    invalidateParent: repeaterParentElement,
+                });
+                destroyNestedRepeat({
+                    id,
+                    repeatParent: repeaterParentElement,
+                });
+                destroyComponentInsideNodeById({
+                    id,
+                    container: repeaterParentElement,
+                });
+            }
+
+            if (repeaterParentElement) {
+                /**
+                 * Web component trick. Sure to delete host element.
+                 */
+                repeaterParentElement.textContent = '';
+            }
+        }
+
+        /**
+         * Set current active repeater in mainStore.
+         */
+        if (repeaterParentElement)
+            addActiveRepeat({
                 id,
                 state,
                 container: repeaterParentElement,
             });
 
-            if (repeatIsRunning) {
-                /**
-                 * If repater is running: back to previous state without fire callback
-                 */
-                unFreezePropById({ id, prop: state });
-                setState(state, previous, { emit: false });
+        /**
+         * Run add-with-key or add-without-key.
+         */
+        const currentUpdated = await updateRepeater({
+            state,
+            persistent,
+            repeaterParentElement,
+            current,
+            previous: clean ? [] : previous,
+            key,
+            id,
+            render,
+            repeatId,
+            currentChildren: clean ? [] : childrenBeforeUdateByRepeatId,
+        });
 
-                /**
-                 * Remove watcher to active queuqe operation.
-                 */
-                descrementQueue();
-                descrementRepeaterQueue();
-                return;
-            }
+        /**
+         * Get new children after update.
+         */
+        const childrenFilteredByRepeatId = getRepeaterComponentChildren({
+            repeatId,
+        });
+
+        /**
+         * Use key ?
+         */
+        const hasKey = Boolean(key);
+
+        /**
+         * Raggruppiamo i componenti presenti nel return del repeat in gruppi.
+         *
+         * Con chiave ( key ):
+         *
+         * - I gruppo verranno riordinati nel prossimo step.
+         *
+         * Senza chive ( key ):
+         *
+         * - I componenti nuovi e persisitenti mantegono l'ordine definito in currentRepeaterState.index
+         * - Non ci possono essere conflitti di index
+         */
+        const childrenChunkedByWrapper = chunkIdsByCurrentValue({
+            children: childrenFilteredByRepeatId,
+            previousChildren: childrenBeforeUdateByRepeatId,
+            hasKey,
+        });
+
+        /**
+         * Con chiave:
+         *
+         * Ordiniamo i gruppi di figli in base alla chiave prendendo come riferimento il set di dati aggiornato.
+         *
+         * - In questo caso il set di dati aggiornato sará currentUnivoque
+         *
+         * Senza chiave:
+         *
+         * - I componenti sono giá ordinati.
+         */
+        const chunkChildrenOrdered = hasKey
+            ? [
+                  ...getOrderedChunkByCurrentRepeatValue({
+                      children: childrenChunkedByWrapper,
+                      key,
+                      data: currentUpdated,
+                  }),
+              ]
+            : childrenChunkedByWrapper;
+
+        /**
+         * Creiamo una mappa che dato il valore della chiave restituisce l'index nell' array parsato.
+         *
+         * - La chiave della mappa é il valore di key
+         * - Il valore l' index corrispondente.
+         *
+         * Tramite questa mappa possiamo recuperare con O(1) l' index per igni chiave quando utlizziamo una chiave
+         *
+         * { "key": "comp-1", "value": 0 } { "key": "comp-2", "value": 1 }
+         */
+        const keyToIndex = hasKey
+            ? new Map(
+                  currentUpdated.map((item, index) => [
+                      String(item?.[key]),
+                      index,
+                  ])
+              )
+            : new Map();
+
+        /**
+         * Update persistent component current value.
+         */
+        for (const [index, childArray] of chunkChildrenOrdered.entries()) {
+            const currentValue = currentUpdated?.[index];
+            if (!currentValue) continue;
 
             /**
-             * Get current component inside repeater.
+             * Find real index in original array ( currentUpdated )
              */
-            const childrenBeforeUdateByRepeatId = getRepeaterComponentChildren({
-                repeatId,
-            });
+            const realIndex = hasKey
+                ? (keyToIndex.get(String(currentValue?.[key])) ?? -1)
+                : index;
 
+            for (const id of childArray) {
+                /**
+                 * Update current repeater data ( index && current ) for each component.
+                 *
+                 * - This step is fundamental for:
+                 * - Group repeater item in next repeater call.
+                 * - Get fresch repeater data in utils like bindProps/bindEvent and so on if proxi is not used.
+                 */
+                setRepeaterStateById({
+                    id,
+                    value: { current: currentValue, index: realIndex },
+                });
+            }
+        }
+
+        /**
+         * Fire onComplete next tick;
+         */
+        MobCore.useNextLoop(async () => {
             /**
-             * Run function before update.
+             * Execute afterUpdate function
              *
              * - Intentionally try/catch is omitted.
              * - In case of user error app should crash.
              */
             if (mainComponent) {
-                await beforeUpdate();
+                afterUpdate();
             }
 
             /**
-             * Waiting `beforeUpdate()` async function completed repeater maybe destroyed
+             * Remove active repeater after all so avoid multiple fire on the same repeater while running.
              *
-             * - Topically nested repeater issue.
-             * - Should happen with nested repeater
-             * - In this case skip all repeater update.
-             * - Check if repeaterParentElement is still connected to the DOM too.
+             * Use 2 frmae after onMount/Fyre dynamic timing.
              */
-            if (
-                !checkRepeaterExistence({ repeatId }) ||
-                !repeaterParentElement?.isConnected
-            ) {
-                /**
-                 * If repeater is destroyed unfreeze prop
-                 *
-                 * - In this case state should not be reverted.
-                 * - Here we check only repeater existence and exit if not.
-                 */
-                unFreezePropById({ id, prop: state });
-
-                /**
-                 * Remove watcher to active queuqe operation.
-                 */
-                descrementQueue();
-                descrementRepeaterQueue();
-                return;
-            }
-
-            /**
-             * If clean destroy component inside repeater and clean refuse inside.
-             */
-            if (clean) {
-                for (const id of childrenBeforeUdateByRepeatId) {
-                    removeAndDestroyById({ id });
-                }
-
-                if (repeaterParentElement) {
-                    /**
-                     * Web component trick. Sure to delete host element.
-                     */
-                    repeaterParentElement.textContent = '';
-                }
-            }
-
-            /**
-             * Set current active repeater in mainStore.
-             */
-            if (repeaterParentElement)
-                addActiveRepeat({
-                    id,
-                    state,
-                    container: repeaterParentElement,
-                });
-
-            /**
-             * Run add-with-key or add-without-key.
-             */
-            const currentUpdated = await updateRepeater({
-                state,
-                persistent,
-                repeaterParentElement,
-                current,
-                previous: clean ? [] : previous,
-                key,
+            removeActiveRepeat({
                 id,
-                render,
-                repeatId,
-                currentChildren: clean ? [] : childrenBeforeUdateByRepeatId,
+                state,
+                container: repeaterParentElement,
             });
 
             /**
-             * Get new children after update.
+             * Unfreeze prop onnly when all is quiet
+             *
+             * Prevent overload error.
+             *
+             * Important:
+             *
+             * - Here freeze only watch state
+             * - Unfreeze after fire afterUpdate to prevent consegutive, involontary list update
+             * - Other component state is not affected.
+             * - User should not update repeater list here, is dangeous.
              */
-            const childrenFilteredByRepeatId = getRepeaterComponentChildren({
-                repeatId,
+            unFreezePropById({ id, prop: state });
+
+            /**
+             * Remove watcher to active queuqe operation.
+             */
+            descrementQueue();
+            descrementRepeaterQueue();
+
+            /**
+             * Initialize nested repeater/invalidate.
+             */
+            inizializeNestedInvalidate({
+                invalidateParent: repeaterParentElement,
+                id,
+            });
+
+            inizializeNestedRepeat({
+                repeatParent: repeaterParentElement,
+                id,
             });
 
             /**
-             * Use key ?
+             * If there is no component in repeater update repaaterMapChildren.
+             *
+             * - This utils is used only when repeat has no component inside.
              */
-            const hasKey = Boolean(key);
-
-            /**
-             * Raggruppiamo i componenti presenti nel return del repeat in gruppi.
-             *
-             * Con chiave ( key ):
-             *
-             * - I gruppo verranno riordinati nel prossimo step.
-             *
-             * Senza chive ( key ):
-             *
-             * - I componenti nuovi e persisitenti mantegono l'ordine definito in currentRepeaterState.index
-             * - Non ci possono essere conflitti di index
-             */
-            const childrenChunkedByWrapper = chunkIdsByCurrentValue({
-                children: childrenFilteredByRepeatId,
-                previousChildren: childrenBeforeUdateByRepeatId,
-                hasKey,
-            });
-
-            /**
-             * Con chiave:
-             *
-             * Ordiniamo i gruppi di figli in base alla chiave prendendo come riferimento il set di dati aggiornato.
-             *
-             * - In questo caso il set di dati aggiornato sará currentUnivoque
-             *
-             * Senza chiave:
-             *
-             * - I componenti sono giá ordinati.
-             */
-            const chunkChildrenOrdered = hasKey
-                ? [
-                      ...getOrderedChunkByCurrentRepeatValue({
-                          children: childrenChunkedByWrapper,
-                          key,
-                          data: currentUpdated,
-                      }),
-                  ]
-                : childrenChunkedByWrapper;
-
-            /**
-             * Creiamo una mappa che dato il valore della chiave restituisce l'index nell' array parsato.
-             *
-             * - La chiave della mappa é il valore di key
-             * - Il valore l' index corrispondente.
-             *
-             * Tramite questa mappa possiamo recuperare con O(1) l' index per igni chiave quando utlizziamo una chiave
-             *
-             * { "key": "comp-1", "value": 0 } { "key": "comp-2", "value": 1 }
-             */
-            const keyToIndex = hasKey
-                ? new Map(
-                      currentUpdated.map((item, index) => [
-                          String(item?.[key]),
-                          index,
-                      ])
-                  )
-                : new Map();
-
-            /**
-             * Update persistent component current value.
-             */
-            for (const [index, childArray] of chunkChildrenOrdered.entries()) {
-                const currentValue = currentUpdated?.[index];
-                if (!currentValue) continue;
-
-                /**
-                 * Find real index in original array ( currentUpdated )
-                 */
-                const realIndex = hasKey
-                    ? (keyToIndex.get(String(currentValue?.[key])) ?? -1)
-                    : index;
-
-                for (const id of childArray) {
-                    /**
-                     * Update current repeater data ( index && current ) for each component.
-                     *
-                     * - This step is fundamental for:
-                     * - Group repeater item in next repeater call.
-                     * - Get fresch repeater data in utils like bindProps/bindEvent and so on if proxi is not used.
-                     */
-                    setRepeaterStateById({
-                        id,
-                        value: { current: currentValue, index: realIndex },
-                    });
-                }
+            if (chunkChildrenOrdered.length === 0) {
+                setRepeaterNativeDOMChildren({ repeatId });
             }
+        });
+    };
 
-            /**
-             * Fire onComplete next tick;
-             */
-            MobCore.useNextLoop(async () => {
-                /**
-                 * Execute afterUpdate function
-                 *
-                 * - Intentionally try/catch is omitted.
-                 * - In case of user error app should crash.
-                 */
-                if (mainComponent) {
-                    afterUpdate();
-                }
+    const unsubscribe = watch(state, onUpdate);
 
-                /**
-                 * Remove active repeater after all so avoid multiple fire on the same repeater while running.
-                 *
-                 * Use 2 frmae after onMount/Fyre dynamic timing.
-                 */
-                removeActiveRepeat({
-                    id,
-                    state,
-                    container: repeaterParentElement,
-                });
-
-                /**
-                 * Unfreeze prop onnly when all is quiet
-                 *
-                 * Prevent overload error.
-                 *
-                 * Important:
-                 *
-                 * - Here freeze only watch state
-                 * - Unfreeze after fire afterUpdate to prevent consegutive, involontary list update
-                 * - Other component state is not affected.
-                 * - User should not update repeater list here, is dangeous.
-                 */
-                unFreezePropById({ id, prop: state });
-
-                /**
-                 * Remove watcher to active queuqe operation.
-                 */
-                descrementQueue();
-                descrementRepeaterQueue();
-
-                /**
-                 * Initialize nested repeater/invalidate.
-                 */
-                inizializeNestedInvalidate({
-                    invalidateParent: repeaterParentElement,
-                    id,
-                });
-
-                inizializeNestedRepeat({
-                    repeatParent: repeaterParentElement,
-                    id,
-                });
-
-                /**
-                 * If there is no component in repeater update repaaterMapChildren.
-                 *
-                 * - This utils is used only when repeat has no component inside.
-                 */
-                if (chunkChildrenOrdered.length === 0) {
-                    setRepeaterNativeDOMChildren({ repeatId });
-                }
-            });
-        }
-    );
+    /**
+     * The observed state changed between the first render and this initialization ( the watch did not exist yet,
+     * e.g. repeater created by the render of another repeater while its parse was running ): run the missed update.
+     */
+    if (missedUpdate) onUpdate(missedUpdate.current, missedUpdate.previous);
 
     return unsubscribe;
 };

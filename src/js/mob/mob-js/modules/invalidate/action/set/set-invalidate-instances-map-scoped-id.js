@@ -25,6 +25,7 @@ export const initializeInvalidateInstacesMap = ({
         initialized: false,
         observed: observe,
         scopeId,
+        repeatContext: undefined,
         initializeModule: () => {},
         unsubscribe: [() => {}],
     });

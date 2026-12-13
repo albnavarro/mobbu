@@ -1447,6 +1447,183 @@ return;`) e `#firstRun`.
   (`nativeDOMChildren[1].value {"id":"r","label":"R2"} ≠ currentData {"id":"s","label":"S"}`), ora verde. Suite
   completa verde (Node 1089, browser 369), typecheck ed eslint puliti.
 
+### 63. Repeat annidati: `items` che aggiunge voci e `groups` nello stesso tick, il repeat interno registra due volte lo stesso componente — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/user-component/index.js` (`addUserPlaceholder`, `getFirstUserChildPlaceholder`),
+  `src/js/mob/mob-js/web-component/user-component.js` (`connectedCallback` del placeholder),
+  `src/js/mob/mob-js/parse/parse-function-while.js`.
+- **Cosa**: componente con un repeat esterno con key su `groups` e, in ogni gruppo, repeat interni su `items` dello
+  stesso componente. Nello stesso tick `setState('items', …)` che **aggiunge** voci e poi `setState('groups', …)` che
+  cambia i gruppi (aggiunta, rimozione o riordino). Il repeat interno **senza key con componenti** di un gruppo già
+  esistente ha l'id del componente nuovo due volte in `componentChildren` (es. `[…, "_jcp36vc", "_jcp36vc"]` con 4
+  figli nel contenitore e 4 voci in `currentData`). Con l'ordine inverso (prima `groups`, poi `items`), con `items`
+  rimescolata o con una rimozione tutto è coerente.
+- **Effetto**: ai passi successivi `nativeDOMChildren` di un altro repeat trattiene nodi fuori dal contenitore, e
+  `bindProps` del repeat interno riceve `value`/`index` (da `currentRepeaterState`) diversi dal proxi `current`
+  (anche `{}`/`-1` di `DEFAULT_CURRENT_REPEATER_STATE`): props del figlio calcolate sulla voce sbagliata.
+- **Causa** (verificata con una strumentazione temporanea su `setRepeaterComponentChildren` e `addUserPlaceholder`).
+  Non è la prop che si scongela tra due tick (ipotesi iniziale): il freeze tiene, il secondo `setState('items')` è
+  scartato come previsto. Il problema è un placeholder rimesso in coda:
+    1. il repeat interno di `g1` aggiunge il placeholder del componente nuovo (`addWithoutKey` →
+       `addMultipleDOMElement` → `connectedCallback` → `addUserPlaceholder`);
+    2. il parse lo prende e lo toglie da `userPlaceholder` (`getFirstUserChildPlaceholder`), lo registra
+       (`addComponentToStore` → `setRepeaterComponentChildren`), poi fa `await` della funzione del componente: fino
+       a `convertToRealElement` il placeholder resta nel DOM e non è ancora attivo;
+    3. intanto il repeat esterno con key (`addWithKey`) re-inserisce i nodi dei gruppi esistenti (anche quelli che
+       non cambiano posizione): disconnect + connect del sotto-albero, `connectedCallback` vede ancora un placeholder
+       e lo rimette in `userPlaceholder`;
+    4. il parse avviato da `updateRepeater` (`emitAsync(MAIN_STORE_PARSER_ASYNC)`) lo prende di nuovo e lo registra
+       una seconda volta con lo stesso id.
+- **Trovato** (2026-12-13) dalla sequenza casuale `repeat-matrix-fuzz-2.test.js` (seed 20277051, passo #9), ridotto al
+  caso minimo.
+- **Test**: `test/browser/mob-js/repeat-matrix-nested.test.js`: items (aggiunta) poi groups in aggiunta, rimozione e
+  riordino, con key duplicata, con un terzo `setState` scartato dal freeze, più un passo successivo in ogni caso; casi
+  di controllo con l'ordine inverso, con rimescolata e con rimozione. Nel fuzz (`runFuzz`) il cambio dei gruppi nei
+  passi "stesso tick" va in una posizione casuale tra gli `items`.
+- **Esito** (2026-12-13): **corretto** (soluzione semplice richiesta dall'utente). `WeakSet` `consumedPlaceholder` in
+  `user-component/index.js`: `getFirstUserChildPlaceholder` vi aggiunge il placeholder che prende, `addUserPlaceholder`
+  ignora i placeholder già presi. Uno spostamento prima del parse resta normale (delete al disconnect, add al connect).
+  Sul codice precedente 5 casi di `repeat-matrix-nested.test.js` rossi; con la correzione suite completa verde (Node
+  1089, browser 677), typecheck ed eslint puliti, più 12 seed di fuzz extra da 60 passi (732 test) verdi.
+
+### 64. Invalidate dentro l'item di un repeat: al re-render i componenti nuovi perdono il contesto del repeat, il repeat perde l'item — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/invalidate/action/initialize/inizialize-invalidate-watch.js` (re-render),
+  `src/js/mob/mob-js/modules/repeater/update/utils.js` (`setRepeatAttribute` chiamato solo dal render del repeat),
+  `src/js/mob/mob-js/modules/repeater/update/add-with-key.js` (`getElementsByKeyAndRepeatId`, `getRepeaterInnerWrap`).
+- **Cosa**: repeat su `items` il cui item contiene un invalidate su un'altra prop (`mode`) con dentro un componente.
+  Al primo render l'invalidate gira dentro il render del repeat e il componente riceve gli attributi del repeat (id,
+  valore, indice, key). Quando cambia solo `mode` l'invalidate si ricostruisce da solo: i componenti nuovi nascono
+  senza attributi, quindi senza `currentRepeaterState`, `componentRepeatId`, `repeaterInnerWrap` e `key`.
+- **Effetto**: `bindProps`/`bindEvents` dei componenti nuovi ricevono `{}`/`-1` (`DEFAULT_CURRENT_REPEATER_STATE`)
+  invece di value/index della voce (il proxi `current` è giusto). Se erano gli unici componenti dell'item, il repeat
+  ha 0 `componentChildren` e 0 `nativeDOMChildren`: al cambio successivo della lista (riordino, rimozione) righe perse
+  o spostate male, invalidate staccati dal DOM e componenti mai distrutti. Basta un solo `setState('mode')`, non
+  serve lo stesso tick. Invalidate → repeat e repeat → invalidate con soli nodi nativi sono corretti.
+- **Trovato** (2026-12-13) da `repeat-invalidate-fuzz-1.test.js` (seed 37488, passo #3), ridotto al caso minimo
+  (repeat con key → riga nativa → invalidate su `mode` → componente con `bindProps`).
+- **Test**: `test/browser/mob-js/repeat-invalidate-nested.test.js` (passi deterministici: solo `mode`, poi riordino,
+  rimozione e aggiunta, `mode` e `items` nello stesso tick nei due ordini, `mode` e gruppi, svuota e ripopola) e
+  `repeat-invalidate-fuzz-{1,2,3}.test.js` (80 passi per seed).
+- **Correzione**: il repeat, quando renderizza un item, dà agli invalidate del render il contesto dell'item
+  (`setInvalidateRepeatContext`, nuovo in `invalidate/action/set/`, chiamato accanto a `setRepeatAttribute` nei tre
+  render di `repeater/update/utils.js`): `repeatContext` in `invalidateInstancesMap` = id del repeat, stato
+  osservato, nome della key e proxi `current` dell'item, cioè solo ciò che non cambia per la vita dell'item. Al
+  re-render l'invalidate legge valore e indice dal proxi (sempre aggiornati, la stessa fonte del render) e, prima
+  dell'inserimento, applica `setRepeatAttribute` ai placeholder del nuovo render; poi passa lo stesso contesto agli
+  invalidate creati dal proprio render (invalidate annidati: nascono fuori dal render del repeat). Come per
+  `setRepeatAttribute` vale il primo contesto assegnato: con repeat annidati è quello del repeat più interno.
+  Prima versione (sostituita lo stesso giorno, proposta dell'utente): l'invalidate cercava l'item nel DOM a ogni
+  re-render (`getRepeatItemContext`: repeat più interno dello scope il cui contenitore contiene l'invalidate, indice
+  = posizione della radice dell'item). Funzionava, ma ricavava la relazione con un'euristica e un giro su
+  `repeatInstancesMap` a ogni re-render.
+- **Esito** (2026-12-13): **corretto** (confermato dall'utente: il repeat assegna il contesto ai componenti solo quando li crea o li aggiorna, l'invalidate che si ricostruisce da solo deve riapplicarlo se è dentro un item; con repeat annidati il problema non c'è, i componenti appartengono sempre al repeat più interno). Senza la correzione 6 test su 7 di
+  `repeat-invalidate-nested.test.js` rossi e il fuzz rosso dal passo #3; con la correzione suite completa verde
+  (Node 1089, browser 927), typecheck ed eslint puliti. Con la versione a contesto salvato: rosso senza il
+  contesto dal repeat (fuzz dal passo #3) e, senza il passaggio agli invalidate annidati, rosso solo sull'invalidate
+  annidato; con entrambi suite completa verde.
+
+### 65. Rimozione di un item di repeat con un componente proprio: i componenti dei moduli annidati non vengono distrutti — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/update/add-with-key.js`, `add-without-key.js` (rimozione degli item
+  tracciati per componenti), `src/js/mob/mob-js/modules/repeater/watch/index.js` (`clean: true`).
+- **Cosa**: item di repeat con un componente proprio e, nello stesso item, un repeat o un invalidate con componenti.
+  Con un componente nell'item il repeat lo traccia per componenti e alla rimozione distruggeva solo quelli
+  (`removeAndDestroyById` sui `componentChildren` dell'item). `destroyNestedRepeat`/`destroyNestedInvalidate` tolgono
+  solo le istanze dei moduli, non i componenti; i componenti dei moduli annidati non sono figli di quelli dell'item
+  (lo scope è il componente che dichiara il repeat). Il percorso nativo (item senza componenti) chiamava già
+  `destroyComponentInsideNodeById` sul nodo ed era corretto. Con `clean: true` il watch distruggeva solo i
+  `componentChildren` e svuotava il contenitore, senza toccare moduli e componenti annidati.
+- **Effetto**: componenti in `componentMap` con l'elemento staccato dal DOM (memoria, watcher dei bind ancora attivi),
+  repeat annidati e invalidate non distrutti; con `clean` anche un figlio in più nel contenitore. Con key, senza key e
+  con `clean`, per repeat e invalidate annidati.
+- **Trovato** (2026-12-13) da `repeat-invalidate-fuzz-3.test.js` (seed 49790, passo #12: rimozione di un gruppo) dopo
+  l'aggiunta di `ChildList` dentro l'item dei gruppi, accanto all'invalidate con i repeat. Ridotto al caso minimo:
+  item nativo con un repeat di componenti e un componente qualsiasi.
+- **Test**: `test/browser/mob-js/repeat-nested-destroy.test.js` (con key, senza key, `clean` × repeat o invalidate
+  annidato: rimozione in mezzo e in coda, sostituzione, dopo un aggiornamento dei moduli annidati, svuota e ripopola)
+  e `repeat-invalidate-fuzz-*.test.js`.
+- **Correzione**: dopo i componenti propri dell'item, `destroyComponentInsideNodeById({ id, container })` sul
+  wrapper dell'item (`add-with-key`, `add-without-key`), come nel percorso nativo; con `clean`, prima di svuotare il
+  contenitore, `destroyNestedInvalidate`, `destroyNestedRepeat` e `destroyComponentInsideNodeById` sul contenitore.
+- **Esito** (2026-12-13): **corretto**. Senza la correzione `repeat-nested-destroy.test.js` e il fuzz rossi (217
+  fallimenti); con la correzione suite completa verde (Node 1089, browser 933), typecheck ed eslint puliti, più 12 seed
+  di fuzz extra da 80 passi (972 test) verdi.
+
+### 66. Invalidate dentro l'item che osserva la stessa prop del repeat: con `beforeUpdate` asincrono legge i dati vecchi — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/invalidate/action/initialize/inizialize-invalidate-watch.js`.
+- **Cosa**: repeat su `items` con un `beforeUpdate` asincrono e, nell'item, un invalidate su `items` che legge il
+  proxi `current`. Il proxi legge `currentData` del repeat, aggiornato solo dopo il `beforeUpdate` del repeat. Se il
+  `beforeUpdate` dell'invalidate finisce prima, l'invalidate si ricostruisce con valore e indice vecchi e non si
+  aggiorna più. I moduli bind (`bindProps`, `bindText`, `bindObject`, `bindEffect`) non hanno il problema perché
+  aspettano `repeaterTick()` prima di leggere.
+- **Effetto**: contenuto dell'invalidate fermo alla lista precedente (valore o indice di un'altra voce), con key e
+  senza key.
+- **Trovato** (2026-12-13) da `repeat-invalidate-hooks-fuzz-*.test.js` (attese diverse a rotazione nei
+  `beforeUpdate`).
+- **Test**: `test/browser/mob-js/repeat-async-update.test.js` ("66: …") e `repeat-invalidate-hooks-fuzz-*.test.js`.
+- **Correzione**: un invalidate con `repeatContext` (dentro un item, INCOERENZA 64) aspetta `repeaterTick()` dopo il
+  proprio `beforeUpdate`, come i moduli bind. Gli altri invalidate non cambiano. La coda dei repeat non aspetta mai
+  quella degli invalidate, quindi non c'è deadlock.
+- **Esito** (2026-12-13): **corretto**. Senza la correzione il test deterministico e il fuzz con hook sono rossi (87
+  fallimenti su 156); con la correzione sono verdi.
+
+### 67. Repeat o invalidate creato dal render di un repeat: un cambio della prop osservata prima dell'inizializzazione va perso — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/parse/steps/get-params-for-component.js` (creazione dei moduli),
+  `modules/repeater/watch/index.js`, `modules/repeater/action/initialize/inizialize-repeat-watch.js`,
+  `modules/invalidate/action/initialize/inizialize-invalidate-watch.js`.
+- **Cosa**: un modulo fa il primo render subito, ma attacca il watch solo a fine parse (`initializeModule`). Un
+  `setState` della prop osservata in quella finestra non trova il watch e va perso. Casi:
+    - riga nuova di un repeat con un invalidate su `mode`: `setState('items')`, poi `setState('mode')` dopo un microtask
+      o un task, e la riga nuova resta col modo vecchio;
+    - gruppo nuovo di un repeat con un repeat interno su `items`: `setState('groups')`, poi `setState('items')` dopo un
+      microtask, e il repeat interno del gruppo nuovo resta con la lista vecchia.
+      Nello stesso tick sincrono il caso del repeat è corretto: il render avviene dopo entrambi i `setState` (vedi la 63).
+- **Effetto**: DOM fermo allo stato del primo render finché la prop non cambia di nuovo. Non dipende da
+  `beforeUpdate`.
+- **Trovato** (2026-12-13) da `repeat-invalidate-hooks-fuzz-*.test.js` con l'aggiornamento tardivo (seconda prop
+  impostata un task dopo, mentre i moduli aspettano), poi ridotto senza alcun hook.
+- **Test**: `test/browser/mob-js/repeat-async-update.test.js` ("67: …", con un microtask o un task tra i due
+  `setState`) e `repeat-invalidate-hooks-fuzz-*.test.js`.
+- **Correzione**: alla creazione il modulo salva lo stato osservato dal primo render (riferimento dello store:
+  `getState()` non copia). In `initializeModule` lo confronta con lo stato attuale e, appena attaccato il watch,
+  esegue l'aggiornamento perso:
+    - repeat: `missedUpdate = { current, previous }`, con il callback del watch estratto in `onUpdate`;
+    - invalidate: `missedProps`, con un solo rebuild che copre tutte le prop osservate.
+- **Esito** (2026-12-13): **corretto**. Senza la correzione il test deterministico è rosso (3 casi su 4); con la
+  correzione la suite completa è verde (Node 1089, browser 1096), typecheck ed eslint puliti, più 12 seed extra del
+  fuzz con hook da 50 passi (612 test) verdi.
+
+### 68. Moduli bind in una riga nuova di repeat: un cambio di stato prima dei watcher va perso — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/bind-text/index.js`, `bind-object/index.js`, `bind-props/index.js`,
+  `src/js/mob/mob-js/parse/steps/get-params-for-component.js`.
+- **Cosa**: stessa finestra della 67, nei moduli bind. Il render della riga calcola il valore iniziale (`bindText`,
+  `bindObject`) o applica i props (`bindProps`, `applyBindProps` con `inizilizeWatcher: false`), ma i watcher
+  nascono solo a fine parse (`switchBindTextMap`, `switchBindObjectMap`, `applyBindProps` con
+  `inizilizeWatcher: true`). Un `setState` in mezzo va perso. Il render delle righe nuove può avvenire in modo
+  sincrono dentro `setState('items')`, quindi basta `setState('items')` seguito subito da `setState('mode')`, nello
+  stesso tick sincrono: è il pattern più comune.
+- **Effetto**: righe nuove con il valore precedente finché la prop non cambia di nuovo, con key e senza key.
+  `bindEffect` applica il valore quando crea i watcher (legge lo stato attuale) ed era già corretto.
+- **Trovato** (2026-12-13) verificando l'ipotesi nata dalla 67.
+- **Test**: `test/browser/mob-js/repeat-bind-missed-update.test.js` (righe con key e senza key; tra i due `setState`:
+  niente, un microtask, un task, un frame; controlla `bindText`, `bindObject`, `bindProps` e `bindEffect`).
+  `invalidate-bind-missed-update.test.js`: stessi moduli nel contenuto ricostruito da un invalidate, con il
+  `setState` lanciato dal render dell'invalidate (sincrono, microtask, task): la correzione sta nei moduli bind, quindi
+  vale per qualunque contenuto creato durante un parse. Senza la correzione 2 casi su 3 rossi (`bindProps` nel caso
+  sincrono era già corretto: il cambio arriva prima dell'applicazione iniziale).
+- **Correzione**: come nella 67, il callback del watcher è estratto in `onUpdate` ed eseguito una volta quando nasce
+  il watcher, se lo stato è cambiato dal render:
+    - `bindText`, `bindObject`: salvano l'output del primo render (`initialRender`) e lo confrontano con `render()`;
+    - `bindProps`: all'applicazione iniziale salva nella voce di `bindPropsMap` i riferimenti dello stato del padre per
+      le prop osservate (`initialState`, pulito con la voce) e li confronta con quelli attuali.
+- **Esito** (2026-12-13): **corretto**. Senza la correzione il test è rosso (6 casi su 12: nello stesso tick e con un
+  microtask; con un task o un frame il parse è già finito); con la correzione la suite completa è verde (Node 1089,
+  browser 1108), typecheck ed eslint puliti.
+
 ## MobMotion — DOM
 
 ### 17. `destroy` di parallax/scrollTrigger azzera tutto lo style inline dell'elemento — **corretto**

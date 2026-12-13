@@ -270,27 +270,35 @@ export const getParamsForComponentFunction = ({
         bindText: (strings, ...values) => {
             const bindTextId = MobCore.getUnivoqueId();
             const render = () => renderBindText(id, strings, ...values);
+            const initialRender = render();
             addBindTextToInitialzie(bindTextId, {
                 id,
                 render,
                 props: values,
+                initialRender,
             });
 
             const webComponent = document.createElement('mobjs-bind-text');
             webComponent.setAttribute(ATTR_COMPONENT_ID, id);
             webComponent.setAttribute(ATTR_BIND_TEXT_ID, bindTextId);
-            return [webComponent, render()];
+            return [webComponent, initialRender];
         },
         bindObject: (strings, ...values) => {
             const keys = getBindObjectKeys(values);
             const bindObjectId = MobCore.getUnivoqueId();
             const render = () => renderBindObject(strings, ...values);
-            addBindObjectToInitialzie(bindObjectId, { id, keys, render });
+            const initialRender = render();
+            addBindObjectToInitialzie(bindObjectId, {
+                id,
+                keys,
+                render,
+                initialRender,
+            });
 
             const webComponent = document.createElement('mobjs-bind-object');
             webComponent.setAttribute(ATTR_COMPONENT_ID, id);
             webComponent.setAttribute(ATTR_BIND_OBJECT_ID, bindObjectId);
-            return [webComponent, render()];
+            return [webComponent, initialRender];
         },
         invalidate: ({
             observe,
@@ -303,6 +311,13 @@ export const getParamsForComponentFunction = ({
              */
             const observeParsed = parseObserveInvalidate(observe);
             const invalidateId = MobCore.getUnivoqueId();
+
+            /**
+             * Observed state used by the first render ( below, synchronous ): compared at initialization.
+             */
+            const renderedState = observeParsed.map(
+                (prop) => getState()?.[prop]
+            );
             const invalidateRender = () => render();
 
             /**
@@ -345,7 +360,16 @@ export const getParamsForComponentFunction = ({
                     /**
                      * Enable watch to update invalidate.
                      */
+                    /**
+                     * The watch starts only now ( end of parse ): observed state changed after the first render.
+                     */
+                    const missedProps = observeParsed.filter(
+                        (prop, index) =>
+                            getState()?.[prop] !== renderedState[index]
+                    );
+
                     inizializeInvalidateWatch({
+                        missedProps,
                         observe: /** @type {string[]} */ (observeParsed),
                         watch,
                         beforeUpdate,
@@ -467,9 +491,19 @@ export const getParamsForComponentFunction = ({
                     if (isInizialized) return;
 
                     /**
-                     * Enable watch to update repeat.
+                     * The watch starts only now ( end of parse ): if the observed state changed after the first
+                     * render, the repeater runs the missed update.
                      */
+                    const stateAtInit = getState()?.[observeParsed];
+
                     inizializeRepeatWatch({
+                        missedUpdate:
+                            stateAtInit === initialState
+                                ? undefined
+                                : {
+                                      current: stateAtInit,
+                                      previous: initialState,
+                                  },
                         repeatId,
                         persistent: componentIsPersistent(id),
                         state: observeParsed,

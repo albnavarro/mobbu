@@ -37,6 +37,34 @@ export type InvalidateIdsMap = Map<
 >;
 
 /**
+ * Repeater item that contains an invalidate.
+ *
+ * - Defined by the repeater when the item is rendered: holds what never changes for the life of the item.
+ * - The invalidate uses it on re-render to give its new components the repeater attributes.
+ */
+export interface InvalidateRepeatContext {
+    /**
+     * The repeat ID
+     */
+    repeatId: string;
+
+    /**
+     * State observed by the repeater.
+     */
+    observe: string;
+
+    /**
+     * Key of the repeater ( empty string without key ).
+     */
+    key: string;
+
+    /**
+     * `current` proxi of the item: `value` and `index` are always up to date.
+     */
+    current: Record<string, any>;
+}
+
+/**
  * With this map we can get all invalidate info by invalidate id.
  */
 export type InvalidateInstancesMap = Map<
@@ -64,6 +92,11 @@ export type InvalidateInstancesMap = Map<
          * The observed state
          */
         observed: string[];
+
+        /**
+         * Repeater item that contains the invalidate ( undefined outside a repeater item ).
+         */
+        repeatContext: InvalidateRepeatContext | undefined;
 
         /**
          * Initialize function

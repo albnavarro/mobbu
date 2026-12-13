@@ -11,10 +11,26 @@ export const userPlaceholder = new Set();
 let shouldSkipAddUserComponent = false;
 
 /**
+ * Placeholders already taken by the parser (`getFirstUserChildPlaceholder`).
+ *
+ * - Between taking a placeholder and replacing it with the real element the parser awaits the component function: the
+ *   placeholder is still in the DOM and not yet active.
+ * - If a repeater moves it in the meantime (e.g. an outer keyed repeater re-inserting the node of an existing item
+ *   while an inner repeater of that item is creating its components), `connectedCallback` would add it back to
+ *   `userPlaceholder` and another parse would register the same component id twice.
+ * - A placeholder taken by the parser never goes back in the queue. Moving it before the parse still works as usual
+ *   (deleted on disconnect, added on connect).
+ *
+ * @type {WeakSet<import('../../web-component/type').UserComponent>}
+ */
+const consumedPlaceholder = new WeakSet();
+
+/**
  * @param {import('../../web-component/type').UserComponent} element
  * @returns {void}
  */
 export const addUserPlaceholder = (element) => {
+    if (consumedPlaceholder.has(element)) return;
     userPlaceholder.add(element);
 };
 
@@ -49,6 +65,7 @@ export const getFirstUserChildPlaceholder = (element) => {
     if (!userComponent) return;
 
     userPlaceholder.delete(userComponent);
+    consumedPlaceholder.add(userComponent);
     return userComponent;
 };
 

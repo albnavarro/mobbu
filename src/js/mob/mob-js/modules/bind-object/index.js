@@ -150,7 +150,13 @@ export const switchBindObjectMap = () => {
 /**
  * @type {import('./type').BindObjectWatcher}
  */
-const createBindObjectWatcher = ({ id, keys, render, element }) => {
+const createBindObjectWatcher = ({
+    id,
+    keys,
+    render,
+    element,
+    initialRender,
+}) => {
     /**
      * Watch props on change
      */
@@ -175,52 +181,60 @@ const createBindObjectWatcher = ({ id, keys, render, element }) => {
         ...new Set([...keys, ...repeaterObserved, ...invalidateObserved]),
     ];
 
-    let unsubScribeFunction = keysParsed.map((state) => {
-        return watchById(id, state, async () => {
-            /**
-             * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
-             *
-             * - TODO: ebnable only for modulo inside repeater or invalidate ?
-             * - Pros & cons ?
-             */
-            await repeaterTick();
-            await invalidateTick();
+    const onUpdate = async () => {
+        /**
+         * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
+         *
+         * - TODO: ebnable only for modulo inside repeater or invalidate ?
+         * - Pros & cons ?
+         */
+        await repeaterTick();
+        await invalidateTick();
 
-            /**
-             * Wait for all all props is settled.
-             */
-            if (isWatchRunning) return;
-            isWatchRunning = true;
+        /**
+         * Wait for all all props is settled.
+         */
+        if (isWatchRunning) return;
+        isWatchRunning = true;
 
-            MobCore.useNextLoop(() => {
-                MobCore.useFrame(() => {
-                    /**
-                     * - Unsubscribe module if element is disconnected from DOM or already garbage collected.
-                     * - A collected element ( deref() undefined ) can never come back:
-                     *   without this check its watchers would never be unsubscribed.
-                     */
-                    if (!ref?.deref()?.isConnected) {
-                        for (const fn of unsubScribeFunction) {
-                            if (fn) fn();
-                        }
-
-                        unsubScribeFunction = [];
-                        ref = null;
+        MobCore.useNextLoop(() => {
+            MobCore.useFrame(() => {
+                /**
+                 * - Unsubscribe module if element is disconnected from DOM or already garbage collected.
+                 * - A collected element ( deref() undefined ) can never come back:
+                 *   without this check its watchers would never be unsubscribed.
+                 */
+                if (!ref?.deref()?.isConnected) {
+                    for (const fn of unsubScribeFunction) {
+                        if (fn) fn();
                     }
 
-                    /**
-                     * - Update DOM.
-                     */
-                    if (ref?.deref() && ref.deref()?.isConnected) {
-                        // @ts-ignore
-                        ref.deref().textContent = '';
-                        // @ts-ignore
-                        ref.deref().insertAdjacentHTML('afterbegin', render());
-                    }
+                    unsubScribeFunction = [];
+                    ref = null;
+                }
 
-                    isWatchRunning = false;
-                });
+                /**
+                 * - Update DOM.
+                 */
+                if (ref?.deref() && ref.deref()?.isConnected) {
+                    // @ts-ignore
+                    ref.deref().textContent = '';
+                    // @ts-ignore
+                    ref.deref().insertAdjacentHTML('afterbegin', render());
+                }
+
+                isWatchRunning = false;
             });
         });
+    };
+
+    let unsubScribeFunction = keysParsed.map((state) => {
+        return watchById(id, state, onUpdate);
     });
+
+    /**
+     * State changed between the first render and this initialization ( the watchers did not exist yet, e.g. bindObject
+     * inside a repeater item rendered while the parse was running ): run the missed update.
+     */
+    if (render() !== initialRender) onUpdate();
 };

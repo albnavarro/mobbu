@@ -175,7 +175,13 @@ export const getBindTextPlaceholderSize = () => bindTextPlaceholderMap.size;
  *
  * @type {import('./type').BindTextWatcher}
  */
-const createBindTextWatcher = ({ id, render, props, element }) => {
+const createBindTextWatcher = ({
+    id,
+    render,
+    props,
+    element,
+    initialRender,
+}) => {
     /**
      * Watch props on change
      */
@@ -199,6 +205,53 @@ const createBindTextWatcher = ({ id, render, props, element }) => {
         ...new Set([...props, ...repeaterObserved, ...invalidateObserved]),
     ];
 
+    const onUpdate = async () => {
+        /**
+         * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
+         *
+         * - TODO: ebnable only for modulo inside repeater or invalidate ?
+         * - Pros & cons ?
+         */
+        await repeaterTick();
+        await invalidateTick();
+
+        /**
+         * Wait for all all props is settled.
+         */
+        if (isWatchRunning) return;
+        isWatchRunning = true;
+
+        MobCore.useNextLoop(() => {
+            MobCore.useFrame(() => {
+                /**
+                 * - Unsubscribe module if element is disconnected from DOM or already garbage collected.
+                 * - A collected element ( deref() undefined ) can never come back:
+                 *   without this check its watchers would never be unsubscribed.
+                 */
+                if (!ref?.deref()?.isConnected) {
+                    for (const fn of unsubScribeFunction) {
+                        if (fn) fn();
+                    }
+
+                    unsubScribeFunction = [];
+                    ref = null;
+                }
+
+                /**
+                 * - Update DOM.
+                 */
+                if (ref?.deref() && ref.deref()?.isConnected) {
+                    // @ts-ignore
+                    ref.deref().textContent = '';
+                    // @ts-ignore
+                    ref.deref().insertAdjacentHTML('afterbegin', render());
+                }
+
+                isWatchRunning = false;
+            });
+        });
+    };
+
     let unsubScribeFunction = propsParsed.map((state) => {
         /**
          * Get state to watch if prop is: bindText`${'myProps.prop1.prop2'}` Get first prop
@@ -219,51 +272,12 @@ const createBindTextWatcher = ({ id, render, props, element }) => {
 
         if (!finalStateTowatch) return;
 
-        return watchById(id, finalStateTowatch, async () => {
-            /**
-             * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
-             *
-             * - TODO: ebnable only for modulo inside repeater or invalidate ?
-             * - Pros & cons ?
-             */
-            await repeaterTick();
-            await invalidateTick();
-
-            /**
-             * Wait for all all props is settled.
-             */
-            if (isWatchRunning) return;
-            isWatchRunning = true;
-
-            MobCore.useNextLoop(() => {
-                MobCore.useFrame(() => {
-                    /**
-                     * - Unsubscribe module if element is disconnected from DOM or already garbage collected.
-                     * - A collected element ( deref() undefined ) can never come back:
-                     *   without this check its watchers would never be unsubscribed.
-                     */
-                    if (!ref?.deref()?.isConnected) {
-                        for (const fn of unsubScribeFunction) {
-                            if (fn) fn();
-                        }
-
-                        unsubScribeFunction = [];
-                        ref = null;
-                    }
-
-                    /**
-                     * - Update DOM.
-                     */
-                    if (ref?.deref() && ref.deref()?.isConnected) {
-                        // @ts-ignore
-                        ref.deref().textContent = '';
-                        // @ts-ignore
-                        ref.deref().insertAdjacentHTML('afterbegin', render());
-                    }
-
-                    isWatchRunning = false;
-                });
-            });
-        });
+        return watchById(id, finalStateTowatch, onUpdate);
     });
+
+    /**
+     * State changed between the first render and this initialization ( the watchers did not exist yet, e.g. bindText
+     * inside a repeater item rendered while the parse was running ): run the missed update.
+     */
+    if (render() !== initialRender) onUpdate();
 };

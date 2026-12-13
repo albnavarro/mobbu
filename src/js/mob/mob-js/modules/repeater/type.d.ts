@@ -76,6 +76,12 @@ export interface Repeater {
 
 export interface WatchList extends Repeater {
     repeatId: string;
+
+    /**
+     * Observed state changed between the first render and the initialization of the watch: update to run as soon as
+     * the watch is active ( previous = state used by the first render ).
+     */
+    missedUpdate?: { current: any[]; previous: any[] } | undefined;
 }
 
 export interface CurrentRepeaterState {
