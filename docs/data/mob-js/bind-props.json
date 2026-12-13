@@ -120,6 +120,13 @@
             "content": "Using proxies, it is possible to not specify any dependencies directly. If there are no specific needs, this is the most convenient solution. The module will be recomputed when at least one of the properties used inside the callback changes."
         },
         {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium"
+            },
+            "content": "To detect the dependencies, the callback is executed once when the module is created, with placeholder arguments (<span class='quote'>props({}, {}, 0)</span>): the proxies read during this call become the dependencies and the returned object is discarded, the child state is not touched. In this mode read the data from the proxi: the <span class='quote'>value</span>/<span class='quote'>index</span> arguments are meant for the explicit mode (<span class='quote'>observe</span>), where this extra call does not happen."
+        },
+        {
             "component": "mob-spacer",
             "props": {
                 "style": "small"

@@ -33,6 +33,19 @@ globalThis.addEventListener('unhandledrejection', (event) => {
     });
 });
 
+/** @type {(() => any)[]} */
+const afterEachHooks = [];
+
+/**
+ * Registra una funzione eseguita dopo ogni `test()` successivo del file, solo se il test è passato: se lancia, il test
+ * fallisce con il suo messaggio. Per i controlli di coerenza dello stato interno (es. `assertModulesConsistent`).
+ *
+ * @param {() => any} fn
+ */
+export const afterEach = (fn) => {
+    afterEachHooks.push(fn);
+};
+
 /**
  * Come in `node:test`, un test `todo` che fallisce non fa fallire il file: il runner lo conta a parte. Si usa per le
  * incoerenze (`todo: 'INCOERENZA <n> (test/docs/INCOERENZE.md): …'`, STRUTTURA.md §8).
@@ -45,6 +58,7 @@ export const test = async (name, fn, { todo } = {}) => {
     const start = performance.now();
     try {
         await fn();
+        for (const hook of afterEachHooks) await hook();
         results.push({
             name,
             ok: true,

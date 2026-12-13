@@ -991,3 +991,70 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
   `0.00005 * fps / (60 * velocity)`, oltre `precision` il lerp non arriva mai e il loop non si ferma. Con i default
   (0.06 / 0.01) nessuna frequenza ci arriva: nessun test esistente vedeva la regressione. Togliendo il fix: a 120Hz
   falliscono 0.06/0.001 (il caso originale), 0.005/0.01 e 0.02/0.0001; a 60Hz solo 0.02/0.0001.
+
+### 2026-12-13 — Coerenza del contenuto di repeat/invalidate: helper, hook `afterEach`, INCOERENZA 62 aperta
+
+- I test di memoria vedevano solo le size: `repeatIdsMap`/`invalidateIdsMap` hanno per chiave il componente scope, un id
+  vecchio rimasto nell'array non cambia la size; nessun test leggeva `componentChildren`, `currentData`,
+  `nativeDOMChildren`, `scopeId`.
+- `test/infra/mob-js-modules-check.js`: `checkModulesConsistency()` / `assertModulesConsistent()` (invarianti in
+  `MOB-JS.md` §5). Array vuoto in `repeatIdsMap`/`invalidateIdsMap` ammesso (decisione dell'utente).
+- `browser-harness.js`: `afterEach(fn)`, eseguito dopo ogni test passato; se lancia il test fallisce.
+- Collegato a `repeat`, `invalidate`, `memory`, `matrioska`, `bind-cleanup`, `transit-maps` (afterEach + helper di
+  passo). In `bind-cleanup` gli host `withComponent` (INCOERENZA 27) condividono di proposito il contenitore del repeat
+  interno con un componente: opzione `sharedContainerScopes`.
+- `modules-check.test.js` (21 test): ogni invariante verificato corrompendo un dato e richiedendo il messaggio.
+- Sonda esplorativa (key/senza key, nativi/componenti, wrapper con più componenti, `clean`, repeat dentro invalidate,
+  key duplicate, setState concatenati): unica violazione l'INCOERENZA 62 (repeat nativo con key duplicate,
+  `nativeDOMChildren` dallo stato grezzo → item perso al riordino). Test `todo` in `repeat.test.js`; correzione
+  candidata provata e tolta.
+- Stile funzionale: richiesto per la libreria, non per i test (decisione dell'utente).
+
+### 2026-12-13 — INCOERENZA 62 corretta
+
+- `setRepeaterNativeDOMChildren` prende i valori da `currentData` (deduplicato per key), non dallo stato grezzo;
+  parametro `id` tolto dai due chiamanti, commento del tipo aggiornato. Test in `repeat.test.js` senza `todo`, con
+  controllo di coerenza al passo con le duplicate: rosso sul codice precedente (backup in scratchpad), verde ora.
+  Suite completa verde (Node 1089, browser 369), typecheck ed eslint puliti.
+
+### 2026-12-13 — Proxi `current` del repeat ↔ `currentRepeaterState`
+
+- Controllo aggiunto a `mob-js-modules-check.js` (`trackRepeatProxi`, `PROXI_TOKEN_ATTR`/`PROXI_TOKEN_PROP`,
+  `takeProxiCheckCount`): per ogni item registrato, proxi ↔ posizione nel DOM ↔ `currentData` ↔ `currentRepeaterState`.
+  Nodi nativi: solo il proxi (indicazione dell'utente), niente confronto con `nativeDOMChildren` (registro interno, già
+  confrontato con `currentData`).
+- `repeat-proxi.test.js` (10 test) e 4 casi in `modules-check.test.js`. Nessuna incoerenza trovata. Ipotesi smentita:
+  key `1` → `'1'` non disallinea, l'item viene distrutto e ricreato (scelta nuovo/persistente con `===`); tenuto come
+  non-regressione.
+- Due mutazioni provvisorie della libreria (backup in scratchpad), entrambe rosse su "con key: riordino". La prima
+  (indice del proxi) non era vista da nessun test sul DOM.
+
+### 2026-12-13 — Proxi del repeat letto dopo la rimozione: nessun errore
+
+- `repeat-proxi-detached.test.js` (10 test): letture `value`/`index`/`value.label` dopo setState (prima
+  dell'aggiornamento), item rimosso con e senza key (componenti e nativi), lista vuota, ripopolamento successivo, repeat
+  annidato distrutto con l'item esterno, repeat dentro invalidate distrutto dal re-render, scope rimosso dal cambio
+  rotta, proxi creato a repeat già distrutto (`getRepeatProxi` importato da `src`). Comportamento fissato dal codice
+  (non documentato): `REPATE_PROXI_FAIL` a repeat distrutto; con key ultimo valore e indice 0; senza key indice limitato
+  e valore della voce in quella posizione.
+- Mutazioni provvisorie di `get-proxi.js` (backup in scratchpad), tutte rosse: senza controllo `alive` nel `get`, senza
+  ripiego su `lastValue` con key (`TypeError` su `current.value.label`), senza `clamp` dell'indice senza key.
+- Decisione dell'utente: la protezione del proxi è solo una misura contro i crash, a repeat vivo il valore restituito è
+  indifferente. Test allentati (9 test): oggetto + indice nell'intervallo invece dei valori esatti; `REPATE_PROXI_FAIL`
+  resta fissato (usato da `update/utils.js`). Le tre mutazioni restano rosse.
+
+### 2026-12-13 — `bindProps`: argomenti `value`/`index` ↔ proxi dentro la callback
+
+- `repeat-proxi.test.js`: ogni callback di `bindProps` confronta, quando scatta, gli argomenti (da
+  `currentRepeaterState`) con il proxi `current`; i disallineamenti raccolti devono essere zero a ogni passo, e con item
+  nella lista le callback devono essere scattate. Aggiunto un repeat con `observe` esplicito (`keyed-explicit`).
+  Nessuna incoerenza: nelle chiamate reali le due fonti coincidono in tutti gli scenari.
+- Scoperto scrivendo il test (voluto, non documentato): in modalità automatica `setBindProps` esegue la callback una
+  volta alla creazione con `props({}, {}, 0)` per rilevare le dipendenze. Il test la riconosce (stato senza chiavi), non
+  la confronta e la conta: al primo render 24 chiamate reali e 21 di rilevamento.
+- Mutazione provvisoria (backup in scratchpad): `setRepeaterStateById` del watch ritardato di 20ms. Rosso solo per il
+  confronto nella callback; il controllo a code ferme da solo non lo vede.
+- Decisione dell'utente: il rilevamento delle dipendenze con argomenti segnaposto è un meccanismo interno senza effetti
+  per l'utente, nessuna voce in `INCOERENZE.md`. Aggiunta una nota nella doc di `bindProps`: readme di MobJs
+  (`README.md` e `doc/README.md`, sezione sull'inizializzazione dei moduli) e pagina dell'app
+  (`docs/data/mob-js/bind-props.json`, sezione "With proxi").

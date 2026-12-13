@@ -73,6 +73,8 @@ Additionally, **MobStore** adds interesting functionalities such as:
 
 At this point, during creation, it will suffice to **query** the **custom-component** to be rendered and retrieve the **accumulated keys** to obtain the **original data** to use.
 
+**bindProps** without explicit dependencies (**auto mode**) detects them by **executing the callback once** when the module is created, with **placeholder arguments** (`props({}, {}, 0)`): the **proxies** read during this call become the dependencies and the **returned object is discarded**, so the child state is not touched.<br/><br/> In this mode the data should be read from the **proxi**: the `value`/`index` arguments are meant for the **explicit mode** (`observe`), where this extra call does not happen.
+
 ### Modules for Non-Component Nodes.
 
 Modules like **bindEffect** or **delegateEvents** act on both **components** and **simple nodes** not tracked by the application.<br/><br/>

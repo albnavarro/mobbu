@@ -1418,6 +1418,35 @@ return;`) e `#firstRun`.
   Sul codice precedente entrambi rossi (`items: 4 → 10`, `flag: 1 → 3`, `label: 2 → 6`), ora verdi anche con CPU ×4
   ×5. Suite completa verde (Node 621, browser 318), typecheck ed eslint puliti.
 
+### 62. Repeat nativo con key: `nativeDOMChildren` prende i valori dallo stato grezzo, con key duplicate gli item si perdono — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/action/set/set-repeat-native-dom-children.js`,
+  `setRepeaterNativeDOMChildren`: `value: stateByProp[index]`, con `stateByProp = getStateById(id)[observed]`.
+- **Cosa**: i figli del contenitore sono costruiti su `currentData`, che con `key` è deduplicato
+  (`getUnivoqueByKey`, vince la prima occorrenza). I valori di `nativeDOMChildren` invece vengono dallo stato grezzo
+  per posizione. Con key duplicate le due liste non sono allineate: con stato `[r, r2, s]` il DOM è `[R, S]`, ma
+  `nativeDOMChildren` è `[{ value: r, el: R }, { value: r2 (key r), el: S }]`. Il nodo di `s` è associato alla key
+  `r`.
+- **Effetto**: `add-with-key` cerca in `nativeDOMChildren` per `value[key]` sia gli item da rimuovere (per distruggere
+  repeat/invalidate/componenti annidati) sia i nodi persistenti da riusare. Al riordino successivo `[s, r]`, `s` non
+  trova il suo nodo e sparisce: il DOM mostra solo `R:1`, con l'indice sbagliato. Se l'item rimosso contiene moduli
+  annidati, questi non vengono distrutti. Il repeat con componenti sulla stessa lista è corretto (`S,R`). Senza key
+  non c'è il problema: `currentData` è lo stato.
+- **Trovato** (2026-12-13) dal controllo di coerenza `test/infra/mob-js-modules-check.js`
+  (`nativeDOMChildren[1].value ≠ currentData`), già al passo con le duplicate, prima di qualsiasi effetto sul DOM.
+- **Test**: `test/browser/mob-js/repeat.test.js` → "nodi nativi con key: dopo una lista con key duplicate il riordino
+  conserva tutti gli item".
+- **Correzione candidata**: `value: item.currentData[index]` (l'istanza è già letta nella funzione; `getStateById` e
+  il parametro `id` non servirebbero più). Prova provvisoria (poi tolta): il `todo` passa, `afterEach` di coerenza
+  compreso, e la suite browser di MobJs resta verde (221 pass).
+- **Esito** (2026-12-13): **corretto** (decisione dell'utente). `setRepeaterNativeDOMChildren({ repeatId })` legge
+  `value` da `currentData[index]`; tolti il parametro `id` (aggiornati i due chiamanti: `get-params-for-component.js`,
+  `repeater/watch/index.js`) e l'import di `getStateById`; commento di `nativeDOMChildren` in `repeater/type.d.ts`
+  (indice = posizione nel contenitore = indice di `currentData`, valore da `currentData`). Test senza `todo`, con il
+  controllo di coerenza subito dopo il passo con le duplicate: sul codice precedente rosso già lì
+  (`nativeDOMChildren[1].value {"id":"r","label":"R2"} ≠ currentData {"id":"s","label":"S"}`), ora verde. Suite
+  completa verde (Node 1089, browser 369), typecheck ed eslint puliti.
+
 ## MobMotion — DOM
 
 ### 17. `destroy` di parallax/scrollTrigger azzera tutto lo style inline dell'elemento — **corretto**

@@ -121,6 +121,74 @@ Rete di sicurezza: `removeOrphanTempIds` (a ogni cambio rotta) svuota `bindProps
 `staticPropsMap`, `bindEventMap`. Un residuo in queste mappe sparisce alla rotta successiva e i test relativi non lo
 vedono; il controllo assoluto con la pagina montata sì (verificato togliendo la `delete` in `getPropsFromParent`).
 
+**Coerenza di repeat/invalidate** (`test/infra/mob-js-modules-check.js`, 2026-12-13). Le size non vedono il
+**contenuto** delle mappe legate alla vita del componente: `repeatIdsMap`/`invalidateIdsMap` hanno per chiave il
+componente scope, quindi un id vecchio rimasto nel suo array non cambia la size. `assertModulesConsistent()` attende le
+code ferme (`settleQueues`) e confronta il contenuto con il rendering:
+
+- mappe degli id ↔ mappe delle istanze: chiavi = componenti vivi, ogni id una sola volta, con la sua istanza, nell'array
+  del suo `scopeId`. Un **array vuoto è ammesso**: un componente che ha avuto moduli e ora non più tiene la chiave con
+  `[]` finché vive (`removeRepeatByRepeatId`/`removeInvalidateByInvalidateId` filtrano, `removeRepeaterId`/
+  `removeInvalidateId` tolgono la chiave alla distruzione del componente). Decisione dell'utente;
+- istanza: `initialized`, contenitore collegato e dentro l'elemento dello scope, prop osservate esistenti,
+  `unsubscribe` (repeat: funzione; invalidate: uno per prop osservata), nessun contenitore condiviso tra due moduli
+  (contenitore dedicato, `repeat.json`/`invalidate.json`);
+- repeat vs DOM: un figlio del contenitore per voce di `currentData`; `currentData` sottosequenza ordinata dello stato
+  osservato; `componentChildren` = componenti con quel `componentRepeatId`, radice dell'item
+  (`repeaterInnerWrap ?? element`) figlia del contenitore, `currentRepeaterState` con l'indice della radice e il valore
+  `currentData[indice]`; senza componenti `nativeDOMChildren` allineato ai figli (elemento, indice, valore);
+- nessun componente di `componentMap` con l'elemento staccato dal DOM;
+- proxi `current` ↔ stato salvato (solo item registrati con `trackRepeatProxi`): il proxi passato al `render`
+  dell'item in posizione `i` dà `index === i` e `value` = `currentData[i]`, e coincide con `currentRepeaterState` di
+  ogni componente dell'item. Due fonti per lo stesso item: il proxi (closure del render, ricalcola da `currentData`; con
+  key cerca `item[key] === keyValue`) lo leggono `bindProps`/`bindObject`/`bindText`; `currentRepeaterState` (salvato
+  dal watch, indice da `String(key)`) lo leggono `bindEvents`/`delegateEvents` e `bindProps` (secondo e terzo argomento
+  della callback, accanto al proxi). I nodi nativi hanno solo il proxi.
+  La libreria non salva il proxi: il render lo registra e lega il token alla radice dell'item (`PROXI_TOKEN_ATTR` sui
+  nodi nativi e wrapper, prop `proxiToken` via `staticProps` sul componente radice).
+
+Si registra con `afterEach(assertModulesConsistent)` (hook dell'harness, gira dopo ogni test passato) in `repeat`,
+`invalidate`, `memory`, `matrioska`, `bind-cleanup`, `transit-maps`, e si chiama anche nei helper di passo (`setItems`,
+`setLevel`, `set`, `scenario`) per i passi intermedi. Opzione `sharedContainerScopes`: tag degli host che violano di
+proposito il contenitore dedicato (in `bind-cleanup` gli host `withComponent` dell'INCOERENZA 27). Il controllo è
+verificato da `modules-check.test.js`: ogni test corrompe un dato e richiede il messaggio atteso. Ha trovato
+l'INCOERENZA 62. `repeat-proxi.test.js` copre il proxi (key/senza key, componenti, nativi, wrapper con più componenti,
+`clean`, annidati; riordino, inserimento, rimozione, valore cambiato, svuotamento, key duplicate, due `setState` nello
+stesso tick, key numerica → stringa): a ogni passo il numero di proxi confrontati deve essere uguale alle radici di item
+dei contenitori `.tracked`. Verificato con due mutazioni della libreria (proxi con key che restituisce l'indice di
+creazione; `currentRepeaterState` dei persistenti non aggiornato): entrambe rosse.
+
+Lo stesso file confronta le due fonti anche **dentro la callback di `bindProps`**, nel momento in cui scatta: gli
+argomenti `value`/`index` (da `currentRepeaterState`) devono coincidere con `current.value`/`current.index` (proxi). Il
+controllo a code ferme non vede un disallineamento transitorio durante l'aggiornamento, ma le props del figlio verrebbero
+calcolate su dati misti. Coperte la modalità automatica (dipendenze dal proxi) e quella con `observe` esplicito (l'uso
+documentato di `value`/`index`, snippet `bind-props-extra.js`). In modalità automatica `setBindProps` esegue la callback
+una volta in più alla creazione, con argomenti segnaposto (`props({}, {}, 0)`), per rilevare le dipendenze: il risultato
+è scartato, la chiamata si riconosce dallo stato senza chiavi, non si confronta e si conta a parte (meccanismo interno
+senza effetti per l'utente, descritto nei readme di MobJs e in `docs/data/mob-js/bind-props.json`). Verificato
+ritardando di 20ms l'aggiornamento di `currentRepeaterState` nel watch: rosso solo per il confronto nella callback, il
+controllo a code ferme non lo vede.
+
+**Proxi scollegato** (`repeat-proxi-detached.test.js`, comportamento non documentato, fissato dal codice di
+`repeater/update/get-proxi.js`). Il proxi può essere letto dopo la rimozione del suo item (bind che scattano ancora una
+volta, callback differite, cleanup) e non deve lanciare:
+
+- repeat distrutto (scope rimosso, item esterno rimosso, re-render dell'invalidate che lo contiene) o proxi creato a
+  repeat già distrutto: `value` e `index` valgono `REPATE_PROXI_FAIL` (`'__repeater_proxi_fail'`), `value.label` è
+  `undefined`; la trap `set` rifiuta la scrittura;
+- repeat vivo, item rimosso (con o senza key): `value` è un oggetto qualsiasi (oggi: con key l'ultimo valore
+  dell'item, senza key la voce nella posizione limitata), `index` è limitato a `[0, lunghezza - 1]`.
+
+È solo una misura di sicurezza contro i crash (decisione dell'utente, 2026-12-13): a repeat vivo il valore restituito è
+indifferente e il test richiede solo un oggetto e un indice nell'intervallo; `REPATE_PROXI_FAIL` invece è fissato
+perché la libreria lo usa per saltare il render di item di un repeat distrutto (`update/utils.js`). La protezione copre
+l'accesso di primo livello (`current.value.label`); uno più profondo su `REPATE_PROXI_FAIL` lancerebbe, ma i moduli
+bind (`bindEffect`, `bindText`, `bindObject`) controllano `isConnected` prima di leggere il proxi: scollegano i
+watcher e non eseguono il render sul nodo staccato, quindi la protezione del proxi è la seconda rete. Dopo le letture
+lo stato interno resta coerente e il repeat si aggiorna normalmente. Verificato togliendo una alla volta le tre
+protezioni (controllo `alive` nel `get`, ripiego su `lastValue` con key, `clamp` dell'indice senza key): tutte rosse,
+la seconda con il `TypeError` su `current.value.label`.
+
 Conseguenza per l'isolamento: `inizializeApp` si chiama **una volta per pagina** → una pagina per file
 (`STRUTTURA.md` §4). Per scenari diversi nello stesso file si usano rotte diverse (`MobJs.loadUrl`).
 
@@ -193,6 +261,13 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
       scollegato dalla root, ri-registrazione, rotta senza eventi a 0, andata e ritorno senza accumulo.
 - [x] repeat che svuota la lista: nessun residuo in `repeatInstancesMap` ecc. (`eventDelegationMap` è una WeakMap:
       senza size, fuori dal controllo).
+- [x] contenuto di `repeatIdsMap`/`repeatInstancesMap`/`invalidateIdsMap`/`invalidateInstancesMap` coerente tra le
+      mappe e con il rendering dopo ogni test e ogni passo (`mob-js-modules-check.js`, §5; `modules-check.test.js`).
+      Repeat nativo con key e key duplicate: INCOERENZA 62 (corretta).
+- [x] proxi `current` del render coerente con posizione nel DOM, `currentData` e `currentRepeaterState` dopo ogni
+      aggiornamento (`repeat-proxi.test.js`, §5).
+- [x] proxi letto dopo la rimozione dell'item o del repeat: nessun errore, `REPATE_PROXI_FAIL` a repeat distrutto,
+      un oggetto e un indice nell'intervallo a repeat vivo (`repeat-proxi-detached.test.js`, §5).
 - [x] watcher di `bindEffect`/`bindText`/`bindObject` su nodi nativi dentro repeat/invalidate
       (`bind-cleanup.test.js`). Caso non esplicitato nella doc: il watcher vive nello store del componente che dichiara
       il bind e si scollega solo quando scatta e trova il nodo staccato. Per questo ogni modulo osserva a forza anche le

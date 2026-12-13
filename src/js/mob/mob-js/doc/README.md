@@ -73,6 +73,8 @@ I **custom component** sfruttano il concetto di **attributo**, i var moduli ( **
 
 A questo punto in fase di creazione bastera **interrogare** il **custom-component** da renderizzare e recuperare le **chiavi accumulate** per ottenere i **dati originali** da utilizzare.
 
+**bindProps** senza dipendenze esplicite ( **modalitá automatica** ) le rileva **eseguendo la callback una volta** alla creazione del modulo, con **argomenti segnaposto** ( `props({}, {}, 0)` ): i **proxi** letti durante questa chiamata diventano le dipendenze e **l'oggetto restituito viene scartato**, lo stato del figlio non viene toccato.<br/><br/> In questa modalitá i dati vanno letti dal **proxi**: gli argomenti `value`/`index` sono pensati per la **modalitá esplicita** ( `observe` ), dove questa chiamata in piú non avviene.
+
 ### Moduli per nodi non componente.
 
 Moduli come **bindEffect** o **delegateEvents** agiscono sia su **componenti** che su **nodi semplici** non tracciati dall' applicazione.<br/><br/>

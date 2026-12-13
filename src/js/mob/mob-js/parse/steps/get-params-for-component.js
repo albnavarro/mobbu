@@ -498,10 +498,7 @@ export const getParamsForComponentFunction = ({
                      * nativeDOMChildren.
                      */
                     if (!repeaterhasComponentChildren({ repeatId })) {
-                        setRepeaterNativeDOMChildren({
-                            repeatId,
-                            id,
-                        });
+                        setRepeaterNativeDOMChildren({ repeatId });
                     }
                 },
             });

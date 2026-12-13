@@ -1,30 +1,29 @@
-import { getStateById } from '../../../../component/action/state/get-state-by-id';
 import { repeatInstancesMap } from '../../repeat-id-intances-map';
 
 /**
  * @param {object} params
  * @param {string} params.repeatId
- * @param {string} params.id
  * @returns {void}
  */
-export const setRepeaterNativeDOMChildren = ({ repeatId, id }) => {
+export const setRepeaterNativeDOMChildren = ({ repeatId }) => {
     const item = repeatInstancesMap.get(repeatId);
     if (!item) return;
 
-    const { element, observed } = item;
+    const { element, currentData } = item;
     if (!element) return;
 
     /**
      * Fall back for repeater without component inside.
+     *
+     * - Children are rendered from `currentData` ( unique by key when key is used ), so value is read from there, not
+     *   from the raw state: with duplicate keys raw state index and DOM index are not aligned.
      */
     const children = /** @type {HTMLElement[]} */ ([...element.children]);
-    const state = getStateById(id);
-    const stateByProp = state[observed];
 
     repeatInstancesMap.set(repeatId, {
         ...item,
         nativeDOMChildren: children.map((child, index) => {
-            return { index, value: stateByProp[index], element: child };
+            return { index, value: currentData[index], element: child };
         }),
     });
 };

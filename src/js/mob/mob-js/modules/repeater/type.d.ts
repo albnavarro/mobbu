@@ -164,8 +164,8 @@ export type RepeatInstancesMap = Map<
          * Native DOM node used instead component.
          *
          * - The following params is defined once on repeater creation.
-         * - Index: Current state index
-         * - Value: Current state value
+         * - Index: position in the container ( = `currentData` index )
+         * - Value: `currentData` value at the same index ( unique by key when key is used )
          * - Element: HTMLNode
          */
         nativeDOMChildren: {

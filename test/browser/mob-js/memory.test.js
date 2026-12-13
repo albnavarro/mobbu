@@ -9,7 +9,15 @@
  * test/docs/MOB-JS.md §5, §7 "Ciclo di vita e memoria".
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
-import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';
+import {
+    afterEach,
+    test,
+    eq,
+    ok,
+    settle,
+    done,
+} from '../../infra/browser-harness.js';
+import { assertModulesConsistent } from '../../infra/mob-js-modules-check.js';
 import { mountApp, navigate } from '../../infra/mob-js-app.js';
 
 /**
@@ -220,6 +228,8 @@ await mountApp({
     options: { pageNotFound: 'pageNotFound' },
 });
 
+afterEach(assertModulesConsistent);
+
 const initial = snapshot();
 
 await test('la pagina pesante alloca strutture (controllo che lo snapshot misuri qualcosa)', async () => {
@@ -251,6 +261,7 @@ await test('andata e ritorno ripetuti: nessun accumulo', async () => {
 const setItems = async (items) => {
     heavy.setState('items', items);
     await settle();
+    await assertModulesConsistent();
 };
 
 await test('repeat svuotato e ripopolato: size tornano a quelle della prima lista vuota', async () => {

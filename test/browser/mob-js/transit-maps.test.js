@@ -18,7 +18,8 @@
  * Spec: comportamento interno, non documentato (richiesta utente 2026-12-11); test/docs/MOB-JS.md §5, §7.
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
-import { test, ok, eq, done } from '../../infra/browser-harness.js';
+import { afterEach, test, ok, eq, done } from '../../infra/browser-harness.js';
+import { assertModulesConsistent } from '../../infra/mob-js-modules-check.js';
 import { mountApp, navigate, settleQueues } from '../../infra/mob-js-app.js';
 
 /**
@@ -337,6 +338,8 @@ await mountApp({
     options: { pageNotFound: 'pageNotFound' },
 });
 
+afterEach(assertModulesConsistent);
+
 /**
  * @param {string} prop
  * @param {any} value
@@ -344,6 +347,7 @@ await mountApp({
 const set = async (prop, value) => {
     host.setState(prop, value);
     await settleQueues();
+    await assertModulesConsistent();
 };
 
 const items = [

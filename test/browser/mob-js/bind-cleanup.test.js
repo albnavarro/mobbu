@@ -17,7 +17,15 @@
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import { storeMap } from '../../../src/js/mob/mob-core/store/store-map.js';
-import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';
+import {
+    afterEach,
+    test,
+    eq,
+    ok,
+    settle,
+    done,
+} from '../../infra/browser-harness.js';
+import { assertModulesConsistent } from '../../infra/mob-js-modules-check.js';
 import { mountApp } from '../../infra/mob-js-app.js';
 
 /** @type {Record<string, any>} */
@@ -283,6 +291,19 @@ await mountApp({
 });
 
 /**
+ * Gli host `withComponent` mettono un componente accanto al repeat interno nella root dell'item: contenitore non
+ * dedicato (contro repeat.json), voluto per coprire il ramo "componenti" dell'INCOERENZA 27.
+ */
+const modulesCheck = {
+    sharedContainerScopes: [
+        'test-direct-keyed-component',
+        'test-direct-unkeyed-component',
+    ],
+};
+
+afterEach(() => assertModulesConsistent(modulesCheck));
+
+/**
  * Scenario: riferimento a lista corta e vuota, poi lista lunga → corta → vuota (due giri). Dopo ogni rimozione i
  * watcher tornano quelli di riferimento, senza che `flag`/`label` cambino mai.
  *
@@ -310,6 +331,7 @@ const scenario = async ({
     const set = async (list) => {
         host.setState(prop, list);
         await settle();
+        await assertModulesConsistent(modulesCheck);
         eq(
             root.querySelectorAll('.leak-node').length,
             list.length * nodesPerEntry,

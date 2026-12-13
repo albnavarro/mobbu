@@ -377,10 +377,7 @@ export const watchRepeat = ({
                  * - This utils is used only when repeat has no component inside.
                  */
                 if (chunkChildrenOrdered.length === 0) {
-                    setRepeaterNativeDOMChildren({
-                        repeatId,
-                        id,
-                    });
+                    setRepeaterNativeDOMChildren({ repeatId });
                 }
             });
         }

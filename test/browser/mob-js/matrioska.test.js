@@ -20,7 +20,15 @@ import {
 } from '../../../src/js/component/pages/matrioska/definition.js';
 import { MatrioskaItem } from '../../../src/js/component/pages/matrioska/item/definition.js';
 import { DynamicListButton } from '../../../src/js/component/pages/dynamic-list/button/definition.js';
-import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';
+import {
+    afterEach,
+    test,
+    eq,
+    ok,
+    settle,
+    done,
+} from '../../infra/browser-harness.js';
+import { assertModulesConsistent } from '../../infra/mob-js-modules-check.js';
 import { mountApp, navigate } from '../../infra/mob-js-app.js';
 
 /**
@@ -99,6 +107,7 @@ const list = (length) =>
 const setLevel = async (tag, prop, length) => {
     pageStore(tag).set(prop, list(length));
     await settle();
+    await assertModulesConsistent();
 };
 
 await mountApp({
@@ -128,6 +137,8 @@ await mountApp({
     ],
     options: { pageNotFound: 'pageNotFound' },
 });
+
+afterEach(assertModulesConsistent);
 
 const initial = internalSizes();
 

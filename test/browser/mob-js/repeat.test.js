@@ -8,8 +8,16 @@
  * test/docs/MOB-JS.md §3, §7 "Struttura".
  */
 import { MobJs, htmlObject } from '@mobJs';
-import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';
+import {
+    afterEach,
+    test,
+    eq,
+    ok,
+    settle,
+    done,
+} from '../../infra/browser-harness.js';
 import { mountApp } from '../../infra/mob-js-app.js';
+import { assertModulesConsistent } from '../../infra/mob-js-modules-check.js';
 
 /** @param {string} selector */
 const $$ = (selector) =>
@@ -194,6 +202,8 @@ await mountApp({
     layout: () => htmlObject({ component: List }),
 });
 
+afterEach(assertModulesConsistent);
+
 /** @param {{ id: string; label: string }[]} items */
 const setItems = async (items) => {
     log.length = 0;
@@ -346,6 +356,33 @@ await test('lista vuota e ripopolata', async () => {
     eq(texts('.keyed .item'), 'Z');
     eq(texts('.unkeyed .item'), 'Z');
     eq(texts('.native-item'), 'Z:0');
+});
+
+/**
+ * INCOERENZA 62 (corretta): `nativeDOMChildren` prendeva i valori dallo stato grezzo, non da `currentData`
+ * deduplicato per key. Con key duplicate il nodo di `s` era associato alla key `r` e al riordino `s` spariva.
+ */
+await test('nodi nativi con key: dopo una lista con key duplicate il riordino conserva tutti gli item', async () => {
+    await setItems([
+        { id: 'r', label: 'R' },
+        { id: 's', label: 'S' },
+    ]);
+    await setItems([
+        { id: 'r', label: 'R' },
+        { id: 'r', label: 'R2' },
+        { id: 's', label: 'S' },
+    ]);
+    eq(texts('.native-item'), 'R:0,S:1', 'duplicata scartata');
+    // Il controllo di coerenza vede il disallineamento già qui, prima di qualsiasi effetto sul DOM.
+    await assertModulesConsistent();
+    const nodeS = $$('.native-item')[1];
+    await setItems([
+        { id: 's', label: 'S' },
+        { id: 'r', label: 'R' },
+    ]);
+    eq(texts('.keyed .item'), 'S,R', 'repeat con componenti');
+    eq(texts('.native-item'), 'S:0,R:1', 'repeat nativo');
+    eq($$('.native-item')[0], nodeS, 'stesso nodo di S');
 });
 
 done();
