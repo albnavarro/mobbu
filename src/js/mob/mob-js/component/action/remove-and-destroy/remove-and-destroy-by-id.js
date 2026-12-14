@@ -6,6 +6,7 @@ import { removeItselfFromParent } from './remove-itself-from-parent';
 import { removeRepeaterComponentChildren } from '../../../modules/repeater/action/set/set-repeat-component-children';
 import { removeIdFromInstanceMap } from '../../instance-map';
 import { removeNonPersisitentComponent } from './cancellable-component/remove-persisitent-component';
+import { removeOnMountCallbackReference } from '../../../modules/on-mount';
 
 /**
  * Remove component to store and destroy it.
@@ -120,6 +121,12 @@ export const removeAndDestroyById = ({ id = '' }) => {
      * Secure check: remove orphas reference from mainStore
      */
     removeCurrentIdToBindProps({ componentId: id });
+
+    /**
+     * Componente distrutto prima della fine del suo parse: la callback di onMount non è mai stata consumata
+     * (INCOERENZA 73).
+     */
+    removeOnMountCallbackReference({ id });
 
     /**
      * Remove component from dom

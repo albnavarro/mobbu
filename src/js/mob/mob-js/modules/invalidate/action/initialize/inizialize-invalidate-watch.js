@@ -5,7 +5,7 @@ import {
     freezePropById,
     unFreezePropById,
 } from '../../../../component/action/freeze';
-import { destroyComponentInsideNodeById } from '../../../../component/action/remove-and-destroy/destroy-component-inside-node-by-id';
+import { clearNodeById } from '../../../../component/action/remove-and-destroy/clear-node-by-id';
 import { QUEQUE_TYPE_INVALIDATE } from '../../../../constant';
 import {
     MAIN_STORE_PARSER_ASYNC,
@@ -28,11 +28,9 @@ import {
 import { incrementTickQueuque } from '../../../../queque/tick';
 import { incrementInvalidateTickQueuque } from '../../../../queque/tick-invalidate';
 import { repeaterTick } from '../../../../queque/tick-repeater';
-import { destroyNestedRepeat } from '../../../repeater/action/remove/remove-nested-repeat';
 import { inizializeNestedRepeat } from '../../../repeater/action/initialize/inizialize-nested-repeat';
 import { addInvalidateUnsubcribe } from '../set/set-invalidate-unsubcribe';
 import { checkInvalidateExistence } from '../check-invalidate-existence';
-import { destroyNestedInvalidate } from '../remove/remove-nested-invalidate';
 import { getInvalidateParent } from '../get/get-invalidate-parent';
 import { inizializeNestedInvalidate } from './inizialize-nested-invalidate';
 
@@ -140,26 +138,21 @@ export const inizializeInvalidateWatch = async ({
             }
 
             /**
-             * Remove child invalidate of this invalidate.
-             */
-            destroyNestedInvalidate({ id, invalidateParent });
-            destroyNestedRepeat({ id, repeatParent: invalidateParent });
-
-            /**
-             * Remove old component.
+             * Remove nested modules, old components and DOM (`clearNodeById`, I8).
              *
              * - Start from the scope, as the repeater does: the container is inside the scope element and the
              *   component tree follows the DOM, so every component in the container is a descendant of the scope.
+             * - The container belongs to this invalidate: it is not destroyed (`includeContainer: false`).
              */
-            destroyComponentInsideNodeById({
+            clearNodeById({
                 id,
                 container: invalidateParent,
+                includeContainer: false,
             });
 
             /**
              * Create new component.
              */
-            invalidateParent.textContent = '';
 
             const rendered = renderFunction();
             const elements = /** @type {HTMLElement[]} */ (

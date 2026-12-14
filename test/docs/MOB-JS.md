@@ -207,7 +207,17 @@ aggiornamento su un'altra prop mentre i moduli aspettano (50 passi per seed). `r
 INCOERENZE 66 (invalidate nell'item e repeat lento sulla stessa prop) e 67 (modulo creato dal render di un repeat che
 perde un cambio prima di attaccare il watch). `repeat-bind-missed-update.test.js`: INCOERENZA 68 (la stessa finestra nei moduli
 bind di una riga nuova). `invalidate-bind-missed-update.test.js`: la 68 nel contenuto ricostruito da un
-invalidate.
+invalidate. `repeat-concurrent-update.test.js`: INCOERENZE 69 (secondo avvio dello stesso repeat durante il
+`beforeUpdate`, guardia `activeRepeatMap`) e 70 (freeze contato tra moduli e blocco dell'utente), con una sequenza
+casuale di `setState`/`emit` su repeat e invalidate della stessa prop. `tick-queue-limit.test.js`: INCOERENZA 71
+(1001 righe con un invalidate e un repeat ciascuna aggiornati insieme: nessun warning di overflow delle code).
+`parse-skip-component.test.js`: INCOERENZE 72 (componente che restituisce `''` o solo testo: warning, saltato, fratelli
+montati), 73 (segnaposto uscito dal DOM durante l'await: si salta solo quel componente, niente onMount sui distrutti,
+mappe di passaggio vuote) e 74 (`repeat()`/`invalidate()` dopo l'await di un componente distrutto).
+`clear-node-modules.test.js`: INCOERENZA 75 (`removeDOM` e `renderComponent` su un nodo con repeat/invalidate del
+componente stesso: moduli distrutti, nodo non riscritto, contenuto nuovo intatto).
+`placeholder-hidden-content.test.js`: INCOERENZA 76 (il contenuto di un segnaposto non è visibile durante gli await del
+parse, con e senza slot con nome; visibile negli slot dei componenti reali).
 
 **Proxi scollegato** (`repeat-proxi-detached.test.js`, comportamento non documentato, fissato dal codice di
 `repeater/update/get-proxi.js`). Il proxi può essere letto dopo la rimozione del suo item (bind che scattano ancora una

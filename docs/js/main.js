@@ -6014,6 +6014,9 @@
   // src/js/mob/mob-js/modules/invalidate/invalidate-id-instances-map.js
   var invalidateInstancesMap = /* @__PURE__ */ new Map();
 
+  // src/js/mob/mob-js/modules/invalidate/invalidate-id-host-map.js
+  var invalidateIdHostMap = /* @__PURE__ */ new Map();
+
   // src/js/mob/mob-js/modules/invalidate/action/remove/remove-invalidate-id.js
   var removeInvalidateId = ({ id }) => {
     if (!invalidateIdsMap.has(id)) {
@@ -6025,6 +6028,7 @@
       if (invalidateInstancesMap.has(invalidateId)) {
         invalidateInstancesMap.delete(invalidateId);
       }
+      invalidateIdHostMap.delete(invalidateId);
     }
     invalidateIdsMap.delete(id);
   };
@@ -6034,6 +6038,9 @@
 
   // src/js/mob/mob-js/modules/repeater/repeat-id-intances-map.js
   var repeatInstancesMap = /* @__PURE__ */ new Map();
+
+  // src/js/mob/mob-js/modules/repeater/repeat-id-host-map.js
+  var repeatIdHostMap = /* @__PURE__ */ new Map();
 
   // src/js/mob/mob-js/modules/repeater/action/remove/remove-repeater-id.js
   var removeRepeaterId = ({ id }) => {
@@ -6046,6 +6053,7 @@
       if (repeatInstancesMap.has(repeatId)) {
         repeatInstancesMap.delete(repeatId);
       }
+      repeatIdHostMap.delete(repeatId);
     }
     repeatIdsMap.delete(id);
   };
@@ -6105,6 +6113,35 @@
     nonPersisitentComponentSet.delete(id);
   };
 
+  // src/js/mob/mob-js/component/action/remove-and-destroy/set-destroy-callback.js
+  var setDestroyCallback = ({ cb = () => {
+  }, id }) => {
+    if (!id) return;
+    const item = componentMap.get(id);
+    if (!item) return;
+    componentMap.set(id, { ...item, destroy: cb });
+  };
+
+  // src/js/mob/mob-js/modules/on-mount/index.js
+  var onMountCallbackMap = /* @__PURE__ */ new Map();
+  var addOnMoutCallback = ({ id, cb = () => {
+  } }) => {
+    onMountCallbackMap.set(id, cb);
+  };
+  var fireOnMountCallback = async ({ id, element }) => {
+    const callback2 = onMountCallbackMap.get(id);
+    try {
+      const destroyCallback = await callback2?.({ element });
+      setDestroyCallback({ cb: destroyCallback, id });
+    } catch (error) {
+      console.error(`[MobJs] onMount error for component ${id}:`, error);
+    }
+    onMountCallbackMap.delete(id);
+  };
+  var removeOnMountCallbackReference = ({ id }) => {
+    onMountCallbackMap.delete(id);
+  };
+
   // src/js/mob/mob-js/component/action/remove-and-destroy/remove-and-destroy-by-id.js
   var removeAndDestroyById = ({ id = "" }) => {
     if (!id || id === "") return;
@@ -6161,6 +6198,7 @@
       removeNonPersisitentComponent(id);
     }
     removeCurrentIdToBindProps({ componentId: id });
+    removeOnMountCallbackReference({ id });
     element?.removeCustomComponent?.();
     element?.remove();
     instanceValue.bindEventsHandlers = [];
@@ -6187,9 +6225,6 @@
     if (!id) console.warn(`component ${name}, not found`);
     return getStateById(id);
   };
-
-  // src/js/mob/mob-js/modules/repeater/repeat-id-host-map.js
-  var repeatIdHostMap = /* @__PURE__ */ new Map();
 
   // src/js/mob/mob-js/modules/repeater/action/set/set-parent-repeater.js
   var setParentRepeater = ({ repeatId, host }) => {
@@ -6260,9 +6295,6 @@
       }
     );
   };
-
-  // src/js/mob/mob-js/modules/invalidate/invalidate-id-host-map.js
-  var invalidateIdHostMap = /* @__PURE__ */ new Map();
 
   // src/js/mob/mob-js/modules/invalidate/action/set/set-parent-invalidate.js
   var setParentInvalidate = ({ invalidateId, host }) => {
@@ -6471,6 +6503,12 @@
            */
           #slotPosition;
           /**
+           * `<slot>` dello shadow root: mostra il contenuto light dell'elemento.
+           *
+           * @type {HTMLSlotElement | undefined}
+           */
+          #contentSlot;
+          /**
            * @type {string | undefined | null}
            */
           #currentKey;
@@ -6510,18 +6548,24 @@
             this.#dynamicPropsFromSlotId = "";
             this.#propsFromSlotId = "";
             const host = this.shadowRoot?.host;
-            if (!host) return;
-            if (this.#slotPosition && !this.active) {
-              this.style.visibility = "hidden";
-            }
-            if (!this.shadowRoot) return;
+            if (!host || !this.shadowRoot) return;
             if (style) {
               const styleTag = document.createElement("style");
               styleTag.textContent = style;
               this.shadowRoot.append(styleTag);
             }
             const slot = document.createElement("slot");
+            slot.style.display = "none";
+            this.#contentSlot = slot;
             this.shadowRoot.append(slot);
+          }
+          /**
+           * Mostra il contenuto light: l'elemento non è più un segnaposto.
+           *
+           * @returns {void}
+           */
+          #showContent() {
+            if (this.#contentSlot) this.#contentSlot.style.display = "";
           }
           getComponentName() {
             return this.#componentname;
@@ -6619,6 +6663,7 @@
            */
           disablePlaceHolderState() {
             this.#isPlaceholder = false;
+            this.#showContent();
           }
           /**
            * Add params after web component ( not placeholder ) is added to DOM.
@@ -6634,6 +6679,7 @@
             this.#componentId = data.id;
             this.#params = data;
             this.#isPlaceholder = false;
+            this.#showContent();
             _connectedCallback?.({
               context: this,
               params: this.#params
@@ -6745,89 +6791,65 @@
     return new Promise((resolve) => modules_exports.useNextLoop(() => resolve()));
   }
 
-  // src/js/mob/mob-js/queque/tick-invalidate.js
-  var invalidateQueque = /* @__PURE__ */ new Map();
-  var maxQueuqueSize = 1e3;
-  var incrementInvalidateTickQueuque = (props) => {
-    if (invalidateQueque.size >= maxQueuqueSize) {
-      console.warn(
-        `InvalidateTick: maximum queue size reached (${maxQueuqueSize}). Likely an infinite watch loop. Queue force-cleared. `
-      );
-      invalidateQueque.clear();
-      return () => {
-      };
-    }
-    const id = modules_exports.getUnivoqueId();
-    invalidateQueque.set(id, props);
-    return () => invalidateQueque.delete(id);
-  };
-  var isInvalidateQueueResolved = () => {
-    return invalidateQueque.size === 0;
-  };
-  var invalidateTick = async ({
-    debug = false,
-    previousResolve
-  } = {}) => {
-    if (debug) {
-      for (const value of invalidateQueque) {
-        console.log(value);
+  // src/js/mob/mob-js/queque/create-tick-queue.js
+  var DEFAULT_MAX_QUEUE_SIZE = 1e5;
+  var createTickQueue = ({ name, maxSize = DEFAULT_MAX_QUEUE_SIZE }) => {
+    const queue = /* @__PURE__ */ new Map();
+    const isEmpty = () => queue.size === 0;
+    const increment = (props) => {
+      if (queue.size >= maxSize) {
+        console.warn(
+          `${name}: maximum queue size reached (${maxSize}). Likely an infinite watch loop. Queue force-cleared. `
+        );
+        queue.clear();
+        return () => {
+        };
       }
-    }
-    await awaitNextLoop();
-    if (previousResolve && isInvalidateQueueResolved()) {
-      previousResolve();
-      return;
-    }
-    return new Promise((resolve) => {
-      if (isInvalidateQueueResolved()) {
-        resolve();
+      const id = modules_exports.getUnivoqueId();
+      queue.set(id, props);
+      return () => queue.delete(id);
+    };
+    const tick2 = async ({ debug = false, previousResolve } = {}) => {
+      if (debug) {
+        for (const value of queue) {
+          console.log(value);
+        }
+      }
+      await awaitNextLoop();
+      if (previousResolve && isEmpty()) {
+        previousResolve();
         return;
       }
-      invalidateTick({
-        debug,
-        previousResolve: previousResolve ?? resolve
+      return new Promise((resolve) => {
+        if (isEmpty()) {
+          resolve();
+          return;
+        }
+        tick2({ debug, previousResolve: previousResolve ?? resolve });
       });
-    });
+    };
+    return { queue, isEmpty, increment, tick: tick2 };
   };
 
+  // src/js/mob/mob-js/queque/tick-invalidate.js
+  var invalidateTickQueue = (
+    /** @type {ReturnType<typeof createTickQueue<import('./type').InvalidateTickQuequeData>>} */
+    createTickQueue({ name: "InvalidateTick" })
+  );
+  var invalidateQueque = invalidateTickQueue.queue;
+  var isInvalidateQuequeEmpty = invalidateTickQueue.isEmpty;
+  var incrementInvalidateTickQueuque = invalidateTickQueue.increment;
+  var invalidateTick = invalidateTickQueue.tick;
+
   // src/js/mob/mob-js/queque/tick-repeater.js
-  var repeaterQueque = /* @__PURE__ */ new Map();
-  var maxQueuqueSize2 = 1e3;
-  var incrementRepeaterTickQueuque = (props) => {
-    if (repeaterQueque.size >= maxQueuqueSize2) {
-      console.warn(
-        `RepeaterTick: maximum queue size reached (${maxQueuqueSize2}). Likely an infinite watch loop. Queue force-cleared. `
-      );
-      repeaterQueque.clear();
-      return () => {
-      };
-    }
-    const id = modules_exports.getUnivoqueId();
-    repeaterQueque.set(id, props);
-    return () => repeaterQueque.delete(id);
-  };
-  var isRepeaterQueueResolved = () => {
-    return repeaterQueque.size === 0;
-  };
-  var repeaterTick = async ({ debug = false, previousResolve } = {}) => {
-    if (debug) {
-      for (const value of repeaterQueque) {
-        console.log(value);
-      }
-    }
-    await awaitNextLoop();
-    if (previousResolve && isRepeaterQueueResolved()) {
-      previousResolve();
-      return;
-    }
-    return new Promise((resolve) => {
-      if (isRepeaterQueueResolved()) {
-        resolve();
-        return;
-      }
-      repeaterTick({ debug, previousResolve: previousResolve ?? resolve });
-    });
-  };
+  var repeaterTickQueue = (
+    /** @type {ReturnType<typeof createTickQueue<import('./type').RepeaterTickQuequeData>>} */
+    createTickQueue({ name: "RepeaterTick" })
+  );
+  var repeaterQueque = repeaterTickQueue.queue;
+  var isRepeaterQuequeEmpty = repeaterTickQueue.isEmpty;
+  var incrementRepeaterTickQueuque = repeaterTickQueue.increment;
+  var repeaterTick = repeaterTickQueue.tick;
 
   // src/js/mob/mob-js/modules/invalidate/action/get/get-invalidate-observed-by-component-id.js
   var getInvalidateObservedByComponentid = ({ id }) => {
@@ -7545,6 +7567,9 @@
     currentRepeaterValueMap.delete(id);
     return value ?? DEFAULT_CURRENT_REPEATER_STATE;
   };
+  var removeOrphansRepeaterValue = () => {
+    currentRepeaterValueMap.clear();
+  };
 
   // src/js/mob/mob-js/parse/steps/utils.js
   var setRepeatAttribute = ({
@@ -7722,32 +7747,6 @@
     }
   };
 
-  // src/js/mob/mob-js/component/action/remove-and-destroy/set-destroy-callback.js
-  var setDestroyCallback = ({ cb = () => {
-  }, id }) => {
-    if (!id) return;
-    const item = componentMap.get(id);
-    if (!item) return;
-    componentMap.set(id, { ...item, destroy: cb });
-  };
-
-  // src/js/mob/mob-js/modules/on-mount/index.js
-  var onMountCallbackMap = /* @__PURE__ */ new Map();
-  var addOnMoutCallback = ({ id, cb = () => {
-  } }) => {
-    onMountCallbackMap.set(id, cb);
-  };
-  var fireOnMountCallback = async ({ id, element }) => {
-    const callback2 = onMountCallbackMap.get(id);
-    try {
-      const destroyCallback = await callback2?.({ element });
-      setDestroyCallback({ cb: destroyCallback, id });
-    } catch (error) {
-      console.error(`[MobJs] onMount error for component ${id}:`, error);
-    }
-    onMountCallbackMap.delete(id);
-  };
-
   // src/js/mob/mob-js/component/action/bind-events.js
   var setBindEventsById = ({ id = "", handlers = [] }) => {
     if (!id || id === "") return;
@@ -7836,43 +7835,14 @@
   };
 
   // src/js/mob/mob-js/queque/tick.js
-  var queque = /* @__PURE__ */ new Map();
-  var maxQueuqueSize3 = 1e5;
-  var incrementTickQueuque = (props) => {
-    if (queque.size >= maxQueuqueSize3) {
-      console.warn(
-        `Tick: maximum queue size reached (${maxQueuqueSize3}). Likely an infinite watch loop. Queue force-cleared. `
-      );
-      queque.clear();
-      return () => {
-      };
-    }
-    const id = modules_exports.getUnivoqueId();
-    queque.set(id, props);
-    return () => queque.delete(id);
-  };
-  var isTickQueueResolved = () => {
-    return queque.size === 0;
-  };
-  var tick = async ({ debug = false, previousResolve } = {}) => {
-    if (debug) {
-      for (const value of queque) {
-        console.log(value);
-      }
-    }
-    await awaitNextLoop();
-    if (previousResolve && isTickQueueResolved()) {
-      previousResolve();
-      return;
-    }
-    return new Promise((resolve) => {
-      if (isTickQueueResolved()) {
-        resolve();
-        return;
-      }
-      tick({ debug, previousResolve: previousResolve ?? resolve });
-    });
-  };
+  var tickQueue = (
+    /** @type {ReturnType<typeof createTickQueue<import('./type').TickQuequeData>>} */
+    createTickQueue({ name: "Tick" })
+  );
+  var queque = tickQueue.queue;
+  var isTickQuequeEmpty = tickQueue.isEmpty;
+  var incrementTickQueuque = tickQueue.increment;
+  var tick = tickQueue.tick;
 
   // src/js/mob/mob-js/modules/common-event.js
   var shouldFireEvent = true;
@@ -8124,13 +8094,172 @@
   };
 
   // src/js/mob/mob-js/component/action/freeze.js
+  var freezeHolders = /* @__PURE__ */ new WeakMap();
+  var getHolders = (store2) => {
+    const current = freezeHolders.get(store2);
+    if (current) return current;
+    const holders = { modules: /* @__PURE__ */ new Map(), user: /* @__PURE__ */ new Set() };
+    freezeHolders.set(store2, holders);
+    return holders;
+  };
+  var applyFreeze = ({ store: store2, holders, prop }) => {
+    const isFrozen = (holders.modules.get(prop) ?? 0) > 0 || holders.user.has(prop);
+    if (isFrozen) {
+      store2.freezeProp(prop);
+      return;
+    }
+    store2.unFreezeProp(prop);
+  };
   var freezePropById = ({ id = "", prop }) => {
     if (!id || id === "") return;
-    componentMap.get(id)?.state?.freezeProp(prop);
+    const store2 = componentMap.get(id)?.state;
+    if (!store2) return;
+    const holders = getHolders(store2);
+    holders.modules.set(prop, (holders.modules.get(prop) ?? 0) + 1);
+    applyFreeze({ store: store2, holders, prop });
   };
   var unFreezePropById = ({ id = "", prop }) => {
     if (!id || id === "") return;
-    componentMap.get(id)?.state?.unFreezeProp(prop);
+    const store2 = componentMap.get(id)?.state;
+    if (!store2) return;
+    const holders = getHolders(store2);
+    const count = (holders.modules.get(prop) ?? 0) - 1;
+    if (count > 0) {
+      holders.modules.set(prop, count);
+    } else {
+      holders.modules.delete(prop);
+    }
+    applyFreeze({ store: store2, holders, prop });
+  };
+  var setUserFreezeById = ({ id = "", prop, frozen }) => {
+    if (!id || id === "") return;
+    const store2 = componentMap.get(id)?.state;
+    if (!store2) return;
+    const holders = getHolders(store2);
+    if (frozen) {
+      holders.user.add(prop);
+    } else {
+      holders.user.delete(prop);
+    }
+    applyFreeze({ store: store2, holders, prop });
+  };
+
+  // src/js/mob/mob-js/modules/common-repeat-invalidate.js
+  var MODULE_REPEATER = "repeater";
+  var MODULE_INVALIDATE = "invalidate";
+  var getRepeatOrInvalidateInsideElement = ({
+    moduleParentElement,
+    skipInitialized = false,
+    onlyInitialized = false,
+    componentId,
+    module,
+    includeParentElement = false
+  }) => {
+    const entries = module === MODULE_REPEATER ? repeatInstancesMap.entries() : invalidateInstancesMap.entries();
+    const result = [];
+    for (const item of entries) {
+      const [
+        moduleId,
+        {
+          element: currentModuleParent,
+          initialized,
+          scopeId,
+          initializeModule,
+          unsubscribe: unsubscribe3
+        }
+      ] = item;
+      if (componentId && !compareIdOrParentIdRecursive({
+        moduleScopeId: scopeId ?? "",
+        targetComponentId: componentId
+      }))
+        continue;
+      if (skipInitialized && initialized) continue;
+      if (onlyInitialized && !initialized) continue;
+      const condition = currentModuleParent && moduleParentElement?.contains(currentModuleParent) && (includeParentElement || moduleParentElement !== currentModuleParent);
+      if (condition)
+        result.push({
+          moduleId,
+          initializeModule,
+          unsubscribe: module === MODULE_REPEATER ? [
+            /** @type{() => {}} */
+            unsubscribe3
+          ] : (
+            /** @type{( () => {} )[]} */
+            unsubscribe3
+          )
+        });
+    }
+    return result;
+  };
+
+  // src/js/mob/mob-js/modules/invalidate/action/remove/remove-invalidate-by-invalidate-id.js
+  var removeInvalidateByInvalidateId = ({ id, invalidateId }) => {
+    if (!invalidateIdsMap.has(id)) return;
+    const value = invalidateIdsMap.get(id);
+    if (!value) return;
+    const valueParsed = value.filter(
+      (item) => item.invalidateId !== invalidateId
+    );
+    if (invalidateInstancesMap.has(invalidateId)) {
+      invalidateInstancesMap.delete(invalidateId);
+    }
+    invalidateIdsMap.set(id, valueParsed);
+  };
+
+  // src/js/mob/mob-js/modules/invalidate/action/remove/remove-nested-invalidate.js
+  var destroyNestedInvalidate = ({
+    id,
+    invalidateParent,
+    includeParentElement = false
+  }) => {
+    const invalidatToDelete = getRepeatOrInvalidateInsideElement({
+      moduleParentElement: invalidateParent,
+      skipInitialized: false,
+      onlyInitialized: true,
+      componentId: id,
+      module: MODULE_INVALIDATE,
+      includeParentElement
+    });
+    for (const { unsubscribe: unsubscribe3, moduleId } of invalidatToDelete) {
+      for (const fn of unsubscribe3) {
+        fn();
+      }
+      removeInvalidateByInvalidateId({ id, invalidateId: moduleId });
+    }
+  };
+
+  // src/js/mob/mob-js/modules/repeater/action/remove/remove-repeat-by-repeat-id.js
+  var removeRepeatByRepeatId = ({ id, repeatId }) => {
+    if (!repeatIdsMap.has(id)) return;
+    const value = repeatIdsMap.get(id);
+    if (!value) return;
+    const valueParsed = value.filter((item) => item.repeatId !== repeatId);
+    if (repeatInstancesMap.has(repeatId)) {
+      repeatInstancesMap.delete(repeatId);
+    }
+    repeatIdsMap.set(id, valueParsed);
+  };
+
+  // src/js/mob/mob-js/modules/repeater/action/remove/remove-nested-repeat.js
+  var destroyNestedRepeat = ({
+    id,
+    repeatParent,
+    includeParentElement = false
+  }) => {
+    const repeatToDelete = getRepeatOrInvalidateInsideElement({
+      moduleParentElement: repeatParent,
+      skipInitialized: false,
+      onlyInitialized: true,
+      componentId: id,
+      module: MODULE_REPEATER,
+      includeParentElement
+    });
+    for (const { unsubscribe: unsubscribe3, moduleId } of repeatToDelete) {
+      for (const fn of unsubscribe3) {
+        fn();
+      }
+      removeRepeatByRepeatId({ id, repeatId: moduleId });
+    }
   };
 
   // src/js/mob/mob-js/component/action/remove-and-destroy/destroy-component-inside-node-by-id.js
@@ -8150,6 +8279,22 @@
       const currentId = state?.id ?? "";
       destroyComponentInsideNodeById({ id: currentId, container });
     }
+  };
+
+  // src/js/mob/mob-js/component/action/remove-and-destroy/clear-node-by-id.js
+  var clearNodeById = ({ id, container, includeContainer = true }) => {
+    destroyNestedInvalidate({
+      id,
+      invalidateParent: container,
+      includeParentElement: includeContainer
+    });
+    destroyNestedRepeat({
+      id,
+      repeatParent: container,
+      includeParentElement: includeContainer
+    });
+    destroyComponentInsideNodeById({ id, container });
+    container.textContent = "";
   };
 
   // src/js/mob/mob-js/modules/bind-effetc/index.js
@@ -8528,88 +8673,6 @@
     return invalidateInstancesMap.get(invalidateId)?.repeatContext;
   };
 
-  // src/js/mob/mob-js/modules/common-repeat-invalidate.js
-  var MODULE_REPEATER = "repeater";
-  var MODULE_INVALIDATE = "invalidate";
-  var getRepeatOrInvalidateInsideElement = ({
-    moduleParentElement,
-    skipInitialized = false,
-    onlyInitialized = false,
-    componentId,
-    module,
-    includeParentElement = false
-  }) => {
-    const entries = module === MODULE_REPEATER ? repeatInstancesMap.entries() : invalidateInstancesMap.entries();
-    const result = [];
-    for (const item of entries) {
-      const [
-        moduleId,
-        {
-          element: currentModuleParent,
-          initialized,
-          scopeId,
-          initializeModule,
-          unsubscribe: unsubscribe3
-        }
-      ] = item;
-      if (componentId && !compareIdOrParentIdRecursive({
-        moduleScopeId: scopeId ?? "",
-        targetComponentId: componentId
-      }))
-        continue;
-      if (skipInitialized && initialized) continue;
-      if (onlyInitialized && !initialized) continue;
-      const condition = currentModuleParent && moduleParentElement?.contains(currentModuleParent) && (includeParentElement || moduleParentElement !== currentModuleParent);
-      if (condition)
-        result.push({
-          moduleId,
-          initializeModule,
-          unsubscribe: module === MODULE_REPEATER ? [
-            /** @type{() => {}} */
-            unsubscribe3
-          ] : (
-            /** @type{( () => {} )[]} */
-            unsubscribe3
-          )
-        });
-    }
-    return result;
-  };
-
-  // src/js/mob/mob-js/modules/repeater/action/remove/remove-repeat-by-repeat-id.js
-  var removeRepeatByRepeatId = ({ id, repeatId }) => {
-    if (!repeatIdsMap.has(id)) return;
-    const value = repeatIdsMap.get(id);
-    if (!value) return;
-    const valueParsed = value.filter((item) => item.repeatId !== repeatId);
-    if (repeatInstancesMap.has(repeatId)) {
-      repeatInstancesMap.delete(repeatId);
-    }
-    repeatIdsMap.set(id, valueParsed);
-  };
-
-  // src/js/mob/mob-js/modules/repeater/action/remove/remove-nested-repeat.js
-  var destroyNestedRepeat = ({
-    id,
-    repeatParent,
-    includeParentElement = false
-  }) => {
-    const repeatToDelete = getRepeatOrInvalidateInsideElement({
-      moduleParentElement: repeatParent,
-      skipInitialized: false,
-      onlyInitialized: true,
-      componentId: id,
-      module: MODULE_REPEATER,
-      includeParentElement
-    });
-    for (const { unsubscribe: unsubscribe3, moduleId } of repeatToDelete) {
-      for (const fn of unsubscribe3) {
-        fn();
-      }
-      removeRepeatByRepeatId({ id, repeatId: moduleId });
-    }
-  };
-
   // src/js/mob/mob-js/modules/repeater/action/initialize/inizialize-nested-repeat.js
   var inizializeNestedRepeat = ({ repeatParent, id }) => {
     if (!repeatParent) return;
@@ -8635,42 +8698,6 @@
   // src/js/mob/mob-js/modules/invalidate/action/check-invalidate-existence.js
   var checkInvalidateExistence = ({ invalidateId }) => {
     return invalidateInstancesMap.has(invalidateId);
-  };
-
-  // src/js/mob/mob-js/modules/invalidate/action/remove/remove-invalidate-by-invalidate-id.js
-  var removeInvalidateByInvalidateId = ({ id, invalidateId }) => {
-    if (!invalidateIdsMap.has(id)) return;
-    const value = invalidateIdsMap.get(id);
-    if (!value) return;
-    const valueParsed = value.filter(
-      (item) => item.invalidateId !== invalidateId
-    );
-    if (invalidateInstancesMap.has(invalidateId)) {
-      invalidateInstancesMap.delete(invalidateId);
-    }
-    invalidateIdsMap.set(id, valueParsed);
-  };
-
-  // src/js/mob/mob-js/modules/invalidate/action/remove/remove-nested-invalidate.js
-  var destroyNestedInvalidate = ({
-    id,
-    invalidateParent,
-    includeParentElement = false
-  }) => {
-    const invalidatToDelete = getRepeatOrInvalidateInsideElement({
-      moduleParentElement: invalidateParent,
-      skipInitialized: false,
-      onlyInitialized: true,
-      componentId: id,
-      module: MODULE_INVALIDATE,
-      includeParentElement
-    });
-    for (const { unsubscribe: unsubscribe3, moduleId } of invalidatToDelete) {
-      for (const fn of unsubscribe3) {
-        fn();
-      }
-      removeInvalidateByInvalidateId({ id, invalidateId: moduleId });
-    }
   };
 
   // src/js/mob/mob-js/modules/invalidate/action/get/get-invalidate-parent.js
@@ -8755,13 +8782,11 @@
           decrementInvalidateQueque();
           return;
         }
-        destroyNestedInvalidate({ id, invalidateParent });
-        destroyNestedRepeat({ id, repeatParent: invalidateParent });
-        destroyComponentInsideNodeById({
+        clearNodeById({
           id,
-          container: invalidateParent
+          container: invalidateParent,
+          includeContainer: false
         });
-        invalidateParent.textContent = "";
         const rendered = renderFunction();
         const elements = (
           /** @type {HTMLElement[]} */
@@ -9575,7 +9600,6 @@
   // src/js/mob/mob-js/modules/repeater/watch/index.js
   var watchRepeat = ({
     state = "",
-    setState,
     persistent = false,
     watch,
     clean: clean2 = false,
@@ -9595,6 +9619,18 @@
       const repeaterParentElement = getRepeatParent({
         id: repeatId
       });
+      if (getActiveRepeater({
+        id,
+        state,
+        container: repeaterParentElement
+      }))
+        return;
+      if (repeaterParentElement)
+        addActiveRepeat({
+          id,
+          state,
+          container: repeaterParentElement
+        });
       const descrementQueue = incrementTickQueuque({
         state,
         componentId: id,
@@ -9608,18 +9644,6 @@
         type: QUEQUE_TYPE_REPEATER
       });
       freezePropById({ id, prop: state });
-      const repeatIsRunning = getActiveRepeater({
-        id,
-        state,
-        container: repeaterParentElement
-      });
-      if (repeatIsRunning) {
-        unFreezePropById({ id, prop: state });
-        setState(state, previous, { emit: false });
-        descrementQueue();
-        descrementRepeaterQueue();
-        return;
-      }
       const childrenBeforeUdateByRepeatId = getRepeaterComponentChildren({
         repeatId
       });
@@ -9627,6 +9651,11 @@
         await beforeUpdate();
       }
       if (!checkRepeaterExistence({ repeatId }) || !repeaterParentElement?.isConnected) {
+        removeActiveRepeat({
+          id,
+          state,
+          container: repeaterParentElement
+        });
         unFreezePropById({ id, prop: state });
         descrementQueue();
         descrementRepeaterQueue();
@@ -9637,29 +9666,13 @@
           removeAndDestroyById({ id: id2 });
         }
         if (repeaterParentElement) {
-          destroyNestedInvalidate({
+          clearNodeById({
             id,
-            invalidateParent: repeaterParentElement
+            container: repeaterParentElement,
+            includeContainer: false
           });
-          destroyNestedRepeat({
-            id,
-            repeatParent: repeaterParentElement
-          });
-          destroyComponentInsideNodeById({
-            id,
-            container: repeaterParentElement
-          });
-        }
-        if (repeaterParentElement) {
-          repeaterParentElement.textContent = "";
         }
       }
-      if (repeaterParentElement)
-        addActiveRepeat({
-          id,
-          state,
-          container: repeaterParentElement
-        });
       const currentUpdated = await updateRepeater({
         state,
         persistent,
@@ -9740,7 +9753,6 @@
     repeatId,
     persistent,
     state,
-    setState,
     emit,
     watch,
     clean: clean2,
@@ -9753,7 +9765,6 @@
   }) => {
     const unsubscribe3 = watchRepeat({
       state,
-      setState,
       persistent,
       emit,
       watch,
@@ -9877,8 +9888,7 @@
         });
         try {
           if (clean2) {
-            destroyComponentInsideNodeById({ id, container: attachTo });
-            attachTo.textContent = "";
+            clearNodeById({ id, container: attachTo });
           }
           if (modules_exports.checkType(String, component)) {
             attachTo.insertAdjacentHTML(
@@ -9916,19 +9926,26 @@
        */
       freezeProp: (prop) => {
         const bindParsed = current_key_exports.extractkeyFromProp(prop);
-        return freezePropById({ id, prop: bindParsed.toString() });
+        return setUserFreezeById({
+          id,
+          prop: bindParsed.toString(),
+          frozen: true
+        });
       },
       unFreezeProp: (prop) => {
         const bindParsed = current_key_exports.extractkeyFromProp(prop);
-        return unFreezePropById({ id, prop: bindParsed.toString() });
+        return setUserFreezeById({
+          id,
+          prop: bindParsed.toString(),
+          frozen: false
+        });
       },
       unBind: () => unBind({ id }),
       remove: () => {
         removeAndDestroyById({ id });
       },
       removeDOM: (element) => {
-        destroyComponentInsideNodeById({ id, container: element });
-        element.textContent = "";
+        clearNodeById({ id, container: element });
       },
       getParentId: () => getParentIdById(id),
       watchParent: (prop, cb) => {
@@ -10025,6 +10042,7 @@
         afterUpdate = () => {
         }
       }) => {
+        if (!componentMap.has(id)) return [];
         const observeParsed = parseObserveInvalidate(observe);
         const invalidateId = modules_exports.getUnivoqueId();
         const renderedState = observeParsed.map(
@@ -10083,6 +10101,7 @@
         key: key2 = "",
         render: render2
       }) => {
+        if (!componentMap.has(id)) return [];
         const observeParsed = current_key_exports.extractkeyFromProp(observe);
         const repeatId = modules_exports.getUnivoqueId();
         const hasKey = key2 !== "";
@@ -10120,7 +10139,6 @@
               repeatId,
               persistent: componentIsPersistent(id),
               state: observeParsed,
-              setState,
               emit,
               watch,
               clean: clean2,
@@ -10381,6 +10399,18 @@
     const componentList = getComponentList();
     const functionToFireAtTheEnd = [];
     let componentToParse = getFirstUserChildPlaceholder(element);
+    const getNextPlaceholder = () => {
+      const nextPlaceholder = getFirstUserChildPlaceholder(element);
+      const isLimitReached = getCurrentIterationCounter() === getDefaultComponent().maxParseIteration;
+      incrementCurrentIterationCounter();
+      if (isLimitReached) {
+        console.warn(
+          `dom parse reached max parse limit: ${getCurrentIterationCounter()}`
+        );
+        return;
+      }
+      return nextPlaceholder;
+    };
     while (componentToParse) {
       const componentToParseName = componentToParse.getComponentName();
       const userFunctionComponent = componentList?.[componentToParseName]?.componentFunction;
@@ -10462,13 +10492,21 @@
       const content = await userFunctionComponent(
         objectFromComponentFunction
       );
+      const isPlaceholderAttached = !!componentToParse.parentNode;
       const { newElement } = convertToRealElement({
         content,
         // @ts-ignore
         element: componentToParse
       });
       if (!newElement) {
-        return;
+        if (isPlaceholderAttached) {
+          console.warn(
+            `[MobJs] component <${componentToParseName}> must return an element: received ${JSON.stringify(content)}. Component skipped.`
+          );
+        }
+        removeAndDestroyById({ id });
+        componentToParse = getNextPlaceholder();
+        continue;
       }
       if (!shouldUseSlotQuery) clearSlotPlaceholder();
       transferAllAttributes({ source: componentToParse, target: newElement });
@@ -10511,6 +10549,7 @@
       }
       newElement?.inizializeCustomComponent?.(objectFromComponentFunction);
       functionToFireAtTheEnd.push({
+        id,
         onMount: async () => {
           if (shoulBeScoped) return;
           await fireOnMountCallback({
@@ -10540,19 +10579,12 @@
         } : () => {
         }
       });
-      componentToParse = getFirstUserChildPlaceholder(element);
-      const isLimitReached = getCurrentIterationCounter() === getDefaultComponent().maxParseIteration;
-      incrementCurrentIterationCounter();
-      if (isLimitReached) {
-        console.warn(
-          `dom parse reached max parse limit: ${getCurrentIterationCounter()}`
-        );
-        break;
-      }
+      componentToParse = getNextPlaceholder();
     }
     const bindRefs = getBindRefs({ element });
     if (Object.keys(bindRefs).length > 0) addBindRefsToComponent(bindRefs);
     for (const item of functionToFireAtTheEnd.toReversed()) {
+      if (!componentMap.has(item.id)) continue;
       const {
         onMount,
         initializeBindPropsWatcher,
@@ -10608,6 +10640,7 @@
     removeOrphansPropsFromParent();
     removeOrphansBindEvent();
     removeOrphansBindProps();
+    removeOrphansRepeaterValue();
   };
 
   // src/js/mob/mob-js/route/page-transition/index.js

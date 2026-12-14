@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "<p>The freezeProp() function acts like a pause button for <span class='quote'>state</span> or <span class='quote'>props</span> changes - temporarily blocking all modifications attempted: <span class='quote'>setState</span>, <span class='quote'>updateState</span> (with string or proxi key) and direct proxi writes are skipped silently, without warnings and without firing watchers. <span class='quote'>emit</span> still fires the watchers. When ready to resume, simply call <a href='./#mobJs-unFreezeProp'>unFreezeProp()</a> to lift the restriction.</p>"
+            "content": "<p>The freezeProp() function acts like a pause button for <span class='quote'>state</span> or <span class='quote'>props</span> changes - temporarily blocking all modifications attempted: <span class='quote'>setState</span>, <span class='quote'>updateState</span> (with string or proxi key) and direct proxi writes are skipped silently, without warnings and without firing watchers. <span class='quote'>emit</span> still fires the watchers. When ready to resume, simply call <a href='./#mobJs-unFreezeProp'>unFreezeProp()</a> to lift the restriction.</p><p><span class='quote'>repeat</span> and <span class='quote'>invalidate</span> freeze the property they observe while they update, with their own lock: the end of an update does not remove your freeze, and the property stays frozen until both your lock and every running update have released it. Calling freezeProp() more than once needs a single unFreezeProp().</p>"
         },
         {
             "component": "mob-spacer",

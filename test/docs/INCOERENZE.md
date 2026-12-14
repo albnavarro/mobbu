@@ -1628,6 +1628,159 @@ return;`) e `#firstRun`.
   microtask; con un task o un frame il parse è già finito); con la correzione la suite completa è verde (Node 1089,
   browser 1108), typecheck ed eslint puliti.
 
+### 69. Repeat con key: un `emit` durante il `beforeUpdate` avvia un secondo aggiornamento in parallelo, il DOM perde le righe — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/watch/index.js` (`onUpdate`, guardia `activeRepeatMap`).
+- **Cosa**: la guardia controllava `getActiveRepeater` prima di `await beforeUpdate()` e registrava `addActiveRepeat`
+  dopo. Il freeze blocca le scritture ma non `emit`: un `emit` sulla prop osservata mentre il primo aggiornamento
+  aspetta il `beforeUpdate` passava il controllo e avviava un secondo `onUpdate`. Le due esecuzioni di
+  `updateRepeater` si sovrapponevano. Il ramo "già in corso", quando scattava, scongelava la prop dell'aggiornamento
+  in corso e ripristinava lo stato con `setState(previous, { emit: false })`.
+- **Effetto**: con key, quando i due `beforeUpdate` finiscono nello stesso millisecondo il DOM perde le righe (stato e
+  `currentData` giusti, DOM vuoto o parziale). Riprodotto con `emit` sincrono o dopo un task; in una sequenza casuale
+  di `setState`/`emit` 5 passi incoerenti su 12. Senza key nessuna incoerenza.
+- **Trovato** (2026-12-14) analizzando ARCHITETTURA §14 O6 con sonde nel browser.
+- **Test**: `test/browser/mob-js/repeat-concurrent-update.test.js` → "69: emit durante beforeUpdate…", "69/70:
+  sequenza casuale…". Rossi sul codice precedente.
+- **Correzione**: controllo e `addActiveRepeat` insieme all'inizio di `onUpdate`, prima di qualunque `await`; il
+  secondo avvio esce senza toccare code né freeze. `removeActiveRepeat` anche nell'uscita "repeat distrutto". Tolto il
+  ripristino dello stato (con il freeze contato della 70 non può arrivare una scrittura; con `emit` il valore è lo
+  stesso) e il parametro `setState` di `watchRepeat`/`inizializeRepeatWatch`.
+- **Esito** (2026-12-14): **corretto**. Valutato e scartato il blocco di `emit` sulle prop congelate in MobStore: il
+  freeze blocca le scritture, non le reazioni (decisione dell'utente).
+
+### 70. Freeze come flag per prop: il primo modulo che finisce scongela la prop per tutti — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/component/action/freeze.js`, `parse/steps/get-params-for-component.js`
+  (`freezeProp`/`unFreezeProp`).
+- **Cosa**: `freezePropById`/`unFreezePropById` chiamavano `freezeProp`/`unFreezeProp` dello store, un `Set` di prop.
+  Con più moduli sulla stessa prop (repeat + invalidate, due repeat) il primo che finiva scongelava la prop anche per
+  gli altri. Lo stesso valeva per il `freezeProp` dell'utente: la fine di un aggiornamento lo cancellava, e un
+  `unFreezeProp` durante un aggiornamento toglieva il freeze del modulo.
+- **Effetto**: con un invalidate veloce e un repeat lento sulla stessa prop, dopo pochi millisecondi la prop era libera
+  mentre il repeat era ancora nel `beforeUpdate`: un `setState` passava, contro la regola documentata "nello stesso
+  tick vince il primo cambio", e avviava un secondo aggiornamento in parallelo (vedi 69).
+- **Trovato** (2026-12-14) insieme alla 69.
+- **Test**: `repeat-concurrent-update.test.js` → "70: invalidate veloce sulla stessa prop…", "70: freezeProp
+  dell'utente resta attivo…", "70: unFreezeProp dell'utente durante un aggiornamento…", "a code ferme…". Rossi sul
+  codice precedente.
+- **Correzione**: MobJs tiene per ogni store (WeakMap) un contatore per prop dei moduli in aggiornamento e, a parte,
+  il blocco dell'utente (`setUserFreezeById`, flag: una `unFreezeProp` basta anche dopo più `freezeProp`). Lo store
+  viene congelato finché il contatore è maggiore di zero o l'utente tiene la prop. MobStore invariato.
+- **Esito** (2026-12-14): **corretto**. Doc: `freeze-prop.json`, `unfreeze-prop.json`, ARCHITETTURA §7.3.
+
+### 71. Code `repeaterTick`/`invalidateTick` limitate a 1000: falso "infinite watch loop" con liste lunghe — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/queque/tick-repeater.js`, `tick-invalidate.js` (`maxQueuqueSize`).
+- **Cosa**: le tre code erano copie della stessa implementazione con limiti diversi. `tick` è passato da 1000 a 100.000
+  (`d5779b341`, `322fbff5c` "global tick need higher maxQuequeSize"); `repeaterTick` e `invalidateTick` erano rimaste
+  a 1000. Una lista con più di 1000 righe e un repeat o un invalidate per riga sulla stessa prop mette in coda un
+  aggiornamento per riga con un solo `setState`.
+- **Effetto**: warning "maximum queue size reached (1000). Likely an infinite watch loop" senza nessun loop, e coda
+  svuotata: `repeaterTick()`/`invalidateTick()` si risolvono prima che gli aggiornamenti finiscano (i moduli bind che
+  li attendono possono leggere un DOM non ancora aggiornato). Riprodotto con 1001 righe; il DOM finale resta corretto.
+- **Trovato** (2026-12-14) analizzando ARCHITETTURA §14 O7 (tre code identiche).
+- **Test**: `test/browser/mob-js/tick-queue-limit.test.js` → "1001 invalidate…", "1001 repeat…". Rossi sul codice
+  precedente.
+- **Correzione**: implementazione unica `createTickQueue({ name, maxSize })` (`queque/create-tick-queue.js`), limite
+  100.000 per tutte e tre (decisione dell'utente). I tre file esportano gli stessi nomi di prima.
+- **Esito** (2026-12-14): **corretto**. Doc: `queque/readme.md`, ARCHITETTURA §7.1.
+
+### 72. Componente che restituisce `''` o solo testo: il parse si interrompe, fratelli senza onMount o mai creati — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/parse/parse-function-while.js` (`if (!newElement) return;`).
+- **Cosa**: `convertToRealElement` non trova un elemento (`template.content.firstElementChild` è `null`) e restituisce
+  `undefined`; il parse faceva `return`, saltando la fase finale per tutti i componenti già creati e lasciando i
+  segnaposto successivi.
+- **Effetto**: con `[A][X][B]` A resta senza onMount e il suo invalidate non è mai inizializzato (non reagisce più), B
+  resta un segnaposto nel DOM per sempre, il record di X resta in `componentMap`, `onMountCallbackMap` cresce a ogni
+  occorrenza. Nessun warning.
+- **Trovato** (2026-12-14) analizzando ARCHITETTURA §14 O8.
+- **Test**: `test/browser/mob-js/parse-skip-component.test.js` → "72: componente che restituisce ''…", "72: …solo
+  testo…". Rossi sul codice precedente.
+- **Correzione**: si salta solo il componente: warning `component <tag> must return an element`, `removeAndDestroyById`
+  del suo record, poi il segnaposto successivo (`getNextPlaceholder`). Un componente deve restituire un elemento
+  (decisione dell'utente: `''` è un errore, non un render vuoto).
+- **Esito** (2026-12-14): **corretto**. Doc: `component.json`, ARCHITETTURA §3.2.
+
+### 73. Componente distrutto o rimosso durante l'await della funzione-componente: parse interrotto, mappe di passaggio sporche — **corretto**
+
+- **Dove**: `parse/parse-function-while.js` (uscita anticipata, fase finale),
+  `component/action/remove-and-destroy/remove-and-destroy-by-id.js`, `modules/*/action/remove/remove-*-id.js`,
+  `component/action/remove-and-destroy/remove-orphan-temp-ids.js`.
+- **Cosa**: il segnaposto esce dal DOM mentre la funzione-componente async aspetta (componente distrutto da un modulo
+  esterno, perché `removeAndDestroyById` rimuove il segnaposto che è ancora il suo `element`, o rimosso dal codice
+  utente). Stessa uscita della 72. Il destroy non toglieva la callback `onMount` mai chiamata
+  (`removeOnMountCallbackReference` esisteva senza chiamanti) né l'host dei moduli mai inizializzati.
+- **Effetto**: se il segnaposto è rimosso dall'utente, come nella 72 (fratelli senza onMount o mai creati). Se il
+  contenitore è ricostruito da un invalidate esterno, DOM e `componentMap` giusti ma residui permanenti in
+  `onMountCallbackMap` (con le closure del componente), `invalidateIdHostMap`, e `currentRepeaterValueMap` per gli
+  item mai creati.
+- **Trovato** (2026-12-14) insieme alla 72.
+- **Test**: `parse-skip-component.test.js` → "73: segnaposto rimosso durante l'await…", "73/74: repeat di componenti
+  async distrutto…", "73: lasciata la rotta…". Rossi sul codice precedente.
+- **Correzione**: si salta solo il componente, senza warning; la fase finale salta i componenti non più in
+  `componentMap` (togliendo solo il `return` la callback `onMount` partirebbe su un componente distrutto e la sua
+  cleanup non sarebbe mai chiamata); `removeAndDestroyById` chiama `removeOnMountCallbackReference`;
+  `removeInvalidateId`/`removeRepeaterId` tolgono l'host da `*IdHostMap`; `removeOrphanTempIds` svuota anche
+  `currentRepeaterValueMap` (rete di sicurezza del cambio rotta, a code ferme).
+- **Esito** (2026-12-14): **corretto**. Doc: ARCHITETTURA §2.2, §3.2, §3.3, §4 (distruzione), I15.
+
+### 74. Funzione-componente async distrutta durante l'await: `repeat()` lancia `TypeError` e blocca le code — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/parse/steps/get-params-for-component.js` (`repeat`, `invalidate`).
+- **Cosa**: il codice dopo l'await di una funzione-componente gira anche se nel frattempo il componente è stato
+  distrutto. Lo store è distrutto (`getState()` restituisce `{}`): `repeat()` passa `undefined` al primo render
+  (`Cannot read properties of undefined (reading 'map')`). `invalidate()` invece si registrava per un id morto.
+- **Effetto**: l'eccezione esce da `parseComponentsWhile`; se il parse è quello di un aggiornamento di repeat, le sue
+  voci nelle code non escono mai: `tick()` non si risolve e il cambio rotta resta bloccato. Con `invalidate()`, voci
+  permanenti in `invalidateIdsMap`/`invalidateInstancesMap`. Pattern legittimo: fetch nella funzione-componente, poi
+  render con repeat.
+- **Trovato** (2026-12-14) scrivendo il test della 73.
+- **Test**: `parse-skip-component.test.js` → "73/74: repeat di componenti async distrutto…" (`SlowItem` usa repeat e
+  invalidate dopo l'await) e "73: lasciata la rotta…" (`repeatIdsMap`/`invalidateIdsMap` tornano al valore iniziale).
+  Sul codice precedente il file va in timeout con il `TypeError`.
+- **Correzione**: `repeat()` e `invalidate()` controllano `componentMap.has(id)` all'inizio: se il componente non
+  esiste più restituiscono `[]` senza registrare nulla. Il parse salta comunque il componente (73).
+- **Esito** (2026-12-14): **corretto**. Gli errori dell'utente nella funzione-componente restano non protetti (I16).
+
+### 75. `removeDOM` e `renderComponent` con `clean` lasciano vivi repeat e invalidate del componente nel nodo — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/parse/steps/get-params-for-component.js` (`removeDOM`, `renderComponent`).
+- **Cosa**: distruggevano i componenti nel nodo (`destroyComponentInsideNodeById`) e svuotavano il DOM, senza
+  `destroyNestedRepeat`/`destroyNestedInvalidate`. I moduli dichiarati dal componente stesso con il contenitore nel
+  nodo (o uguale al nodo) restavano inizializzati.
+- **Effetto**: un invalidate con il nodo come contenitore riscrive nel nodo svuotato al cambio successivo; con il
+  contenitore dentro il nodo resta registrato su un elemento staccato; un repeat con key, dopo `renderComponent`, crede
+  vivi gli item distrutti (stato `r1..r3`, DOM solo `r3`) e al giro dopo stacca il componente reso da
+  `renderComponent`, che resta in `componentMap`. Nessun warning.
+- **Trovato** (2026-12-14) analizzando ARCHITETTURA §14 O9.
+- **Test**: `test/browser/mob-js/clear-node-modules.test.js` (3 test). Rossi sul codice precedente.
+- **Correzione**: primitiva `clearNodeById({ id, container, includeContainer })` (moduli annidati, componenti, DOM,
+  I8), usata da `removeDOM` e `renderComponent` con `clean` (`includeContainer: true`) e dai due percorsi che avevano
+  già la sequenza completa, rebuild dell'invalidate e `clean` del repeat (`includeContainer: false`).
+- **Esito** (2026-12-14): **corretto**. Doc: `remove-dom.json`, `render-dom.json`, ARCHITETTURA §11.1.
+
+### 76. Il segnaposto mostra il suo contenuto light durante gli await del parse — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/web-component/user-component.js` (costruttore).
+- **Cosa**: lo shadow root dei componenti ha un `<slot>`, quindi anche un segnaposto mostra il suo contenuto light,
+  destinato allo slot del componente reale. Il ramo `if (this.#slotPosition && !this.active)
+this.style.visibility = 'hidden'` del costruttore, pensato per i segnaposto con slot con nome, non scattava mai:
+  `#slotPosition` si legge nel `connectedCallback`.
+- **Effetto**: se il parse attende (funzione-componente async, onMount async con `scoped`) il contenuto dei segnaposto
+  non ancora creati è visibile non stilizzato: nella posizione finale, o dentro lo slot con nome del padre per i
+  segnaposto già spostati. Spostare il ramo nel `connectedCallback` avrebbe nascosto per sempre il componente reale
+  (`transferAllAttributes` accoda lo `style`).
+- **Trovato** (2026-12-14) analizzando ARCHITETTURA §14 O3, verificato analizzando O10.
+- **Test**: `test/browser/mob-js/placeholder-hidden-content.test.js` → "durante l'await del parse il contenuto dei
+  segnaposto non è visibile" (rosso sul codice precedente); gli altri tre controllano contenuto finale negli slot,
+  `style` utente trasferito e radice custom visibile.
+- **Correzione**: il `<slot>` interno nasce con `display: none` e torna visibile quando l'elemento diventa il componente
+  reale (`disablePlaceHolderState`, `inizializeCustomComponent`). L'host non cambia, quindi niente passa al componente
+  reale. Vale per tutti i segnaposto (decisione dell'utente). Tolto il ramo morto.
+- **Esito** (2026-12-15): **corretto**. Doc: `component.json`, ARCHITETTURA §1, §3.2.
+
 ## MobMotion — DOM
 
 ### 17. `destroy` di parallax/scrollTrigger azzera tutto lo style inline dell'elemento — **corretto**

@@ -49,3 +49,14 @@
 - Bind effect
 - Bind text
 - Bind object
+
+## Implementazione
+
+Le tre code sono istanze di `createTickQueue({ name, maxSize })` (`create-tick-queue.js`), che restituisce
+`{ queue, isEmpty, increment, tick }`. `tick.js`, `tick-repeater.js` e `tick-invalidate.js` esportano solo i nomi di
+ciascuna (`queque`/`incrementTickQueuque`/`tick`, `repeaterQueque`/`incrementRepeaterTickQueuque`/`repeaterTick`,
+`invalidateQueque`/`incrementInvalidateTickQueuque`/`invalidateTick`, più `is*QuequeEmpty`).
+
+- **Limite**: 100.000 voci per tutte e tre (`DEFAULT_MAX_QUEUE_SIZE`). Oltre si assume un loop infinito di watch:
+  warning e coda svuotata. Deve stare ben sopra il numero di moduli aggiornati insieme: una lista con un repeat o un
+  invalidate per riga mette in coda un aggiornamento per riga (con 1000 scattavano falsi allarmi).

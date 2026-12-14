@@ -1,8 +1,4 @@
-import {
-    MobStoreEmit,
-    MobStoreSet,
-    MobStoreWatch,
-} from '../../../mob-core/store/type';
+import { MobStoreEmit, MobStoreWatch } from '../../../mob-core/store/type';
 
 export type RepeaterRender = (arg0: {
     /**
@@ -52,11 +48,6 @@ export interface Repeater {
      * Observed state.
      */
     state: string | undefined;
-
-    /**
-     * Set state function from component that contain repeater.
-     */
-    setState: MobStoreSet;
 
     /**
      * Watch function from component that contain repeater.

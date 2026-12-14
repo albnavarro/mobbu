@@ -11,7 +11,6 @@ export const inizializeRepeatWatch = ({
     repeatId,
     persistent,
     state,
-    setState,
     emit,
     watch,
     clean,
@@ -27,7 +26,6 @@ export const inizializeRepeatWatch = ({
      */
     const unsubscribe = watchRepeat({
         state,
-        setState,
         persistent,
         emit,
         watch,

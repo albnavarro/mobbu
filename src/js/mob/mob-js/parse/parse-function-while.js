@@ -34,6 +34,8 @@ import { PARSER_ASYNC_DEFAULT } from '../main-store/constant';
 import { getFirstUserChildPlaceholder } from '../modules/user-component';
 import { shouldTagBeComponent } from '../component/component-tag';
 import { getParamsFromCustomComponent } from './steps/get-special-params-from-web-component';
+import { componentMap } from '../component/component-map';
+import { removeAndDestroyById } from '../component/action/remove-and-destroy/remove-and-destroy-by-id';
 
 /**
  * Create all component from DOM.
@@ -56,6 +58,7 @@ export const parseComponentsWhile = async ({
 
     /**
      * @type {{
+     *     id: string;
      *     onMount: () => Promise<void>;
      *     initializeBindPropsWatcher: () => void;
      *     fireInvalidateFunction: () => void;
@@ -68,6 +71,36 @@ export const parseComponentsWhile = async ({
     Current component to parse
     */
     let componentToParse = getFirstUserChildPlaceholder(element);
+
+    /**
+     * Prende il segnaposto successivo e conta l'iterazione. Usata alla fine di ogni giro del loop, anche quando un
+     * componente viene saltato.
+     *
+     * @returns {import('../web-component/type').UserComponent | undefined} `undefined` se non ci sono altri segnaposto
+     *   o se è stato raggiunto il limite di iterazioni: il loop si ferma.
+     */
+    const getNextPlaceholder = () => {
+        const nextPlaceholder = getFirstUserChildPlaceholder(element);
+
+        /**
+         * Check if max parse number is reached.
+         */
+        const isLimitReached =
+            getCurrentIterationCounter() ===
+            getDefaultComponent().maxParseIteration;
+
+        incrementCurrentIterationCounter();
+
+        if (isLimitReached) {
+            console.warn(
+                `dom parse reached max parse limit: ${getCurrentIterationCounter()}`
+            );
+
+            return;
+        }
+
+        return nextPlaceholder;
+    };
 
     /**
      * Main Loop.
@@ -208,6 +241,13 @@ export const parseComponentsWhile = async ({
         );
 
         /**
+         * Il segnaposto può essere uscito dal DOM durante l'await della funzione-componente: componente distrutto (es.
+         * un invalidate esterno che ricostruisce il contenitore; `removeAndDestroyById` rimuove il segnaposto) o
+         * rimosso dal codice utente.
+         */
+        const isPlaceholderAttached = !!componentToParse.parentNode;
+
+        /**
          * Add custom DOM to basic component
          */
         const { newElement } = convertToRealElement({
@@ -217,11 +257,25 @@ export const parseComponentsWhile = async ({
         });
 
         /**
-         * If element wad destroyed during parse es: repat function fired with async component to fast return without
-         * render dom component.
+         * Nessun elemento: si salta solo questo componente, il parse continua (INCOERENZE 72, 73).
+         *
+         * - Segnaposto ancora nel DOM: la funzione-componente non ha restituito un elemento (`''`, solo testo). È un
+         *   errore: un componente ha bisogno di un elemento radice (eventi, ref, onMount, slot).
+         * - Segnaposto uscito dal DOM: componente distrutto o rimosso durante l'await.
+         * - In entrambi i casi il record creato prima dell'await non deve restare (no-op se già distrutto).
+         * - I segnaposto staccati non vengono ripresi: escono da `userPlaceholder` al disconnect.
          */
         if (!newElement) {
-            return;
+            if (isPlaceholderAttached) {
+                console.warn(
+                    `[MobJs] component <${componentToParseName}> must return an element: received ${JSON.stringify(content)}. Component skipped.`
+                );
+            }
+
+            removeAndDestroyById({ id });
+
+            componentToParse = getNextPlaceholder();
+            continue;
         }
 
         /**
@@ -336,6 +390,7 @@ export const parseComponentsWhile = async ({
          * Store onMount callback. Fire : 1 - onMount callback. 2 - Dynamic props. 3 - First repat from current state.
          */
         functionToFireAtTheEnd.push({
+            id,
             onMount: async () => {
                 if (shoulBeScoped) return;
 
@@ -374,24 +429,7 @@ export const parseComponentsWhile = async ({
                     : () => {},
         });
 
-        componentToParse = getFirstUserChildPlaceholder(element);
-
-        /**
-         * Check if max parse number is reached.
-         */
-        const isLimitReached =
-            getCurrentIterationCounter() ===
-            getDefaultComponent().maxParseIteration;
-
-        incrementCurrentIterationCounter();
-
-        if (isLimitReached) {
-            console.warn(
-                `dom parse reached max parse limit: ${getCurrentIterationCounter()}`
-            );
-
-            break;
-        }
+        componentToParse = getNextPlaceholder();
     }
 
     /*
@@ -410,6 +448,12 @@ export const parseComponentsWhile = async ({
      * initialized inside onMount state of parent.
      */
     for (const item of functionToFireAtTheEnd.toReversed()) {
+        /**
+         * Componente distrutto durante il parse (es. durante l'await di un componente successivo o di un onMount):
+         * niente onMount né moduli su un componente che non esiste più (INCOERENZA 73).
+         */
+        if (!componentMap.has(item.id)) continue;
+
         const {
             onMount,
             initializeBindPropsWatcher,

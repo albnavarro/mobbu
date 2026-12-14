@@ -1,6 +1,7 @@
 import { removeOrphansBindEvent } from '../../../modules/bind-events';
 import { removeOrphansBindProps } from '../../../modules/bind-props';
 import { removeOrphansPropsFromParent } from '../../../modules/static-props';
+import { removeOrphansRepeaterValue } from '../../../modules/repeater/repeater-value';
 
 /**
  * Remove orphan omponent from store. Secure check.
@@ -14,4 +15,5 @@ export const removeOrphanTempIds = () => {
     removeOrphansPropsFromParent();
     removeOrphansBindEvent();
     removeOrphansBindProps();
+    removeOrphansRepeaterValue();
 };

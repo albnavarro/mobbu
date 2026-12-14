@@ -20,7 +20,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "<ul> <li>HTMLElement Removal (non-component): <ul> <li>Empties the specified DOM element: its content is removed, the element itself stays in the DOM</li> <li>Cleanup Includes: <ul> <li>All component references within the element</li> <li>Associated watchers/subscriptions</li> <li>State bindings and event listeners</li> </ul> </li> <li>Automatically purges from the internal tracking map</li> </ul> </li> </ul>"
+            "content": "<ul> <li>HTMLElement Removal (non-component): <ul> <li>Empties the specified DOM element: its content is removed, the element itself stays in the DOM</li> <li>Cleanup Includes: <ul> <li>All component references within the element</li> <li>The <span class='quote'>repeat</span> and <span class='quote'>invalidate</span> modules of the component whose container is the element or is inside it: they stop updating, so the emptied element is not filled again</li> <li>Associated watchers/subscriptions</li> <li>State bindings and event listeners</li> </ul> </li> <li>Automatically purges from the internal tracking map</li> </ul> </li> </ul>"
         },
         {
             "component": "mob-spacer",

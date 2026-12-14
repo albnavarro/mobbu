@@ -34,3 +34,14 @@ export const getComponentRepeaterState = (id = '') => {
 
     return value ?? DEFAULT_CURRENT_REPEATER_STATE;
 };
+
+/**
+ * Valori di item i cui segnaposto sono usciti dal DOM prima di essere creati (es. repeat di componenti async distrutto
+ * durante il parse): non vengono mai letti. Pulizia di sicurezza al cambio rotta, a code ferme, come le altre mappe
+ * legate agli attributi dei segnaposto (`removeOrphanTempIds`).
+ *
+ * @returns {void}
+ */
+export const removeOrphansRepeaterValue = () => {
+    currentRepeaterValueMap.clear();
+};

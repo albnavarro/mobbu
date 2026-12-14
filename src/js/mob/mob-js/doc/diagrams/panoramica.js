@@ -402,7 +402,7 @@ export const buildPanoramica = () => {
         title: 'repeat · `onUpdate`',
         ref: '§5.4',
         lines: [
-            'entra in `tick` + `repeaterTick` · freeze · `activeRepeatMap`',
+            'guardia `activeRepeatMap` · `tick` + `repeaterTick` · freeze',
             `${BR} \`await beforeUpdate\` → esiste ancora? (I15)`,
             '`addWithKey`/`addWithoutKey` (sync): toglie, riusa, crea',
             `${BR} parse del contenitore → \`currentRepeaterState\``,
@@ -663,13 +663,14 @@ export const buildPanoramica = () => {
             y: xy,
             w: 610,
             kind: 'destroy',
-            title: 'Item rimosso / contenitore ricostruito',
+            title: 'Item rimosso / nodo svuotato',
             ref: '§5.8 · §11.1',
             lines: [
                 '① `destroyNestedRepeat`/`destroyNestedInvalidate`(scope, contenitore):',
                 '     unsubscribe + rimozione istanza; item rimosso → `includeParentElement: true`',
                 '② `removeAndDestroyById` sui tracciati + `destroyComponentInsideNodeById(scope, nodo)`',
-                "③ DOM: wrapper dell'item, `textContent = ''`, o non reinserito (con key)",
+                "③ DOM: wrapper dell'item o non reinserito (con key); nodo: `textContent = ''`",
+                '①②③ su un nodo intero: `clearNodeById` (tutti i percorsi di §11.1)',
             ],
             badges: [
                 ['*InstancesMap', 'durable'],

@@ -1,97 +1,14 @@
-import { MobCore } from '../../mob-core';
-import { awaitNextLoop } from './utils';
+import { createTickQueue } from './create-tick-queue';
 
 /**
- * @type {Map<string, import('./type').InvalidateTickQuequeData>}
+ * Coda degli invalidate. La attendono i moduli bind.
  */
-export const invalidateQueque = new Map();
+const invalidateTickQueue =
+    /** @type {ReturnType<typeof createTickQueue<import('./type').InvalidateTickQuequeData>>} */ (
+        createTickQueue({ name: 'InvalidateTick' })
+    );
 
-/**
- * @returns {boolean}
- */
-export const isInvalidateQuequeEmpty = () => invalidateQueque.size === 0;
-
-/**
- * Limit queque size. Prevent possible side effect
- */
-const maxQueuqueSize = 1000;
-
-/**
- * @param {import('./type').InvalidateTickQuequeData} props
- * @returns {() => void}
- */
-export const incrementInvalidateTickQueuque = (props) => {
-    /**
-     * Quando la coda dei invalidateTick cresce troppo possiamo essere nelal condizione di un loop infinito.
-     *
-     * - Lanciamo un avvertimento.
-     * - Risolviamo l'esecuzione cancellando la coda.
-     */
-    if (invalidateQueque.size >= maxQueuqueSize) {
-        console.warn(
-            `InvalidateTick: maximum queue size reached (${maxQueuqueSize}). Likely an infinite watch loop. Queue force-cleared. `
-        );
-
-        invalidateQueque.clear();
-        return () => {};
-    }
-
-    const id = MobCore.getUnivoqueId();
-    invalidateQueque.set(id, props);
-
-    return () => invalidateQueque.delete(id);
-};
-
-/**
- * @returns {boolean}
- */
-const isInvalidateQueueResolved = () => {
-    return invalidateQueque.size === 0;
-};
-
-/**
- * Await that all bind props is completed
- *
- * @param {object} params
- * @param {boolean} [params.debug]
- * @param {(value: void | PromiseLike<void>) => void} [params.previousResolve]
- * @returns {Promise<void>}
- */
-export const invalidateTick = async ({
-    debug = false,
-    previousResolve,
-} = {}) => {
-    if (debug) {
-        for (const value of invalidateQueque) {
-            console.log(value);
-        }
-    }
-
-    await awaitNextLoop();
-
-    /**
-     * After first cycle use previousResolve.
-     */
-    if (previousResolve && isInvalidateQueueResolved()) {
-        previousResolve();
-        return;
-    }
-
-    return new Promise((resolve) => {
-        /**
-         * First loop resolve here if there is no queque.
-         *
-         * - This check should be true only in first loop.
-         * - The other loop is resolved inside previous conditional
-         */
-        if (isInvalidateQueueResolved()) {
-            resolve();
-            return;
-        }
-
-        invalidateTick({
-            debug,
-            previousResolve: previousResolve ?? resolve,
-        });
-    });
-};
+export const invalidateQueque = invalidateTickQueue.queue;
+export const isInvalidateQuequeEmpty = invalidateTickQueue.isEmpty;
+export const incrementInvalidateTickQueuque = invalidateTickQueue.increment;
+export const invalidateTick = invalidateTickQueue.tick;

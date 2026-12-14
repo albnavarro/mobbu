@@ -104,6 +104,13 @@ export const defineUserComponent = (componentList) => {
                 #slotPosition;
 
                 /**
+                 * `<slot>` dello shadow root: mostra il contenuto light dell'elemento.
+                 *
+                 * @type {HTMLSlotElement | undefined}
+                 */
+                #contentSlot;
+
+                /**
                  * @type {string | undefined | null}
                  */
                 #currentKey;
@@ -155,23 +162,10 @@ export const defineUserComponent = (componentList) => {
                     this.#propsFromSlotId = '';
 
                     /**
-                    Host exist
+                    Host and shadow root exist
                     */
                     const host = this.shadowRoot?.host;
-                    if (!host) return;
-
-                    /**
-                     * Placeholder element that will move to slot. Add visibility hidden to avoid visiual jump before
-                     * and after the sobstituition.
-                     */
-                    if (this.#slotPosition && !this.active) {
-                        this.style.visibility = 'hidden';
-                    }
-
-                    /**
-                    Check for shadow root
-                    */
-                    if (!this.shadowRoot) return;
+                    if (!host || !this.shadowRoot) return;
 
                     /**
                     Append customs style
@@ -186,7 +180,30 @@ export const defineUserComponent = (componentList) => {
                     Slot content is accessible by external javascript.
                     */
                     const slot = document.createElement('slot');
+
+                    /**
+                     * Un segnaposto non mostra il suo contenuto (INCOERENZA 76).
+                     *
+                     * - Il contenuto light di un segnaposto è destinato allo slot del componente reale: mostrarlo prima è
+                     *   un frame non stilizzato, visibile se il parse attende (funzione-componente async, onMount async
+                     *   con scoped). Un segnaposto con slot con nome è già spostato nello slot del padre.
+                     * - Si nasconde il `<slot>` interno, non l'host: nessun attributo cambia, quindi niente passa al
+                     *   componente reale con `transferAllAttributes`.
+                     * - Ogni elemento nasce segnaposto; il contenuto torna visibile quando l'elemento diventa il
+                     *   componente reale (`disablePlaceHolderState`, `inizializeCustomComponent`).
+                     */
+                    slot.style.display = 'none';
+                    this.#contentSlot = slot;
                     this.shadowRoot.append(slot);
+                }
+
+                /**
+                 * Mostra il contenuto light: l'elemento non è più un segnaposto.
+                 *
+                 * @returns {void}
+                 */
+                #showContent() {
+                    if (this.#contentSlot) this.#contentSlot.style.display = '';
                 }
 
                 getComponentName() {
@@ -310,6 +327,7 @@ export const defineUserComponent = (componentList) => {
                  */
                 disablePlaceHolderState() {
                     this.#isPlaceholder = false;
+                    this.#showContent();
                 }
 
                 /**
@@ -327,6 +345,7 @@ export const defineUserComponent = (componentList) => {
                     this.#componentId = data.id;
                     this.#params = data;
                     this.#isPlaceholder = false;
+                    this.#showContent();
 
                     // First connected callback when web-compoennt is initialzied
                     _connectedCallback?.({

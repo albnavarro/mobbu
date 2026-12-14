@@ -493,7 +493,7 @@
                             "boxed": true,
                             "note": true
                         },
-                        "content": "The function returns the <span class='quote'>DOM to be rendered</span>. For this operation, you need to use the <span class='quote'>htmlObject</span> utility, which will take care of transforming a structured data object into a DOM node."
+                        "content": "The function returns the <span class='quote'>DOM to be rendered</span>. For this operation, you need to use the <span class='quote'>htmlObject</span> utility, which will take care of transforming a structured data object into a DOM node.<br/>The function must return an element: a component that returns an empty string or plain text is skipped with a warning. If an async component is destroyed while it is awaiting (e.g. its container is rendered again), the code after the await still runs but the component is skipped: its <span class='quote'>repeat</span> and <span class='quote'>invalidate</span> are not created and <span class='quote'>onMount</span> is not called.<br/>While the parse awaits an async component, the components not yet rendered do not show their content: it appears once it is placed in the slot of the rendered component."
                     },
                     {
                         "component": "mob-list",

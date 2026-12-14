@@ -1,14 +1,11 @@
 import { MobCore, MobDetectBindKey } from '../../../mob-core';
 import { getChildrenIdByName } from '../../component/action/children';
 import { componentIsPersistent } from '../../component/action/component';
-import {
-    freezePropById,
-    unFreezePropById,
-} from '../../component/action/freeze';
+import { setUserFreezeById } from '../../component/action/freeze';
 import { addMethodById } from '../../component/action/methods';
 import { getParentIdById } from '../../component/action/parent';
 import { setDynamicPropsWatch, unBind } from '../../component/action/props';
-import { destroyComponentInsideNodeById } from '../../component/action/remove-and-destroy/destroy-component-inside-node-by-id';
+import { clearNodeById } from '../../component/action/remove-and-destroy/clear-node-by-id';
 import { removeAndDestroyById } from '../../component/action/remove-and-destroy/remove-and-destroy-by-id';
 import { watchById } from '../../component/action/watch';
 import {
@@ -67,6 +64,7 @@ import { initializeRepeaterInstancesMap } from '../../modules/repeater/action/in
 import { setRepeaterInstancesCurrentData } from '../../modules/repeater/action/set/set-repeat-instances-map-current-data';
 import { initializeRepeaterIdsMap } from '../../modules/repeater/action/initialize/initialize-repeater-ids-map';
 import { initializeInvalidateIdsMap } from '../../modules/invalidate/action/initialize/initialize-invalidate-ids-map';
+import { componentMap } from '../../component/component-map';
 
 /**
  * Create component Reuturn all prosps/method for user function.
@@ -138,8 +136,11 @@ export const getParamsForComponentFunction = ({
                  * Remove all children inside attachTo. If needed.
                  */
                 if (clean) {
-                    destroyComponentInsideNodeById({ id, container: attachTo });
-                    attachTo.textContent = '';
+                    /**
+                     * Moduli, componenti, DOM (I8): anche repeat/invalidate di questo componente nel nodo
+                     * (INCOERENZA 75).
+                     */
+                    clearNodeById({ id, container: attachTo });
                 }
 
                 /**
@@ -187,19 +188,29 @@ export const getParamsForComponentFunction = ({
          */
         freezeProp: (/** @type{string | (() => any)} */ prop) => {
             const bindParsed = MobDetectBindKey.extractkeyFromProp(prop);
-            return freezePropById({ id, prop: bindParsed.toString() });
+            return setUserFreezeById({
+                id,
+                prop: bindParsed.toString(),
+                frozen: true,
+            });
         },
         unFreezeProp: (/** @type{string | (() => any)} */ prop) => {
             const bindParsed = MobDetectBindKey.extractkeyFromProp(prop);
-            return unFreezePropById({ id, prop: bindParsed.toString() });
+            return setUserFreezeById({
+                id,
+                prop: bindParsed.toString(),
+                frozen: false,
+            });
         },
         unBind: () => unBind({ id }),
         remove: () => {
             removeAndDestroyById({ id });
         },
         removeDOM: (element) => {
-            destroyComponentInsideNodeById({ id, container: element });
-            element.textContent = '';
+            /**
+             * Moduli, componenti, DOM (I8): anche repeat/invalidate di questo componente nel nodo (INCOERENZA 75).
+             */
+            clearNodeById({ id, container: element });
         },
         getParentId: () => getParentIdById(id),
         watchParent: (prop, cb) => {
@@ -307,6 +318,14 @@ export const getParamsForComponentFunction = ({
             afterUpdate = () => {},
         }) => {
             /**
+             * Componente distrutto durante l'await della sua funzione-componente async (es. un invalidate esterno che
+             * ricostruisce il contenitore): il codice dopo l'await gira ancora ma lo store è distrutto. Il modulo non
+             * si registra (resterebbe nelle mappe per un id morto) e non renderizza: il parse salterà comunque il
+             * componente (INCOERENZA 74).
+             */
+            if (!componentMap.has(id)) return [];
+
+            /**
              * Check if observe prop is a string or a proxi object and convert in Array
              */
             const observeParsed = parseObserveInvalidate(observe);
@@ -412,6 +431,14 @@ export const getParamsForComponentFunction = ({
             }
         ) => {
             /**
+             * Componente distrutto durante l'await della sua funzione-componente async (es. un invalidate esterno che
+             * ricostruisce il contenitore): il codice dopo l'await gira ancora ma lo store è distrutto. Il modulo non
+             * si registra (resterebbe nelle mappe per un id morto) e non renderizza: il parse salterà comunque il
+             * componente (INCOERENZA 74).
+             */
+            if (!componentMap.has(id)) return [];
+
+            /**
              * Check if observe prop is a string or a proxi object
              */
             const observeParsed = MobDetectBindKey.extractkeyFromProp(observe);
@@ -507,7 +534,6 @@ export const getParamsForComponentFunction = ({
                         repeatId,
                         persistent: componentIsPersistent(id),
                         state: observeParsed,
-                        setState,
                         emit,
                         watch,
                         clean,

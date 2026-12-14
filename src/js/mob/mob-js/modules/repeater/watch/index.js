@@ -8,9 +8,7 @@ import {
     unFreezePropById,
 } from '../../../component/action/freeze';
 import { removeAndDestroyById } from '../../../component/action/remove-and-destroy/remove-and-destroy-by-id';
-import { destroyComponentInsideNodeById } from '../../../component/action/remove-and-destroy/destroy-component-inside-node-by-id';
-import { destroyNestedInvalidate } from '../../invalidate/action/remove/remove-nested-invalidate';
-import { destroyNestedRepeat } from '../action/remove/remove-nested-repeat';
+import { clearNodeById } from '../../../component/action/remove-and-destroy/clear-node-by-id';
 import { incrementTickQueuque } from '../../../queque/tick';
 import { incrementRepeaterTickQueuque } from '../../../queque/tick-repeater';
 import { QUEQUE_TYPE_REPEATER } from '../../../constant';
@@ -40,7 +38,6 @@ import { checkRepeaterExistence } from '../action/check-repeater-existence';
  */
 export const watchRepeat = ({
     state = '',
-    setState,
     persistent = false,
     watch,
     clean = false,
@@ -87,6 +84,30 @@ export const watchRepeat = ({
         });
 
         /**
+         * Same repeater already updating: skip this start.
+         *
+         * - E.g. `emit` during the `beforeUpdate` of the running update ( the freeze blocks writes, not emit ).
+         * - Check and registration happen together, before any await: a second start can never pass the check while the
+         *   first one waits `beforeUpdate` ( INCOERENZA 69 ).
+         * - The running update renders the current data. Its freeze and its queues are not touched here.
+         */
+        if (
+            getActiveRepeater({
+                id,
+                state,
+                container: repeaterParentElement,
+            })
+        )
+            return;
+
+        if (repeaterParentElement)
+            addActiveRepeat({
+                id,
+                state,
+                container: repeaterParentElement,
+            });
+
+        /**
          * Add watcher to active queuqe operation.
          */
         const descrementQueue = incrementTickQueuque({
@@ -104,34 +125,10 @@ export const watchRepeat = ({
         });
 
         /**
-         * Secure step 1. Avoid state mutation during list construction. Useful when list component is async.
+         * Avoid state mutation during list construction ( set, update, proxi ). Counted: another module observing the
+         * same prop that ends first does not unfreeze it ( INCOERENZA 70 ).
          */
         freezePropById({ id, prop: state });
-
-        /**
-         * Secure step 2 ( if step 1 fail, but i don't think ). Check if the same repeat is running Id true, skip
-         * and revert the new state to previous without fire watch So the data is consistent with dom
-         */
-        const repeatIsRunning = getActiveRepeater({
-            id,
-            state,
-            container: repeaterParentElement,
-        });
-
-        if (repeatIsRunning) {
-            /**
-             * If repater is running: back to previous state without fire callback
-             */
-            unFreezePropById({ id, prop: state });
-            setState(state, previous, { emit: false });
-
-            /**
-             * Remove watcher to active queuqe operation.
-             */
-            descrementQueue();
-            descrementRepeaterQueue();
-            return;
-        }
 
         /**
          * Get current component inside repeater.
@@ -168,6 +165,11 @@ export const watchRepeat = ({
              * - In this case state should not be reverted.
              * - Here we check only repeater existence and exit if not.
              */
+            removeActiveRepeat({
+                id,
+                state,
+                container: repeaterParentElement,
+            });
             unFreezePropById({ id, prop: state });
 
             /**
@@ -187,41 +189,18 @@ export const watchRepeat = ({
             }
 
             /**
-             * Destroy nested modules and the components of the scope still inside the container: components of
-             * nested repeat/invalidate are not children of the item components.
+             * Destroy nested modules and the components of the scope still inside the container, then the DOM
+             * (`clearNodeById`, I8): components of nested repeat/invalidate are not children of the item components.
+             * The container belongs to this repeat: it is not destroyed (`includeContainer: false`).
              */
             if (repeaterParentElement) {
-                destroyNestedInvalidate({
-                    id,
-                    invalidateParent: repeaterParentElement,
-                });
-                destroyNestedRepeat({
-                    id,
-                    repeatParent: repeaterParentElement,
-                });
-                destroyComponentInsideNodeById({
+                clearNodeById({
                     id,
                     container: repeaterParentElement,
+                    includeContainer: false,
                 });
             }
-
-            if (repeaterParentElement) {
-                /**
-                 * Web component trick. Sure to delete host element.
-                 */
-                repeaterParentElement.textContent = '';
-            }
         }
-
-        /**
-         * Set current active repeater in mainStore.
-         */
-        if (repeaterParentElement)
-            addActiveRepeat({
-                id,
-                state,
-                container: repeaterParentElement,
-            });
 
         /**
          * Run add-with-key or add-without-key.
