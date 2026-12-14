@@ -24,3 +24,15 @@ export const setFrozenPropEntryPoint = ({ instanceId, prop, frozen }) => {
 
     updateMainMap(instanceId, state);
 };
+
+/**
+ * Elenco delle prop congelate (copia: modificarlo non tocca lo store).
+ *
+ * @param {object} params
+ * @param {string} params.instanceId
+ * @returns {string[]}
+ */
+export const getFrozenPropsEntryPoint = ({ instanceId }) => {
+    const state = getStateFromMainMap(instanceId);
+    return state ? [...state.frozenProp] : [];
+};

@@ -26,7 +26,10 @@ import { checkIfPropIsComputed } from './store-utils';
 import { useNextLoop } from '../utils/next-tick';
 import { extractkeyFromProp, extractKeysFromArray } from './current-key';
 import { setProxiPropReadOnlyEntryPoint } from './proxi-read-only';
-import { setFrozenPropEntryPoint } from './frozen-prop';
+import {
+    getFrozenPropsEntryPoint,
+    setFrozenPropEntryPoint,
+} from './frozen-prop';
 
 /**
  * This module implements a reactive store.
@@ -238,6 +241,12 @@ export const mobStore = (data = {}) => {
         },
         unFreezeProp: (/** @type {string} */ prop) => {
             setFrozenPropEntryPoint({ instanceId, prop, frozen: false });
+        },
+        /**
+         * Prop congelate in questo momento (copia).
+         */
+        getFrozenProps: () => {
+            return getFrozenPropsEntryPoint({ instanceId });
         },
         getValidation: () => {
             return storeGetValidationEntryPoint({ instanceId });

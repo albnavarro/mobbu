@@ -3,8 +3,6 @@ export class UserComponent extends HTMLElement {
     getComponentName: () => string;
     getId: () => string;
     setId: (arg0: string) => void;
-    getParentId: () => string;
-    setParentId: (arg0: string) => void;
     getIsPlaceholder: () => boolean;
     getInstanceName: () => string;
     getStaticPropsId: () => string | undefined;

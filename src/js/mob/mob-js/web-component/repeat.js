@@ -1,6 +1,5 @@
 import { setParentRepeater } from '../modules/repeater/action/set/set-parent-repeater';
 import { ATTR_MOBJS_REPEAT } from '../constant';
-import { getSkipAddUserComponent } from '../modules/user-component';
 
 export const defineRepeatComponent = () => {
     customElements.define(
@@ -12,9 +11,6 @@ export const defineRepeatComponent = () => {
             }
 
             connectedCallback() {
-                const skip = getSkipAddUserComponent();
-                if (skip) return;
-
                 const host = /** @type {HTMLElement | undefined} */ (
                     this.shadowRoot?.host
                 );

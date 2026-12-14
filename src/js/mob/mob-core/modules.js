@@ -116,6 +116,7 @@ import { handleNativeScrollEnd } from './events/scroll-utils/handle-scroll-nativ
  *     myStore.setProxiReadOnlyProp();
  *     myStore.freezeProp();
  *     myStore.unFreezeProp();
+ *     myStore.getFrozenProps();
  *     myStore.watch();
  *     myStore.computed();
  *     myStore.emit();

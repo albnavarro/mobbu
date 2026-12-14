@@ -54,10 +54,8 @@ export const updateRepeaterWitoutKey = ({
             });
 
             /**
-             * - Get all child component once
-             * - SetSkipAddUserComponent prevents the component's host from being added to the list of components to be
-             *   rendered.
-             * - Set manually attribute for each component inside InMemoryElementSet
+             * - Get all child component once ( placeholders of the item render, not yet in the DOM ).
+             * - The attributes are read by connectedCallback when the item is inserted.
              */
             const components = queryAllFutureComponent(rawRender, false).map(
                 (element) => {
@@ -153,8 +151,8 @@ export const updateRepeaterWithtKey = ({
     });
 
     /**
-     * - Get all child component once
-     * - SetSkipAddUserComponent prevents the component's host from being added to the list of components to be rendered.
+     * - Get all child component once ( placeholders of the item render, not yet in the DOM ).
+     * - The attributes are read by connectedCallback when the item is inserted.
      */
     const components = queryAllFutureComponent(fragment, false).map(
         (element) => {
@@ -240,9 +238,8 @@ export const getRepeatIntialRender = ({
         });
 
         /**
-         * - Get all child component once
-         * - SetSkipAddUserComponent prevents the component's host from being added to the list of components to be
-         *   rendered.
+         * - Get all child component once ( placeholders of the item render, not yet in the DOM ).
+         * - The attributes are read by connectedCallback when the item is inserted.
          */
         const components = queryAllFutureComponent(fragment, false).map(
             (element) => {

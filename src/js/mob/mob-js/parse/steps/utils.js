@@ -6,10 +6,6 @@ import {
 } from '../../constant';
 import { setComponentRepeaterState } from '../../modules/repeater/repeater-value';
 import {
-    getSkipAddUserComponent,
-    setSkipAddUserComponent,
-} from '../../modules/user-component';
-import {
     ELEMENT_TYPE_MIX_NODE_TEXT,
     ELEMENT_TYPE_NODE,
     EMPTY_NODE,
@@ -215,10 +211,7 @@ export const setRepeatAttribute = ({
  * @returns {void}
  */
 export const addDOMfromString = ({ stringDOM, parent, position }) => {
-    const lastSkipValue = getSkipAddUserComponent();
-    setSkipAddUserComponent(true);
     const fragment = document.createRange().createContextualFragment(stringDOM);
-    setSkipAddUserComponent(lastSkipValue);
 
     if (!fragment) return;
 

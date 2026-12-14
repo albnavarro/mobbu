@@ -1268,6 +1268,10 @@ return;`) e `#firstRun`.
       invalidate le applicava allo stato senza ridisegnare: stato e DOM disallineati).
     - Test: `test/node/mob-core/store/frozen-prop.test.js` (4), i due `todo` di `state.test.js` ora test normali (+
       nessun watch/warning). Rossi sul codice precedente. Doc: `freeze-prop.json`, `store/readme.md`.
+    - Riassorbimento (2026-12-14, ARCHITETTURA §14 O1): lo store è l'unica fonte del freeze. Rimossi `freezedPros`
+      dal record del componente e `getFreezePropStatus` (il controllo in `setState`/`updateState`/`setStateById`/
+      `updateStateById` era ridondante: lo store salta già la scrittura). Nuovo `getFrozenProps()` di MobStore, usato
+      dall'overlay di debug. Test: `frozen-prop.test.js` (+1).
 
 ### 14. `bindEvents`/`delegateEvents`: `event.preventDefault()` nel callback non ha effetto — **voluto, documentato**
 

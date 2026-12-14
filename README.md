@@ -8,7 +8,7 @@ https://albnavarro.github.io/mobbu/
 
 ### Submodules:
 - [MobCore](https://github.com/albnavarro/mobbu/tree/main/src/js/mob/mob-core)
-- [MobJs](https://github.com/albnavarro/mobbu/tree/main/src/js/mob/mob-js) with README
+- [MobJs](https://github.com/albnavarro/mobbu/tree/main/src/js/mob/mob-js) with [README](https://github.com/albnavarro/mobbu/blob/main/src/js/mob/mob-js/doc/README.md) (Italian)
 - [MobMotion](https://github.com/albnavarro/mobbu/tree/main/src/js/mob/mob-motion)
 
 

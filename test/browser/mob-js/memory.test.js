@@ -5,7 +5,7 @@
  * Schema (MOB-JS.md §5): misurare le size → montare/smontare → settle() → stesse size. Le WeakMap (es.
  * `eventDelegationMap`) non hanno size e restano fuori.
  *
- * Spec: docs/data/mob-js/{memory-management,remove,repeat,invalidate,routing}.json, mob-js/README.md §Memory;
+ * Spec: docs/data/mob-js/{memory-management,remove,repeat,invalidate,routing}.json, mob-js/doc/README.md §Memoria;
  * test/docs/MOB-JS.md §5, §7 "Ciclo di vita e memoria".
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';

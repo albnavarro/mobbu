@@ -1,13 +1,8 @@
 /**
  * Store invalidate webComponent host Element.
  *
- * - When parent element is get from getRepeatParent()
+ * - When parent element is get from getInvalidateParent()
  * - The host ( web-component ) will be removed from DOM
- *
- * Look at nested repeat issue for more detail:
- *
- * - Src/js/mob/mob-js/modules/invalidate/action/inizialize-invalidate-watch.js
- * - Const fallBackParentId = ....
  */
 export type InvalidateIdHostMap = Map<
     /**

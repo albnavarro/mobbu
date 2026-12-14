@@ -1580,14 +1580,14 @@
                         "props": {
                             "tag": "h4"
                         },
-                        "content": "freezeProp() / unFreezeProp()"
+                        "content": "freezeProp() / unFreezeProp() / getFrozenProps()"
                     },
                     {
                         "component": "mob-paragraph",
                         "props": {
                             "style": "medium"
                         },
-                        "content": "<span class='quote'>freezeProp(prop)</span> makes a property temporarily immutable: <span class='quote'>set</span>, <span class='quote'>update</span> and proxy writes are skipped silently (no warning, no watcher, the <span class='quote'>update</span> function is not called) until <span class='quote'>unFreezeProp(prop)</span>. <span class='quote'>emit</span> still fires the watchers. Used by MobJs (component <span class='quote'>freezeProp</span>, repeat/invalidate rendering)."
+                        "content": "<span class='quote'>freezeProp(prop)</span> makes a property temporarily immutable: <span class='quote'>set</span>, <span class='quote'>update</span> and proxy writes are skipped silently (no warning, no watcher, the <span class='quote'>update</span> function is not called) until <span class='quote'>unFreezeProp(prop)</span>. <span class='quote'>emit</span> still fires the watchers. Used by MobJs (component <span class='quote'>freezeProp</span>, repeat/invalidate rendering).<br/><br/><span class='quote'>getFrozenProps()</span> returns the names of the properties frozen right now, as a new array (changing it does not touch the store)."
                     },
                     {
                         "component": "mob-spacer",

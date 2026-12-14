@@ -251,7 +251,7 @@ Fonti: `docs/data/mob-js/*.json` (una per argomento: `component`, `initializatio
 `watch`, `watch-parent`, `computed`, `emit`, `emit-async`, `freeze-prop`, `unfreeze-prop`, `static-props`, `refs`,
 `on-mount`, `remove`, `remove-dom`, `get-children`, `get-parent-id`, `instance-name`, `methods`,
 `use-method-by-name`, `use-method-array-by-name`, `set-state*`, `update-state*`, `get-state`, `get-proxi`,
-`unbind`, `web-component`, `attributes`, `data-attribute`, `runtime`, `debug`…), `mob-js/README.md`,
+`unbind`, `web-component`, `attributes`, `data-attribute`, `runtime`, `debug`…),
 `mob-js/doc/README.md`, `mob-js/queque/readme.md`, `mob-js/modules/repeater/improvment.md`.
 
 I componenti `benchmark` e `matrioska` del sito (`src/js/component/pages/`) sono già scenari complessi di

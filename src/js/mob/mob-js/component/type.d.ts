@@ -28,7 +28,6 @@ export interface ComponentCommon {
         handler: (arg0: Event) => void;
     }[];
     destroy: () => void;
-    freezedPros: string[];
     persistent: boolean;
     child: Record<string, string[]>;
     parentId: string | undefined;

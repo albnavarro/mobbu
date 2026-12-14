@@ -5,7 +5,6 @@ import {
     freezePropById,
     unFreezePropById,
 } from '../../../../component/action/freeze';
-import { getParentIdFromWeakElementMap } from '../../../../component/action/parent';
 import { destroyComponentInsideNodeById } from '../../../../component/action/remove-and-destroy/destroy-component-inside-node-by-id';
 import { QUEQUE_TYPE_INVALIDATE } from '../../../../constant';
 import {
@@ -67,14 +66,10 @@ export const inizializeInvalidateWatch = async ({
     let isWatchRunning = false;
 
     /**
-     * FallBackParentId is used with autoDetectParentId strategy disabled only
-     *
-     * - In this case we provide id of the component that contain repeater
-     * - So first level component has right id, for the neseted level is not necessary
+     * First access to the container: removes the `<mobjs-invalidate>` placeholder and its `invalidateIdHostMap` entry
+     * ( side effect of getInvalidateParent ). Without it the placeholder stays in the DOM until the first update.
      */
-    const fallBackParentId = getParentIdFromWeakElementMap({
-        element: getInvalidateParent({ id: invalidateId }),
-    });
+    getInvalidateParent({ id: invalidateId });
 
     /**
      * Fire first callback The main parse is ended.
@@ -152,9 +147,12 @@ export const inizializeInvalidateWatch = async ({
 
             /**
              * Remove old component.
+             *
+             * - Start from the scope, as the repeater does: the container is inside the scope element and the
+             *   component tree follows the DOM, so every component in the container is a descendant of the scope.
              */
             destroyComponentInsideNodeById({
-                id: fallBackParentId ?? id,
+                id,
                 container: invalidateParent,
             });
 

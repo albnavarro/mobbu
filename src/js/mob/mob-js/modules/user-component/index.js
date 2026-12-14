@@ -6,11 +6,6 @@
 export const userPlaceholder = new Set();
 
 /**
-@returns {boolean}
-*/
-let shouldSkipAddUserComponent = false;
-
-/**
  * Placeholders already taken by the parser (`getFirstUserChildPlaceholder`).
  *
  * - Between taking a placeholder and replacing it with the real element the parser awaits the component function: the
@@ -119,13 +114,3 @@ export const getUserChildPlaceholderSize = () => {
 export const clearUserPlaceholder = async () => {
     userPlaceholder.clear();
 };
-
-/**
- * @param {boolean} shouldSkip
- * @returns {void}
- */
-export const setSkipAddUserComponent = (shouldSkip) => {
-    shouldSkipAddUserComponent = shouldSkip;
-};
-
-export const getSkipAddUserComponent = () => shouldSkipAddUserComponent;

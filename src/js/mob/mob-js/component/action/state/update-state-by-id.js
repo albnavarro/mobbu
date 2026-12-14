@@ -1,5 +1,4 @@
 import { componentMap } from '../../component-map';
-import { getFreezePropStatus } from '../freeze';
 import { checkIfStateIsExportable } from './check-if-state-is-exportable';
 
 /**
@@ -19,11 +18,6 @@ export const updateStateById = (
     { emit = true, clone = false } = {}
 ) => {
     if (!value && (!id || id === '') && (!prop || prop === '')) return;
-
-    const isFreezed = getFreezePropStatus({ id, prop });
-    if (isFreezed) {
-        return;
-    }
 
     const item = componentMap.get(id);
     const state = item?.state;
@@ -46,5 +40,8 @@ export const updateStateById = (
         return;
     }
 
+    /**
+     * Freeze: lo applica lo store del componente (`frozenProp`), la scrittura è saltata in silenzio.
+     */
     state.update(prop, value, { emit, clone });
 };

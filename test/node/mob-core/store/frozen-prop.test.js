@@ -53,6 +53,30 @@ test('unFreezeProp riabilita le scritture; freeze ripetuto non richiede più unF
     store.destroy();
 });
 
+test('getFrozenProps: elenco aggiornato da freeze/unFreeze, restituisce una copia', () => {
+    const store = mobStore({ count: 0, other: 0 });
+    assert.deepEqual(store.getFrozenProps(), []);
+
+    store.freezeProp('count');
+    store.freezeProp('other');
+    store.freezeProp('count');
+    assert.deepEqual(store.getFrozenProps(), ['count', 'other']);
+
+    const list = store.getFrozenProps();
+    list.length = 0;
+    assert.deepEqual(store.getFrozenProps(), ['count', 'other']);
+
+    store.unFreezeProp('count');
+    assert.deepEqual(store.getFrozenProps(), ['other']);
+
+    store.destroy();
+    assert.deepEqual(
+        store.getFrozenProps(),
+        [],
+        'store distrutto: lista vuota'
+    );
+});
+
 test('emit su prop congelata: i watcher scattano (il freeze blocca solo le scritture)', async () => {
     const store = mobStore({ count: 0 });
     const calls = [];

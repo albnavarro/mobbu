@@ -898,11 +898,14 @@ Returns the unique ID of the store.
 
 Utility to define which properties, when used through a proxy, will be read-only. Useful for integrations with other modules.
 
-### freezeProp / unFreezeProp
+### freezeProp / unFreezeProp / getFrozenProps
 
 `freezeProp(prop)` makes a property temporarily immutable: `set`, `update` and proxy writes are skipped silently (no
 warning, no watcher, the `update` function is not called) until `unFreezeProp(prop)`. `emit` still fires the
 watchers. Used by MobJs (component `freezeProp`, repeat/invalidate rendering).
+
+`getFrozenProps()` returns the names of the properties frozen right now, as a new array (changing it does not touch
+the store).
 
 ### Built-in objects Map/Set
 

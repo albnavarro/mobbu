@@ -1,7 +1,6 @@
 import { MobCore, MobDetectBindKey } from '../../mob-core';
 import { DEFAULT_CURRENT_REPEATER_STATE } from '../constant';
 import { setRepeaterComponentChildren } from '../modules/repeater/action/set/set-repeat-component-children';
-import { getFreezePropStatus } from './action/freeze';
 import { addNonPersisitentComponent } from './action/remove-and-destroy/cancellable-component/add-persisitent-component';
 import { getExportableState } from './action/state/check-if-state-is-exportable';
 import { componentMap } from './component-map';
@@ -30,7 +29,6 @@ export const addComponentToStore = ({
     bindEventsHandlers = [],
     refs = {},
     destroy = () => {},
-    freezedPros = [],
     persistent = false,
     child = {},
     parentId = '',
@@ -87,7 +85,6 @@ export const addComponentToStore = ({
         persistent,
         id,
         parentId,
-        freezedPros,
         child,
         state: store,
     });
@@ -96,10 +93,10 @@ export const addComponentToStore = ({
         getState: () => store.get(),
         setState: (prop = '', value = {}, { emit = true } = {}) => {
             /**
-             * Chiave stringa anche se prop è una funzione proxi (() => proxi.x): il freeze è registrato per chiave.
+             * Chiave stringa anche se prop è una funzione proxi (() => proxi.x). Il freeze lo applica lo store
+             * (`frozenProp`): una prop congelata è saltata in silenzio da `store.set`/`store.update`.
              */
             const propToString = MobDetectBindKey.extractkeyFromProp(prop);
-            const isFreezed = getFreezePropStatus({ id, prop: propToString });
 
             /**
              * Prop is readonly, skip in scope component.
@@ -112,7 +109,7 @@ export const addComponentToStore = ({
                     action: 'updateState',
                 });
 
-            if (isFreezed || isProp) return;
+            if (isProp) return;
 
             store.set(propToString, value, {
                 emit: emit ?? true,
@@ -125,10 +122,10 @@ export const addComponentToStore = ({
             { emit = true, clone = false } = {}
         ) => {
             /**
-             * Chiave stringa anche se prop è una funzione proxi (() => proxi.x): il freeze è registrato per chiave.
+             * Chiave stringa anche se prop è una funzione proxi (() => proxi.x). Il freeze lo applica lo store
+             * (`frozenProp`): una prop congelata è saltata in silenzio da `store.set`/`store.update`.
              */
             const propToString = MobDetectBindKey.extractkeyFromProp(prop);
-            const isFreezed = getFreezePropStatus({ id, prop: propToString });
 
             /**
              * Prop is readonly, skip in scope component.
@@ -141,7 +138,7 @@ export const addComponentToStore = ({
                     action: 'updateState',
                 });
 
-            if (isFreezed || isProp) return;
+            if (isProp) return;
 
             store.update(propToString, updateFunction, {
                 emit: emit ?? true,

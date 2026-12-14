@@ -1,7 +1,11 @@
 import { componentMap } from '../component-map.js';
 
 /**
- * Update element root from generic to real after conversion.
+ * Congela una prop dello stato del componente.
+ *
+ * L'unica fonte del freeze è lo store del componente (`frozenProp` di MobStore): `set`, `update` e le scritture via
+ * proxi sono saltate lì, quindi valgono per tutte le vie di scrittura (`setState`, `updateState`, `setStateById`,
+ * `updateStateById`, proxi). Elenco corrente: `state.getFrozenProps()`.
  *
  * @param {object} obj
  * @param {string} obj.id
@@ -11,26 +15,11 @@ import { componentMap } from '../component-map.js';
 export const freezePropById = ({ id = '', prop }) => {
     if (!id || id === '') return;
 
-    // - new
-    const item = componentMap.get(id);
-    if (!item) return;
-
-    const { freezedPros } = item;
-    if (!freezedPros) return;
-
-    componentMap.set(id, {
-        ...item,
-        freezedPros: [...new Set([...freezedPros, prop])],
-    });
-
-    /**
-     * Blocca anche le scritture che passano solo dallo store (proxi).
-     */
-    item.state?.freezeProp?.(prop);
+    componentMap.get(id)?.state?.freezeProp(prop);
 };
 
 /**
- * Update element root from generic to real after conversion.
+ * Scongela una prop dello stato del componente.
  *
  * @param {object} obj
  * @param {string} obj.id
@@ -40,32 +29,5 @@ export const freezePropById = ({ id = '', prop }) => {
 export const unFreezePropById = ({ id = '', prop }) => {
     if (!id || id === '') return;
 
-    const item = componentMap.get(id);
-    if (!item) return;
-
-    const { freezedPros } = item;
-    if (!freezedPros) return;
-
-    componentMap.set(id, {
-        ...item,
-        freezedPros: freezedPros.filter((currentProp) => currentProp !== prop),
-    });
-
-    item.state?.unFreezeProp?.(prop);
-};
-
-/**
- * Update element root from generic to real after conversion.
- *
- * @param {Object} obj
- * @param {string} obj.id
- * @param {string} obj.prop
- * @returns {boolean}
- */
-export const getFreezePropStatus = ({ id = '', prop }) => {
-    if (!id || id === '') return false;
-
-    const item = componentMap.get(id);
-    const freezedPros = item?.freezedPros;
-    return freezedPros ? freezedPros.includes(prop) : false;
+    componentMap.get(id)?.state?.unFreezeProp(prop);
 };

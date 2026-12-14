@@ -8,7 +8,6 @@ import {
     ATTR_BIND_PROPS,
     ATTR_INSTANCENAME,
     ATTR_KEY,
-    ATTR_PARENT_ID,
     ATTR_PROPS,
     ATTR_REPEATER_PROP_BIND,
     ATTR_SLOT_POSITION_NAME,
@@ -17,7 +16,6 @@ import {
 } from '../constant';
 import {
     addUserPlaceholder,
-    getSkipAddUserComponent,
     removeUserPlaceholder,
 } from '../modules/user-component';
 
@@ -113,11 +111,6 @@ export const defineUserComponent = (componentList) => {
                 /**
                  * @type {string | undefined | null}
                  */
-                #parentId;
-
-                /**
-                 * @type {string | undefined | null}
-                 */
                 #componentRepeatId;
 
                 /**
@@ -168,15 +161,6 @@ export const defineUserComponent = (componentList) => {
                     if (!host) return;
 
                     /**
-                     * When fragment to repeater item is created to add attribute skip
-                     */
-                    const skip = getSkipAddUserComponent();
-
-                    if (skip) {
-                        return;
-                    }
-
-                    /**
                      * Placeholder element that will move to slot. Add visibility hidden to avoid visiual jump before
                      * and after the sobstituition.
                      */
@@ -218,17 +202,6 @@ export const defineUserComponent = (componentList) => {
 
                 getId() {
                     return this.#componentId;
-                }
-
-                getParentId() {
-                    return this.#parentId;
-                }
-
-                /**
-                 * @param {string} id
-                 */
-                setParentId(id) {
-                    this.#parentId = id;
                 }
 
                 getIsPlaceholder() {
@@ -363,12 +336,6 @@ export const defineUserComponent = (componentList) => {
                 }
 
                 connectedCallback() {
-                    /**
-                     * When fragment to repeater item is created to add attribute skip
-                     */
-                    const skip = getSkipAddUserComponent();
-                    if (skip) return;
-
                     const host = this.shadowRoot?.host;
                     if (!host) return;
 
@@ -387,7 +354,6 @@ export const defineUserComponent = (componentList) => {
                             this.#bindEventsId,
                             this.#currentRepeatValueId,
                             this.#slotPosition,
-                            this.#parentId,
                             this.#componentRepeatId,
                             this.#delegateEventId,
                             this.#repeatPropBind,
@@ -402,7 +368,6 @@ export const defineUserComponent = (componentList) => {
                             ATTR_BIND_EVENTS,
                             ATTR_CURRENT_LIST_VALUE,
                             ATTR_SLOT_POSITION_NAME,
-                            ATTR_PARENT_ID,
                             ATTR_CHILD_REPEATID,
                             ATTR_WEAK_BIND_EVENTS,
                             ATTR_REPEATER_PROP_BIND,

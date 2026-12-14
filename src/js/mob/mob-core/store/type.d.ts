@@ -81,6 +81,7 @@ export interface MobStoreReturnType<T extends StoreDefaultMap> {
     setProxiReadOnlyProp: MobStoreProxiReadOnly;
     freezeProp: MobStoreFreezeProp;
     unFreezeProp: MobStoreFreezeProp;
+    getFrozenProps: () => string[];
     getValidation: () => object | undefined;
     debug: () => void;
     debugStore: () => void;

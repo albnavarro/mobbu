@@ -91,11 +91,6 @@ export const ATTR_BIND_EFFECT_INSTANCE = '__bindeffect_instance';
 /**
  * @type {string} ;
  */
-export const ATTR_PARENT_ID = '__parent_id';
-
-/**
- * @type {string} ;
- */
 export const ATTR_REFS = '__ref';
 
 /**

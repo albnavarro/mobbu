@@ -374,7 +374,7 @@ const getContent = ({ proxi, delegateEvents, setRef }) => {
                             tag: 'strong',
                             content: 'Freezed prop',
                         },
-                        `: ${getFreezeProp(item?.freezedPros)}`,
+                        `: ${getFreezeProp(item?.state?.getFrozenProps())}`,
                     ],
                 },
             },
