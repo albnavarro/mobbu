@@ -1,24 +1,21 @@
 // @ts-check
 
-import { repeatIdHostMap } from '../../repeat-id-host-map';
 import { repeatInstancesMap } from '../../repeat-id-intances-map';
 
 /**
- * - Delete reepater webComponent
+ * - Delete repeater webComponent ( host ) from the DOM and from the instance.
  *
  * @param {object} params
  * @param {string} params.id - Repeat Id
  */
 export const removeRepeaterWebComponent = ({ id }) => {
-    if (!repeatIdHostMap.has(id)) {
-        return;
-    }
+    const item = repeatInstancesMap.get(id);
+    if (!item?.host) return;
 
-    const host = repeatIdHostMap.get(id);
     // @ts-ignore
-    host?.removeCustomComponent();
-    host?.remove();
-    repeatIdHostMap.delete(id);
+    item.host.removeCustomComponent();
+    item.host.remove();
+    repeatInstancesMap.set(id, { ...item, host: undefined });
 };
 
 /**

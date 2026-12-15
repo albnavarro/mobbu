@@ -9,7 +9,7 @@ cose, quali regole devono valere sempre. Serve a due cose:
   (§14).
 
 Se documento e codice non coincidono vale il codice: si aggiorna il documento. I riferimenti sono a funzioni e file
-(percorsi relativi a `src/js/mob/mob-js/`), non a numeri di riga. Stato del codice: 2026-12-14 (dopo `6d74d56f2`).
+(percorsi relativi a `src/js/mob/mob-js/`), non a numeri di riga. Stato del codice: 2026-12-15 (dopo `f21e09b9c`).
 
 Documenti collegati:
 
@@ -78,6 +78,10 @@ Tutto lo stato è a livello di modulo e vive per tutta la durata della pagina. L
 | `repeatIdsMap` / `invalidateIdsMap`             | scopeId → `[{ repeatId }]`        | `repeat()` / `invalidate()` in `parse/steps/get-params-for-component.js`      | `removeRepeatByRepeatId` filtra (l'array vuoto resta, voluto); `removeRepeaterId` toglie la chiave con lo scope |
 | `repeatInstancesMap` / `invalidateInstancesMap` | moduleId → istanza del modulo     | creazione, `setParentRepeater`/`setParentInvalidate`, `set*` in `action/set/` | `destroyNestedRepeat`/`destroyNestedInvalidate`, `removeRepeaterId`/`removeInvalidateId`                        |
 
+Fuori tabella perché senza pulizia esplicita: `freezeHolders` (`component/action/freeze.js`), WeakMap store →
+`{ modules, user }`. Dice chi tiene congelata ogni prop (§7.3); la scrivono `freezePropById`, `unFreezePropById` e
+`setUserFreezeById`, la voce sparisce con lo store.
+
 **Record del componente** (`component/type.d.ts`), i campi che contano per la logica:
 
 - `element`: il segnaposto fino a `setElementById`, poi l'elemento reale;
@@ -89,12 +93,13 @@ Tutto lo stato è a livello di modulo e vive per tutta la durata della pagina. L
 - `parentPropsWatcher`: unwatch di `bindProps` e `watchParent`, chiamati per primi alla distruzione;
 - `bindEventsHandlers`, `refs`, `methods`, `destroy`. Il freeze non sta nel record: è nello store (`state`, §7.3).
 
-**Istanza di repeat** (`modules/repeater/type.d.ts`): `element` (contenitore), `scopeId`, `observed` (una prop),
-`initialized`, `initializeModule`, `unsubscribe` (una funzione), `currentData` (lista renderizzata, deduplicata per key),
-`componentChildren` (id dei componenti con quel `componentRepeatId`), `nativeDOMChildren` (radici degli item quando
-l'item non ha componenti).
+**Istanza di repeat** (`modules/repeater/type.d.ts`): `element` (contenitore), `host` (`<mobjs-repeat>`, fino al primo
+accesso al contenitore, §5.2), `scopeId`, `observed` (una prop),
+`initialized`, `initializeModule`, `unsubscribe` (una funzione), `currentData` (lista del repeat, deduplicata per key: segue lo store appena lo stato cambia, §5.4),
+`componentChildren` (id dei componenti con quel `componentRepeatId`), `nativeDOMChildren` (radice di ogni item, usata per gli item
+senza componenti).
 
-**Istanza di invalidate** (`modules/invalidate/type.d.ts`): `element`, `scopeId`, `observed` (più prop),
+**Istanza di invalidate** (`modules/invalidate/type.d.ts`): `element`, `host`, `scopeId`, `observed` (più prop),
 `initialized`, `initializeModule`, `unsubscribe` (una per prop), `repeatContext` (item del repeat che lo contiene, §5.6).
 
 ### 2.2 Di passaggio: vuote a code ferme
@@ -102,20 +107,19 @@ l'item non ha componenti).
 Schema comune: il render restituisce un id (attributo o segnaposto) e salva i dati in una mappa; il parse li consuma
 e cancella la voce (delete on read). A code ferme devono essere vuote (`transit-maps.test.js`).
 
-| Struttura                                                    | Produce                                                      | Consuma                                                                   |
-| ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `userPlaceholder`                                            | `connectedCallback` del segnaposto                           | `getFirstUserChildPlaceholder` (parse)                                    |
-| `staticPropsMap`                                             | `staticProps()`                                              | `getPropsFromParent` (in `getParamsFromPlaceholder`)                      |
-| `currentRepeaterValueMap`                                    | `setRepeatAttribute` (render dell'item)                      | `getComponentRepeaterState` (in `getParamsFromPlaceholder`)               |
-| `bindPropsMap`, `bindComponentTobindId`                      | `bindProps()`                                                | `addCurrentIdToBindProps` (apply iniziale), `applyBindProps` a fine parse |
-| `bindEventMap`                                               | `bindEvents()`                                               | `applyBindEvents` (parse)                                                 |
-| `tempDelegateEventMap`, `eventToAdd`                         | `delegateEvents()`                                           | `applyDelegationBindEvent` (fine parse)                                   |
-| `bindEffectMap`                                              | `bindEffect()`                                               | `applyBindEffect`, `applyBindEffectFromComponent`                         |
-| `bindTextToInitializeMap`/`PlaceholderMap` (e `bindObject…`) | `bindText()`/`bindObject()` + `connectedCallback`            | `switchBindTextMap`/`switchBindObjectMap` (fine parse)                    |
-| `onMountCallbackMap`                                         | `onMount()`                                                  | `fireOnMountCallback`; `removeAndDestroyById` se mai montato              |
-| `slotPlaceholder`                                            | `connectedCallback` di `<mobjs-slot>`                        | `convertToRealElement`, svuotata dopo ogni conversione                    |
-| `repeatIdHostMap`/`invalidateIdHostMap`                      | `connectedCallback` di `<mobjs-repeat>`/`<mobjs-invalidate>` | primo accesso al contenitore (§5.2); destroy dello scope se mai inizial.  |
-| `activeRepeatMap`                                            | `watchRepeat`, inizio aggiornamento                          | `watchRepeat`, fine aggiornamento                                         |
+| Struttura                                                    | Produce                                           | Consuma                                                                   |
+| ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------- |
+| `userPlaceholder`                                            | `connectedCallback` del segnaposto                | `getFirstUserChildPlaceholder` (parse)                                    |
+| `staticPropsMap`                                             | `staticProps()`                                   | `getPropsFromParent` (in `getParamsFromPlaceholder`)                      |
+| `currentRepeaterValueMap`                                    | `setRepeatAttribute` (render dell'item)           | `getComponentRepeaterState` (in `getParamsFromPlaceholder`)               |
+| `bindPropsMap`, `bindComponentTobindId`                      | `bindProps()`                                     | `addCurrentIdToBindProps` (apply iniziale), `applyBindProps` a fine parse |
+| `bindEventMap`                                               | `bindEvents()`                                    | `applyBindEvents` (parse)                                                 |
+| `tempDelegateEventMap`, `eventToAdd`                         | `delegateEvents()`                                | `applyDelegationBindEvent` (fine parse)                                   |
+| `bindEffectMap`                                              | `bindEffect()`                                    | `applyBindEffect`, `applyBindEffectFromComponent`                         |
+| `bindTextToInitializeMap`/`PlaceholderMap` (e `bindObject…`) | `bindText()`/`bindObject()` + `connectedCallback` | `switchBindTextMap`/`switchBindObjectMap` (fine parse)                    |
+| `onMountCallbackMap`                                         | `onMount()`                                       | `fireOnMountCallback`; `removeAndDestroyById` se mai montato              |
+| `slotPlaceholder`                                            | `connectedCallback` di `<mobjs-slot>`             | `convertToRealElement`, svuotata dopo ogni conversione                    |
+| `activeRepeatMap`                                            | `watchRepeat`, inizio aggiornamento               | `watchRepeat`, fine aggiornamento                                         |
 
 Rete di sicurezza: `removeOrphanTempIds` a ogni cambio rotta svuota `staticPropsMap`, `bindEventMap`, `bindPropsMap`,
 `bindComponentTobindId`, `currentRepeaterValueMap` (valori di item i cui segnaposto sono usciti dal DOM prima di essere
@@ -187,7 +191,8 @@ via `slotPlaceholder`).
     - trasferisce gli attributi di delegate e ref, poi rimuove il segnaposto.
 
     Se `newElement` è `undefined` si salta **solo questo componente** (`removeAndDestroyById`, no-op se già
-    distrutto) e si passa al segnaposto successivo:
+    distrutto) e si passa al segnaposto successivo (`getNextPlaceholder`: anche il componente saltato conta per
+    `maxParseIteration`):
     - segnaposto ancora nel DOM: la funzione-componente non ha restituito un elemento (`''`, solo testo). Warning
       `must return an element` (INCOERENZA 72);
     - segnaposto uscito dal DOM durante l'await A: componente distrutto (il destroy rimuove il segnaposto, che è ancora
@@ -196,16 +201,18 @@ via `slotPlaceholder`).
     I segnaposto staccati non vengono ripresi: escono da `userPlaceholder` al disconnect.
 
 9. `transferAllAttributes`, `applyBindEffectFromComponent`, `setElementById` (elemento reale + `weakElementMap`).
-10. `getInvalidateFunctions`/`getRepeatFunctions` (moduli dello scope da inizializzare), `applyBindEvents`.
+10. `applyBindEvents`.
 11. Con `scoped`: `await fireOnMountCallback` subito. **Punto di await B.**
 12. `inizializeCustomComponent` (callback del custom element).
-13. Nella lista `functionToFireAtTheEnd`: onMount, repeat, invalidate e watcher di `bindProps`.
+13. Nella lista `functionToFireAtTheEnd`: id del componente, onMount e watcher di `bindProps`. I moduli non si
+    raccolgono qui: si leggono dalle istanze nella fase finale.
 
 ### 3.3 Fase finale
 
 1. `getBindRefs` + `addBindRefsToComponent`.
 2. `functionToFireAtTheEnd.toReversed()`, quindi i figli prima dei padri. Per ogni componente: `await onMount()`,
-   poi i `initializeModule` dei repeat, quelli degli invalidate e infine i watcher di `bindProps`. Si saltano i
+   poi i moduli dichiarati dal componente, letti in quel momento dalle istanze (`initializeRepeatByScopeId`, poi
+   `initializeInvalidateByScopeId`, §5.3), e infine i watcher di `bindProps`. Si saltano i
    componenti non più in `componentMap`, distrutti durante il parse (es. durante l'await di un componente successivo):
    niente onMount né moduli su un componente morto (INCOERENZA 73).
 3. `applyDelegationBindEvent(element)`, `applyBindEffect(element)`, `switchBindTextMap()`, `switchBindObjectMap()`.
@@ -243,8 +250,8 @@ quindi ricevere il watcher prima della fine del suo parse. È innocuo: lo store 
     5. callback `destroy` (in try/catch);
     6. `state.destroy()`: spegne **tutti** i watcher sullo store, compresi quelli dei repeat, invalidate e bind
        dichiarati dal componente;
-    7. `removeInvalidateId`/`removeRepeaterId`: le istanze dei moduli di cui è scope e il loro host in
-       `*IdHostMap` se il modulo non è mai stato inizializzato;
+    7. `removeInvalidateId`/`removeRepeaterId`: le istanze dei moduli di cui è scope (l'host non ancora consumato
+       sparisce con l'istanza);
     8. `componentChildren` del suo repeat, `instanceMap`, `nonPersisitentComponentSet`, residui di `bindPropsMap`, la
        callback di `onMount` se non è mai stata chiamata;
     9. DOM, azzeramento dei riferimenti, `componentMap.delete`.
@@ -282,8 +289,10 @@ render dell'item.
 ### 5.2 Inserimento
 
 Il `connectedCallback` di `<mobjs-repeat>`/`<mobjs-invalidate>` salva `host.parentNode` come contenitore
-(`setParentRepeater`/`setParentInvalidate`) e l'host nella host map. Il segnaposto viene rimosso al **primo accesso al
-contenitore**: `getRepeatParent` e `getInvalidateParent` hanno questo effetto collaterale. Per il repeat anche
+(`setParentRepeater`/`setParentInvalidate`) e l'host stesso nell'istanza del modulo (`host`). L'host resta nel DOM
+fino all'inizializzazione perché, se viene spostato (slot), il nuovo `connectedCallback` aggiorna il contenitore. Viene
+rimosso, dal DOM e dall'istanza, al **primo accesso al contenitore**: `getRepeatParent` e `getInvalidateParent` hanno
+questo effetto collaterale. Per il repeat anche
 `removeRepeaterWebComponent` all'inizio di `watchRepeat`; per l'invalidate una chiamata esplicita a
 `getInvalidateParent` all'inizio di `inizializeInvalidateWatch`.
 
@@ -291,38 +300,60 @@ contenitore**: `getRepeatParent` e `getInvalidateParent` hanno questo effetto co
 
 Due percorsi, a seconda di chi ha creato il modulo.
 
-- **Dal parse dello scope.** A fine parse lo scope chiama i `initializeModule` di tutti i moduli registrati sotto di
-  lui (`getRepeatFunctions`/`getInvalidateFunctions`), compresi quelli creati nel render degli item. Sono
+- **Dal parse dello scope.** A fine parse lo scope inizializza tutti i moduli registrati sotto di
+  lui (`initializeRepeatByScopeId`/`initializeInvalidateByScopeId`), compresi quelli creati nel render degli item. Sono
   nell'ordine di registrazione, quindi l'esterno prima dell'interno.
 - **Da un repeat o invalidate dopo il proprio parse.** Lo scope non viene ri-parsato, quindi i moduli creati dal nuovo
   render vanno inizializzati a parte: `inizializeNestedRepeat` e `inizializeNestedInvalidate` con (scope, contenitore).
+
+In entrambi i percorsi si inizializza **per id** (`initializeRepeatById`/`initializeInvalidateById`): l'istanza si
+legge al momento della chiamata, e non succede nulla se non esiste più (modulo distrutto) o se è già `initialized`.
+Nessuno conserva la funzione `initializeModule` per chiamarla dopo.
 
 `initializeModule` fa sempre gli stessi passi:
 
 1. calcola l'aggiornamento perso (§5.7);
 2. attacca il watch (`watchRepeat`/`inizializeInvalidateWatch`);
 3. `initialized = true`;
-4. solo per il repeat senza componenti: `setRepeaterNativeDOMChildren`.
+4. solo per il repeat: `setRepeaterNativeDOMChildren` (radice di ogni item).
 
 ### 5.4 Aggiornamento del repeat (`modules/repeater/watch/index.js`, `onUpdate`)
 
 1. Se lo stesso repeat è già in corso (`activeRepeatMap`) esce senza toccare nulla: l'aggiornamento in corso
    disegna i dati attuali. Altrimenti `addActiveRepeat`, nello stesso passo sincrono: controllo e registrazione stanno
    prima di qualunque `await` (INCOERENZA 69).
-2. Entra nelle code `tick` e `repeaterTick` e congela la prop osservata (`freezePropById`, §7.3).
-3. `await beforeUpdate()`. Poi, se il repeat non esiste più o il contenitore è staccato: `removeActiveRepeat`,
-   scongela ed esce.
-4. Con `clean`: distrugge i componenti dell'item, i moduli annidati, i componenti rimasti nel contenitore, poi svuota.
+2. Entra nelle code `tick` e `repeaterTick` e congela la prop osservata (`freezePropById`, §7.3). Nello stesso
+   passo sincrono allinea i propri dati allo stato nuovo, prima di qualunque `await`:
+    - `currentData` = lista da renderizzare (senza key duplicate se tutti gli item hanno la key);
+    - `currentRepeaterState` dei componenti già presenti: con key per chiave (`getElementsGroupedByKey`, indice =
+      posizione in `currentData`), senza key per indice (un componente conserva l'indice con cui è nato).
+
+    Da qui proxi `current` e `currentRepeaterState` non leggono mai dati più vecchi dello store, anche mentre il
+    repeat attende `beforeUpdate` o il parse (INCOERENZE 81, 82). Il DOM segue: chi lo legge attende `repeaterTick`.
+
+    `beforeUpdate` non riceve argomenti e sta fuori dal `render`, quindi non vede il proxi dei propri item. Lo
+    raggiunge solo il `beforeUpdate` di un modulo annidato, tramite il `current` dell'item esterno: legge già i dati
+    nuovi, con il DOM ancora precedente.
+
+3. `await beforeUpdate()`. Poi, se il repeat non esiste più o il contenitore è staccato: `releaseUpdate` ed esce.
+   `releaseUpdate` è l'unica uscita dall'aggiornamento: `removeActiveRepeat`, scongela la prop, esce dalle code.
+4. Con `clean`, o se è il recupero di un aggiornamento perso (§5.7): distrugge i componenti dell'item, i moduli annidati, i componenti rimasti nel contenitore, poi svuota.
 5. `updateRepeater`:
-    - `addWithKey`/`addWithoutKey`, in modo sincrono: aggiornano `currentData`, distruggono gli item tolti (§11.1),
-      riusano i nodi degli item rimasti, renderizzano i nuovi (attributi e contesto come in §5.1);
-    - poi `await` del parse del contenitore.
-6. Aggiorna `currentRepeaterState` (valore e indice reale) di ogni componente rimasto, raggruppato per item.
-7. In `useNextLoop`:
-    - `afterUpdate`;
-    - `removeActiveRepeat`, scongela la prop, esce dalle code;
+    - `addWithKey`/`addWithoutKey`, in modo sincrono: distruggono gli item tolti (§11.1),
+      riusano i nodi degli item rimasti, renderizzano i nuovi (attributi e contesto come in §5.1). Con `key` i
+      componenti si raggruppano per chiave una volta per fase (`getElementsGroupedByKey`, prima e dopo le rimozioni),
+      non una scansione per item. Il percorso si sceglie **per item**, non per lista: se l'item ha componenti (trovati
+      per chiave, o per indice senza `key`) vale `item-with-components.js`, altrimenti `native-item.js` con la radice
+      salvata in `nativeDOMChildren`. Una lista può essere mista, e un invalidate dentro l'item può aggiungere o
+      togliere i suoi componenti (INCOERENZA 83);
+    - poi `await` del parse del contenitore. I componenti nuovi leggono valore e indice dal proxi dell'item quando
+      nascono (§5.6): non serve riallinearli dopo.
+6. In `useNextLoop`:
+    - `afterUpdate`, solo se il repeat esiste ancora;
+    - `releaseUpdate`;
+    - se il repeat non esiste più (distrutto durante il parse) esce qui (I15, INCOERENZA 78);
     - `inizializeNestedInvalidate`/`inizializeNestedRepeat` sul contenitore;
-    - `setRepeaterNativeDOMChildren` se non ci sono componenti.
+    - `setRepeaterNativeDOMChildren`, sempre: la lista può essere mista (INCOERENZA 83).
 
 ### 5.5 Aggiornamento dell'invalidate (`inizialize-invalidate-watch.js`, `onUpdate`)
 
@@ -337,19 +368,26 @@ Due percorsi, a seconda di chi ha creato il modulo.
     5. `destroyComponentInsideNodeById(scope, contenitore)`, poi svuota il contenitore;
     6. `render()`. Dentro un item riapplica `setRepeatAttribute` e passa il contesto agli invalidate del nuovo render
        (§5.6);
-    7. inserisce e fa `await` del parse;
-    8. esce dalle code;
-    9. inizializza i moduli annidati, scongela, `afterUpdate`.
+    7. inserisce e fa `await` del parse. Se nel frattempo è stato distrutto: `releaseUpdate` e si ferma (I15,
+       INCOERENZA 78);
+    8. inizializza i moduli annidati, con la prop ancora congelata e l'aggiornamento ancora in coda;
+    9. `releaseUpdate`, poi `afterUpdate`.
+
+    `releaseUpdate` è l'unica uscita dall'aggiornamento, usata anche dalle uscite anticipate: azzera `isWatchRunning`,
+    scongela la prop, esce dalle code.
 
 ### 5.6 Contesto dell'item
 
-Per lo stesso item esistono due fonti, che a code ferme devono coincidere:
+Per lo stesso item esistono due fonti, che devono coincidere sempre per gli item che restano nella lista (non solo a
+code ferme: entrambe seguono lo store dall'inizio dell'aggiornamento):
 
 - **proxi `current`** (`getRepeatProxi`): closure passata al `render` dell'item. Legge `currentData` del repeat a ogni
   accesso (con key cerca `item[key] === keyValue`). Restituisce `REPATE_PROXI_FAIL` se il repeat è distrutto. Lo
   leggono `bindProps`, `bindText`, `bindObject`, `bindEffect` e i render;
-- **`currentRepeaterState`** nel record del componente: arriva dagli attributi al parse e lo aggiorna `watchRepeat`
-  dopo il parse (punto 6 di §5.4). Lo leggono `bindEvents`, `delegateEvents` e `bindProps` (secondo e terzo argomento
+- **`currentRepeaterState`** nel record del componente. Alla creazione si legge dal proxi dell'item: l'attributo
+  del segnaposto porta a `currentRepeaterValueMap`, che conserva il proxi (`getComponentRepeaterState`). Un segnaposto
+  può restare in attesa nel DOM mentre il repeat si aggiorna, e i valori scritti al render sarebbero vecchi
+  (INCOERENZA 80). Poi lo aggiorna `watchRepeat` all'inizio di ogni aggiornamento (punto 2 di §5.4). Lo leggono `bindEvents`, `delegateEvents` e `bindProps` (secondo e terzo argomento
   della callback). I nodi nativi hanno solo il proxi.
 
 Il contesto scende nel DOM **non ancora parsato** solo prima dell'inserimento, in due modi:
@@ -371,15 +409,22 @@ qualcosa al render e lo confronta all'inizializzazione:
 
 | Modulo        | Salva al render                                    | Alla nascita del watcher                               |
 | ------------- | -------------------------------------------------- | ------------------------------------------------------ |
-| repeat        | riferimento dello stato osservato (`initialState`) | `missedUpdate = { current, previous }` → `onUpdate`    |
+| repeat        | riferimento dello stato osservato (`initialState`) | `missedUpdate` → `onUpdate` come ricostruzione         |
 | invalidate    | riferimenti delle prop osservate (`renderedState`) | `missedProps` → un solo rebuild                        |
 | bindText/Obj. | output del primo render (`initialRender`)          | `render() !== initialRender` → `onUpdate`              |
 | bindProps     | riferimenti dello stato del padre (`initialState`) | prima prop diversa → `onUpdate`                        |
 | bindEffect    | nulla                                              | applica sempre lo stato corrente quando crea i watcher |
 
+Il repeat recupera l'aggiornamento perso **ricostruendo la lista** (come `clean`), non con il diff. Con il diff gli
+item che restano (stessa key o stessa posizione) terrebbero il markup del primo render, e i loro bind non potrebbero
+essere avvisati: lo stato non cambia di nuovo, e quando hanno confrontato il proprio valore iniziale il repeat non era
+ancora inizializzato (INCOERENZA 79). È la stessa regola dell'invalidate: un aggiornamento perso rifà il contenuto.
+
 ### 5.8 Distruzione
 
-Ordine: prima i **moduli** (`destroyNestedInvalidate`/`destroyNestedRepeat`: unsubscribe + rimozione dell'istanza),
+Ordine: prima i **moduli** (`destroyNestedInvalidate`/`destroyNestedRepeat`: unsubscribe + rimozione dell'istanza, host
+compreso; **anche i moduli non ancora inizializzati**, che da quel momento non si possono più inizializzare, §5.3,
+INCOERENZA 77),
 poi i **componenti** (`removeAndDestroyById` su quelli tracciati + `destroyComponentInsideNodeById(scope, contenitore)`
 per tutti gli altri dello scope nel contenitore), infine il **DOM**. Quando si distrugge uno scope basta
 `removeAndDestroyById`: lo store spegne i watcher e `removeRepeaterId`/`removeInvalidateId` tolgono le istanze. I
@@ -497,20 +542,21 @@ valore. Un secondo avvio dello stesso repeat (es. `emit` durante il suo aggiorna
 
 Prima di aggiungere una mappa o una ricerca nel DOM, verificare se una di queste risponde già alla domanda.
 
-| Domanda                                                 | Primitiva                                                                                                                                          |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| dati di un componente dall'id                           | `componentMap.get(id)`                                                                                                                             |
-| id dall'elemento / componente più vicino sopra un nodo  | `getIdFromWeakElementMap`, `getParentIdFromWeakElementMap`                                                                                         |
-| il modulo X è dentro lo scope Y (anche indirettamente)? | `compareIdOrParentIdRecursive`                                                                                                                     |
-| moduli di uno scope dentro un contenitore               | `getRepeatOrInvalidateInsideElement` (`skipInitialized` per creare, `onlyInitialized` per distruggere, `includeParentElement` per un item rimosso) |
-| componenti di uno scope dentro un contenitore           | `destroyComponentInsideNodeById` (ricorsivo sull'albero `child`)                                                                                   |
-| componenti, nodi nativi e dati di un repeat             | `getRepeaterComponentChildren`, `getRepeaterNativeDOMChildren`, `getRepeaterInstancesCurrentData`                                                  |
-| componenti di un item per key                           | `getElementsByKeyAndRepeatId`, `getRepeaterInnerWrap`                                                                                              |
-| prop osservate dai moduli di uno scope                  | `getRepeaterObservedByComponentid`, `getInvalidateObservedByComponentid`                                                                           |
-| passare un contesto al DOM non ancora parsato           | attributi sul segnaposto (`setRepeatAttribute`) o campo sull'istanza del modulo (`setInvalidateRepeatContext`), prima dell'inserimento             |
-| passare dati utente dal render al parse                 | mappa di passaggio id → dati, delete on read (§2.2)                                                                                                |
-| sapere se un aggiornamento asincrono è finito           | le tre code (§7)                                                                                                                                   |
-| il modulo esiste ancora dopo un `await`?                | `checkRepeaterExistence`, `checkInvalidateExistence`, `componentMap.has`, `isConnected`                                                            |
+| Domanda                                                  | Primitiva                                                                                                                                     |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| dati di un componente dall'id                            | `componentMap.get(id)`                                                                                                                        |
+| id dall'elemento / componente più vicino sopra un nodo   | `getIdFromWeakElementMap`, `getParentIdFromWeakElementMap`                                                                                    |
+| il modulo X è dentro lo scope Y (anche indirettamente)?  | `compareIdOrParentIdRecursive`                                                                                                                |
+| moduli di uno scope dentro un contenitore                | `getRepeatOrInvalidateInsideElement` (`skipInitialized` per inizializzare, tutti per distruggere, `includeParentElement` per un item rimosso) |
+| componenti di uno scope dentro un contenitore            | `destroyComponentInsideNodeById` (ricorsivo sull'albero `child`)                                                                              |
+| componenti, nodi nativi e dati di un repeat              | `getRepeaterComponentChildren`, `getRepeaterNativeDOMChildren`, `getRepeaterInstancesCurrentData`                                             |
+| componenti di un item per key                            | `getElementsGroupedByKey`, `getRepeaterInnerWrap`                                                                                             |
+| prop osservate dai moduli di uno scope                   | `getRepeaterObservedByComponentid`, `getInvalidateObservedByComponentid`                                                                      |
+| passare un contesto al DOM non ancora parsato            | attributi sul segnaposto (`setRepeatAttribute`) o campo sull'istanza del modulo (`setInvalidateRepeatContext`), prima dell'inserimento        |
+| passare dati utente dal render al parse                  | mappa di passaggio id → dati, delete on read (§2.2)                                                                                           |
+| sapere se un aggiornamento asincrono è finito            | le tre code (§7)                                                                                                                              |
+| inizializzare un modulo (una volta, mai dopo il destroy) | `initializeRepeatById`, `initializeInvalidateById`; per scope `initialize*ByScopeId`                                                          |
+| il modulo esiste ancora dopo un `await`?                 | `checkRepeaterExistence`, `checkInvalidateExistence`, `componentMap.has`, `isConnected`                                                       |
 
 Una relazione nuova si **salva al momento della creazione**, nel record che esiste già (istanza del modulo o record
 del componente). Ricostruirla ogni volta dal DOM con un'euristica è l'alternativa scartata nella prima versione della
@@ -534,18 +580,22 @@ Ogni invariante indica dove è garantita e, se c'è, il test che la controlla.
 - **I5 — Due fasi.** Il primo render è sincrono e immediato. Il watcher nasce a fine parse (o dall'inizializzazione
   dei moduli annidati). Lo stato cambiato nel mezzo si riconcilia alla nascita del watcher, mai ritardando il render
   (INCOERENZE 67/68, §5.7).
-- **I6 — Chi inizializza.** Un modulo si inizializza una sola volta (`isInizialized` + `initialized`), dal parse
+- **I6 — Chi inizializza.** Un modulo si inizializza una sola volta e mai dopo la sua distruzione: si
+  inizializza solo per id, leggendo l'istanza (`initialized`; nessuna istanza se distrutto, INCOERENZA 77), dal parse
   dello scope se nasce nel render dello scope, da `inizializeNested*` sul contenitore se nasce in un re-render di
   repeat o invalidate.
 - **I7 — Contesto dell'item.** Il contesto del repeat entra nel DOM non parsato solo prima dell'inserimento, con
   attributi o `repeatContext`; vince il primo assegnato. Chi ricostruisce contenuto dentro un item lo riapplica
-  (INCOERENZA 64). A code ferme proxi `current` e `currentRepeaterState` coincidono (`repeat-proxi.test.js`).
-- **I8 — Distruzione.** Moduli, poi componenti, poi DOM. Per un item rimosso: moduli con `includeParentElement: true`
+  (INCOERENZA 64). Proxi `current` e `currentRepeaterState` coincidono per ogni item che resta nella lista, anche
+  durante un aggiornamento: seguono lo store dallo stesso passo sincrono (§5.4 punto 2), e un componente nuovo legge il
+  proxi quando nasce (INCOERENZE 80–82; `repeat-proxi.test.js`, `async-parse-missed-update.test.js`).
+- **I8 — Distruzione.** Moduli, poi componenti, poi DOM. I moduli si distruggono tutti, inizializzati o no
+  (INCOERENZA 77). Per un item rimosso: moduli con `includeParentElement: true`
     - componenti tracciati + `destroyComponentInsideNodeById(scope, item)`. Per un contenitore che si ricostruisce
       (invalidate, `clean`): moduli senza `includeParentElement` + componenti del contenitore. Lo stesso insieme di passi
       in tutti i percorsi di §11.1 (INCOERENZE 27, 65).
 - **I9 — Code.** Ogni aggiornamento asincrono che cambia il DOM entra nella sua coda prima di qualunque `await` ed
-  esce in ogni percorso. Le attese seguono la gerarchia di §7.2. Nessuno attende una coda che contiene se stesso
+  esce in ogni percorso: repeat e invalidate da un solo punto, `releaseUpdate` (§5.4, §5.5). Le attese seguono la gerarchia di §7.2. Nessuno attende una coda che contiene se stesso
   (INCOERENZA 66 per l'aggiunta di `repeaterTick` all'invalidate).
 - **I10 — Freeze.** Durante l'aggiornamento di un repeat o invalidate la prop osservata è congelata per tutte le vie
   di scrittura, proxi compreso (INCOERENZA 13). La prop si scongela solo quando nessun modulo in corso e non l'utente
@@ -564,7 +614,9 @@ Ogni invariante indica dove è garantita e, se c'è, il test che la controlla.
 - **I15 — Esistenza dopo un `await`.** Dopo ogni `await` (`beforeUpdate`, parse, tick) si ricontrolla che il modulo
   o il nodo esista ancora prima di toccarlo (`check*Existence`, `isConnected`, `REPATE_PROXI_FAIL`). Vale anche per
   la funzione-componente async (await A): dopo l'await `repeat()`/`invalidate()` di un componente distrutto non si
-  registrano, il parse salta il componente e la fase finale salta i componenti distrutti (INCOERENZE 73, 74).
+  registrano, il parse salta il componente e la fase finale salta i componenti distrutti (INCOERENZE 73, 74). Vale
+  anche dopo il parse di un aggiornamento: un repeat o invalidate distrutto in quell'attesa non chiama `afterUpdate`
+  e non inizializza moduli annidati (INCOERENZA 78).
 - **I16 — Errori.** Le code si liberano anche in caso di errore (`finally` in `renderComponent`, lock eventi in
   `finally`). `onMount` e `destroy` sono in try/catch. `beforeUpdate`/`afterUpdate` non sono protetti di proposito:
   un errore dell'utente deve far fallire l'app.
@@ -577,16 +629,16 @@ La stessa operazione è implementata in più punti. Una correzione in uno di que
 
 ### 11.1 Rimozione di contenuto
 
-| Percorso                                   | Moduli annidati                                                 | Componenti tracciati              | Altri componenti dello scope                         | DOM                                           |
-| ------------------------------------------ | --------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
-| `addWithKey`, item con componenti          | sì, `includeParentElement: true`                                | `removeAndDestroyById` per key    | `destroyComponentInsideNodeById(scope, item)`        | `elementWrapper.remove()` o con il componente |
-| `addWithKey`, item nativo                  | sì, `includeParentElement: true`                                | —                                 | `destroyComponentInsideNodeById(scope, item)`        | non reinserito (`replaceChildren`)            |
-| `addWithoutKey`, item con componenti       | sì, `includeParentElement: true`                                | `removeAndDestroyById` per indice | `destroyComponentInsideNodeById(scope, item)`        | `elementWrapper.remove()` o con il componente |
-| `addWithoutKey`, item nativo               | sì, `includeParentElement: true`                                | —                                 | `destroyComponentInsideNodeById(scope, item)`        | `element.remove()`                            |
-| repeat con `clean`                         | sì, sul contenitore                                             | tutti i `componentChildren`       | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`                            |
-| rebuild dell'invalidate                    | sì, sul contenitore                                             | —                                 | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`                            |
-| `renderComponent` con `clean`, `removeDOM` | sì, `includeContainer: true` (`clearNodeById`)                  | —                                 | `destroyComponentInsideNodeById(componente, nodo)`   | `textContent = ''`                            |
-| distruzione dello scope                    | via `removeRepeaterId`/`removeInvalidateId` + `state.destroy()` | figli da `child`                  | —                                                    | `element.remove()`                            |
+| Percorso                                          | Moduli annidati                                                 | Componenti tracciati                        | Altri componenti dello scope                         | DOM                     |
+| ------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------- | ----------------------- |
+| item con componenti (`destroyItemWithComponents`) | sì, `includeParentElement: true`                                | `removeAndDestroyById` per key o per indice | `destroyComponentInsideNodeById(scope, item)`        | `remove()` sulla radice |
+| item nativo (`destroyNativeItem`)                 | sì, `includeParentElement: true`                                | —                                           | `destroyComponentInsideNodeById(scope, item)`        | `remove()` sulla radice |
+| repeat con `clean`                                | sì, sul contenitore                                             | tutti i `componentChildren`                 | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`      |
+| rebuild dell'invalidate                           | sì, sul contenitore                                             | —                                           | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`      |
+| `renderComponent` con `clean`, `removeDOM`        | sì, `includeContainer: true` (`clearNodeById`)                  | —                                           | `destroyComponentInsideNodeById(componente, nodo)`   | `textContent = ''`      |
+| distruzione dello scope                           | via `removeRepeaterId`/`removeInvalidateId` + `state.destroy()` | figli da `child`                            | —                                                    | `element.remove()`      |
+
+Le prime due righe valgono sia per `addWithKey` sia per `addWithoutKey` (`repeater/update/`).
 
 Contenitore e nodo si svuotano sempre con `clearNodeById({ id, container, includeContainer })`
 (`component/action/remove-and-destroy/clear-node-by-id.js`): moduli annidati, componenti, DOM, nell'ordine di I8. La
@@ -641,36 +693,44 @@ componente renderizzato è parsato e inizializza da solo i propri moduli.
 
 ## 13. INCOERENZE di MobJs ↔ invarianti
 
-| #   | Invariante | Correzione                                                          | Nota sulla struttura                                                                                           |
-| --- | ---------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 13  | I10        | freeze nello store                                                  | lo store è l'unica fonte del freeze (§14, O1 risolto)                                                          |
-| 14  | —          | voluto, documentato                                                 | conseguenza di I9: il callback dell'evento gira dopo `tick()`                                                  |
-| 15  | I2         | voluto, documentato                                                 | albero dal DOM, provenienza dei dati dal dichiarante                                                           |
-| 16  | —          | router                                                              | fuori dal modello dei componenti                                                                               |
-| 27  | I8         | `includeParentElement` per gli item rimossi                         | primitiva esistente estesa con un'opzione                                                                      |
-| 28  | I14        | `!deref()?.isConnected`                                             | stessa condizione di `delegateEvents`                                                                          |
-| 62  | I7         | `nativeDOMChildren` da `currentData`                                | una sola fonte dei dati renderizzati                                                                           |
-| 63  | I11, I13   | `consumedPlaceholder` (WeakSet)                                     | stato "preso dal parse" nel modulo che possiede la coda (§14, O2)                                              |
-| 64  | I7         | `repeatContext` salvato alla creazione, riapplicato dall'invalidate | la prima versione ricostruiva il contesto dal DOM: sostituita perché si salva la relazione alla creazione (§9) |
-| 65  | I8         | `destroyComponentInsideNodeById` sull'item e con `clean`            | allineati i percorsi di §11.1                                                                                  |
-| 66  | I9         | invalidate nell'item attende `repeaterTick`                         | stessa attesa dei bind (§11.3)                                                                                 |
-| 67  | I5         | `missedUpdate`/`missedProps`                                        | regola delle due fasi                                                                                          |
-| 68  | I5         | `initialRender`/`initialState` nei bind                             | stessa regola estesa ai bind (§11.2)                                                                           |
-| 69  | I10        | guardia `activeRepeatMap` prima di ogni `await`                     | guardia esistente resa atomica, tolto il ripristino dello stato (§14, O6)                                      |
-| 70  | I10        | contatore dei moduli + blocco dell'utente sul freeze                | lo store resta l'unica fonte, MobJs decide quando congelare (§7.3)                                             |
-| 71  | I9         | limite unico (100.000) delle tre code                               | implementazione unica `createTickQueue` (§7.1, §14 O7)                                                         |
-| 72  | I1         | componente senza elemento: warning e componente saltato             | il parse continua con il segnaposto successivo (§3.2, §14 O8)                                                  |
-| 73  | I15, I11   | componente distrutto durante il parse: saltato, pulizia nel destroy | fase finale solo per i vivi; `onMount` e host tolti da `removeAndDestroyById`                                  |
-| 74  | I15        | `repeat()`/`invalidate()` di un componente distrutto                | non si registrano: niente `TypeError` sullo store distrutto né moduli per un id morto                          |
-| 75  | I8         | `clearNodeById` per ogni nodo svuotato                              | primitiva unica per i quattro percorsi di §11.1 che svuotano un nodo (§14 O9)                                  |
-| 76  | —          | `<slot>` dello shadow root nascosto nel segnaposto                  | regola unica per ogni segnaposto, senza toccare l'host (§1, §14 O10)                                           |
+| #   | Invariante | Correzione                                                              | Nota sulla struttura                                                                                               |
+| --- | ---------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 13  | I10        | freeze nello store                                                      | lo store è l'unica fonte del freeze (§14, O1 risolto)                                                              |
+| 14  | —          | voluto, documentato                                                     | conseguenza di I9: il callback dell'evento gira dopo `tick()`                                                      |
+| 15  | I2         | voluto, documentato                                                     | albero dal DOM, provenienza dei dati dal dichiarante                                                               |
+| 16  | —          | router                                                                  | fuori dal modello dei componenti                                                                                   |
+| 27  | I8         | `includeParentElement` per gli item rimossi                             | primitiva esistente estesa con un'opzione                                                                          |
+| 28  | I14        | `!deref()?.isConnected`                                                 | stessa condizione di `delegateEvents`                                                                              |
+| 62  | I7         | `nativeDOMChildren` da `currentData`                                    | una sola fonte dei dati renderizzati                                                                               |
+| 63  | I11, I13   | `consumedPlaceholder` (WeakSet)                                         | stato "preso dal parse" nel modulo che possiede la coda (§14, O2)                                                  |
+| 64  | I7         | `repeatContext` salvato alla creazione, riapplicato dall'invalidate     | la prima versione ricostruiva il contesto dal DOM: sostituita perché si salva la relazione alla creazione (§9)     |
+| 65  | I8         | `destroyComponentInsideNodeById` sull'item e con `clean`                | allineati i percorsi di §11.1                                                                                      |
+| 66  | I9         | invalidate nell'item attende `repeaterTick`                             | stessa attesa dei bind (§11.3)                                                                                     |
+| 67  | I5         | `missedUpdate`/`missedProps`                                            | regola delle due fasi                                                                                              |
+| 68  | I5         | `initialRender`/`initialState` nei bind                                 | stessa regola estesa ai bind (§11.2)                                                                               |
+| 69  | I10        | guardia `activeRepeatMap` prima di ogni `await`                         | guardia esistente resa atomica, tolto il ripristino dello stato (§14, O6)                                          |
+| 70  | I10        | contatore dei moduli + blocco dell'utente sul freeze                    | lo store resta l'unica fonte, MobJs decide quando congelare (§7.3)                                                 |
+| 71  | I9         | limite unico (100.000) delle tre code                                   | implementazione unica `createTickQueue` (§7.1, §14 O7)                                                             |
+| 72  | I1         | componente senza elemento: warning e componente saltato                 | il parse continua con il segnaposto successivo (§3.2, §14 O8)                                                      |
+| 73  | I15, I11   | componente distrutto durante il parse: saltato, pulizia nel destroy     | fase finale solo per i vivi; `onMount` e host tolti da `removeAndDestroyById`                                      |
+| 74  | I15        | `repeat()`/`invalidate()` di un componente distrutto                    | non si registrano: niente `TypeError` sullo store distrutto né moduli per un id morto                              |
+| 75  | I8         | `clearNodeById` per ogni nodo svuotato                                  | primitiva unica per i quattro percorsi di §11.1 che svuotano un nodo (§14 O9)                                      |
+| 76  | —          | `<slot>` dello shadow root nascosto nel segnaposto                      | regola unica per ogni segnaposto, senza toccare l'host (§1, §14 O10)                                               |
+| 77  | I8, I6     | distruzione anche dei moduli non inizializzati                          | tolto il filtro `onlyInitialized` dalla primitiva esistente; inizializzazione per id dall'istanza (§14 O11, O12)   |
+| 78  | I15        | controllo di esistenza dopo il parse in repeat e invalidate             | stesso controllo già usato dopo `beforeUpdate` (§5.4, §5.5)                                                        |
+| 79  | I5         | aggiornamento perso del repeat = ricostruzione                          | stessa regola dell'invalidate (§5.7): nessun bind da avvisare negli item che restano                               |
+| 80  | I7         | valore e indice dell'item letti dal proxi alla creazione del componente | il segnaposto porta al proxi, non a una copia dei valori (§5.6)                                                    |
+| 81  | I7         | `currentRepeaterState` allineato per chiave (o per indice)              | ogni componente trova il proprio item da solo: tolto il raggruppamento per indice vecchio/nuovo (§5.4)             |
+| 82  | I7         | dati del repeat allineati allo store all'inizio dell'aggiornamento      | un solo momento per `currentData` e `currentRepeaterState`, prima di ogni `await` (§5.4)                           |
+| 83  | I7         | radice di ogni item sempre registrata, percorso scelto per item         | un modulo per l'item con componenti e uno per l'item nativo, usati da `addWithKey` e `addWithoutKey` (§5.4, §11.1) |
 
 ---
 
 ## 14. Osservazioni dalla lettura
 
-Punti emersi scrivendo questo documento. **Non sono bug accertati**: sono candidati da rileggere con la checklist di
-§12, in particolare per capire se una patch si può riassorbire nella struttura.
+Punti emersi scrivendo questo documento e i diagrammi: candidati riletti con la checklist di §12, in particolare per
+capire se una patch si può riassorbire nella struttura. O1–O10 sono chiusi (risolti o verificati) e restano come
+storico delle decisioni e delle alternative scartate, come O11–O15.
 
 - **O1 — Due stati del freeze. Risolto (2026-12-14).** `freezedPros` nel record del componente duplicava
   `frozenProp` dello store. Tutte le vie di scrittura (`setState`, `updateState`, `setStateById`, `updateStateById`,
@@ -812,3 +872,74 @@ Punti emersi scrivendo questo documento. **Non sono bug accertati**: sono candid
       nascosto dal costruttore e mostrato da `disablePlaceHolderState`/`inizializeCustomComponent`. L'host non cambia.
       Tolto il ramo morto.
     - Test: `placeholder-hidden-content.test.js` (rosso sul codice precedente per il caso durante l'await).
+- **O11 — Moduli non ancora inizializzati in un nodo svuotato. Risolto (2026-12-15, INCOERENZE 77, 78).** Trovato nel
+  check di coerenza dopo O6–O10. `clearNodeById` e `destroyNested*` cercavano solo i moduli inizializzati: un modulo
+  tra fase A e fase B sopravviveva allo svuotamento del suo nodo (I8) e veniva inizializzato dopo. Verificato con sonde
+  nel browser:
+    - `removeDOM`/`renderComponent` in `onMount` su un nodo con un modulo del componente: `onMount` precede
+      `initializeModule` (§3.3), il modulo riscriveva nel nodo svuotato;
+    - un repeat o invalidate distrutto durante l'await del suo parse (serve un componente async nel contenuto) non
+      ricontrollava l'esistenza (I15) e inizializzava il modulo annidato sul contenitore staccato: istanza e watcher in
+      più fino alla distruzione dello scope.
+    - Perché distruggere anche i non inizializzati è sicuro: un modulo non inizializzato con il contenitore nel nodo è
+      sempre contenuto che sta per sparire. Il modulo che svuota il proprio contenitore è inizializzato e non può
+      ripartire mentre il suo parse attende (`isWatchRunning`, `activeRepeatMap`), quindi non trova moduli del proprio
+      render in corso; a fine parse dello scope i moduli si inizializzano tutti nello stesso passo sincrono.
+    - Correzione: tolto il filtro sui soli inizializzati da `getRepeatOrInvalidateInsideElement` (la distruzione prende
+      tutti i moduli); repeat e invalidate ricontrollano l'esistenza dopo il parse: liberano guardia, freeze e code,
+      senza `afterUpdate` né `inizializeNested*`. Le due toppe della prima versione (guardia di esistenza dentro
+      `initializeModule`, `delete` dell'host in `*IdHostMap`) sono state riassorbite in O12 e O13.
+    - Test: `uninitialized-modules-cleared.test.js` (4 test, rossi sul codice precedente; ogni parte della correzione
+      verificata togliendola).
+- **O12 — Chi tiene le funzioni di inizializzazione. Risolto (2026-12-15): inizializzazione per id.** Il parse
+  raccoglieva le `initializeModule` dei moduli dello scope al passo 10, prima di `onMount`, e le chiamava nella fase
+  finale. Ogni closure doveva quindi difendersi da sola: un flag locale `isInizialized` e, dopo la 77, un controllo di
+  esistenza. L'istanza sapeva già entrambe le cose (`initialized`; nessuna istanza dopo il destroy).
+    - Ora nessuno conserva le funzioni: fase finale e `inizializeNested*` inizializzano per id
+      (`initializeRepeatById`/`initializeInvalidateById`, `initialize*ByScopeId`), leggendo l'istanza in quel momento.
+      Tolti i due flag e le due guardie, `getRepeatFunctions`/`getInvalidateFunctions` e `initializeModule` dal
+      risultato di `getRepeatOrInvalidateInsideElement`.
+    - Test: `uninitialized-modules-cleared.test.js` (`removeDOM` in `onMount`: nessun `afterUpdate` né watcher per il
+      modulo distrutto). La doppia inizializzazione non è raggiungibile dai test: la protezione è `initialized`.
+- **O13 — `*IdHostMap` parallele alle istanze. Risolto (2026-12-15): l'host è un campo dell'istanza.**
+  `repeatIdHostMap`/`invalidateIdHostMap` avevano la stessa chiave dell'istanza del modulo. Le INCOERENZE 73 e 77
+  avevano aggiunto quattro `delete` per tenerle allineate in ogni percorso di distruzione.
+    - Ora `host` sta nell'istanza (§2.1, regola di §9: la relazione si salva nel record che esiste già) e sparisce con
+      lei. Tolte le due mappe, i quattro `delete`, gli export di `MobJsInternal` e le righe dell'overlay di debug.
+    - Valutato e scartato: far rimuovere l'host da solo nel `connectedCallback`. Deve restare fino
+      all'inizializzazione, perché uno spostamento (slot) registra di nuovo il contenitore (§5.2).
+    - Test: `assertModulesConsistent` segnala un host non consumato in ogni istanza (`modules-check.test.js`; rosso
+      togliendo l'azzeramento di `host` in `getRepeatParent`/`getInvalidateParent`). Le due mappe escono da
+      `transit-maps.test.js`.
+- **O14 — Uscite dell'aggiornamento copiate. Risolto (2026-12-15): `releaseUpdate`.** "Scongela ed esci dalle code"
+  era scritto quattro volte nell'invalidate e due nel repeat (con `removeActiveRepeat`); le uscite anticipate
+  dell'invalidate non azzeravano `isWatchRunning`.
+    - Ora ogni aggiornamento crea all'ingresso la sua `releaseUpdate` (guardia, freeze, code) e ogni uscita la chiama
+      (I9, I10). Repeat: ordine invariato. Invalidate: nel percorso normale i moduli annidati si inizializzano prima
+      di `releaseUpdate` (prima l'uscita dalle code li precedeva e lo scongelamento li seguiva): tutto nello stesso
+      passo sincrono, quindi `tick()` e le scritture non vedono differenze; un `emit` dal primo `afterUpdate` di un
+      modulo annidato ora trova la guardia ancora attiva.
+    - Test: `repeat-concurrent-update.test.js` e `invalidate.test.js` (rossi togliendo lo scongelamento da
+      `releaseUpdate`).
+- **O15 — Fuzz di concorrenza con componenti asincroni. Risolto (2026-12-15, INCOERENZE 79–82).** I fuzz esistenti
+  avevano `beforeUpdate` asincrono ma componenti sincroni: il parse durava solo microtask e un secondo aggiornamento
+  non poteva cadere dentro. `repeat-invalidate-async-fuzz-*.test.js` aggiunge funzioni-componente asincrone (punto di
+  await A, §3.2) e aggiornamenti successivi a distanze casuali, anche sulla stessa prop. Due seed su tre rossi al primo
+  giro. Le quattro cause hanno la stessa radice: per un item esistevano copie dei dati scritte in momenti diversi
+  (attributi del segnaposto al render, `currentData` dopo `beforeUpdate`, `currentRepeaterState` dopo il parse), e un
+  `await` in mezzo le lasciava disallineate.
+    - 79: aggiornamento perso del repeat recuperato con il diff, bind degli item rimasti mai avvisati → ora
+      ricostruzione (§5.7).
+    - 80: componente nato da un segnaposto rimasto in attesa mentre il repeat si aggiornava → ora legge il proxi alla
+      creazione (§5.6).
+    - 81: componenti nuovi in un item già esistente facevano perdere l'allineamento a quelli vecchi (il raggruppamento
+      per indice assumeva componenti nuovi solo in item nuovi) → ora ogni componente trova il proprio item per chiave
+      o per indice. Tolti `getOrderedChunkByCurrentRepeatValue` e il prefisso `_` di `chunkIdsByCurrentValue`.
+    - 82: durante `beforeUpdate` il proxi leggeva la lista precedente → ora `currentData` e `currentRepeaterState` si
+      allineano nello stesso passo sincrono del cambio di stato (§5.4 punto 2).
+    - Risultato sul flusso: un solo momento di scrittura (inizio dell'aggiornamento) e una sola fonte per i componenti
+      nuovi (il proxi). Il passo "aggiorna `currentRepeaterState` dopo il parse" non esiste più.
+    - Cambio di comportamento accettato con la 79: se la lista cambia tra il primo render del repeat e il suo watcher
+      (es. `setState` in `onMount`), gli item del primo render vengono distrutti e ricreati invece di essere riusati.
+    - Test: `async-parse-missed-update.test.js` (deterministico, rosso sul codice precedente; ogni correzione
+      verificata togliendola), tre file di fuzz, più 16 seed extra da 25–30 passi in tre varianti, verdi.

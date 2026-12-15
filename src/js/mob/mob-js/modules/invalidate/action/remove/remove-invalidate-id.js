@@ -2,7 +2,6 @@
 
 import { invalidateIdsMap } from '../../invalidate-ids-map';
 import { invalidateInstancesMap } from '../../invalidate-id-instances-map';
-import { invalidateIdHostMap } from '../../invalidate-id-host-map';
 
 /**
  * Clean the two utils map on component destroy. Remove by componentId.
@@ -28,11 +27,6 @@ export const removeInvalidateId = ({ id }) => {
         if (invalidateInstancesMap.has(invalidateId)) {
             invalidateInstancesMap.delete(invalidateId);
         }
-
-        /**
-         * Host non ancora consumato: componente distrutto prima di inizializzare il modulo (INCOERENZA 73).
-         */
-        invalidateIdHostMap.delete(invalidateId);
     }
 
     /**

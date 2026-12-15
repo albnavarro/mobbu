@@ -161,6 +161,8 @@ export const insertElementOrText = ({
  * @param {WeakRef<import('../../web-component/type').UserComponent>[]} params.components
  * @param {Record<string, any>} params.current
  * @param {number} params.index
+ * @param {Record<string, any>} params.proxi - `current` proxi of the item: value and index are read again when the
+ *   component is created.
  * @param {string} params.observe
  * @param {string} params.repeatId
  * @param {string | undefined} params.key
@@ -170,6 +172,7 @@ export const setRepeatAttribute = ({
     components,
     current,
     index,
+    proxi,
     observe,
     repeatId,
     key,
@@ -181,6 +184,7 @@ export const setRepeatAttribute = ({
                 setComponentRepeaterState({
                     current,
                     index,
+                    proxi,
                 })
             );
         }

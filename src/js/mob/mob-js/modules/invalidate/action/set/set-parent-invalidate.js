@@ -1,6 +1,5 @@
 // @ts-check
 
-import { invalidateIdHostMap } from '../../invalidate-id-host-map';
 import { invalidateInstancesMap } from '../../invalidate-id-instances-map';
 
 /**
@@ -19,6 +18,6 @@ export const setParentInvalidate = ({ invalidateId, host }) => {
     invalidateInstancesMap.set(invalidateId, {
         ...item,
         element: parent,
+        host,
     });
-    invalidateIdHostMap.set(invalidateId, host);
 };

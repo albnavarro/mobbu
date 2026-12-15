@@ -95,7 +95,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "When a key is specified, the order of the components will be reorganized based on the current state of the reference array while preserving their current state.<br/> If no key is specified, components will be added and removed, and the visual update will occur via <a href='#mobJs-bindProps'>bindProps</a>"
+            "content": "When a key is specified, the order of the components will be reorganized based on the current state of the reference array while preserving their current state.<br/> If no key is specified, components will be added and removed, and the visual update will occur via <a href='#mobJs-bindProps'>bindProps</a><br/> Keys must be unique in the list even when compared as strings: 1 and '1' are the same key."
         },
         {
             "component": "mob-spacer",
@@ -115,7 +115,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "Callback fired before the update; it can be asynchronous."
+            "content": "Callback fired before the update; it can be asynchronous.<br/> It receives no arguments: the state already has the new value, the DOM is still the previous one.<br/> In a nested repeat the current proxy of the outer item is reachable: it already returns the new data."
         },
         {
             "component": "mob-paragraph",

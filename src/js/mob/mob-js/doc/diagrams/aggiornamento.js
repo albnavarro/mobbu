@@ -166,7 +166,7 @@ export const buildAggiornamento = () => {
         }
         add(
             `<rect x="${lx + 14}" y="${ly + 46}" width="34" height="8" rx="2" fill="#fecaca"/>`,
-            `<text class="l" x="${lx + 56}" y="${ly + 55}">prop osservata congelata (I10)</text>`,
+            `<text class="l" x="${lx + 56}" y="${ly + 55}">il modulo tiene la prop congelata</text>`,
             `<line x1="${lx + 290}" y1="${ly + 40}" x2="${lx + 290}" y2="${ly + 62}" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 4"/>`,
             `<text class="l" x="${lx + 300}" y="${ly + 55}">una coda si svuota: chi la attende riparte</text>`
         );
@@ -207,7 +207,10 @@ export const buildAggiornamento = () => {
 
     // repeat
     add(
-        segment('repeat', X0, 370, ['entra in coda,', 'freeze · activeRepeat']),
+        segment('repeat', X0, 370, [
+            'guardia, code, freeze,',
+            'dati allineati (I7)',
+        ]),
         segment(
             'repeat',
             378,
@@ -225,16 +228,12 @@ export const buildAggiornamento = () => {
         segment(
             'repeat',
             658,
-            790,
-            [`${BR} parse del`, 'contenitore (fasi A/B)'],
-            'work'
-        ),
-        segment(
-            'repeat',
-            798,
             950,
-            ['aggiorna', '`currentRepeaterState`'],
-            'sync'
+            [
+                `${BR} parse del contenitore (fasi A/B)`,
+                "i nuovi leggono il proxi dell'item",
+            ],
+            'work'
         ),
         segment(
             'repeat',
@@ -287,7 +286,7 @@ export const buildAggiornamento = () => {
             'invalidate',
             1428,
             I - 10,
-            ['esce, initNested,', 'unfreeze, afterUpdate'],
+            ['initNested, esce,', 'unfreeze, afterUpdate'],
             'work'
         ),
         frozen('invalidate', I - 10)
@@ -432,7 +431,10 @@ export const buildAggiornamento = () => {
                 'e proxi sulla prop osservata sono scartati:',
                 'nello stesso tick vince il primo cambio.',
                 '`emit` non passa dal freeze: un secondo',
-                '`onUpdate` è fermato da `activeRepeatMap`',
+                '`onUpdate` è fermato da `activeRepeatMap`.',
+                'Ogni barra è un modulo che tiene la prop:',
+                'stessa prop, resta congelata fino',
+                "all'ultimo rilascio (contatore, §7.3)",
             ],
         },
         {

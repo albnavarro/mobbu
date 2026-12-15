@@ -11,7 +11,8 @@
  *   un componente vivo; ogni id compare una sola volta, ha la sua istanza, e sta nell'array del suo `scopeId`; ogni
  *   istanza è registrata nell'array del suo `scopeId`. Un array vuoto è ammesso (componente che ha avuto moduli e ora
  *   non più: la chiave sparisce con il componente).
- * - **Istanza**: `initialized`, contenitore (`element`) collegato al DOM e dentro l'elemento del componente scope; le
+ * - **Istanza**: `initialized`, host (`<mobjs-repeat>`/`<mobjs-invalidate>`) consumato, contenitore (`element`)
+ *   collegato al DOM e dentro l'elemento del componente scope; le
  *   prop osservate esistono nello stato dello scope; `unsubscribe` è una funzione (repeat) o un array lungo quanto
  *   `observed` (invalidate). Ogni modulo ha un contenitore dedicato (repeat.json, invalidate.json): nessun contenitore
  *   condiviso tra due moduli.
@@ -19,8 +20,8 @@
  *   sottosequenza ordinata dello stato osservato (uguale senza key, deduplicata per key). `componentChildren` coincide
  *   con i componenti di `componentMap` che hanno `componentRepeatId` uguale; per ognuno la radice dell'item
  *   (`repeaterInnerWrap ?? element`) è figlia diretta del contenitore e `currentRepeaterState` ha l'indice di quella
- *   radice e il valore `currentData[indice]`. Senza componenti, `nativeDOMChildren` coincide in ordine con i figli del
- *   contenitore (indice e valore di `currentData`); con componenti non trattiene nodi fuori dal contenitore.
+ *   radice e il valore `currentData[indice]`. `nativeDOMChildren` coincide in ordine con i figli del
+ *   contenitore (indice e valore di `currentData`); con contenitore condiviso non trattiene nodi fuori dal contenitore.
  * - **Componenti**: nessun componente di `componentMap` con l'elemento staccato dal DOM (es. componenti di un render
  *   precedente di invalidate non distrutti).
  * - **Proxi `current` ↔ stato salvato** (solo per gli item registrati con `trackRepeatProxi`): il proxi passato al
@@ -160,7 +161,7 @@ const checkMaps = ({ name, idsMap, instancesMap, idField, problems }) => {
 
     for (const [moduleId, instance] of instancesMap) {
         const label = `${name} ${moduleId}`;
-        const { scopeId, element, initialized, observed, unsubscribe } =
+        const { scopeId, element, host, initialized, observed, unsubscribe } =
             instance;
 
         if (registeredIn.get(moduleId) !== scopeId)
@@ -169,6 +170,8 @@ const checkMaps = ({ name, idsMap, instancesMap, idField, problems }) => {
             );
 
         if (!initialized) problems.push(`${label}: non inizializzato`);
+
+        if (host) problems.push(`${label}: host <mobjs-${name}> non consumato`);
 
         if (!element) {
             problems.push(`${label}: nessun contenitore`);
@@ -313,14 +316,28 @@ const checkRepeatContent = (
     }
 
     /* nativeDOMChildren */
-    if (dedicated && componentChildren.length === 0) {
+    if (dedicated) {
+        /*
+         * Item con componenti: la radice salvata non si usa, e può essere ancora il segnaposto di un componente
+         * asincrono, sostituito dopo il salvataggio.
+         */
+        const componentRoots = new Set(
+            componentChildren.map((/** @type {string} */ id) => {
+                const component = componentMap.get(id);
+                return component?.repeaterInnerWrap ?? component?.element;
+            })
+        );
+
         if (nativeDOMChildren.length !== children.length)
             problems.push(
                 `${label}: ${nativeDOMChildren.length} nativeDOMChildren per ${children.length} figli del contenitore`
             );
 
         for (const [position, item] of nativeDOMChildren.entries()) {
-            if (item.element !== children[position])
+            if (
+                item.element !== children[position] &&
+                !componentRoots.has(children[position])
+            )
                 problems.push(
                     `${label}: nativeDOMChildren[${position}] non è il figlio ${position} del contenitore`
                 );

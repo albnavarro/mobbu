@@ -4,6 +4,7 @@ import {
     getRepeatOrInvalidateInsideElement,
     MODULE_INVALIDATE,
 } from '../../../common-repeat-invalidate';
+import { initializeInvalidateById } from './initialize-invalidate-by-id';
 
 /**
  * Initialize watch function of nested invalidate.
@@ -28,12 +29,11 @@ export const inizializeNestedInvalidate = ({ invalidateParent, id }) => {
     const invalidateToInitialize = getRepeatOrInvalidateInsideElement({
         moduleParentElement: invalidateParent,
         skipInitialized: true,
-        onlyInitialized: false,
         componentId: id,
         module: MODULE_INVALIDATE,
     });
 
-    for (const { initializeModule } of invalidateToInitialize) {
-        initializeModule();
+    for (const { moduleId } of invalidateToInitialize) {
+        initializeInvalidateById({ invalidateId: moduleId });
     }
 };

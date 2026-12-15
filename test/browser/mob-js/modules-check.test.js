@@ -230,6 +230,23 @@ await test('repeatInstancesMap: non inizializzato', () =>
         `repeat ${keyedId}: non inizializzato`
     ));
 
+await test('repeatInstancesMap/invalidateInstancesMap: host non consumato', () => {
+    reports(
+        corrupt(repeatInstancesMap, keyedId, (item) => ({
+            ...item,
+            host: document.createElement('mobjs-repeat'),
+        })),
+        `repeat ${keyedId}: host <mobjs-repeat> non consumato`
+    );
+    reports(
+        corrupt(invalidateInstancesMap, invalidateId, (item) => ({
+            ...item,
+            host: document.createElement('mobjs-invalidate'),
+        })),
+        `invalidate ${invalidateId}: host <mobjs-invalidate> non consumato`
+    );
+});
+
 await test('repeatInstancesMap: contenitore staccato dal DOM', () =>
     reports(
         corrupt(repeatInstancesMap, keyedId, (item) => ({

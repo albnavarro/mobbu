@@ -201,7 +201,7 @@ export const buildPanoramica = () => {
         badges: [
             ['userPlaceholder', 'transit'],
             ['*InstancesMap.element', 'durable'],
-            ['*IdHostMap', 'transit'],
+            ['*InstancesMap.host', 'durable'],
         ],
     });
     const p1 = parse.add({
@@ -271,7 +271,7 @@ export const buildPanoramica = () => {
         ref: '§3.2',
         lines: [
             'DOM dopo il segnaposto · contenuto negli slot · rimuove il segnaposto',
-            "segnaposto uscito dal DOM durante l'await → `return`, fase finale saltata (O8)",
+            "nessun elemento (`''`, o segnaposto uscito dal DOM durante l'await) → salta solo il componente (O8)",
         ],
         badges: [['slotPlaceholder', 'transit']],
     });
@@ -300,8 +300,9 @@ export const buildPanoramica = () => {
         title: '⑦ Fase finale — figli prima dei padri — FASE B',
         ref: '§3.3 · §5.3 · §5.7',
         lines: [
-            `per componente: ${BR} \`await onMount\` → \`initializeModule\` repeat → invalidate → bindProps`,
-            '`initializeModule`: recupera lo stato perso dal render, attacca il watch, `initialized`',
+            `per componente: ${BR} \`await onMount\` → moduli dello scope per id: repeat → invalidate → bindProps`,
+            'per id = istanza letta ora: recupera lo stato perso dal render, attacca il watch, `initialized`',
+            'saltati i componenti distrutti durante il parse: non più in `componentMap` (I15)',
             'poi refs · `delegateEvents` · `bindEffect` · `switchBindText/ObjectMap` (mappe globali, §3.4)',
         ],
         badges: [
@@ -351,7 +352,7 @@ export const buildPanoramica = () => {
     add(
         pill(B.x + B.w - 170, p4.y - 11, `${BR} await A`, 'async'),
         pill(B.x + B.w - 170, p6.y - 11, `${BR} await B (scoped)`, 'async'),
-        pill(B.x + B.w - 170, p5.y - 11, 'return (O8)', 'exit')
+        pill(B.x + B.w - 170, p5.y - 11, 'salta (O8)', 'exit')
     );
 
     // ingressi → parse
@@ -402,12 +403,12 @@ export const buildPanoramica = () => {
         title: 'repeat · `onUpdate`',
         ref: '§5.4',
         lines: [
-            'guardia `activeRepeatMap` · `tick` + `repeaterTick` · freeze',
+            'guardia · code · freeze · dati allineati allo store (I7)',
             `${BR} \`await beforeUpdate\` → esiste ancora? (I15)`,
-            '`addWithKey`/`addWithoutKey` (sync): toglie, riusa, crea',
-            `${BR} parse del contenitore → \`currentRepeaterState\``,
-            `${BR} \`useNextLoop\`: \`afterUpdate\`, unfreeze, esce dalle code,`,
-            '`inizializeNestedRepeat/Invalidate` (I6)',
+            '`addWithKey`/`addWithoutKey` (sync, per item): toglie, riusa, crea',
+            `${BR} parse del contenitore: i nuovi leggono il proxi dell'item`,
+            `${BR} \`useNextLoop\`: esiste ancora? (I15) \`afterUpdate\`, \`releaseUpdate\``,
+            '(guardia, freeze, code), `inizializeNestedRepeat/Invalidate` (I6)',
         ],
         badges: [
             ['queque', 'queue'],
@@ -423,12 +424,13 @@ export const buildPanoramica = () => {
         title: 'invalidate · `onUpdate`',
         ref: '§5.5',
         lines: [
-            'entra in `tick` + `invalidateTick` · freeze',
+            'guardia `isWatchRunning` · `tick` + `invalidateTick` · freeze',
             `${BR} \`useNextLoop\` → \`await beforeUpdate\`;`,
             `   dentro un item ${BR} \`await repeaterTick\``,
             'distrugge moduli annidati e componenti, `render()`,',
             'dentro un item riapplica il contesto (I7)',
-            `${BR} parse del contenitore → \`inizializeNested*\` → \`afterUpdate\``,
+            `${BR} parse del contenitore → esiste ancora? (I15) →`,
+            '`inizializeNested*` → `releaseUpdate` → `afterUpdate`',
         ],
         badges: [
             ['queque', 'queue'],
@@ -524,11 +526,12 @@ export const buildPanoramica = () => {
             ref: '§2.1',
             lines: [
                 '`componentMap` id → record (albero, store,',
-                '   contesto repeat, freeze, refs, …)',
+                '   contesto repeat, refs, …)',
                 '`weakElementMap` elemento → id',
+                '`freezeHolders` store → chi tiene la prop (§7.3)',
                 '`instanceMap` · `nonPersisitentComponentSet`',
                 '`repeatIdsMap`/`invalidateIdsMap` scope → id',
-                '`*InstancesMap` id → contenitore, scope,',
+                '`*InstancesMap` id → contenitore, host, scope,',
                 '   `initialized`, `currentData`, figli, contesto',
                 'pulizia: `removeAndDestroyById`, `destroyNested*`',
             ],
@@ -544,7 +547,7 @@ export const buildPanoramica = () => {
                 '`staticPropsMap` `currentRepeaterValueMap`',
                 '`bindPropsMap` `bindEventMap` `bindEffectMap`',
                 '`bind*ToInitializeMap` `tempDelegateEventMap`',
-                '`onMountCallbackMap` `*IdHostMap` `activeRepeatMap`',
+                '`onMountCallbackMap` `activeRepeatMap`',
                 'rete: `removeOrphanTempIds` al cambio rotta',
             ],
         }),
@@ -668,8 +671,9 @@ export const buildPanoramica = () => {
             lines: [
                 '① `destroyNestedRepeat`/`destroyNestedInvalidate`(scope, contenitore):',
                 '     unsubscribe + rimozione istanza; item rimosso → `includeParentElement: true`',
+                '     tutti i moduli nel nodo, anche quelli non ancora inizializzati',
                 '② `removeAndDestroyById` sui tracciati + `destroyComponentInsideNodeById(scope, nodo)`',
-                "③ DOM: wrapper dell'item o non reinserito (con key); nodo: `textContent = ''`",
+                "③ DOM: `remove()` sulla radice dell'item; nodo: `textContent = ''`",
                 '①②③ su un nodo intero: `clearNodeById` (tutti i percorsi di §11.1)',
             ],
             badges: [

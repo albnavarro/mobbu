@@ -11,25 +11,25 @@ export const MODULE_INVALIDATE = 'invalidate';
  * Get all repeat or invalidate inside HTMLElement
  *
  * - Filter modules contained in target component ( componentId )
- * - Filter initialized or notInitialized modules
+ * - Optionally skip initialized modules ( to initialize the new ones )
  * - Filter moduled where parentElement is contained in moduleParentElement
  *
  * @param {object} params
  * @param {HTMLElement} params.moduleParentElement - Main module container
- * @param {boolean} [params.skipInitialized] - Used if we want to initialize module
- * @param {boolean} [params.onlyInitialized] - Used if we want to destroy module
+ * @param {boolean} [params.skipInitialized] - Used if we want to initialize module. To destroy, all the modules are
+ *   returned: a module rendered but not yet initialized ( between first render and watch ) must be destroyed with its
+ *   node too, or it is initialized later on a cleared/detached container ( INCOERENZE 77, 78 ).
  * @param {string} [params.componentId] - The component where main module is defined
  * @param {string} params.module - Module type repeat or invalidate
  * @param {boolean} [params.includeParentElement] - Include modules whose container IS `moduleParentElement`. True
  *   only when `moduleParentElement` is a removed repeat item: a module placed directly in the item root has the item
  *   as container and must be destroyed with it. False (default) when an invalidate cleans its own container: it must
  *   not destroy itself or sibling modules in the same container.
- * @returns {{ moduleId: string; initializeModule: () => void; unsubscribe: (() => void)[] }[] | []}
+ * @returns {{ moduleId: string; unsubscribe: (() => void)[] }[] | []}
  */
 export const getRepeatOrInvalidateInsideElement = ({
     moduleParentElement,
     skipInitialized = false,
-    onlyInitialized = false,
     componentId,
     module,
     includeParentElement = false,
@@ -44,13 +44,7 @@ export const getRepeatOrInvalidateInsideElement = ({
     for (const item of entries) {
         const [
             moduleId,
-            {
-                element: currentModuleParent,
-                initialized,
-                scopeId,
-                initializeModule,
-                unsubscribe,
-            },
+            { element: currentModuleParent, initialized, scopeId, unsubscribe },
         ] = item;
 
         /**
@@ -75,11 +69,6 @@ export const getRepeatOrInvalidateInsideElement = ({
         if (skipInitialized && initialized) continue;
 
         /**
-         * Only initialized. Use to destroy nested modules
-         */
-        if (onlyInitialized && !initialized) continue;
-
-        /**
          * Last condition, current module container is child main module container ( non only child of component where
          * module is defined ).
          *
@@ -94,7 +83,6 @@ export const getRepeatOrInvalidateInsideElement = ({
         if (condition)
             result.push({
                 moduleId,
-                initializeModule,
                 unsubscribe:
                     module === MODULE_REPEATER
                         ? [/** @type{() => {}} */ (unsubscribe)]

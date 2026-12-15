@@ -42,7 +42,7 @@ Gli SVG sono generati: si modifica lo script e si rigenera, mai l'SVG a mano.
 ```sh
 xmllint --noout src/js/mob/mob-js/doc/*.svg
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
-  --window-size=1860,1573 --screenshot=/tmp/panoramica.png \
+  --window-size=1860,1621 --screenshot=/tmp/panoramica.png \
   "file://$PWD/src/js/mob/mob-js/doc/architettura-panoramica.svg"
 ```
 

@@ -59,34 +59,56 @@ export const getIdByElement = ({ element }) => {
 };
 
 /**
- * Get component ( element && id ) from repeatInstancesMap filtered by key equality
+ * Get the components ( element && id ) of a repeat grouped by item key.
+ *
+ * - One scan for all the items: use it once before a loop on the items, instead of a scan for each item.
+ * - The groups are a picture of this moment: read them again after a destroy.
+ * - Keys are compared as string. Empty key is not a valid key: no components.
  *
  * @param {object} obj
- * @param {string} obj.keyValue
  * @param {string} obj.repeatId
- * @returns {{ id: string; element: HTMLElement }[]}
+ * @returns {(keyValue?: any) => { id: string; element: HTMLElement }[]} - Get the components of an item by its key.
  */
-export const getElementsByKeyAndRepeatId = ({
-    keyValue = '',
-    repeatId = '',
-}) => {
-    if (keyValue?.length === 0) return [];
+export const getElementsGroupedByKey = ({ repeatId = '' }) => {
+    const children = getRepeaterComponentChildren({ repeatId }).flatMap(
+        (id) => {
+            const component = componentMap.get(id);
+            if (!component) return [];
 
-    const repeaterChildrenId = getRepeaterComponentChildren({ repeatId });
+            const { element, key } = component;
+            return { element, id, key: String(key) };
+        }
+    );
+    const childrenByKey = Map.groupBy(children, ({ key }) => key);
 
-    /**
-     * Logica del pettern
-     *
-     * - All' interno di un flatMap tornare un array vuoto ( [] ) permette di:
-     * - Filtrare in uscita tramite gli array vuoti ( flat ).
-     * - In questo modo l'array finale puó avere una lunghezza diversa rispetto all'array iniziale.
-     * - E' simile ad un reduce ma da un array torna un array.
-     */
-    return repeaterChildrenId.flatMap((id) => {
-        const component = componentMap.get(id);
-        if (!component) return [];
+    return (keyValue = '') => {
+        return keyValue === ''
+            ? []
+            : (childrenByKey.get(String(keyValue)) ?? []);
+    };
+};
 
-        const { element, key } = component;
-        return String(key) === String(keyValue) ? { element, id } : [];
-    });
+/**
+ * Get the components ( element && id ) of a repeat without key grouped by item index.
+ *
+ * - Items are only added or removed at the end: the index of a component never changes and identifies its item.
+ * - Same rules of `getElementsGroupedByKey`: one scan for all the items, read again after a destroy.
+ *
+ * @param {object} obj
+ * @param {string} obj.repeatId
+ * @returns {(index: number) => { id: string; element: HTMLElement }[]} - Get the components of an item by its index.
+ */
+export const getElementsGroupedByIndex = ({ repeatId = '' }) => {
+    const children = getRepeaterComponentChildren({ repeatId }).flatMap(
+        (id) => {
+            const component = componentMap.get(id);
+            if (!component) return [];
+
+            const { element, currentRepeaterState } = component;
+            return { element, id, index: currentRepeaterState?.index };
+        }
+    );
+    const childrenByIndex = Map.groupBy(children, ({ index }) => index);
+
+    return (index) => childrenByIndex.get(index) ?? [];
 };

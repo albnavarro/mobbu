@@ -64,7 +64,7 @@ export const inizializeInvalidateWatch = async ({
     let isWatchRunning = false;
 
     /**
-     * First access to the container: removes the `<mobjs-invalidate>` placeholder and its `invalidateIdHostMap` entry
+     * First access to the container: removes the `<mobjs-invalidate>` placeholder from the DOM and from the instance
      * ( side effect of getInvalidateParent ). Without it the placeholder stays in the DOM until the first update.
      */
     getInvalidateParent({ id: invalidateId });
@@ -104,14 +104,22 @@ export const inizializeInvalidateWatch = async ({
         });
 
         /**
+         * Only way out of the update, used by every exit ( I9, I10 ): guard, freeze, queues.
+         */
+        const releaseUpdate = () => {
+            isWatchRunning = false;
+            unFreezePropById({ id, prop: state });
+            descrementQueue();
+            decrementInvalidateQueque();
+        };
+
+        /**
          * Update
          */
         isWatchRunning = true;
         MobCore.useNextLoop(async () => {
             if (!invalidateParent) {
-                unFreezePropById({ id, prop: state });
-                descrementQueue();
-                decrementInvalidateQueque();
+                releaseUpdate();
                 return;
             }
 
@@ -131,9 +139,7 @@ export const inizializeInvalidateWatch = async ({
              * Waiting `beforeUpdate()` async function completed invalidate maybe destroyed
              */
             if (!checkInvalidateExistence({ invalidateId })) {
-                unFreezePropById({ id, prop: state });
-                descrementQueue();
-                decrementInvalidateQueque();
+                releaseUpdate();
                 return;
             }
 
@@ -184,6 +190,7 @@ export const inizializeInvalidateWatch = async ({
                     ),
                     current: repeatValue,
                     index: current['index'],
+                    proxi: current,
                     observe,
                     repeatId,
                     key: key ? repeatValue?.[key] : undefined,
@@ -216,17 +223,24 @@ export const inizializeInvalidateWatch = async ({
             await mainStore.emitAsync(MAIN_STORE_PARSER_ASYNC);
             resetMainStoreAsyncParser();
 
-            isWatchRunning = false;
-            descrementQueue();
-            decrementInvalidateQueque();
+            /**
+             * Invalidate destroyed while its parse was waiting ( async component function inside the new content, an
+             * outer module rebuilt the container ): release freeze and queues, nothing to initialize in the detached
+             * container ( I15, INCOERENZA 78 ).
+             */
+            if (!checkInvalidateExistence({ invalidateId })) {
+                releaseUpdate();
+                return;
+            }
 
             /**
-             * Run new invalidate init function
+             * Run new invalidate init function. The prop is still frozen and the update still in the queues: the
+             * nested modules start from a stable state.
              */
             inizializeNestedInvalidate({ invalidateParent, id });
             inizializeNestedRepeat({ repeatParent: invalidateParent, id });
 
-            unFreezePropById({ id, prop: state });
+            releaseUpdate();
 
             afterUpdate();
         });

@@ -1,21 +1,21 @@
 // @ts-check
 
+import { getElementsGroupedByKey } from '../../../component/action/element';
+import { getComponentNameByElement } from '../../../component/action/component';
+import { getRepeaterInnerWrap } from '../../../component/action/repeater';
+import { getDefaultComponent } from '../../../component/create-component';
+import { getRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
 import {
     getItemToRemoveByKey,
     getUnivoqueByKey,
     mixPreviousAndCurrentData,
 } from '../utils';
-import { getElementsByKeyAndRepeatId } from '../../../component/action/element';
-import { removeAndDestroyById } from '../../../component/action/remove-and-destroy/remove-and-destroy-by-id';
-import { destroyNestedInvalidate } from '../../invalidate/action/remove/remove-nested-invalidate';
-import { destroyNestedRepeat } from '../action/remove/remove-nested-repeat';
-import { getRepeaterInnerWrap } from '../../../component/action/repeater';
-import { destroyComponentInsideNodeById } from '../../../component/action/remove-and-destroy/destroy-component-inside-node-by-id';
+import {
+    destroyItemWithComponents,
+    getItemWithComponentsRoot,
+} from './item-with-components';
+import { destroyNativeItem } from './native-item';
 import { updateRepeaterWithtKey } from './utils';
-import { getRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
-import { getComponentNameByElement } from '../../../component/action/component';
-import { getDefaultComponent } from '../../../component/create-component';
-import { setRepeaterInstancesCurrentData } from '../action/set/set-repeat-instances-map-current-data';
 
 /**
  * @param {object} params
@@ -29,6 +29,12 @@ const addDebugToComponent = ({ element, container }) => {
 
 /**
  * Add new children by key.
+ *
+ * Each item follows its own path, not the one of the list: the same list can have items with components and native
+ * items, and an item can change over time ( an invalidate inside it adds or removes a component ).
+ *
+ * - Item with components: found by the key of its components.
+ * - Native item: no component has its key, found by the root node saved at the end of the last update.
  *
  * @param {object} params
  * @param {string} params.state - Observed state.
@@ -52,259 +58,95 @@ export const addWithKey = ({
     repeatId,
 }) => {
     /**
-     * Get unique data array by key
+     * Get unique data array by key. Same list already stored as data of the repeat by `watchRepeat`, at the start of
+     * the update: the proxi of the new items read it.
      */
     const currentUnique = getUnivoqueByKey({ data: current, key });
 
     /**
-     * Update current data value in repeatPlaceholderMap before create proxi.
+     * Root node of every item before this update. Used only for the items without components.
      */
-    setRepeaterInstancesCurrentData({
-        repeatId,
-        currentData: currentUnique,
-    });
-
-    /**
-     * # REMOVE
-     */
-
-    /**
-     * Extract from previous collection item not found in current collection
-     *
-     * - Previous && currentUnique should be a object
-     * - Compare value for specific key
-     * - Value should be number or string, comparison is a simple `===.`
-     */
-    const currentItemToRemoveByKey = getItemToRemoveByKey(
-        previous,
-        currentUnique,
-        key
+    const rootByKey = new Map(
+        getRepeaterNativeDOMChildren({ repeatId }).map(({ value, element }) => [
+            value?.[key],
+            element,
+        ])
     );
 
     /**
-     * Get first element to remove/delete by key ( currentItemToRemoveByKey ). Then if element is single child remove
-     * it. If there is more element inside a wrapper remove all component inside wrapper SO we need only first
-     * occurrence.
-     */
-    const componentsToRemoveByKey = currentItemToRemoveByKey
-        .map((item) =>
-            getElementsByKeyAndRepeatId({
-                keyValue: item?.[key],
-                repeatId,
-            })
-        )
-        .filter((item) => item.length > 0);
-
-    /**
-     * Create a boolean value to check if there is some component to remove.
-     */
-    const shouldRemoveComponent = componentsToRemoveByKey.length > 0;
-
-    /**
-     * Remove component.
-     */
-    for (const item of componentsToRemoveByKey) {
-        const firstOccurrence = item[0].element;
-        const firstCurrentId = item[0].id;
-        if (!firstCurrentId) continue;
-
-        /**
-         * Then destroy component Destroy all component in repeater item wrapper child of scope component Or destroy
-         * single component if there is no wrapper.
-         */
-        const elementWrapper = getRepeaterInnerWrap({ id: firstCurrentId });
-
-        const nestedParent = /** @type {HTMLElement} */ (
-            elementWrapper ?? firstOccurrence
-        );
-
-        /**
-         * First destroy all repeater/invalidate inside
-         */
-        destroyNestedInvalidate({
-            id,
-            invalidateParent: nestedParent,
-            includeParentElement: true,
-        });
-        destroyNestedRepeat({
-            id,
-            repeatParent: nestedParent,
-            includeParentElement: true,
-        });
-
-        for (const { id } of item) {
-            removeAndDestroyById({ id });
-        }
-
-        /**
-         * Components of nested modules (repeat/invalidate inside the item) are not children of the item components:
-         * destroy every component of the scope still inside the item, as for items without components.
-         */
-        destroyComponentInsideNodeById({ id, container: nestedParent });
-
-        if (elementWrapper) {
-            elementWrapper.remove();
-        }
-    }
-
-    /**
-     * No Component inside repeater. Remove at the end old element to avoid viual jump
-     */
-    if (!shouldRemoveComponent) {
-        const childrenFromRepeater = getRepeaterNativeDOMChildren({ repeatId });
-        const itemToRemove = childrenFromRepeater.filter((item) => {
-            return currentItemToRemoveByKey
-                .map((item) => item?.[key])
-                .includes(item.value?.[key]);
-        });
-
-        for (const item of itemToRemove) {
-            const { element: currentElement } = item;
-
-            /**
-             * First destroy all repeater/invalidate inside
-             */
-            destroyNestedInvalidate({
-                id,
-                invalidateParent: currentElement,
-                includeParentElement: true,
-            });
-            destroyNestedRepeat({
-                id,
-                repeatParent: currentElement,
-                includeParentElement: true,
-            });
-
-            /**
-             * Destroy inner component child.
-             */
-            destroyComponentInsideNodeById({
-                id,
-                container: currentElement,
-            });
-        }
-    }
-
-    /**
-     * ## NEW DATA
+     * ## REMOVE
      *
-     * Get set of data with the right sequence of new list element mark old and new element with isNewElement props.
+     * Destroy the items of the previous list not found in the current one.
      */
-    const newSequenceByKey = mixPreviousAndCurrentData(
-        currentUnique,
-        previous,
-        key
-    ).map(({ keyValue, isNewElement, index }) => {
-        if (isNewElement)
-            return { keyValue, isNewElement, index, wrapper: undefined };
+    const getComponentsToRemove = getElementsGroupedByKey({ repeatId });
 
-        /**
-         * Get persistent element. Use find function to get first occurrence. If use a wrapper use first wrapper
-         * occurrence that contain other component If we don't use a wrapper we have only one component.
-         */
-        const element = getElementsByKeyAndRepeatId({
-            keyValue,
-            repeatId,
-        });
+    for (const item of getItemToRemoveByKey(previous, currentUnique, key)) {
+        const keyValue = item?.[key];
+        const components = getComponentsToRemove(keyValue);
 
-        /**
-         * UseComponent: If persistent Element use a wrapper save it ( or undefined ). Than this element will added to
-         * DOM instead component.
-         *
-         * Do not useComponent Get item by key && keyValue from repeater map. Use wrapper filed to save persistent
-         * item/element.
-         */
-        const wrapperParsed = element[0]?.element
-            ? getRepeaterInnerWrap({ id: element[0]?.id ?? '' })
-            : (() => {
-                  const childrenFromRepeater = getRepeaterNativeDOMChildren({
-                      repeatId,
-                  });
-                  return childrenFromRepeater.find(
-                      (item) => item.value?.[key] === keyValue
-                  )?.element;
-              })();
+        if (components.length > 0) {
+            destroyItemWithComponents({ id, components });
+            continue;
+        }
 
-        return {
-            keyValue,
-            isNewElement,
-            index,
-            persistentElement: element,
-            persistentDOMwrapper: wrapperParsed,
-        };
-    });
+        const element = rootByKey.get(keyValue);
+        if (element) destroyNativeItem({ id, element });
+    }
 
     /**
      * ## RESET
      *
-     * Reset parent Element
+     * Components grouped again, after the removals. One scan for the whole list, not one for each item.
      */
+    const getPersistentComponents = getElementsGroupedByKey({ repeatId });
+    const { debug } = getDefaultComponent();
+
     repeaterParentElement.replaceChildren();
     const fragment = new DocumentFragment();
 
     /**
      * ## NEW DOM
      *
-     * Add persistent element or new element to parse. IMPORTANT!
-     *
-     * - Node must be inserted one by one.
-     * - Persistent element is NODE_ELEMENT.
-     * - New element will be NODE_ELEMENT or STRING depend by sync strategy.
+     * Follow the sequence of the new list, one node for each item: rendered if new, the same node if persistent.
      */
-    for (const {
-        isNewElement,
-        keyValue,
-        index,
-        persistentElement,
-        persistentDOMwrapper,
-    } of newSequenceByKey) {
-        if (!isNewElement) {
-            const { debug } = getDefaultComponent();
+    for (const { isNewElement, keyValue, index } of mixPreviousAndCurrentData(
+        currentUnique,
+        previous,
+        key
+    )) {
+        if (isNewElement) {
+            const newElement = updateRepeaterWithtKey({
+                currentValue: currentUnique[index],
+                index,
+                state,
+                repeatId,
+                key,
+                keyValue,
+                render,
+            });
 
-            /**
-             * IMPORTANT !
-             *
-             * - Wrapper Append old NODE_ELEMENT
-             */
-            if (persistentDOMwrapper) {
-                fragment.append(persistentDOMwrapper);
-            }
-
-            const componentWithNoWrapper = persistentElement?.[0]?.element;
-
-            /**
-             * No wrapper If there is no wrapper assuming we have only one component child
-             */
-            if (!persistentDOMwrapper && componentWithNoWrapper) {
-                fragment.append(componentWithNoWrapper);
-
-                if (debug) {
-                    addDebugToComponent({
-                        element: persistentElement[0]?.element,
-                        container: repeaterParentElement,
-                    });
-                }
-            }
-
-            /**
-             * If is not a new element return.
-             */
+            if (newElement) fragment.append(newElement);
             continue;
         }
 
-        const currentValue = currentUnique?.[index];
+        const components = getPersistentComponents(keyValue);
 
-        const currentRender = updateRepeaterWithtKey({
-            currentValue,
-            index,
-            state,
-            repeatId,
-            key,
-            keyValue,
-            render,
-        });
+        if (components.length > 0) {
+            fragment.append(getItemWithComponentsRoot({ components }));
 
-        if (currentRender) fragment.append(currentRender);
+            const [{ id: componentId, element }] = components;
+            if (debug && !getRepeaterInnerWrap({ id: componentId })) {
+                addDebugToComponent({
+                    element,
+                    container: repeaterParentElement,
+                });
+            }
+
+            continue;
+        }
+
+        const element = rootByKey.get(keyValue);
+        if (element) fragment.append(element);
     }
 
     repeaterParentElement.append(fragment);

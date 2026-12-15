@@ -1,8 +1,14 @@
 // @ts-check
 
 import { MobCore } from '../../../../mob-core';
-import { setRepeaterStateById } from '../../../component/action/repeater';
-import { getElementById } from '../../../component/action/element';
+import {
+    getRepeaterStateById,
+    setRepeaterStateById,
+} from '../../../component/action/repeater';
+import {
+    getElementById,
+    getElementsGroupedByKey,
+} from '../../../component/action/element';
 import {
     freezePropById,
     unFreezePropById,
@@ -20,10 +26,6 @@ import {
 import { updateRepeater } from '../update';
 import { inizializeNestedInvalidate } from '../../invalidate/action/initialize/inizialize-nested-invalidate';
 import {
-    chunkIdsByCurrentValue,
-    getOrderedChunkByCurrentRepeatValue,
-} from '../utils';
-import {
     getRepeatParent,
     removeRepeaterWebComponent,
 } from '../action/get/get-repeater-parent';
@@ -31,6 +33,8 @@ import { inizializeNestedRepeat } from '../action/initialize/inizialize-nested-r
 import { setRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
 import { getRepeaterComponentChildren } from '../action/set/set-repeat-component-children';
 import { checkRepeaterExistence } from '../action/check-repeater-existence';
+import { setRepeaterInstancesCurrentData } from '../action/set/set-repeat-instances-map-current-data';
+import { getUnivoqueByKey, listKeyExist } from '../utils';
 
 /**
  * @param {import('../type').WatchList} param
@@ -75,8 +79,9 @@ export const watchRepeat = ({
     /**
      * @param {any[]} current
      * @param {any[]} previous
+     * @param {boolean} shouldRebuild - Destroy every item and render the whole list again, as `clean` does.
      */
-    const onUpdate = async (current, previous) => {
+    const onUpdate = async (current, previous, shouldRebuild) => {
         if (!MobCore.checkType(Array, current)) return;
 
         const repeaterParentElement = getRepeatParent({
@@ -131,6 +136,97 @@ export const watchRepeat = ({
         freezePropById({ id, prop: state });
 
         /**
+         * Appena lo stato cambia, nello stesso passo sincrono e prima di `beforeUpdate`, il repeat allinea i propri
+         * dati: il DOM seguirá. Da qui in poi il proxi `current` di ogni item e `currentRepeaterState` di ogni
+         * componente non leggono mai dati piú vecchi dello store, e sono sempre coerenti tra loro.
+         *
+         * - Un componente creato mentre questo update attende ( es. da un invalidate dentro un item ) applica
+         *   `bindProps` con i dati attuali. Con i dati vecchi nessuno lo aggiornerebbe piú: lo stato non cambia di
+         *   nuovo e i suoi watcher nascono dopo ( INCOERENZA 82 ).
+         * - La prop é congelata: i dati non possono cambiare fino alla fine dell'update.
+         * - Il DOM é ancora quello precedente: chi lo legge attende `repeaterTick`.
+         *
+         * `currentData` é la lista realmente renderizzata:
+         *
+         * - Con chiave: lo stato senza chiavi duplicate ( `getUnivoqueByKey`, resta la prima occorrenza ).
+         * - Senza chiave ( o con item senza chiave ): lo stato cosí com'é.
+         */
+        const previousData = shouldRebuild ? [] : previous;
+        const hasKey = listKeyExist({ current, previous: previousData, key });
+        const currentData = hasKey
+            ? getUnivoqueByKey({ data: current, key })
+            : current;
+
+        setRepeaterInstancesCurrentData({ repeatId, currentData });
+
+        /**
+         * Allineiamo `currentRepeaterState` ( current && index ) dei componenti giá presenti ai nuovi dati. Ogni
+         * componente sa a quale item appartiene senza dipendere dagli altri:
+         *
+         * Con chiave ( key ):
+         *
+         * - Il componente conosce la chiave del proprio item ( attributo scritto dal render, `key` nel record ).
+         * - L'indice dell'item é la sua posizione in `currentData`: la lista non ha chiavi duplicate.
+         * - Limite noto: le chiavi devono essere uniche anche confrontate come stringhe ( 1 e '1' sono la stessa
+         *   chiave per i componenti, che la ricevono da un attributo ). Vedi docs/data/mob-js/repeat.json.
+         *
+         * Senza chiave ( key ):
+         *
+         * - Gli item vengono solo aggiunti o tolti in coda: un componente conserva per sempre l'indice con cui é nato.
+         * - Il valore é quello nella stessa posizione di `currentData`.
+         *
+         * I componenti degli item che stanno per essere rimossi non trovano il proprio item e restano come sono. I
+         * componenti che nasceranno durante l'update leggono valore e indice dal proxi alla creazione ( INCOERENZA
+         * 80 ): nascono giá allineati, anche dentro un item giá esistente ( INCOERENZA 81 ).
+         *
+         * Questo passo é fondamentale per:
+         *
+         * - Avere dati freschi in bindProps/bindEvents/delegateEvents quando non si usa il proxi.
+         * - Individuare i componenti di ogni item ( `addWithoutKey` raggruppa per index ).
+         */
+        if (hasKey) {
+            const getComponentsByKey = getElementsGroupedByKey({ repeatId });
+
+            for (const [index, currentValue] of currentData.entries()) {
+                const components = getComponentsByKey(currentValue?.[key]);
+
+                for (const { id } of components) {
+                    setRepeaterStateById({
+                        id,
+                        value: { current: currentValue, index },
+                    });
+                }
+            }
+        } else {
+            const children = getRepeaterComponentChildren({ repeatId });
+
+            for (const id of children) {
+                const { index } = getRepeaterStateById({ id });
+                const currentValue = currentData?.[index];
+                if (!currentValue) continue;
+
+                setRepeaterStateById({
+                    id,
+                    value: { current: currentValue, index },
+                });
+            }
+        }
+
+        /**
+         * Only way out of the update, used by every exit ( I9, I10 ): guard, freeze, queues.
+         */
+        const releaseUpdate = () => {
+            removeActiveRepeat({
+                id,
+                state,
+                container: repeaterParentElement,
+            });
+            unFreezePropById({ id, prop: state });
+            descrementQueue();
+            descrementRepeaterQueue();
+        };
+
+        /**
          * Get current component inside repeater.
          */
         const childrenBeforeUdateByRepeatId = getRepeaterComponentChildren({
@@ -159,31 +255,14 @@ export const watchRepeat = ({
             !checkRepeaterExistence({ repeatId }) ||
             !repeaterParentElement?.isConnected
         ) {
-            /**
-             * If repeater is destroyed unfreeze prop
-             *
-             * - In this case state should not be reverted.
-             * - Here we check only repeater existence and exit if not.
-             */
-            removeActiveRepeat({
-                id,
-                state,
-                container: repeaterParentElement,
-            });
-            unFreezePropById({ id, prop: state });
-
-            /**
-             * Remove watcher to active queuqe operation.
-             */
-            descrementQueue();
-            descrementRepeaterQueue();
+            releaseUpdate();
             return;
         }
 
         /**
-         * If clean destroy component inside repeater and clean refuse inside.
+         * If clean ( or missed update ) destroy component inside repeater and clean refuse inside.
          */
-        if (clean) {
+        if (shouldRebuild) {
             for (const id of childrenBeforeUdateByRepeatId) {
                 removeAndDestroyById({ id });
             }
@@ -205,162 +284,48 @@ export const watchRepeat = ({
         /**
          * Run add-with-key or add-without-key.
          */
-        const currentUpdated = await updateRepeater({
+        await updateRepeater({
             state,
             persistent,
             repeaterParentElement,
             current,
-            previous: clean ? [] : previous,
+            previous: previousData,
             key,
             id,
             render,
             repeatId,
-            currentChildren: clean ? [] : childrenBeforeUdateByRepeatId,
         });
-
-        /**
-         * Get new children after update.
-         */
-        const childrenFilteredByRepeatId = getRepeaterComponentChildren({
-            repeatId,
-        });
-
-        /**
-         * Use key ?
-         */
-        const hasKey = Boolean(key);
-
-        /**
-         * Raggruppiamo i componenti presenti nel return del repeat in gruppi.
-         *
-         * Con chiave ( key ):
-         *
-         * - I gruppo verranno riordinati nel prossimo step.
-         *
-         * Senza chive ( key ):
-         *
-         * - I componenti nuovi e persisitenti mantegono l'ordine definito in currentRepeaterState.index
-         * - Non ci possono essere conflitti di index
-         */
-        const childrenChunkedByWrapper = chunkIdsByCurrentValue({
-            children: childrenFilteredByRepeatId,
-            previousChildren: childrenBeforeUdateByRepeatId,
-            hasKey,
-        });
-
-        /**
-         * Con chiave:
-         *
-         * Ordiniamo i gruppi di figli in base alla chiave prendendo come riferimento il set di dati aggiornato.
-         *
-         * - In questo caso il set di dati aggiornato sará currentUnivoque
-         *
-         * Senza chiave:
-         *
-         * - I componenti sono giá ordinati.
-         */
-        const chunkChildrenOrdered = hasKey
-            ? [
-                  ...getOrderedChunkByCurrentRepeatValue({
-                      children: childrenChunkedByWrapper,
-                      key,
-                      data: currentUpdated,
-                  }),
-              ]
-            : childrenChunkedByWrapper;
-
-        /**
-         * Creiamo una mappa che dato il valore della chiave restituisce l'index nell' array parsato.
-         *
-         * - La chiave della mappa é il valore di key
-         * - Il valore l' index corrispondente.
-         *
-         * Tramite questa mappa possiamo recuperare con O(1) l' index per igni chiave quando utlizziamo una chiave
-         *
-         * { "key": "comp-1", "value": 0 } { "key": "comp-2", "value": 1 }
-         */
-        const keyToIndex = hasKey
-            ? new Map(
-                  currentUpdated.map((item, index) => [
-                      String(item?.[key]),
-                      index,
-                  ])
-              )
-            : new Map();
-
-        /**
-         * Update persistent component current value.
-         */
-        for (const [index, childArray] of chunkChildrenOrdered.entries()) {
-            const currentValue = currentUpdated?.[index];
-            if (!currentValue) continue;
-
-            /**
-             * Find real index in original array ( currentUpdated )
-             */
-            const realIndex = hasKey
-                ? (keyToIndex.get(String(currentValue?.[key])) ?? -1)
-                : index;
-
-            for (const id of childArray) {
-                /**
-                 * Update current repeater data ( index && current ) for each component.
-                 *
-                 * - This step is fundamental for:
-                 * - Group repeater item in next repeater call.
-                 * - Get fresch repeater data in utils like bindProps/bindEvent and so on if proxi is not used.
-                 */
-                setRepeaterStateById({
-                    id,
-                    value: { current: currentValue, index: realIndex },
-                });
-            }
-        }
 
         /**
          * Fire onComplete next tick;
          */
         MobCore.useNextLoop(async () => {
             /**
+             * Repeater destroyed while its parse was waiting ( async component function inside the new items, an
+             * outer module rebuilt the container ): release guard, freeze and queues, then stop ( I15, INCOERENZA 78 ).
+             */
+            const repeatExists = checkRepeaterExistence({ repeatId });
+
+            /**
              * Execute afterUpdate function
              *
              * - Intentionally try/catch is omitted.
              * - In case of user error app should crash.
              */
-            if (mainComponent) {
+            if (mainComponent && repeatExists) {
                 afterUpdate();
             }
 
             /**
-             * Remove active repeater after all so avoid multiple fire on the same repeater while running.
+             * Release guard, freeze and queues only when all is quiet.
              *
-             * Use 2 frmae after onMount/Fyre dynamic timing.
+             * - After `afterUpdate`: prevents consecutive, involuntary list updates from the callback.
+             * - Only the observed prop is frozen, other component state is not affected.
+             * - User should not update the repeater list in `afterUpdate`, it is dangerous.
              */
-            removeActiveRepeat({
-                id,
-                state,
-                container: repeaterParentElement,
-            });
+            releaseUpdate();
 
-            /**
-             * Unfreeze prop onnly when all is quiet
-             *
-             * Prevent overload error.
-             *
-             * Important:
-             *
-             * - Here freeze only watch state
-             * - Unfreeze after fire afterUpdate to prevent consegutive, involontary list update
-             * - Other component state is not affected.
-             * - User should not update repeater list here, is dangeous.
-             */
-            unFreezePropById({ id, prop: state });
-
-            /**
-             * Remove watcher to active queuqe operation.
-             */
-            descrementQueue();
-            descrementRepeaterQueue();
+            if (!repeatExists) return;
 
             /**
              * Initialize nested repeater/invalidate.
@@ -376,23 +341,32 @@ export const watchRepeat = ({
             });
 
             /**
-             * If there is no component in repeater update repaaterMapChildren.
+             * Save the root node of every item: the next update uses it for the items without components.
              *
-             * - This utils is used only when repeat has no component inside.
+             * - Always, not only when the whole list has no components: the list can be mixed, and an invalidate
+             *   inside an item can remove its components before the next update ( INCOERENZA 83 ).
              */
-            if (chunkChildrenOrdered.length === 0) {
-                setRepeaterNativeDOMChildren({ repeatId });
-            }
+            setRepeaterNativeDOMChildren({ repeatId });
         });
     };
 
-    const unsubscribe = watch(state, onUpdate);
+    const unsubscribe = watch(
+        state,
+        (/** @type {any[]} */ current, /** @type {any[]} */ previous) =>
+            onUpdate(current, previous, clean)
+    );
 
     /**
      * The observed state changed between the first render and this initialization ( the watch did not exist yet,
-     * e.g. repeater created by the render of another repeater while its parse was running ): run the missed update.
+     * e.g. repeater created by the render of another module while its parse was waiting ): run the missed update.
+     *
+     * - As a rebuild, not as a diff: the items that would persist ( same key or same position ) were rendered with
+     *   the old data, and their bind modules can not be notified, no state change will reach their watchers. With a
+     *   new render every item reads the current data ( INCOERENZA 79 ).
+     * - Same rule of invalidate: a missed update renders the content again.
      */
-    if (missedUpdate) onUpdate(missedUpdate.current, missedUpdate.previous);
+    if (missedUpdate)
+        onUpdate(missedUpdate.current, missedUpdate.previous, true);
 
     return unsubscribe;
 };

@@ -48,18 +48,3 @@ export const getRepeaterComponentChildren = ({ repeatId }) => {
     const { componentChildren } = item;
     return componentChildren;
 };
-
-/* eslint-disable unicorn/consistent-boolean-name -- exported API name */
-/**
- * @param {object} params
- * @param {string} params.repeatId
- * @returns {boolean}
- */
-export const repeaterhasComponentChildren = ({ repeatId }) => {
-    const item = repeatInstancesMap.get(repeatId);
-    if (!item) return false;
-
-    const { componentChildren } = item;
-    return componentChildren.length > 0;
-};
-/* eslint-enable unicorn/consistent-boolean-name */

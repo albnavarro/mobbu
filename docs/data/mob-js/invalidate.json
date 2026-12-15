@@ -75,7 +75,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "Event triggered before list updates (activates after initial render)."
+            "content": "Event triggered before list updates (activates after initial render).<br/> It receives no arguments: the state already has the new value, the DOM is still the previous one.<br/> Inside a repeat item the current proxy of the item is reachable: it already returns the new data."
         },
         {
             "component": "mob-spacer",

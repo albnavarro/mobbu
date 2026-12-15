@@ -22,6 +22,7 @@ export const initializeRepeaterInstancesMap = ({
 }) => {
     repeatInstancesMap.set(repeatId, {
         element: undefined,
+        host: undefined,
         initialized: false,
         scopeId,
         observed: observe,

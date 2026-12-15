@@ -269,8 +269,6 @@ const TRANSIT_MAPS = [
     'slotPlaceholder',
     'userPlaceholder',
     'currentRepeaterValueMap',
-    'repeatIdHostMap',
-    'invalidateIdHostMap',
     'activeRepeatMap',
     'queque',
     'repeaterQueque',
@@ -365,8 +363,6 @@ await test("73/74: repeat di componenti async distrutto durante l'await: nessun 
     eq(countByName('test-skip-slow-item'), 2);
     eq(document.querySelectorAll('.test-skip-slow-item').length, 2);
     eq(MobJsInternal.onMountCallbackMap.size, 0, 'onMountCallbackMap');
-    eq(MobJsInternal.invalidateIdHostMap.size, 0, 'invalidateIdHostMap');
-    eq(MobJsInternal.repeatIdHostMap.size, 0, 'repeatIdHostMap');
     await assertModulesConsistent();
 });
 

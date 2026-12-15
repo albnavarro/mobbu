@@ -5,7 +5,8 @@ import { destroyComponentInsideNodeById } from './destroy-component-inside-node-
 /**
  * Svuota un nodo che appartiene al componente `id`, nell'ordine di I8: moduli, poi componenti, poi DOM.
  *
- * - Moduli: repeat e invalidate inizializzati con il contenitore nel nodo, dichiarati da `id` o dai suoi discendenti.
+ * - Moduli: repeat e invalidate con il contenitore nel nodo, dichiarati da `id` o dai suoi discendenti. Anche quelli
+ *   non ancora inizializzati (INCOERENZA 77).
  * - Componenti: discendenti di `id` con l'elemento nel nodo.
  * - DOM: `textContent = ''`.
  *

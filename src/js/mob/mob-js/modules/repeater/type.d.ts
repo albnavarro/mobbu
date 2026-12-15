@@ -81,28 +81,6 @@ export interface CurrentRepeaterState {
 }
 
 /**
- * Store repeater webComponent host Element.
- *
- * - When parent element is get from getRepeatParent()
- * - The host ( web-component ) will be removed from DOM
- *
- * Look at nested repeat issue for more detail:
- *
- * - Src/js/mob/mob-js/modules/repeater/watch/index.js:
- * - Const parentByElement = getRepeatParent({ id: repeatId });
- */
-export type RepeatIdHostMap = Map<
-    /**
-     * Repeat ID
-     */
-    string,
-    /**
-     * Repeater web Element Host.
-     */
-    HTMLElement
->;
-
-/**
  * - This map should be used to get all repeater by scope id
  */
 export type RepeatIdsMap = Map<
@@ -133,6 +111,14 @@ export type RepeatInstancesMap = Map<
         element: HTMLElement | undefined;
 
         /**
+         * `<mobjs-repeat>` host: tells the container ( its parent ) when it is connected, also after a move ( slot ).
+         *
+         * - Removed from the DOM and from here at the first access to the container ( `getRepeatParent` ).
+         * - Lives in the instance: it goes away with the module in every destroy path.
+         */
+        host: HTMLElement | undefined;
+
+        /**
          * Define if repeater is initialized.
          */
         initialized: boolean;
@@ -158,9 +144,9 @@ export type RepeatInstancesMap = Map<
         currentData: any[];
 
         /**
-         * Native DOM node used instead component.
+         * Root node of every item, used for the items without components.
          *
-         * - The following params is defined once on repeater creation.
+         * - Saved at the initialization and at the end of every update.
          * - Index: position in the container ( = `currentData` index )
          * - Value: `currentData` value at the same index ( unique by key when key is used )
          * - Element: HTMLNode

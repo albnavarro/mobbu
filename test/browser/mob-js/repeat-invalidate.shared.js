@@ -38,6 +38,10 @@
  * in circa un passo su tre arriva un secondo aggiornamento, su una prop non toccata dal primo, un task dopo, mentre i
  * moduli aspettano. Dopo ogni passo nessun `beforeUpdate` deve essere ancora in attesa.
  *
+ * Con `mountInvalidateFuzz({ asyncComponents: true })` anche le funzioni-componente attendono (metà delle chiamate, a
+ * rotazione): il parse si ferma dentro i moduli. Con `runInvalidateFuzz(…, { storm: true })` in circa due passi su tre
+ * arrivano da uno a tre aggiornamenti successivi su prop qualsiasi, a distanze casuali (`repeat-invalidate-async-fuzz-*`).
+ *
  * Spec: docs/data/mob-js/{repeat,invalidate,invalidate-vs-repeater}.json; test/docs/MOB-JS.md §5.
  */
 import { MobJs, htmlObject } from '@mobJs';
@@ -71,12 +75,58 @@ const SLOT_ROWS = [
     { name: 'unkeyed-slot', key: false },
 ];
 
+/* ---------------------------------------------------------------- componenti asincroni */
+
+/** Componenti creati con attesa (`asyncComponents`). */
+export const componentStats = { waited: 0, pending: 0 };
+
+let asyncComponents = false;
+let componentCalls = 0;
+
+/**
+ * Attese della funzione-componente, a rotazione. Metà delle chiamate resta sincrona: nello stesso parse convivono
+ * componenti pronti subito e componenti che fermano il parse (microtask, task, 4ms).
+ *
+ * @type {((() => Promise<any>) | undefined)[]}
+ */
+const COMPONENT_WAITS = [
+    undefined,
+    () => Promise.resolve(),
+    undefined,
+    () => new Promise((resolve) => setTimeout(resolve, 0)),
+    undefined,
+    () => new Promise((resolve) => setTimeout(resolve, 4)),
+];
+
+/**
+ * Con `mountInvalidateFuzz({ asyncComponents: true })` la funzione-componente attende prima di costruire il markup
+ * (punto di await A del parse, ARCHITETTURA §3.2): durante l'attesa altri moduli possono aggiornare o distruggere il
+ * nodo in cui il componente sta nascendo.
+ *
+ * @template {(params: any) => string} T
+ * @param {T} build
+ * @returns {(params: any) => string | Promise<string>}
+ */
+const withWait = (build) => (params) => {
+    if (!asyncComponents) return build(params);
+    const wait = COMPONENT_WAITS[componentCalls++ % COMPONENT_WAITS.length];
+    if (!wait) return build(params);
+
+    componentStats.waited++;
+    componentStats.pending++;
+    return wait().then(() => {
+        componentStats.pending--;
+        return build(params);
+    });
+};
+
 /* ---------------------------------------------------------------- app */
 
 const Item = MobJs.createComponent({
     tag: 'test-inv-fuzz-item',
-    component: ({ bindText }) =>
-        htmlObject({ className: 'item', content: bindText`${'label'}` }),
+    component: withWait(({ bindText }) =>
+        htmlObject({ className: 'item', content: bindText`${'label'}` })
+    ),
     props: {
         label: { __value: '', __type: String },
         proxiToken: { __value: '', __type: String },
@@ -198,7 +248,7 @@ const clickHandler =
 /** Componente con slot con nome (`main`) e senza nome, radice dell'item di `slot-rows`. */
 const Layout = MobJs.createComponent({
     tag: 'test-inv-fuzz-layout',
-    component: ({ bindText }) =>
+    component: withWait(({ bindText }) =>
         htmlObject({
             className: 'layout',
             content: [
@@ -216,7 +266,8 @@ const Layout = MobJs.createComponent({
                 },
                 { className: 'layout-rest', content: { tag: 'mobjs-slot' } },
             ],
-        }),
+        })
+    ),
     props: {
         title: { __value: '', __type: String },
         proxiToken: { __value: '', __type: String },
@@ -226,53 +277,56 @@ const Layout = MobJs.createComponent({
 /** Figlio che riceve la lista via bindProps e la ripete con i propri repeat (cascata bindProps → repeat). */
 const ChildList = MobJs.createComponent({
     tag: 'test-inv-fuzz-child-list',
-    component: ({ repeat, bindText, bindObject, bindProps, staticProps }) => {
-        const checkedProps = checkedPropsFor(bindProps);
-        return htmlObject({
-            className: 'child-list',
-            content: [
-                {
-                    tag: 'span',
-                    className: 'child-mode',
-                    content: bindText`${'mode'}`,
-                },
-                {
-                    className: 'tracked child-keyed',
-                    content: repeat({
-                        ...hooks(),
-                        observe: 'entries',
-                        key: 'id',
-                        render: ({ current }) =>
-                            htmlObject({
-                                component: Item,
-                                modules: [
-                                    staticProps({
-                                        proxiToken: trackRepeatProxi(current),
-                                    }),
-                                    checkedProps('child-keyed', current),
-                                ],
-                            }),
-                    }),
-                },
-                {
-                    className: 'tracked child-unkeyed',
-                    content: repeat({
-                        ...hooks(),
-                        observe: 'entries',
-                        render: ({ current }) =>
-                            htmlObject({
-                                tag: 'span',
-                                attributes: {
-                                    [PROXI_TOKEN_ATTR]:
-                                        trackRepeatProxi(current),
-                                },
-                                content: bindObject`${() => current.value.label}:${() => current.index}`,
-                            }),
-                    }),
-                },
-            ],
-        });
-    },
+    component: withWait(
+        ({ repeat, bindText, bindObject, bindProps, staticProps }) => {
+            const checkedProps = checkedPropsFor(bindProps);
+            return htmlObject({
+                className: 'child-list',
+                content: [
+                    {
+                        tag: 'span',
+                        className: 'child-mode',
+                        content: bindText`${'mode'}`,
+                    },
+                    {
+                        className: 'tracked child-keyed',
+                        content: repeat({
+                            ...hooks(),
+                            observe: 'entries',
+                            key: 'id',
+                            render: ({ current }) =>
+                                htmlObject({
+                                    component: Item,
+                                    modules: [
+                                        staticProps({
+                                            proxiToken:
+                                                trackRepeatProxi(current),
+                                        }),
+                                        checkedProps('child-keyed', current),
+                                    ],
+                                }),
+                        }),
+                    },
+                    {
+                        className: 'tracked child-unkeyed',
+                        content: repeat({
+                            ...hooks(),
+                            observe: 'entries',
+                            render: ({ current }) =>
+                                htmlObject({
+                                    tag: 'span',
+                                    attributes: {
+                                        [PROXI_TOKEN_ATTR]:
+                                            trackRepeatProxi(current),
+                                    },
+                                    content: bindObject`${() => current.value.label}:${() => current.index}`,
+                                }),
+                        }),
+                    },
+                ],
+            });
+        }
+    ),
     props: {
         entries: { __value: [], __type: Array },
         mode: { __value: '', __type: String },
@@ -583,9 +637,15 @@ const Host = MobJs.createComponent({
 /**
  * @param {object} [options]
  * @param {boolean} [options.asyncHooks] - `beforeUpdate` asincrono e `afterUpdate` su ogni repeat/invalidate.
+ * @param {boolean} [options.asyncComponents] - Funzione-componente asincrona (attese a rotazione) per `Item`, `Layout`
+ *   e `ChildList`.
  */
-export const mountInvalidateFuzz = ({ asyncHooks: withHooks = false } = {}) => {
+export const mountInvalidateFuzz = ({
+    asyncHooks: withHooks = false,
+    asyncComponents: withAsyncComponents = false,
+} = {}) => {
     asyncHooks = withHooks;
+    asyncComponents = withAsyncComponents;
     return mountApp({
         components: [Host],
         layout: () => htmlObject({ component: Host }),
@@ -1025,9 +1085,26 @@ const firstChange = (before, values) =>
  * @param {Partial<State>[]} updates
  * @param {Partial<State>} [late] - Solo con `asyncHooks`: aggiornamento di prop NON toccate da `updates` (quindi non
  *   congelate), applicato un task dopo, mentre i moduli del primo aggiornamento aspettano in `beforeUpdate`.
+ * @param {{ wait: () => Promise<any>; update: Partial<State> }[]} [storm] - Aggiornamenti successivi su prop
+ *   qualsiasi, ognuno dopo la propria attesa, mentre i moduli lavorano (attese di `beforeUpdate`, del parse, dei
+ *   componenti asincroni). L'esito di ogni `setState` dipende dal momento (prop congelata o no): lo stato atteso si
+ *   legge dallo store dopo la scrittura. Senza i controlli sui nodi conservati/ricostruiti: tra due controlli una prop
+ *   può cambiare e tornare al valore di partenza.
  */
-export const apply = async (step, updates, late) => {
-    const before = snapshot();
+export const apply = async (step, updates, late, storm = []) => {
+    const taken = snapshot();
+
+    /** @type {Snapshot} */
+    const before =
+        storm.length > 0
+            ? {
+                  rows: new Map(),
+                  invRepeat: null,
+                  groups: new Map(),
+                  slotRows: new Map(),
+                  childTop: taken.childTop,
+              }
+            : taken;
     const previous = { ...current };
 
     for (const update of updates)
@@ -1059,6 +1136,20 @@ export const apply = async (step, updates, late) => {
             `${step}: store ${stored} ≠ atteso (primo aggiornamento che cambia la prop) ${expected}`
         );
 
+    for (const { wait, update } of storm) {
+        await wait();
+        for (const [prop, value] of Object.entries(update)) {
+            p.setState(prop, value);
+            const now = JSON.stringify(p.getState()[prop]);
+            const kept = JSON.stringify(/** @type {any} */ (current)[prop]);
+            if (now !== kept && now !== JSON.stringify(value))
+                throw new Error(
+                    `${step}: ${prop} nello store ${now}, né il valore precedente ${kept} né quello scritto ${JSON.stringify(value)}`
+                );
+            /** @type {any} */ (current)[prop] = clone(p.getState()[prop]);
+        }
+    }
+
     await checkState(step, before, previous);
 
     // `settle` (MobJs.tick) deve aver atteso ogni `beforeUpdate`. `afterUpdate` parte anche alla creazione di ogni
@@ -1066,6 +1157,10 @@ export const apply = async (step, updates, late) => {
     if (hookStats.pending !== 0)
         throw new Error(
             `${step}: ${hookStats.pending} beforeUpdate ancora in attesa dopo il tick`
+        );
+    if (componentStats.pending !== 0)
+        throw new Error(
+            `${step}: ${componentStats.pending} componenti asincroni ancora in attesa dopo il tick`
         );
 };
 
@@ -1084,8 +1179,16 @@ const MODES = ['m1', 'm2', 'm3'];
  * @param {object} [options]
  * @param {boolean} [options.late] - Con `asyncHooks`: in circa un passo su tre un secondo aggiornamento, su una prop
  *   non toccata dal primo, arriva mentre i moduli aspettano in `beforeUpdate`.
+ * @param {boolean} [options.storm] - In circa due passi su tre, da uno a tre aggiornamenti successivi su prop
+ *   qualsiasi (anche quelle del primo), ognuno dopo un'attesa casuale tra microtask e 45ms: cadono durante
+ *   `beforeUpdate`, durante il parse, tra la fine del parse e `afterUpdate`, o a modulo fermo. La sequenza è
+ *   deterministica per seed, il momento esatto in cui cade ogni scrittura no.
  */
-export const runInvalidateFuzz = async (seed, steps, { late = false } = {}) => {
+export const runInvalidateFuzz = async (
+    seed,
+    steps,
+    { late = false, storm = false } = {}
+) => {
     const rng = createRng(seed);
     const pick = (/** @type {string[]} */ array) =>
         array[Math.floor(rng() * array.length)];
@@ -1118,6 +1221,52 @@ export const runInvalidateFuzz = async (seed, steps, { late = false } = {}) => {
         return [`modo ${mode}`, { mode }];
     };
 
+    /** @type {[string, () => Promise<any>][]} */
+    const STORM_WAITS = [
+        ['microtask', () => Promise.resolve()],
+        ['task', () => new Promise((resolve) => setTimeout(resolve, 0))],
+        [
+            'frame',
+            () => new Promise((resolve) => requestAnimationFrame(resolve)),
+        ],
+        ...[3, 8, 20, 45].map(
+            (ms) =>
+                /** @type {[string, () => Promise<any>]} */ ([
+                    `${ms}ms`,
+                    () => new Promise((resolve) => setTimeout(resolve, ms)),
+                ])
+        ),
+    ];
+
+    /**
+     * Aggiornamenti successivi del passo: ognuno parte dalla lista scritta dal precedente (che lo store può aver
+     * scartato: resta comunque un valore valido).
+     *
+     * @returns {{ label: string; wait: () => Promise<any>; update: Partial<State> }[]}
+     */
+    const randomStorm = () => {
+        if (!storm || rng() > 0.65) return [];
+        const count = 1 + Math.floor(rng() * 3);
+        return Array.from({ length: count }).reduce(
+            (
+                /** @type {{ label: string; wait: () => Promise<any>; update: Partial<State> }[]} */ acc
+            ) => {
+                const [waitLabel, wait] =
+                    STORM_WAITS[Math.floor(rng() * STORM_WAITS.length)];
+                const lastItems = acc.findLast(({ update }) => update.items)
+                    ?.update.items;
+                const [label, update] = randomUpdate(
+                    lastItems ?? current.items
+                );
+                return [
+                    ...acc,
+                    { label: `${waitLabel}: ${label}`, wait, update },
+                ];
+            },
+            []
+        );
+    };
+
     await test(`seed ${seed}: partenza`, () =>
         apply('partenza', [{ items: KEYS.slice(0, 3).map(entry) }]));
 
@@ -1142,12 +1291,14 @@ export const runInvalidateFuzz = async (seed, steps, { late = false } = {}) => {
             !Object.keys(candidate[1]).some((prop) => touched.has(prop))
                 ? candidate
                 : undefined;
-        const name = `seed ${seed} #${step} ${count > 1 ? 'stesso tick: ' : ''}${updates.map(([label]) => label).join(' + ')}${lateUpdate ? ` · durante l'attesa: ${lateUpdate[0]}` : ''}`;
+        const stormUpdates = randomStorm();
+        const name = `seed ${seed} #${step} ${count > 1 ? 'stesso tick: ' : ''}${updates.map(([label]) => label).join(' + ')}${lateUpdate ? ` · durante l'attesa: ${lateUpdate[0]}` : ''}${stormUpdates.length > 0 ? ` · poi ${stormUpdates.map(({ label }) => label).join(' → ')}` : ''}`;
         await test(name, () =>
             apply(
                 name,
                 updates.map(([, update]) => update),
-                lateUpdate?.[1]
+                lateUpdate?.[1],
+                stormUpdates
             )
         );
     }

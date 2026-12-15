@@ -86,9 +86,12 @@ Stato a livello di modulo (grep 2026-12-09), tutto vivo per la durata della pagi
   `eventRegistered`, `bindPropsMap`, `bindComponentTobindId`, `staticPropsMap`, `bindEffectMap`,
   `bindTextToInitializeMap`, `bindTextPlaceholderMap`, `bindObjectToInitializeMap`, `bindObjectPlaceholderMap`,
   `bindEventMap`, `onMountCallbackMap`, `slotPlaceholder`, `userPlaceholder`, `shouldFireEvent`;
-- repeat/invalidate: `repeatIdHostMap`, `repeatIdsMap`, `repeatInstancesMap`, `activeRepeatMap`,
-  `currentRepeaterValueMap`, `invalidateIdHostMap`, `invalidateIdsMap`, `invalidateInstancesMap`;
+- repeat/invalidate: `repeatIdsMap`, `repeatInstancesMap`, `activeRepeatMap`, `currentRepeaterValueMap`,
+  `invalidateIdsMap`, `invalidateInstancesMap` (l'host `<mobjs-repeat>`/`<mobjs-invalidate>` è il campo `host`
+  dell'istanza, non una mappa a parte);
 - code: `queque`, `repeaterQueque`, `invalidateQueque`;
+- senza size (WeakMap/WeakSet, fuori dai test di memoria): `freezeHolders` (chi tiene congelata una prop, INCOERENZA
+  70), `consumedPlaceholder` (segnaposto presi dal parse, INCOERENZA 63);
 - router: `routeList`, `indexPage`, `pageNotFound`, hash correnti/precedenti, `isFirstAppLoad`, `root`,
   `DOMContentElement`, `scrolMap`, page transition, redirect, `basePageName`.
 
@@ -105,8 +108,7 @@ la pagina montata. Il controllo è assoluto (size 0), non relativo come nei test
 - **di passaggio (attese a 0)**: `bindEffectMap`, `bindEventMap`, `bindObjectToInitializeMap`,
   `bindObjectPlaceholderMap`, `bindTextToInitializeMap`, `bindTextPlaceholderMap`, `bindPropsMap`,
   `bindComponentTobindId`, `staticPropsMap`, `tempDelegateEventMap`, `eventToAdd`, `onMountCallbackMap`,
-  `slotPlaceholder`, `userPlaceholder`, `currentRepeaterValueMap` (letta e cancellata in creazione), `repeatIdHostMap`/
-  `invalidateIdHostMap` (segnaposto rimosso al primo accesso al parent), `activeRepeatMap` (repeat in aggiornamento),
+  `slotPlaceholder`, `userPlaceholder`, `currentRepeaterValueMap` (letta e cancellata in creazione), `activeRepeatMap` (repeat in aggiornamento),
   `queque`, `repeaterQueque`, `invalidateQueque`;
 - **legate alla vita del componente**: `componentMap`, `instanceMap`, `repeatIdsMap`, `repeatInstancesMap`,
   `invalidateIdsMap`, `invalidateInstancesMap`, `nonPersisitentComponentSet`;
@@ -118,7 +120,7 @@ la pagina montata. Il controllo è assoluto (size 0), non relativo come nei test
   add/removeEventListener) uguali a `activeHandlers`.
 
 Rete di sicurezza: `removeOrphanTempIds` (a ogni cambio rotta) svuota `bindPropsMap`, `bindComponentTobindId`,
-`staticPropsMap`, `bindEventMap`. Un residuo in queste mappe sparisce alla rotta successiva e i test relativi non lo
+`staticPropsMap`, `bindEventMap`, `currentRepeaterValueMap` (INCOERENZA 73). Un residuo in queste mappe sparisce alla rotta successiva e i test relativi non lo
 vedono; il controllo assoluto con la pagina montata sì (verificato togliendo la `delete` in `getPropsFromParent`).
 
 **Coerenza di repeat/invalidate** (`test/infra/mob-js-modules-check.js`, 2026-12-13). Le size non vedono il
@@ -130,7 +132,8 @@ code ferme (`settleQueues`) e confronta il contenuto con il rendering:
   del suo `scopeId`. Un **array vuoto è ammesso**: un componente che ha avuto moduli e ora non più tiene la chiave con
   `[]` finché vive (`removeRepeatByRepeatId`/`removeInvalidateByInvalidateId` filtrano, `removeRepeaterId`/
   `removeInvalidateId` tolgono la chiave alla distruzione del componente). Decisione dell'utente;
-- istanza: `initialized`, contenitore collegato e dentro l'elemento dello scope, prop osservate esistenti,
+- istanza: `initialized`, `host` consumato (segnaposto `<mobjs-repeat>`/`<mobjs-invalidate>` rimosso al primo accesso
+  al contenitore), contenitore collegato e dentro l'elemento dello scope, prop osservate esistenti,
   `unsubscribe` (repeat: funzione; invalidate: uno per prop osservata), nessun contenitore condiviso tra due moduli
   (contenitore dedicato, `repeat.json`/`invalidate.json`);
 - repeat vs DOM: un figlio del contenitore per voce di `currentData`; `currentData` sottosequenza ordinata dello stato
@@ -203,7 +206,13 @@ nell'invalidate dell'item (su `groups`: rinasce fuori dal render del repeat e de
 ordine casuale). `nested`: passi deterministici dell'INCOERENZA 64 (trovata dal fuzz). `repeat-nested-destroy.test.js`: INCOERENZA 65
 (rimozione di item con componente proprio e moduli annidati, trovata dal fuzz). `repeat-invalidate-hooks-fuzz-1..3`: lo stesso fuzz con
 `beforeUpdate` asincrono (attese diverse a rotazione) e `afterUpdate` su ogni repeat e invalidate, più un secondo
-aggiornamento su un'altra prop mentre i moduli aspettano (50 passi per seed). `repeat-async-update.test.js`:
+aggiornamento su un'altra prop mentre i moduli aspettano (50 passi per seed). `repeat-invalidate-async-fuzz-1..3`:
+fuzz di concorrenza: funzioni-componente asincrone (il parse si ferma dentro i moduli), con e senza `beforeUpdate`
+asincrono, e da uno a tre aggiornamenti successivi su prop qualsiasi a distanze casuali (microtask → 45ms); lo stato
+atteso si legge dallo store dopo ogni scrittura, senza i controlli sui nodi conservati (30 passi per seed; INCOERENZE
+79–82). `async-parse-missed-update.test.js`: le stesse quattro in forma deterministica.
+`repeat-mixed-items.test.js`: item con componente e item nativi nella stessa lista, e item che cambiano tipo con un
+invalidate interno (INCOERENZA 83). `repeat-async-update.test.js`:
 INCOERENZE 66 (invalidate nell'item e repeat lento sulla stessa prop) e 67 (modulo creato dal render di un repeat che
 perde un cambio prima di attaccare il watch). `repeat-bind-missed-update.test.js`: INCOERENZA 68 (la stessa finestra nei moduli
 bind di una riga nuova). `invalidate-bind-missed-update.test.js`: la 68 nel contenuto ricostruito da un
@@ -218,6 +227,9 @@ mappe di passaggio vuote) e 74 (`repeat()`/`invalidate()` dopo l'await di un com
 componente stesso: moduli distrutti, nodo non riscritto, contenuto nuovo intatto).
 `placeholder-hidden-content.test.js`: INCOERENZA 76 (il contenuto di un segnaposto non è visibile durante gli await del
 parse, con e senza slot con nome; visibile negli slot dei componenti reali).
+`uninitialized-modules-cleared.test.js`: INCOERENZE 77 e 78: moduli non ancora inizializzati in un nodo svuotato
+(`removeDOM` in `onMount` con invalidate e con repeat; invalidate esterno ricostruito durante l'await del parse di un
+invalidate o di un repeat interno: nessun modulo su un contenitore staccato, niente `afterUpdate` sul distrutto).
 
 **Proxi scollegato** (`repeat-proxi-detached.test.js`, comportamento non documentato, fissato dal codice di
 `repeater/update/get-proxi.js`). Il proxi può essere letto dopo la rimozione del suo item (bind che scattano ancora una
@@ -262,7 +274,7 @@ Fonti: `docs/data/mob-js/*.json` (una per argomento: `component`, `initializatio
 `on-mount`, `remove`, `remove-dom`, `get-children`, `get-parent-id`, `instance-name`, `methods`,
 `use-method-by-name`, `use-method-array-by-name`, `set-state*`, `update-state*`, `get-state`, `get-proxi`,
 `unbind`, `web-component`, `attributes`, `data-attribute`, `runtime`, `debug`…),
-`mob-js/doc/README.md`, `mob-js/queque/readme.md`, `mob-js/modules/repeater/improvment.md`.
+`mob-js/doc/README.md`, `mob-js/queque/readme.md`.
 
 I componenti `benchmark` e `matrioska` del sito (`src/js/component/pages/`) sono già scenari complessi di
 repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione.

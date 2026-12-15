@@ -1,21 +1,4 @@
 /**
- * Store invalidate webComponent host Element.
- *
- * - When parent element is get from getInvalidateParent()
- * - The host ( web-component ) will be removed from DOM
- */
-export type InvalidateIdHostMap = Map<
-    /**
-     * Invalidate ID
-     */
-    string,
-    /**
-     * Invalidate web Element Host.
-     */
-    HTMLElement
->;
-
-/**
  * - This map should be used to get all invalidate by scope id
  */
 export type InvalidateIdsMap = Map<
@@ -72,6 +55,15 @@ export type InvalidateInstancesMap = Map<
          * Parent Element where invalidate is contained
          */
         element: HTMLElement | undefined;
+
+        /**
+         * `<mobjs-invalidate>` host: tells the container ( its parent ) when it is connected, also after a move (
+         * slot ).
+         *
+         * - Removed from the DOM and from here at the first access to the container ( `getInvalidateParent` ).
+         * - Lives in the instance: it goes away with the module in every destroy path.
+         */
+        host: HTMLElement | undefined;
 
         /**
          * Define if invalidate is initialized.

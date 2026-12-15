@@ -1,6 +1,8 @@
 import { repeatInstancesMap } from '../../repeat-id-intances-map';
 
 /**
+ * Save the root node of every item, also the ones with components: an item can lose them before the next update.
+ *
  * @param {object} params
  * @param {string} params.repeatId
  * @returns {void}
@@ -13,8 +15,6 @@ export const setRepeaterNativeDOMChildren = ({ repeatId }) => {
     if (!element) return;
 
     /**
-     * Fall back for repeater without component inside.
-     *
      * - Children are rendered from `currentData` ( unique by key when key is used ), so value is read from there, not
      *   from the raw state: with duplicate keys raw state index and DOM index are not aligned.
      */

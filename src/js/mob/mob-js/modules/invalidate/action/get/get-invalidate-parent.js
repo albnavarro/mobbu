@@ -1,6 +1,5 @@
 // @ts-check
 
-import { invalidateIdHostMap } from '../../invalidate-id-host-map';
 import { invalidateInstancesMap } from '../../invalidate-id-instances-map';
 
 /**
@@ -10,23 +9,19 @@ import { invalidateInstancesMap } from '../../invalidate-id-instances-map';
  * @param {string} params.id
  * @returns {HTMLElement | undefined}
  */
-
 export const getInvalidateParent = ({ id }) => {
-    if (!invalidateInstancesMap.has(id)) {
-        return;
-    }
+    const item = invalidateInstancesMap.get(id);
+    if (!item) return;
 
     /**
-     * Remove webComponent after first call to invalidateParent
+     * Remove webComponent ( host ) after first call to invalidateParent: from the DOM and from the instance.
      */
-    if (invalidateIdHostMap.has(id)) {
-        const host = invalidateIdHostMap.get(id);
+    if (item.host) {
         // @ts-ignore
-        host?.removeCustomComponent();
-        host?.remove();
-        invalidateIdHostMap.delete(id);
+        item.host.removeCustomComponent();
+        item.host.remove();
+        invalidateInstancesMap.set(id, { ...item, host: undefined });
     }
 
-    const parent = invalidateInstancesMap.get(id);
-    return parent?.element;
+    return item.element;
 };

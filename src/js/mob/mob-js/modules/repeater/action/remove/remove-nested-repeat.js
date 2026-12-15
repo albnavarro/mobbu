@@ -27,8 +27,6 @@ export const destroyNestedRepeat = ({
      */
     const repeatToDelete = getRepeatOrInvalidateInsideElement({
         moduleParentElement: repeatParent,
-        skipInitialized: false,
-        onlyInitialized: true,
         componentId: id,
         module: MODULE_REPEATER,
         includeParentElement,

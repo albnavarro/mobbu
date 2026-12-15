@@ -27,7 +27,8 @@ import { mountApp, navigate, settleQueues } from '../../infra/mob-js-app.js';
  *
  * - Moduli: dati raccolti durante il parse, consumati all'inizializzazione del componente/nodo.
  * - `currentRepeaterValueMap`: `current` dell'item passato al componente, letto e cancellato in creazione.
- * - `repeatIdHostMap`/`invalidateIdHostMap`: web component segnaposto, rimosso al primo accesso al parent.
+ * - L'host `<mobjs-repeat>`/`<mobjs-invalidate>` è un campo dell'istanza del modulo (`host`): che sia consumato lo
+ *   verifica `assertModulesConsistent`.
  * - `activeRepeatMap`: repeat in corso di aggiornamento.
  * - `eventToAdd`: eventi delegati da registrare, svuotata a fine `applyDelegationBindEvent`.
  * - Code (`queque`, `repeaterQueque`, `invalidateQueque`): operazioni async in corso, vuote dopo `tick()`.
@@ -48,8 +49,6 @@ const TRANSIT_MAPS = /** @type {const} */ ([
     'slotPlaceholder',
     'userPlaceholder',
     'currentRepeaterValueMap',
-    'repeatIdHostMap',
-    'invalidateIdHostMap',
     'activeRepeatMap',
     'queque',
     'repeaterQueque',

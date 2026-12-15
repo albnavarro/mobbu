@@ -22,6 +22,7 @@ export const initializeInvalidateInstacesMap = ({
 }) => {
     invalidateInstancesMap.set(invalidateId, {
         element: undefined,
+        host: undefined,
         initialized: false,
         observed: observe,
         scopeId,

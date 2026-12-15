@@ -59,7 +59,6 @@ import { setRepeaterInstancesMapInitialized } from '../../modules/repeater/actio
 import { getRepeatIntialRender } from '../../modules/repeater/update/utils';
 import { getUnivoqueByKey } from '../../modules/repeater/utils';
 import { setStaticProps } from '../../modules/static-props';
-import { repeaterhasComponentChildren } from '../../modules/repeater/action/set/set-repeat-component-children';
 import { initializeRepeaterInstancesMap } from '../../modules/repeater/action/initialize/initialize-repeater-instances-map';
 import { setRepeaterInstancesCurrentData } from '../../modules/repeater/action/set/set-repeat-instances-map-current-data';
 import { initializeRepeaterIdsMap } from '../../modules/repeater/action/initialize/initialize-repeater-ids-map';
@@ -340,11 +339,6 @@ export const getParamsForComponentFunction = ({
             const invalidateRender = () => render();
 
             /**
-             * Flag to ensure that initialize function is fired once.
-             */
-            let isInizialized = false;
-
-            /**
              * Add current invalidate id to invalidateIdsMap.
              *
              * - InvalidateIdsMap store all invalidate id for each component.
@@ -370,12 +364,11 @@ export const getParamsForComponentFunction = ({
              * Initialize module.
              *
              * - Enable watch utils to update current invalidate.
+             * - Called only through the instance (`initializeInvalidateById`): once, and never after the destroy.
              */
             setInvalidateInitializeFunction({
                 invalidateId,
                 initializeModule: () => {
-                    if (isInizialized) return;
-
                     /**
                      * Enable watch to update invalidate.
                      */
@@ -399,10 +392,8 @@ export const getParamsForComponentFunction = ({
                         renderFunction: invalidateRender,
                     });
 
-                    isInizialized = true;
-
                     /**
-                     * Set isInizialized to true
+                     * Initialized: from now `initializeModule` of the instance is a no-op.
                      */
                     setInvalidateInstancesMapInitialized({
                         invalidateId,
@@ -502,21 +493,15 @@ export const getParamsForComponentFunction = ({
             });
 
             /**
-             * Flag to ensure that initialize function is fired once.
-             */
-            let isInizialized = false;
-
-            /**
              * Initialize module.
              *
              * - Enable watch utils update current repeat
              * - Set first child element in repeatInstancesMap if no component is used.
+             * - Called only through the instance (`initializeRepeatById`): once, and never after the destroy.
              */
             setRepeatFunction({
                 repeatId,
                 initializeModule: () => {
-                    if (isInizialized) return;
-
                     /**
                      * The watch starts only now ( end of parse ): if the observed state changed after the first
                      * render, the repeater runs the missed update.
@@ -544,22 +529,18 @@ export const getParamsForComponentFunction = ({
                         render,
                     });
 
-                    isInizialized = true;
-
                     /**
-                     * Set isInizialized to true
+                     * Initialized: from now `initializeModule` of the instance is a no-op.
                      */
                     setRepeaterInstancesMapInitialized({
                         repeatId,
                     });
 
                     /**
-                     * If repeater has no component inside, get DOM node get children inside node and save in
-                     * nativeDOMChildren.
+                     * Save the root node of every item in nativeDOMChildren: updates use it for the items without
+                     * components.
                      */
-                    if (!repeaterhasComponentChildren({ repeatId })) {
-                        setRepeaterNativeDOMChildren({ repeatId });
-                    }
+                    setRepeaterNativeDOMChildren({ repeatId });
                 },
             });
 

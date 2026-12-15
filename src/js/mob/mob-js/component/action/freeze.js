@@ -38,7 +38,7 @@ const getHolders = (store) => {
  * @param {string} params.prop
  * @returns {void}
  */
-const applyFreeze = ({ store, holders, prop }) => {
+const syncStoreFreeze = ({ store, holders, prop }) => {
     const isFrozen =
         (holders.modules.get(prop) ?? 0) > 0 || holders.user.has(prop);
 
@@ -67,7 +67,7 @@ export const freezePropById = ({ id = '', prop }) => {
 
     const holders = getHolders(store);
     holders.modules.set(prop, (holders.modules.get(prop) ?? 0) + 1);
-    applyFreeze({ store, holders, prop });
+    syncStoreFreeze({ store, holders, prop });
 };
 
 /**
@@ -94,7 +94,7 @@ export const unFreezePropById = ({ id = '', prop }) => {
         holders.modules.delete(prop);
     }
 
-    applyFreeze({ store, holders, prop });
+    syncStoreFreeze({ store, holders, prop });
 };
 
 /**
@@ -120,5 +120,5 @@ export const setUserFreezeById = ({ id = '', prop, frozen }) => {
         holders.user.delete(prop);
     }
 
-    applyFreeze({ store, holders, prop });
+    syncStoreFreeze({ store, holders, prop });
 };

@@ -1,6 +1,5 @@
 // @ts-check
 
-import { repeatIdHostMap } from '../../repeat-id-host-map';
 import { repeatInstancesMap } from '../../repeat-id-intances-map';
 
 /**
@@ -18,13 +17,12 @@ export const setParentRepeater = ({ repeatId, host }) => {
     const parent = /** @type {HTMLElement} */ (host.parentNode);
 
     /**
-     * Add all DOM of repeater if no sync() utils is used
+     * Container = parent of the host. The host stays in the instance until the first access to the container.
      */
 
     repeatInstancesMap.set(repeatId, {
         ...item,
         element: parent,
+        host,
     });
-
-    repeatIdHostMap.set(repeatId, host);
 };

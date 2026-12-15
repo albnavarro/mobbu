@@ -18,8 +18,8 @@ import {
     setRepeaterInnerWrap,
     setRepeaterStateById,
 } from '../component/action/repeater';
-import { getInvalidateFunctions } from '../modules/invalidate/action/get/get-invalidate-functions';
-import { getRepeatFunctions } from '../modules/repeater/action/get/get-repeat-functions';
+import { initializeInvalidateByScopeId } from '../modules/invalidate/action/initialize/initialize-invalidate-by-id';
+import { initializeRepeatByScopeId } from '../modules/repeater/action/initialize/initialize-repeat-by-id';
 import { addBindRefsToComponent, getBindRefs } from '../modules/bind-refs';
 import { clearSlotPlaceholder } from '../modules/slot';
 import { shouldUseSlotQuery } from './strategy';
@@ -36,6 +36,38 @@ import { shouldTagBeComponent } from '../component/component-tag';
 import { getParamsFromCustomComponent } from './steps/get-special-params-from-web-component';
 import { componentMap } from '../component/component-map';
 import { removeAndDestroyById } from '../component/action/remove-and-destroy/remove-and-destroy-by-id';
+
+/**
+ * Prende il segnaposto successivo e conta l'iterazione. Usata alla fine di ogni giro del loop, anche quando un
+ * componente viene saltato.
+ *
+ * @param {object} obj
+ * @param {HTMLElement} obj.element
+ * @returns {import('../web-component/type').UserComponent | undefined} `undefined` se non ci sono altri segnaposto o se
+ *   è stato raggiunto il limite di iterazioni: il loop si ferma.
+ */
+const getNextPlaceholder = ({ element }) => {
+    const nextPlaceholder = getFirstUserChildPlaceholder(element);
+
+    /**
+     * Check if max parse number is reached.
+     */
+    const isLimitReached =
+        getCurrentIterationCounter() ===
+        getDefaultComponent().maxParseIteration;
+
+    incrementCurrentIterationCounter();
+
+    if (isLimitReached) {
+        console.warn(
+            `dom parse reached max parse limit: ${getCurrentIterationCounter()}`
+        );
+
+        return;
+    }
+
+    return nextPlaceholder;
+};
 
 /**
  * Create all component from DOM.
@@ -61,8 +93,6 @@ export const parseComponentsWhile = async ({
      *     id: string;
      *     onMount: () => Promise<void>;
      *     initializeBindPropsWatcher: () => void;
-     *     fireInvalidateFunction: () => void;
-     *     fireRepeatFunction: () => void;
      * }[]}
      */
     const functionToFireAtTheEnd = [];
@@ -71,36 +101,6 @@ export const parseComponentsWhile = async ({
     Current component to parse
     */
     let componentToParse = getFirstUserChildPlaceholder(element);
-
-    /**
-     * Prende il segnaposto successivo e conta l'iterazione. Usata alla fine di ogni giro del loop, anche quando un
-     * componente viene saltato.
-     *
-     * @returns {import('../web-component/type').UserComponent | undefined} `undefined` se non ci sono altri segnaposto
-     *   o se è stato raggiunto il limite di iterazioni: il loop si ferma.
-     */
-    const getNextPlaceholder = () => {
-        const nextPlaceholder = getFirstUserChildPlaceholder(element);
-
-        /**
-         * Check if max parse number is reached.
-         */
-        const isLimitReached =
-            getCurrentIterationCounter() ===
-            getDefaultComponent().maxParseIteration;
-
-        incrementCurrentIterationCounter();
-
-        if (isLimitReached) {
-            console.warn(
-                `dom parse reached max parse limit: ${getCurrentIterationCounter()}`
-            );
-
-            return;
-        }
-
-        return nextPlaceholder;
-    };
 
     /**
      * Main Loop.
@@ -274,7 +274,7 @@ export const parseComponentsWhile = async ({
 
             removeAndDestroyById({ id });
 
-            componentToParse = getNextPlaceholder();
+            componentToParse = getNextPlaceholder({ element });
             continue;
         }
 
@@ -347,12 +347,6 @@ export const parseComponentsWhile = async ({
          */
         setElementById({ id, newElement });
 
-        /**
-         * Execute invalidateFunction.
-         */
-        const invalidateFunctions = getInvalidateFunctions({ id });
-        const repeatFunctions = getRepeatFunctions({ id });
-
         if (bindEventsId) {
             applyBindEvents({
                 element: newElement,
@@ -409,27 +403,9 @@ export const parseComponentsWhile = async ({
                     inizilizeWatcher: true,
                 });
             },
-            fireInvalidateFunction:
-                invalidateFunctions.length > 0
-                    ? () => {
-                          for (const {
-                              initializeModule,
-                          } of invalidateFunctions) {
-                              initializeModule?.();
-                          }
-                      }
-                    : () => {},
-            fireRepeatFunction:
-                repeatFunctions.length > 0
-                    ? () => {
-                          for (const { initializeModule } of repeatFunctions) {
-                              initializeModule?.();
-                          }
-                      }
-                    : () => {},
         });
 
-        componentToParse = getNextPlaceholder();
+        componentToParse = getNextPlaceholder({ element });
     }
 
     /*
@@ -454,16 +430,16 @@ export const parseComponentsWhile = async ({
          */
         if (!componentMap.has(item.id)) continue;
 
-        const {
-            onMount,
-            initializeBindPropsWatcher,
-            fireInvalidateFunction,
-            fireRepeatFunction,
-        } = item;
+        const { id, onMount, initializeBindPropsWatcher } = item;
 
         await onMount();
-        fireRepeatFunction();
-        fireInvalidateFunction();
+
+        /**
+         * Moduli dichiarati dal componente, letti ora dalle istanze: quelli distrutti durante `onMount` non ci sono
+         * più (INCOERENZA 77), quelli già inizializzati non ripartono. Repeat prima degli invalidate.
+         */
+        initializeRepeatByScopeId({ id });
+        initializeInvalidateByScopeId({ id });
         initializeBindPropsWatcher();
     }
 

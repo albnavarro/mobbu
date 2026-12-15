@@ -27,8 +27,6 @@ export const destroyNestedInvalidate = ({
      */
     const invalidatToDelete = getRepeatOrInvalidateInsideElement({
         moduleParentElement: invalidateParent,
-        skipInitialized: false,
-        onlyInitialized: true,
         componentId: id,
         module: MODULE_INVALIDATE,
         includeParentElement,

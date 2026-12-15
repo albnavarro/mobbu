@@ -1725,6 +1725,8 @@ return;`) e `#firstRun`.
   `removeInvalidateId`/`removeRepeaterId` tolgono l'host da `*IdHostMap`; `removeOrphanTempIds` svuota anche
   `currentRepeaterValueMap` (rete di sicurezza del cambio rotta, a code ferme).
 - **Esito** (2026-12-14): **corretto**. Doc: ARCHITETTURA §2.2, §3.2, §3.3, §4 (distruzione), I15.
+    - Riassorbimento (2026-12-15, ARCHITETTURA §14 O13): l'host è un campo dell'istanza del modulo, le mappe
+      `*IdHostMap` e i `delete` in `removeInvalidateId`/`removeRepeaterId` non esistono più.
 
 ### 74. Funzione-componente async distrutta durante l'await: `repeat()` lancia `TypeError` e blocca le code — **corretto**
 
@@ -1780,6 +1782,147 @@ this.style.visibility = 'hidden'` del costruttore, pensato per i segnaposto con 
   reale (`disablePlaceHolderState`, `inizializeCustomComponent`). L'host non cambia, quindi niente passa al componente
   reale. Vale per tutti i segnaposto (decisione dell'utente). Tolto il ramo morto.
 - **Esito** (2026-12-15): **corretto**. Doc: `component.json`, ARCHITETTURA §1, §3.2.
+
+### 77. `clearNodeById` salta i moduli non ancora inizializzati: sopravvivono allo svuotamento del nodo — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/component/action/remove-and-destroy/clear-node-by-id.js` →
+  `destroyNestedRepeat`/`destroyNestedInvalidate` (filtro `onlyInitialized` di `getRepeatOrInvalidateInsideElement`).
+- **Cosa**: la distruzione dei moduli annidati considerava solo quelli con `initialized: true`. Un modulo creato dal
+  render (fase A) e non ancora inizializzato (fase B) resta nelle mappe quando il suo nodo viene svuotato, e
+  `initializeModule` gli attacca il watch subito dopo.
+- **Effetto**: `removeDOM` (o `renderComponent` con `clean`) chiamato in `onMount` su un nodo con un invalidate del
+  componente stesso: `onMount` gira prima di `initializeModule` (ARCHITETTURA §3.3), quindi il modulo resta vivo e al
+  primo cambio riscrive nel nodo svuotato (`<span class="a">1</span>` invece di vuoto). È il caso della 75 nella
+  finestra tra le due fasi.
+- **Trovato** (2026-12-15) nel check di coerenza dopo le correzioni 69–76, con una sonda nel browser.
+- **Test**: `test/browser/mob-js/uninitialized-modules-cleared.test.js` → "removeDOM in onMount… invalidate", "…
+  repeat". Rossi sul codice precedente.
+- **Correzione**: tolto il filtro: `destroyNested*` distrugge tutti i moduli dello scope nel nodo.
+  `removeRepeatByRepeatId`/`removeInvalidateByInvalidateId` tolgono anche l'host da `*IdHostMap` (non ancora
+  consumato). `initializeModule` esce se il modulo non esiste più: il parse dello scope ha già raccolto la funzione
+  prima di `onMount` (senza, `afterUpdate` iniziale e un watcher su un modulo distrutto).
+- **Esito** (2026-12-15): **corretto**. Un modulo non inizializzato con il contenitore nel nodo è sempre contenuto che
+  sta per sparire: il modulo che svuota il proprio contenitore non può ripartire mentre il suo parse attende. Doc:
+  ARCHITETTURA §5.8, I6, I8, §14 O11.
+    - Riassorbimento (2026-12-15, ARCHITETTURA §14 O12, O13): la guardia in `initializeModule` e i `delete` dell'host
+      sono stati tolti. I moduli si inizializzano per id leggendo l'istanza (`initializeRepeatById`/
+      `initializeInvalidateById`), l'host è un campo dell'istanza.
+
+### 78. Invalidate distrutto durante l'await del suo parse: inizializza un modulo annidato su un contenitore staccato — **corretto**
+
+- **Dove**: `modules/invalidate/action/initialize/inizialize-invalidate-watch.js` (`onUpdate`, dopo
+  `await mainStore.emitAsync`); stessa causa della 77 per il modulo che sopravvive.
+- **Cosa**: invalidate `o` → invalidate `m` → [componente async, invalidate `n`]. Il rebuild di `m` crea un nuovo `n`
+  (non inizializzato) e attende il componente async. In quell'attesa il rebuild di `o` svuota il contenitore:
+  distrugge `m` (inizializzato) ma non il nuovo `n` (77). Quando il parse di `m` finisce, la sua continuazione non
+  ricontrolla l'esistenza (I15) e chiama `inizializeNestedInvalidate` sul vecchio contenitore, ormai staccato.
+- **Effetto**: un'istanza in più in `invalidateInstancesMap` con `initialized: true` e contenitore staccato (4 invece di
+  3), con il suo watcher sullo store dello scope: a ogni cambio di `n` ricostruisce in un DOM staccato. Resta fino alla
+  distruzione dello scope. Serve una funzione-componente async dentro il contenuto ricostruito: senza, l'attesa del
+  parse dura solo microtask e un altro rebuild non può inserirsi.
+- **Trovato** (2026-12-15) insieme alla 77. Il repeat ha la stessa forma (nessun controllo dopo `await updateRepeater`,
+  poi `inizializeNested*` in `useNextLoop`): riprodotto con il test del repeat.
+- **Test**: `uninitialized-modules-cleared.test.js` → "invalidate esterno ricostruito mentre il parse di quello
+  interno attende", "… del repeat interno attende". Rossi sul codice precedente.
+- **Correzione**: con la 77 il modulo annidato è distrutto insieme al nodo. In più repeat e invalidate ricontrollano
+  l'esistenza dopo il parse (I15): se distrutti liberano guardia, freeze e code e si fermano, senza `afterUpdate` né
+  `inizializeNested*` (prima il repeat distrutto chiamava ancora `afterUpdate`).
+- **Esito** (2026-12-15): **corretto**. Doc: ARCHITETTURA §5.4, §5.5, I15, §14 O11.
+    - Riassorbimento (2026-12-15, ARCHITETTURA §14 O14): tutte le uscite dell'aggiornamento passano da
+      `releaseUpdate` (guardia, freeze, code), una per repeat e una per invalidate.
+
+### 79. Aggiornamento perso di un repeat: gli item che restano tengono i dati del primo render — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/watch/index.js` (`missedUpdate`), `modules/bind-object/index.js`,
+  `modules/bind-props/index.js` (confronto alla nascita dei watcher).
+- **Cosa**: un invalidate su `mode` contiene un repeat su `items` e un componente con funzione asincrona. Il render
+  dell'invalidate crea il repeat con la lista di quel momento; il parse attende il componente. Se `items` cambia durante
+  l'attesa, il watch del repeat (che nasce dopo il parse) recupera l'aggiornamento perso con il diff (INCOERENZA 67):
+  aggiunge, toglie e riordina. Ma gli item che restano, con la stessa key o nella stessa posizione, tengono il markup
+  del primo render. I loro `bindObject`/`bindProps` avevano confrontato il valore iniziale a fine parse, quando il
+  repeat non era ancora inizializzato e il proxi leggeva la lista vecchia: nessuna differenza, nessun aggiornamento. E
+  lo stato non cambia di nuovo.
+- **Effetto**: con `[a1, b1, c1]` → `[c2, a2, b2]` il DOM mostra `c1:2, a1:0, b1:1`: nodi riordinati, testo e indici
+  vecchi, fino al prossimo cambio della lista. Con key, senza key, con nodi nativi e con componenti.
+- **Trovato** (2026-12-15) da `repeat-invalidate-async-fuzz-*.test.js` (componenti asincroni + aggiornamenti a distanze
+  casuali).
+- **Test**: `test/browser/mob-js/async-parse-missed-update.test.js` → "lista cambiata durante il parse
+  dell'invalidate…". Rosso sul codice precedente.
+- **Correzione**: l'aggiornamento perso del repeat è una ricostruzione (come `clean`), non un diff: ogni item è
+  renderizzato di nuovo con i dati attuali. Stessa regola dell'invalidate. Scartato: far attendere ai bind le code
+  prima del confronto (un'attesa in più per ogni bind creato, per coprire un caso raro).
+- **Cambio di comportamento**: se la lista cambia tra il primo render del repeat e il suo watcher (es. `setState`
+  della lista in `onMount`), gli item del primo render vengono distrutti e ricreati invece di essere riusati.
+- **Esito** (2026-12-15): **corretto**. Doc: ARCHITETTURA §5.7, §13, §14 O15.
+
+### 80. Componente creato dopo un aggiornamento del repeat: nasce con valore e indice vecchi — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/repeater-value/index.js`, `parse/steps/utils.js`
+  (`setRepeatAttribute`), `parse/steps/get-params-from-web-component.js`.
+- **Cosa**: `setRepeatAttribute` salva valore e indice dell'item al momento del render, il componente li legge quando
+  viene creato. In mezzo il segnaposto può restare nel DOM: un invalidate dentro l'item si ricostruisce, il suo parse
+  attende un componente asincrono, e i segnaposto successivi aspettano. Se il repeat si aggiorna in quel momento, non
+  li vede (non sono ancora componenti) e loro nascono con la copia vecchia.
+- **Effetto**: `bindProps` (secondo e terzo argomento) e `bindEvents` ricevono valore e indice precedenti fino al
+  prossimo aggiornamento del repeat. Con `[a1, b1]` → `[b2, a2]`: etichette `b1:1, a1:0`.
+- **Trovato** (2026-12-15) dallo stesso fuzz.
+- **Test**: `async-parse-missed-update.test.js` → "repeat aggiornato mentre l'invalidate del suo item attende…". Rosso
+  sul codice precedente.
+- **Correzione**: `currentRepeaterValueMap` conserva anche il proxi dell'item; `getComponentRepeaterState` legge
+  valore e indice dal proxi alla creazione del componente. Con il repeat distrutto restano i valori del render.
+- **Esito** (2026-12-15): **corretto**. Doc: ARCHITETTURA §5.6, I7.
+
+### 81. Componenti nuovi in un item già esistente: quelli vecchi dello stesso item non vengono riallineati — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/watch/index.js`, `modules/repeater/utils.js`
+  (`chunkIdsByCurrentValue`, `getOrderedChunkByCurrentRepeatValue`).
+- **Cosa**: dopo il parse il repeat raggruppava i componenti per item usando `currentRepeaterState.index`, con un
+  prefisso per quelli nuovi, poi ordinava i gruppi per chiave. Il metodo assumeva componenti nuovi solo in item nuovi.
+  Con un invalidate dentro l'item che si ricostruisce durante l'aggiornamento, nello stesso item ci sono componenti
+  vecchi e nuovi: due gruppi con la stessa chiave, e il secondo sostituiva il primo.
+- **Effetto**: i componenti vecchi dell'item restano con valore e indice precedenti; al prossimo aggiornamento
+  l'indice sbagliato entra nel raggruppamento.
+- **Trovato** (2026-12-15) da `assertModulesConsistent` nel test della 80, dopo la sua correzione.
+- **Test**: `async-parse-missed-update.test.js`, stesso test della 80 (controllo dello stato interno).
+- **Correzione**: ogni componente trova il proprio item da solo: con key per chiave (`getElementsGroupedByKey`, indice =
+  posizione nella lista), senza key per indice. Tolti `getOrderedChunkByCurrentRepeatValue` e il prefisso `_`.
+- **Esito** (2026-12-15): **corretto**. Doc: ARCHITETTURA §5.4.
+
+### 82. Repeat in attesa di `beforeUpdate`: il proxi dell'item legge la lista precedente — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/watch/index.js`, `update/add-with-key.js`, `update/add-without-key.js`.
+- **Cosa**: `currentData`, letto dal proxi `current`, veniva aggiornato in `addWithKey`/`addWithoutKey`, cioè dopo
+  `await beforeUpdate()`. Durante l'attesa lo store ha già la lista nuova ma il proxi legge la vecchia. Un componente
+  creato in quel momento (invalidate dentro un item, parse lento) applica `bindProps` con i dati vecchi; quando nascono
+  i suoi watcher lo stato del padre è già quello nuovo, quindi nessun recupero.
+- **Effetto**: etichetta del componente ferma alla lista precedente fino al prossimo cambio. Serve un `beforeUpdate`
+  asincrono sul repeat.
+- **Trovato** (2026-12-15) dallo stesso fuzz, variante con `beforeUpdate` asincrono.
+- **Test**: `async-parse-missed-update.test.js` → "componente creato mentre il repeat attende beforeUpdate…". Rosso
+  ritardando la scrittura di `currentData`.
+- **Correzione**: all'inizio dell'aggiornamento, nello stesso passo sincrono del cambio di stato, il repeat scrive
+  `currentData` e allinea `currentRepeaterState` dei componenti presenti. `addWithKey`/`addWithoutKey` non scrivono
+  più i dati. Proxi e `currentRepeaterState` restano coerenti tra loro anche durante l'aggiornamento.
+- **Esito** (2026-12-15): **corretto**. Doc: ARCHITETTURA §5.4 punto 2, §5.6, I7, §14 O15.
+
+### 83. Repeat con item con componenti e item nativi nella stessa lista: gli item nativi si perdono — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/repeater/update/add-with-key.js`, `add-without-key.js`,
+  `modules/repeater/watch/index.js` e `parse/steps/get-params-for-component.js` (`setRepeaterNativeDOMChildren`).
+- **Cosa**: le radici degli item nativi si registravano solo se tutta la lista era senza componenti, e il percorso di
+  rimozione si sceglieva per lista. In una lista mista (`render` che restituisce un componente o un nodo nativo
+  secondo i dati) gli item nativi non erano registrati da nessuna parte. Stesso problema se un invalidate dentro
+  l'item aggiunge o toglie l'unico componente: il tipo dell'item cambia senza un aggiornamento del repeat.
+- **Effetto**: con key, al primo aggiornamento della lista gli item nativi che dovevano restare spariscono dal DOM, e
+  i loro repeat/invalidate restano vivi. Senza key, gli item nativi tolti restano nel DOM, e con item misti si
+  possono togliere componenti dell'item sbagliato (gruppi contati per posizione, non per indice).
+- **Trovato** (2026-12-15) separando in `addWithKey` il percorso con componenti da quello nativo.
+- **Test**: `test/browser/mob-js/repeat-mixed-items.test.js`. Rosso in tutti i casi sul codice precedente.
+- **Correzione**: le radici di tutti gli item si registrano sempre, e il percorso si sceglie per item:
+  `update/item-with-components.js` o `update/native-item.js`, usati sia con key sia senza. Tolti
+  `chunkIdsByCurrentValue` (sostituito da `getElementsGroupedByIndex`), `repeaterhasComponentChildren` e il parametro
+  `currentChildren`.
+- **Esito** (2026-12-15): **corretto**. Doc: ARCHITETTURA §5.4, §11.1.
 
 ## MobMotion — DOM
 

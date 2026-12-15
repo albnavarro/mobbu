@@ -23,13 +23,11 @@ export {
     tempDelegateEventMap,
 } from './modules/delegate-events';
 export { getNumberOfActiveInvalidate } from './modules/invalidate/action/get/get-number-of-active-invalidate';
-export { invalidateIdHostMap } from './modules/invalidate/invalidate-id-host-map';
 export { invalidateInstancesMap } from './modules/invalidate/invalidate-id-instances-map';
 export { invalidateIdsMap } from './modules/invalidate/invalidate-ids-map';
 export { onMountCallbackMap } from './modules/on-mount';
 export { getNumberOfActiveRepeater } from './modules/repeater/action/get/get-number-of-active-repeater';
 export { activeRepeatMap } from './modules/repeater/active-repeater';
-export { repeatIdHostMap } from './modules/repeater/repeat-id-host-map';
 export { repeatInstancesMap } from './modules/repeater/repeat-id-intances-map';
 export { repeatIdsMap } from './modules/repeater/repeat-ids-map';
 export { currentRepeaterValueMap } from './modules/repeater/repeater-value';

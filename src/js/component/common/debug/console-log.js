@@ -6,11 +6,9 @@ export const consoleLogDebug = () => {
     console.log('instanceMap', MobJsInternal.instanceMap);
     console.log('Tree structure:', MobJs.getTree());
     console.log('eventDelegationMap', MobJsInternal.eventDelegationMap);
-    console.log('invalidateIdHostMap', MobJsInternal.invalidateIdHostMap.size);
     console.log('invalidateIdsMap', MobJsInternal.invalidateIdsMap);
     console.log('invalidateInstancesMap', MobJsInternal.invalidateInstancesMap);
     console.log('activeRepeatMap', MobJsInternal.activeRepeatMap);
-    console.log('repeatIdHostMap', MobJsInternal.repeatIdHostMap);
     console.log('repeatIdsMap', MobJsInternal.repeatIdsMap);
     console.log('repeatInstancesMap', MobJsInternal.repeatInstancesMap);
     console.log('-- temp map ---');

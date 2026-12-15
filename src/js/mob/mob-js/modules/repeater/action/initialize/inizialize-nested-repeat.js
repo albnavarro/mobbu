@@ -2,6 +2,7 @@ import {
     getRepeatOrInvalidateInsideElement,
     MODULE_REPEATER,
 } from '../../../common-repeat-invalidate';
+import { initializeRepeatById } from './initialize-repeat-by-id';
 
 /**
  * Initialize watch function of nested repeat.
@@ -25,12 +26,11 @@ export const inizializeNestedRepeat = ({ repeatParent, id }) => {
     const repeaterToInitialize = getRepeatOrInvalidateInsideElement({
         moduleParentElement: repeatParent,
         skipInitialized: true,
-        onlyInitialized: false,
         componentId: id,
         module: MODULE_REPEATER,
     });
 
-    for (const { initializeModule } of repeaterToInitialize) {
-        initializeModule();
+    for (const { moduleId } of repeaterToInitialize) {
+        initializeRepeatById({ repeatId: moduleId });
     }
 };

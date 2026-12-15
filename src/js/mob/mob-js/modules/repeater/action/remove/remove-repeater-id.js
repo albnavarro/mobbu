@@ -2,7 +2,6 @@
 
 import { repeatIdsMap } from '../../repeat-ids-map';
 import { repeatInstancesMap } from '../../repeat-id-intances-map';
-import { repeatIdHostMap } from '../../repeat-id-host-map';
 
 /**
  * Clean the two utils map on component destroy. Remove by componentId.
@@ -27,11 +26,6 @@ export const removeRepeaterId = ({ id }) => {
         if (repeatInstancesMap.has(repeatId)) {
             repeatInstancesMap.delete(repeatId);
         }
-
-        /**
-         * Host non ancora consumato: componente distrutto prima di inizializzare il modulo (INCOERENZA 73).
-         */
-        repeatIdHostMap.delete(repeatId);
     }
 
     /**
