@@ -19,4 +19,7 @@ v24.7.0
 npm i
 
 ### Development:
-npm run serve
+npm run dev || npm run serve
+
+### Build:
+npm run build
