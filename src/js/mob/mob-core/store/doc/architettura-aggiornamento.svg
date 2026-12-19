@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1780" height="938" viewBox="0 0 1780 938" role="img" aria-labelledby="title desc">
+<title id="title">MobStore — un aggiornamento nel tempo</title>
+<desc id="desc">Dopo set: watcher sincroni, watcher con wait e computed al loop successivo, watcher del target, computed a cascata al secondo loop, computed di uno store collegato.</desc>
+<!-- Generato da doc/diagrams/build.js: non modificare a mano, modificare il generatore. -->
+<defs>
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #0f172a; }
+.m { font-family: ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 0.93em; }
+.t { font-size: 13.5px; font-weight: 700; }
+.ref { font-size: 11px; fill: #64748b; }
+.l { font-size: 12px; }
+.b { font-family: ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 10.5px; }
+.p { font-size: 11px; font-weight: 600; }
+.h { font-size: 15px; font-weight: 800; letter-spacing: 0.04em; fill: #334155; }
+.hs { font-size: 11.5px; fill: #64748b; }
+.title { font-size: 22px; font-weight: 800; }
+.sub { font-size: 12.5px; fill: #475569; }
+.al { font-size: 11px; fill: #334155; paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+.a { fill: none; stroke-width: 1.6; }
+.a.sync { stroke: #334155; }
+.a.call { stroke: #dc2626; stroke-width: 1.3; }
+.a.async { stroke: #7c3aed; stroke-dasharray: 7 4; }
+.a.parse { stroke: #0369a1; stroke-dasharray: 2 3; stroke-width: 2; }
+.a.loop { stroke: #475569; }
+.lane { fill: #f8fafc; stroke: #e2e8f0; }
+</style>
+<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#f5f3ff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#ddd6fe" stroke-width="3"/></pattern>
+<marker id="m-sync" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+<marker id="m-call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+<marker id="m-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+<marker id="m-parse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker>
+<marker id="m-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+</defs>
+<rect x="0" y="0" width="1780" height="938" fill="#ffffff"/>
+<text class="title" x="30" y="44">MobStore — un aggiornamento nel tempo</text>
+<text class="sub" x="30" y="66">Esempio: <tspan class="m">set('a', 1)</tspan> su uno store con due watcher di <tspan class="m">a</tspan>, un computed <tspan class="m">d</tspan>, un computed <tspan class="m">e</tspan> che dipende da <tspan class="m">d</tspan>, e uno store che lo collega con <tspan class="m">bindStore</tspan>.</text>
+<text class="sub" x="30" y="84">Le larghezze non sono tempi reali: mostrano l'ordine. § = src/js/mob/mob-core/store/doc/ARCHITETTURA.md · I = invariante · O = osservazione</text>
+<rect x="1200" y="102" width="34" height="18" rx="4" fill="#ffffff" stroke="#334155"/>
+<text class="l" x="1242" y="115">dentro <tspan class="m">set</tspan></text>
+<rect x="1350" y="102" width="34" height="18" rx="4" fill="#faf5ff" stroke="#7c3aed"/>
+<text class="l" x="1392" y="115">in un loop successivo</text>
+<rect x="1550" y="102" width="34" height="18" rx="4" fill="url(#hatch)" stroke="#7c3aed" stroke-dasharray="5 4"/>
+<text class="l" x="1592" y="115">prenotato, in attesa</text>
+<rect class="lane" x="20" y="191" width="1740" height="66" rx="6"/>
+<text class="t" x="34" y="218"><tspan class="m">set('a', 1)</tspan></text>
+<text class="ref" x="34" y="236">§4 · scrittura</text>
+<rect class="lane" x="20" y="267" width="1740" height="66" rx="6"/>
+<text class="t" x="34" y="294"><tspan class="m">watch('a')</tspan></text>
+<text class="ref" x="34" y="312">§5.1 · sincrono</text>
+<rect class="lane" x="20" y="343" width="1740" height="66" rx="6"/>
+<text class="t" x="34" y="370"><tspan class="m">watch('a', …, { wait })</tspan></text>
+<text class="ref" x="34" y="388">§5.2 · <tspan class="m">waitMap</tspan></text>
+<rect class="lane" x="20" y="419" width="1740" height="66" rx="6"/>
+<text class="t" x="34" y="446"><tspan class="m">d = a * 2</tspan></text>
+<text class="ref" x="34" y="464">§6.2 · <tspan class="m">fireComputed</tspan></text>
+<rect class="lane" x="20" y="495" width="1740" height="66" rx="6"/>
+<text class="t" x="34" y="522"><tspan class="m">watch('d')</tspan></text>
+<text class="ref" x="34" y="540">§5.1 · watcher del target</text>
+<rect class="lane" x="20" y="571" width="1740" height="66" rx="6"/>
+<text class="t" x="34" y="598"><tspan class="m">e = d + 1</tspan></text>
+<text class="ref" x="34" y="616">§6.3 · computed di un computed</text>
+<rect class="lane" x="20" y="647" width="1740" height="66" rx="6"/>
+<text class="t" x="34" y="674">store collegato</text>
+<text class="ref" x="34" y="692">§8 · computed che legge <tspan class="m">a</tspan></text>
+<line x1="830" y1="174" x2="830" y2="718" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 4"/>
+<text class="p" x="830" y="166" text-anchor="middle" fill="#7c3aed">useNextLoop: setTimeout(0)</text>
+<line x1="1400" y1="174" x2="1400" y2="718" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 4"/>
+<text class="p" x="1400" y="166" text-anchor="middle" fill="#7c3aed">useNextLoop: setTimeout(0)</text>
+<line x1="278" y1="174" x2="278" y2="718" stroke="#0f172a" stroke-width="2.5"/>
+<text class="p" x="278" y="166" text-anchor="middle">set</text>
+<text class="hs" x="560" y="166" text-anchor="middle">sincrono</text>
+<text class="hs" x="1115" y="166" text-anchor="middle">loop 1</text>
+<text class="hs" x="1590" y="166" text-anchor="middle">loop 2</text>
+<rect x="290" y="200" width="280" height="46" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.4"/><text class="l" x="430" y="220" text-anchor="middle">controlli, scrittura,</text><text class="l" x="430" y="235" text-anchor="middle"><tspan class="m">updateMainMap</tspan> (I5)</text>
+<rect x="730" y="200" width="88" height="46" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.4"/><text class="l" x="774" y="220" text-anchor="middle"><tspan class="m">set</tspan></text><text class="l" x="774" y="235" text-anchor="middle">ritorna</text>
+<rect x="540" y="276" width="150" height="46" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.4"/><text class="l" x="615" y="296" text-anchor="middle">callback(1, 0, true)</text><text class="l" x="615" y="311" text-anchor="middle"><tspan class="m">d</tspan> è ancora vecchio</text>
+<path class="a sync" d="M555,246 L555,276" marker-end="url(#m-sync)"/>
+<rect x="480" y="352" width="338" height="46" rx="6" fill="url(#hatch)" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="5 4"/><text class="l" x="649" y="372" text-anchor="middle">voce in <tspan class="m">waitMap</tspan>: altri <tspan class="m">set</tspan> aggiornano</text><text class="l" x="649" y="387" text-anchor="middle">il valore, resta il primo vecchio</text>
+<rect x="844" y="352" width="166" height="46" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.4"/><text class="l" x="927" y="372" text-anchor="middle">callback una volta,</text><text class="l" x="927" y="387" text-anchor="middle">ultimo valore</text>
+<path class="a async" d="M818,375 L844,375" marker-end="url(#m-async)"/>
+<rect x="668" y="428" width="150" height="46" rx="6" fill="url(#hatch)" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="5 4"/><text class="l" x="743" y="448" text-anchor="middle"><tspan class="m">a</tspan> in</text><text class="l" x="743" y="463" text-anchor="middle"><tspan class="m">computedPropsQueque</tspan></text>
+<rect x="1020" y="428" width="170" height="46" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.4"/><text class="l" x="1105" y="448" text-anchor="middle">calcola tutti i risultati,</text><text class="l" x="1105" y="463" text-anchor="middle">poi li scrive (I7)</text>
+<path class="a async" d="M818,451 L1020,451" marker-end="url(#m-async)"/>
+<rect x="1130" y="504" width="160" height="46" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.4"/><text class="l" x="1210" y="524" text-anchor="middle">callback(2, 0, true)</text><text class="l" x="1210" y="539" text-anchor="middle">dentro <tspan class="m">fireComputed</tspan></text>
+<path class="a sync" d="M1160,474 L1160,504" marker-end="url(#m-sync)"/>
+<rect x="1250" y="580" width="138" height="46" rx="6" fill="url(#hatch)" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="5 4"/><text class="l" x="1319" y="600" text-anchor="middle"><tspan class="m">d</tspan> in coda</text><text class="l" x="1319" y="615" text-anchor="middle">per il loop 2</text>
+<rect x="1414" y="580" width="226" height="46" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.4"/><text class="l" x="1527" y="600" text-anchor="middle">ricalcola <tspan class="m">e</tspan>, poi i suoi watcher</text><text class="l" x="1527" y="615" text-anchor="middle">un loop per livello</text>
+<path class="a sync" d="M1270,550 L1270,580" marker-end="url(#m-sync)"/>
+<path class="a async" d="M1388,603 L1414,603" marker-end="url(#m-async)"/>
+<rect x="715" y="656" width="103" height="46" rx="6" fill="url(#hatch)" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="5 4"/><text class="l" x="766.5" y="676" text-anchor="middle"><tspan class="m">a</tspan> nella coda</text><text class="l" x="766.5" y="691" text-anchor="middle">del parent</text>
+<rect x="1300" y="656" width="88" height="46" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.4"/><text class="l" x="1344" y="676" text-anchor="middle">ricalcola</text><text class="l" x="1344" y="691" text-anchor="middle">il suo</text>
+<path class="a async" d="M818,679 L1300,679" marker-end="url(#m-async)"/>
+<text class="h" x="30" y="758">REGOLE CHE QUESTO SCHEMA RENDE VISIBILI</text><text class="hs" x="30" y="774">§5, §6, I5, I6, I7</text>
+<g><rect x="30" y="788" width="329.6" height="120" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/><text class="t" x="40" y="810">Dentro un watcher sincrono</text><text class="l" x="40" y="830">lo store ha già il valore nuovo, i computed</text><text class="l" x="40" y="846">no: arrivano al loop dopo.</text><text class="l" x="40" y="862">Un <tspan class="m">set</tspan> della stessa prop fa arrivare ai</text><text class="l" x="40" y="878">watcher successivi prima il secondo valore,</text><text class="l" x="40" y="894">poi il primo (O9)</text></g>
+<g><rect x="377.6" y="788" width="329.6" height="120" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/><text class="t" x="387.6" y="810">Ordine nel loop</text><text class="l" x="387.6" y="830">unica coda per tutta la pagina, eseguita</text><text class="l" x="387.6" y="846">nell'ordine di prenotazione. Per un <tspan class="m">set</tspan>:</text><text class="l" x="387.6" y="862"><tspan class="m">wait</tspan>, computed propri, computed dei parent.</text><text class="l" x="387.6" y="878">Chi ha prenotato prima, per esempio con un</text><text class="l" x="387.6" y="894"><tspan class="m">set</tspan> precedente, parte prima</text></g>
+<g><rect x="725.2" y="788" width="329.6" height="120" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/><text class="t" x="735.2" y="810">Un ricalcolo per loop</text><text class="l" x="735.2" y="830">più dipendenze cambiate nello stesso loop:</text><text class="l" x="735.2" y="846">ogni computed gira una volta.</text><text class="l" x="735.2" y="862">Se dipende da <tspan class="m">x</tspan> e da un computed di <tspan class="m">x</tspan></text><text class="l" x="735.2" y="878">gira due volte, in due loop: la prima con un</text><text class="l" x="735.2" y="894">valore intermedio (§6.3)</text></g>
+<g><rect x="1072.8000000000002" y="788" width="329.6" height="120" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/><text class="t" x="1082.8000000000002" y="810">Le altre vie</text><text class="l" x="1082.8000000000002" y="830"><tspan class="m">emit</tspan>: stesso schema, senza scrittura, con</text><text class="l" x="1082.8000000000002" y="846"><tspan class="m">(valore, valore)</tspan>. <tspan class="m">emitAsync</tspan>: attende i</text><text class="l" x="1082.8000000000002" y="862">watcher in fila, salta i <tspan class="m">wait</tspan>, poi i computed.</text><text class="l" x="1082.8000000000002" y="878"><tspan class="m">immediate</tspan>: un <tspan class="m">emit</tspan> al loop 1.</text><text class="l" x="1082.8000000000002" y="894"><tspan class="m">emit: false</tspan>: solo la prima barra</text></g>
+<g><rect x="1420.4" y="788" width="329.6" height="120" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/><text class="t" x="1430.4" y="810">Cosa ferma la catena</text><text class="l" x="1430.4" y="830">risultato uguale: <tspan class="m">skipEqual</tspan> non propaga.</text><text class="l" x="1430.4" y="846">Target congelato: riprende allo sblocco (§6.4).</text><text class="l" x="1430.4" y="862"><tspan class="m">destroy</tspan>: le funzioni prenotate girano a</text><text class="l" x="1430.4" y="878">vuoto (§10). <tspan class="m">unsubscribe</tspan>: non ferma un</text><text class="l" x="1430.4" y="894"><tspan class="m">wait</tspan> già prenotato (§5.2)</text></g>
+</svg>

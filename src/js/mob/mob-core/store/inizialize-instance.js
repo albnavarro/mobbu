@@ -19,6 +19,7 @@ export const inizializeInstance = (data) => {
         callbackComputed: new Set(),
         computedPropsQueque: new Set(),
         computedByProp: new Map(),
+        computedSkippedByFreeze: new Set(),
         validationStatusObject: {},
         computedRunning: false,
         store: inizializeStoreData({

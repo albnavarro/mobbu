@@ -1,7 +1,12 @@
 import { STORE_TYPE_KEY, STORE_VALUE_KEY } from './constant.js';
 import { getLogStyle } from './log-style.js';
 import { getStateFromMainMap } from './store-map.js';
-import { checkType, storeType, TYPE_IS_ANY } from './store-type.js';
+import {
+    checkType,
+    isPlainObject,
+    storeType,
+    TYPE_IS_ANY,
+} from './store-type.js';
 import {
     storeComputedPropUsedWarning,
     storeDepthWarning,
@@ -177,7 +182,7 @@ export const cloneValueOrGet = ({ value }) => {
         return new Set(value);
     }
 
-    if (checkType(Object, value)) {
+    if (isPlainObject(value)) {
         return { ...value };
     }
 

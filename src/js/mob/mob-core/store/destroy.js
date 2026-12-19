@@ -35,6 +35,7 @@ export const destroyStoreEntryPoint = (instanceId) => {
     state.computedPropsQueque.clear();
     state.watcherByProp.clear();
     state.computedByProp.clear();
+    state.computedSkippedByFreeze.clear();
     state.watcherMetadata.clear();
     state.store = {};
     state.proxiObject = null;

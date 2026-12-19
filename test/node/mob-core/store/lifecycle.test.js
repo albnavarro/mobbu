@@ -65,7 +65,7 @@ test('dopo destroy i metodi non lanciano e restituiscono valori vuoti', async ()
     store.set('count', 1);
     store.update('count', (v) => v);
     store.emit('count');
-    assert.equal(await store.emitAsync('count'), '');
+    assert.deepEqual(await store.emitAsync('count'), { success: false });
     store.destroy();
 });
 

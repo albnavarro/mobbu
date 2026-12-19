@@ -134,6 +134,88 @@ test('wait: unsubscribe prima del loop → il callback in coda viene comunque es
     store.destroy();
 });
 
+// INCOERENZA 84 (test/docs/INCOERENZE.md): un watcher wait riceve sempre l'ultimo valore.
+
+test('wait: un set della stessa prop dentro un callback wait arriva a tutti i watcher wait al loop dopo', async () => {
+    const store = mobStore({ count: 0 });
+    const first = [];
+    const second = [];
+    store.watch(
+        'count',
+        (value, oldValue) => {
+            first.push([value, oldValue]);
+            if (value > 3) store.set('count', 3);
+        },
+        { wait: true }
+    );
+    store.watch('count', (value, oldValue) => second.push([value, oldValue]), {
+        wait: true,
+    });
+    store.set('count', 5);
+    await nextLoop();
+    assert.deepEqual(second, [[5, 0]]);
+    await nextLoop(2);
+    const expected = [
+        [5, 0],
+        [3, 5],
+    ];
+    assert.deepEqual(first, expected);
+    assert.deepEqual(second, expected);
+    store.destroy();
+});
+
+test('wait: un emit della stessa prop dentro un callback wait prenota un nuovo giro', async () => {
+    const store = mobStore({ count: 0 });
+    let calls = 0;
+    store.watch(
+        'count',
+        () => {
+            calls++;
+            if (calls === 1) store.emit('count');
+        },
+        { wait: true }
+    );
+    store.set('count', 1);
+    await nextLoop(3);
+    assert.equal(calls, 2);
+    store.destroy();
+});
+
+for (const syncFirst of [true, false]) {
+    test(`wait: set della stessa prop in un watcher sincrono registrato ${syncFirst ? 'prima' : 'dopo'}, il wait riceve l'ultimo valore e il primo vecchio`, async () => {
+        const store = mobStore({ count: 0 });
+        const calls = [];
+        const addSync = () =>
+            store.watch('count', (value) => {
+                if (value > 3) store.set('count', 3);
+            });
+        const addWait = () =>
+            store.watch(
+                'count',
+                (value, oldValue) => calls.push([value, oldValue]),
+                { wait: true }
+            );
+        for (const add of syncFirst ? [addSync, addWait] : [addWait, addSync])
+            add();
+
+        store.set('count', 5);
+        await nextLoop(2);
+        assert.equal(store.getProp('count'), 3);
+        assert.deepEqual(calls, [[3, 0]]);
+        store.destroy();
+    });
+}
+
+test('wait: destroy in un watcher sincrono registrato prima, il callback wait non viene eseguito', async () => {
+    const store = mobStore({ count: 0 });
+    let calls = 0;
+    store.watch('count', () => store.destroy());
+    store.watch('count', () => calls++, { wait: true });
+    store.set('count', 1);
+    await nextLoop(2);
+    assert.equal(calls, 0);
+});
+
 test('immediate: nessuna chiamata sincrona, al loop successivo valore corrente come (nuovo, vecchio)', async () => {
     const store = mobStore({ count: 7 });
     const calls = [];
@@ -378,3 +460,37 @@ test('mappa: destroy con watcher attivi rimuove lo store, unwatch successivi e w
     assert.equal(mapSnapshot(store), undefined);
     assert.equal(storeMap.size, initialSize);
 });
+
+// INCOERENZA 87 (test/docs/INCOERENZE.md): `oldValue` di un watcher wait è il valore prima del primo set del loop.
+for (const initial of [null, undefined, 0, '', false]) {
+    test(`wait: valore iniziale ${JSON.stringify(initial)}, più set nello stesso loop → oldValue iniziale`, async () => {
+        const store = mobStore({ p: { __value: initial, __type: 'any' } });
+        /** @type {any[]} */
+        const first = [];
+        /** @type {any[]} */
+        const second = [];
+        store.watch('p', (value, old) => first.push([value, old]), {
+            wait: true,
+        });
+        store.watch('p', (value, old) => second.push([value, old]), {
+            wait: true,
+        });
+        store.set('p', 1);
+        store.set('p', 2);
+        store.set('p', 3);
+        await nextLoop();
+        assert.deepEqual(first, [[3, initial]]);
+        assert.deepEqual(second, [[3, initial]]);
+
+        store.set('p', null);
+        await nextLoop();
+        store.set('p', 4);
+        store.set('p', 5);
+        await nextLoop();
+        assert.deepEqual(first.slice(1), [
+            [null, 3],
+            [5, null],
+        ]);
+        store.destroy();
+    });
+}

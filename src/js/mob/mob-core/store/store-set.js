@@ -652,6 +652,7 @@ const fireComputed = (instanceId) => {
     const {
         computedPropsQueque,
         computedByProp,
+        computedSkippedByFreeze,
         callbackComputed,
         store,
         bindInstance,
@@ -664,11 +665,12 @@ const fireComputed = (instanceId) => {
      * - Filtriamo i computed da aaggiornare controllando utilizzando solo quelli che hanno una `keys` tracciata in
      *   computedPropsQueque.
      */
-    const computedToRun = new Set(
-        [...computedPropsQueque].flatMap((prop) => [
+    const computedToRun = new Set([
+        ...computedSkippedByFreeze,
+        ...[...computedPropsQueque].flatMap((prop) => [
             ...(computedByProp.get(prop) ?? []),
-        ])
-    );
+        ]),
+    ]);
 
     /**
      * Filtriamo da callbackComputed gli item che hanno un match cone computedToRun
@@ -712,6 +714,17 @@ const fireComputed = (instanceId) => {
      * Update computed value after computedRunning is ended.
      */
     for (const { prop, value } of computedValues) {
+        /**
+         * Target congelato: `storeSetEntryPoint` salterebbe la scrittura in silenzio e il target resterebbe vecchio. Lo
+         * segniamo, `unFreezeProp` prenota il ricalcolo. Controllo fatto qui e non prima del calcolo: un watcher del
+         * target precedente può congelare il successivo.
+         */
+        if (getStateFromMainMap(instanceId)?.frozenProp.has(prop)) {
+            computedSkippedByFreeze.add(prop);
+            continue;
+        }
+
+        computedSkippedByFreeze.delete(prop);
         storeSetEntryPoint({
             instanceId,
             prop,
@@ -719,6 +732,35 @@ const fireComputed = (instanceId) => {
             action: STORE_SET,
         });
     }
+};
+
+/**
+ * Prenota `fireComputed` al loop successivo, una sola volta per store.
+ *
+ * @param {string} instanceId
+ * @returns {void}
+ */
+const scheduleComputed = (instanceId) => {
+    const state = getStateFromMainMap(instanceId);
+    if (!state || state.computedRunning) return;
+
+    updateMainMap(instanceId, { ...state, computedRunning: true });
+    useNextLoop(() => fireComputed(instanceId));
+};
+
+/**
+ * Prop scongelata: se è il target di un computed saltato durante il freeze, prenota il ricalcolo.
+ *
+ * @param {object} params
+ * @param {string} params.instanceId
+ * @param {string} params.prop
+ * @returns {void}
+ */
+export const recoverComputedSkippedByFreeze = ({ instanceId, prop }) => {
+    const state = getStateFromMainMap(instanceId);
+    if (!state?.computedSkippedByFreeze.has(prop)) return;
+
+    scheduleComputed(instanceId);
 };
 
 /**
@@ -750,7 +792,7 @@ export const addToComputedWaitLsit = ({ instanceId, prop }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    const { computedPropsQueque, computedRunning, computedByProp } = state;
+    const { computedPropsQueque, computedByProp } = state;
     if (!computedByProp.has(prop)) return;
 
     /**
@@ -762,13 +804,7 @@ export const addToComputedWaitLsit = ({ instanceId, prop }) => {
         computedPropsQueque,
     });
 
-    if (computedRunning) return;
-
-    const currentState = getStateFromMainMap(instanceId);
-    if (!currentState) return;
-
-    updateMainMap(instanceId, { ...currentState, computedRunning: true });
-    useNextLoop(() => fireComputed(instanceId));
+    scheduleComputed(instanceId);
 };
 
 /**
@@ -871,7 +907,7 @@ const hasCircularDependencies = (
 };
 
 /**
- * Save callback in map store. Check for circular dependencies.
+ * Save callback in map store. Circular dependencies are already checked by `storeComputedEntryPoint`.
  *
  * @param {import('./type').MobStoreComputedAction} params
  * @returns {void}
@@ -881,13 +917,6 @@ const storeComputedAction = ({ instanceId, prop, keys, fn }) => {
     if (!state) return;
 
     const { callbackComputed, computedByProp } = state;
-
-    const hasCircular = hasCircularDependencies(prop, keys, callbackComputed);
-
-    if (hasCircular || keys.includes(prop)) {
-        storeComputedKeyUsedWarning(keys, getLogStyle());
-        return;
-    }
 
     /**
      * Per ogni key usata come dopendenza tracciamo la prop che il computed andrá a modificare.
@@ -931,7 +960,12 @@ const initializeCompuntedProp = ({ instanceId, prop, keys, callback }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    const { store, bindInstance } = state;
+    const { store, bindInstance, frozenProp, computedSkippedByFreeze } = state;
+
+    /**
+     * Target già congelato: il valore iniziale sarà saltato, si calcola quando la prop viene scongelata.
+     */
+    if (frozenProp.has(prop)) computedSkippedByFreeze.add(prop);
 
     /**
      * Merge current store with bindInstance.
@@ -979,7 +1013,7 @@ const initializeCompuntedProp = ({ instanceId, prop, keys, callback }) => {
  * @param {string[]} param.keys
  * @param {string} param.prop
  * @param {(arg0: { [key: string]: any }) => void} param.callback
- * @returns {void}
+ * @returns {{ success: boolean }} - `success: false` se il computed è rifiutato: non scrive e non notifica nulla.
  */
 export const storeComputedEntryPoint = ({
     instanceId,
@@ -995,7 +1029,18 @@ export const storeComputedEntryPoint = ({
         prop,
     });
 
-    if (isComputed) return;
+    if (isComputed) return { success: false };
+
+    const state = getStateFromMainMap(instanceId);
+    if (!state) return { success: false };
+
+    /**
+     * Target inesistente, o di uno store collegato: non sarebbe mai scrivibile.
+     */
+    if (!Object.hasOwn(state.store, prop)) {
+        storeSetWarning(prop, getLogStyle());
+        return { success: false };
+    }
 
     /**
      * If there is no dependencies get keys from proxi used in callback.
@@ -1008,6 +1053,14 @@ export const storeComputedEntryPoint = ({
                   return getCurrentDependencies();
               })()
             : keys;
+
+    /**
+     * Dipendenze circolari: controllo prima di calcolare, un computed rifiutato non deve toccare il target.
+     */
+    if (hasCircularDependencies(prop, keysDetected, state.callbackComputed)) {
+        storeComputedKeyUsedWarning(keysDetected, getLogStyle());
+        return { success: false };
+    }
 
     /**
      * Valorize computed first time without callback.
@@ -1028,4 +1081,6 @@ export const storeComputedEntryPoint = ({
         keys: keysDetected,
         fn: callback,
     });
+
+    return { success: true };
 };

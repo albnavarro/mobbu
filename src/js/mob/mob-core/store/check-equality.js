@@ -1,13 +1,15 @@
-import { ARRAY, MAP, SET, TYPE_IS_ANY } from './store-type';
+import { ARRAY, isPlainObject, MAP, SET, TYPE_IS_ANY } from './store-type';
 
 /**
+ * `has`: una chiave assente e una con valore `undefined` danno lo stesso `get` (INCOERENZA 86).
+ *
  * @param {Map<any, any>} m1
  * @param {Map<any, any>} m2
  * @returns {boolean}
  */
 const areMapsEqual = (m1, m2) =>
     m1.size === m2.size &&
-    m1.keys().every((key) => m1.get(key) === m2.get(key));
+    m1.keys().every((key) => m2.has(key) && m1.get(key) === m2.get(key));
 
 /**
  * @param {Set<any>} a
@@ -150,7 +152,11 @@ const areObjectsEqual = (a, b, seen = new WeakMap()) => {
         }
         return true;
     }
-    if (a instanceof Set || b instanceof Set) return false;
+
+    /**
+     * Istanze di classe e oggetti nativi: uguali solo se sono lo stesso riferimento, già controllato sopra.
+     */
+    if (!isPlainObject(a) || !isPlainObject(b)) return false;
 
     /**
      * Plain objects
@@ -171,6 +177,12 @@ const areObjectsEqual = (a, b, seen = new WeakMap()) => {
 };
 
 /**
+ * Confronto usato da `__skipEqual` e, nei gruppi, per decidere se chiamare `__transform`.
+ *
+ * - I valori possono non essere del tipo dichiarato: il valore iniziale resta nello store anche se sbagliato, e nei gruppi
+ *   il confronto precede il controllo del tipo. Con Array, Map e Set due valori non entrambi del tipo dichiarato sono
+ *   diversi: il `set` prosegue ed è il controllo del tipo a dare il warning (INCOERENZA 86).
+ *
  * @param {any} type
  * @param {any} oldValue
  * @param {any} newValue
@@ -184,17 +196,29 @@ export const checkEquality = (type, oldValue, newValue) => {
 
         case ARRAY:
         case Array: {
-            return areArrayEquals(oldValue, newValue);
+            return (
+                Array.isArray(oldValue) &&
+                Array.isArray(newValue) &&
+                areArrayEquals(oldValue, newValue)
+            );
         }
 
         case SET:
         case Set: {
-            return areSetsEqual(oldValue, newValue);
+            return (
+                oldValue instanceof Set &&
+                newValue instanceof Set &&
+                areSetsEqual(oldValue, newValue)
+            );
         }
 
         case MAP:
         case Map: {
-            return areMapsEqual(oldValue, newValue);
+            return (
+                oldValue instanceof Map &&
+                newValue instanceof Map &&
+                areMapsEqual(oldValue, newValue)
+            );
         }
 
         default: {

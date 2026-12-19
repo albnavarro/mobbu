@@ -87,3 +87,148 @@ test('emit su prop congelata: i watcher scattano (il freeze blocca solo le scrit
     assert.deepEqual(calls, [0]);
     store.destroy();
 });
+
+// INCOERENZA 85 (test/docs/INCOERENZE.md): un computed torna allineato alle dipendenze quando il target è scongelato.
+
+const loops = async (n = 3) => {
+    for (let i = 0; i < n; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+};
+
+/** `count` → `double` → `next`, con i valori iniziali già emessi. */
+const createChain = async () => {
+    const store = mobStore({ count: 1, double: 0, next: 0 });
+    store.computed('double', ({ count }) => count * 2, ['count']);
+    store.computed('next', ({ double }) => double + 1, ['double']);
+    await loops();
+    /** @type {any[]} */
+    const calls = [];
+    store.watch('double', (current, previous) =>
+        calls.push([current, previous])
+    );
+    return { store, calls };
+};
+
+test('computed con target congelato: fermo durante il freeze, ricalcolato al loop dopo unFreezeProp', async () => {
+    const { store, calls } = await createChain();
+    store.freezeProp('double');
+    store.set('count', 5);
+    await loops();
+    assert.equal(store.getProp('double'), 2);
+
+    store.unFreezeProp('double');
+    assert.equal(store.getProp('double'), 2, 'non è sincrono');
+    await loops();
+    assert.equal(store.getProp('double'), 10);
+    assert.equal(store.getProp('next'), 11, 'anche i computed a cascata');
+    assert.deepEqual(calls, [[10, 2]]);
+    store.destroy();
+});
+
+test('computed con target congelato: più cambi durante il freeze, un solo watch con l ultimo valore', async () => {
+    const { store, calls } = await createChain();
+    store.freezeProp('double');
+    for (const value of [5, 7, 9]) {
+        store.set('count', value);
+        await loops(1);
+    }
+    store.unFreezeProp('double');
+    await loops();
+    assert.deepEqual(calls, [[18, 2]]);
+    store.destroy();
+});
+
+test('computed con target congelato: dipendenza tornata al valore iniziale, nessun watch', async () => {
+    const { store, calls } = await createChain();
+    store.freezeProp('double');
+    store.set('count', 5);
+    await loops(1);
+    store.set('count', 1);
+    await loops(1);
+    store.unFreezeProp('double');
+    await loops();
+    assert.equal(store.getProp('double'), 2);
+    assert.deepEqual(calls, []);
+    store.destroy();
+});
+
+test('computed con target ricongelato prima del ricalcolo: recuperato al successivo unFreezeProp', async () => {
+    const { store } = await createChain();
+    store.freezeProp('double');
+    store.set('count', 5);
+    await loops(1);
+    store.unFreezeProp('double');
+    store.freezeProp('double');
+    await loops();
+    assert.equal(store.getProp('double'), 2);
+    store.unFreezeProp('double');
+    await loops();
+    assert.equal(store.getProp('double'), 10);
+    store.destroy();
+});
+
+test('computed: il watcher di un target ne congela un altro nello stesso ricalcolo, recuperato', async () => {
+    const store = mobStore({ a: 1, x: 0, y: 0 });
+    store.computed('x', ({ a }) => a, ['a']);
+    store.computed('y', ({ a }) => a, ['a']);
+    await loops();
+    store.watch('x', () => store.freezeProp('y'));
+    store.set('a', 5);
+    await loops();
+    assert.equal(store.getProp('y'), 1);
+    store.unFreezeProp('y');
+    await loops();
+    assert.equal(store.getProp('y'), 5);
+    store.destroy();
+});
+
+test('computed dichiarato con il target già congelato: valore calcolato dopo unFreezeProp', async () => {
+    const store = mobStore({ a: 1, d: 0 });
+    store.freezeProp('d');
+    store.computed('d', ({ a }) => a * 2, ['a']);
+    await loops();
+    assert.equal(store.getProp('d'), 0);
+    store.unFreezeProp('d');
+    await loops();
+    assert.equal(store.getProp('d'), 2);
+    store.destroy();
+});
+
+test('computed con target congelato e dipendenza di uno store collegato: recuperato', async () => {
+    const child = mobStore({ k: 1 });
+    const store = mobStore({ d: 0 });
+    store.bindStore(child);
+    store.computed('d', ({ k }) => k * 2, ['k']);
+    await loops();
+    store.freezeProp('d');
+    child.set('k', 4);
+    await loops();
+    store.unFreezeProp('d');
+    await loops();
+    assert.equal(store.getProp('d'), 8);
+    store.destroy();
+    child.destroy();
+});
+
+test('computed con target congelato: destroy prima del recupero, il computed non gira più', async () => {
+    let runs = 0;
+    const store = mobStore({ a: 1, d: 0 });
+    store.computed(
+        'd',
+        ({ a }) => {
+            runs++;
+            return a * 2;
+        },
+        ['a']
+    );
+    await loops();
+    store.freezeProp('d');
+    store.set('a', 5);
+    await loops();
+    store.unFreezeProp('d');
+    const before = runs;
+    store.destroy();
+    await loops();
+    assert.equal(runs, before);
+});

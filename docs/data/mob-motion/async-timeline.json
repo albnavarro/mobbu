@@ -483,7 +483,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Execute synchronous or asynchronous functions within the timeline. Both types execute only after the previous animation completes, ensuring perfect sequencing."
+                        "content": "Execute synchronous or asynchronous functions within the timeline. Both types execute only after the previous animation completes, ensuring perfect sequencing.<br />Both accept <span class='quote'>async</span> functions: <span class='quote'>add</span> does not wait for them, <span class='quote'>addAsync</span> waits until <span class='quote'>resolve()</span> is called, not until the returned Promise settles."
                     },
                     {
                         "component": "mob-spacer",

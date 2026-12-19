@@ -39,6 +39,11 @@ export interface StoreMapValue {
     }>;
     computedPropsQueque: Set<string>;
     computedByProp: Map<string, Set<string>>;
+
+    /**
+     * Computed targets whose write was skipped because frozen: recomputed when unfrozen.
+     */
+    computedSkippedByFreeze: Set<string>;
     validationStatusObject: Record<string, any>;
     computedRunning: boolean;
     store: Record<string, any>;

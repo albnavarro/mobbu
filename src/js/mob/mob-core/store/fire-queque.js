@@ -33,7 +33,10 @@ export const removeIdFromWaitMap = (id) => {
  * - Save Prop ( key ) invoked in current loop inside `waitMap` ( track instance id for each key ).
  * - Inside next loop get each invoked prop for all instance and get the updated value ( maybe changed ).
  * - Then fire normally.
- * - Prop is deleted from waitMap after first use, so when multiple runCallbackQueqe is inked only one callback is fired.
+ * - Prop is deleted from waitMap before its callbacks are fired, so when multiple runCallbackQueqe is inked only one
+ *   callback is fired, and a set/emit of the same prop inside a callback is queued for the next loop.
+ * - `wait` watchers are queued before the synchronous ones are fired: a nested set of the same prop in a synchronous
+ *   callback updates the queued value, it is never overwritten by the outer ( older ) one ( INCOERENZA 84 ).
  *
  * @param {import('./type').MobStoreCallbackQueue} param
  * @returns {void}
@@ -50,10 +53,6 @@ export const runCallbackQueqe = ({
     if (!propWatchers || propWatchers.size === 0) return;
 
     for (const { fn, wait } of propWatchers.values()) {
-        if (!wait) {
-            fn(newValue, oldValue, validationValue);
-        }
-
         if (!instanceId || !wait) continue;
 
         /**
@@ -89,8 +88,10 @@ export const runCallbackQueqe = ({
 
             /**
              * Preserve old value before tick
+             *
+             * - Check the entry, not its value: null and undefined are valid old values ( INCOERENZA 87 ).
              */
-            oldValue: existing?.oldValue ?? oldValue,
+            oldValue: existing ? existing.oldValue : oldValue,
             validationValue,
 
             /**
@@ -121,6 +122,20 @@ export const runCallbackQueqe = ({
                     ? currentPropsPerId.get(prop)
                     : WAIT_PROP_MISSED;
 
+                /**
+                 * Remove prop in instanceId map before firing.
+                 *
+                 * - A set/emit of the same prop inside a callback find no entry and schedule a new loop.
+                 */
+                currentPropsPerId?.delete(prop);
+
+                /**
+                 * If instanceId has no more prop in queque delete.
+                 */
+                if (currentPropsPerId?.size === 0) {
+                    waitMap.delete(instanceId);
+                }
+
                 if (current !== WAIT_PROP_MISSED) {
                     /**
                      * Fire every single callback related to every watch with wait props active.
@@ -133,20 +148,15 @@ export const runCallbackQueqe = ({
                         );
                     }
                 }
-
-                /**
-                 * Remove prop in instanceId map once fired.
-                 */
-                currentPropsPerId?.delete(prop);
-
-                /**
-                 * If instanceId has no more prop in queque delete.
-                 */
-                if (currentPropsPerId?.size === 0) {
-                    waitMap.delete(instanceId);
-                }
             });
         }
+    }
+
+    /**
+     * Synchronous watchers.
+     */
+    for (const { fn, wait } of propWatchers.values()) {
+        if (!wait) fn(newValue, oldValue, validationValue);
     }
 };
 

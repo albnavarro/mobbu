@@ -513,6 +513,11 @@ Il freeze blocca le **scritture**, non le reazioni: `emit`/`emitAsync` non passa
 valore. Un secondo avvio dello stesso repeat (es. `emit` durante il suo aggiornamento) è fermato da `activeRepeatMap`
 (§5.4, punto 1); l'invalidate ha `isWatchRunning`.
 
+**Prop calcolate.** Se la prop osservata è il target di un `computed` e una dipendenza cambia durante l'aggiornamento
+(es. il filtro di una lista), lo store rimanda il ricalcolo: quando l'ultimo `unFreezePropById` libera la prop il
+computed gira con i valori attuali e, se il risultato è diverso, il modulo si aggiorna di nuovo (INCOERENZA 85,
+`mob-core/store/doc/ARCHITETTURA.md` §6.4). "Vince il primo cambio" vale solo per le scritture dirette.
+
 ### 7.4 Tempi
 
 - I watcher di MobStore scattano in modo sincrono al `set` (con `wait` al loop successivo).

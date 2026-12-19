@@ -71,8 +71,7 @@ export const storeType = {
         Number.isFinite(value),
     isObject: (/** @type {any} */ value) =>
         Object.prototype.toString.call(value) === '[object Object]',
-    isFunction: (/** @type {any} */ value) =>
-        Object.prototype.toString.call(value) === '[object Function]',
+    isFunction: (/** @type {any} */ value) => typeof value === 'function',
     isArray: (/** @type {any} */ value) =>
         Object.prototype.toString.call(value) === '[object Array]',
     isBoolean: (/** @type {any} */ value) =>
@@ -227,4 +226,20 @@ export const checkType = (type, value) => {
             return true;
         }
     }
+};
+
+/**
+ * Oggetto semplice: `{}`, `Object.create(null)`, anche di un altro realm ( iframe ).
+ *
+ * - Le istanze di classe e gli oggetti nativi ( Element, Promise, URL ... ) hanno uno stato che una copia delle proprietà
+ *   enumerabili non vede ( prototipo, campi privati, slot interni ).
+ *
+ * @param {any} value
+ * @returns {boolean}
+ */
+export const isPlainObject = (value) => {
+    if (!storeType.isObject(value)) return false;
+
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === null || Object.getPrototypeOf(prototype) === null;
 };

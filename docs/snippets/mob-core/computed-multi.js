@@ -24,6 +24,9 @@ myStore.computed(
 
 proxi.initialProp = 2;
 
-console.log(myStore.get().initialProp); // 2
-console.log(myStore.get().dependency1); // 4
-console.log(myStore.get().dependency2); // 8
+// Computed are updated in the next event loops.
+setTimeout(() => {
+    console.log(myStore.get().initialProp); // 2
+    console.log(myStore.get().dependency1); // 4
+    console.log(myStore.get().dependency2); // 8
+}, 100);

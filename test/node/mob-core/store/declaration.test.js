@@ -429,4 +429,30 @@ test('tipo sbagliato alla dichiarazione: il primo watch riceve la validation com
     store.destroy();
 });
 
+// INCOERENZA 90 (test/docs/INCOERENZE.md): `async` e generatori sono funzioni.
+for (const [name, fn] of /** @type {[string, any][]} */ ([
+    ['async', async () => {}],
+    ['generatore', function* () {}],
+    ['async generatore', async function* () {}],
+])) {
+    test(`__type Function accetta una funzione ${name}: iniziale, set, chiave di un gruppo`, (t) => {
+        const warnings = captureConsole(t);
+        const store = mobStore({
+            initial: { __value: fn, __type: Function },
+            p: { __value: () => {}, __type: Function },
+            g: { p: { __value: () => {}, __type: 'Function' } },
+        });
+        assert.equal(store.getValidation().initial, true);
+        let calls = 0;
+        store.watch('p', () => calls++);
+        store.set('p', fn);
+        store.set('g', { p: fn });
+        assert.equal(store.getProp('p'), fn);
+        assert.equal(store.getProp('g').p, fn);
+        assert.equal(calls, 1);
+        assert.equal(warnings.length, 0);
+        store.destroy();
+    });
+}
+
 // __type Element/HTMLElement/NodeList: in browser, test/browser/mob-core/store-dom-types.test.js.

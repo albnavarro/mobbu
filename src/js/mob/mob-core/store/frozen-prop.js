@@ -1,6 +1,7 @@
 // @ts-check
 
 import { getStateFromMainMap, updateMainMap } from './store-map';
+import { recoverComputedSkippedByFreeze } from './store-set';
 
 /**
  * Prop congelate: `set`, `update` e le scritture via proxi le saltano in silenzio (nessun warning, nessun watch).
@@ -23,6 +24,11 @@ export const setFrozenPropEntryPoint = ({ instanceId, prop, frozen }) => {
     }
 
     updateMainMap(instanceId, state);
+
+    /**
+     * Un computed ricalcolato durante il freeze non ha potuto scrivere: la prop torna allineata alle dipendenze.
+     */
+    if (!frozen) recoverComputedSkippedByFreeze({ instanceId, prop });
 };
 
 /**

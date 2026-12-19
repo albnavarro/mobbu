@@ -121,8 +121,8 @@ test('bind circolare diretto: warning, secondo bind non eseguito', (t) => {
     a.bindStore(b);
     b.bindStore(a);
     assert.equal(b.getBoundedProxi().a, undefined);
-    // a.get() include già le prop di b: scatta prima il controllo dei conflitti, non quello circolare.
-    assert.ok(warnings.some((w) => w.includes('prop conflict')));
+    assert.equal(warnings.length, 1);
+    assert.ok(warnings[0].includes('circular dependencies'));
     a.destroy();
     b.destroy();
 });
@@ -447,4 +447,103 @@ test('mappa: child distrutto per primo con due parent, entrambi lo tolgono dalla
     parentA.destroy();
     parentB.destroy();
     other.destroy();
+});
+
+// INCOERENZA 91 (test/docs/INCOERENZE.md): nomi confrontati tra gli store visibili, cicli di qualunque lunghezza.
+
+test('due bindStore separati con un nome in comune: warning, il secondo è rifiutato', (t) => {
+    const warnings = captureConsole(t);
+    const a = mobStore({ k: 'a' });
+    const b = mobStore({ k: 'b' });
+    const parent = mobStore({ p: 0 });
+    parent.bindStore(a);
+    parent.bindStore(b);
+    assert.equal(warnings.length, 1);
+    assert.ok(warnings[0].includes("prop conflict on following prop: 'k'"));
+    assert.equal(parent.get().k, 'a');
+    assert.equal(parent.getProp('k'), 'a');
+    assert.equal(parent.getProxi().k, 'a');
+    assert.deepEqual(mapSnapshot(b), emptySnapshot());
+    parent.destroy();
+    a.destroy();
+    b.destroy();
+});
+
+test('le prop degli store collegati a un child non contano: il parent non le vede', (t) => {
+    const warnings = captureConsole(t);
+    const shared = mobStore({ mq: 1, p: 'shared' });
+    const a = mobStore({ a: 1 });
+    const b = mobStore({ b: 2 });
+    const parent = mobStore({ p: 0 });
+    a.bindStore(shared);
+    b.bindStore(shared);
+    parent.bindStore([a, b]);
+    assert.deepEqual(parent.get(), { p: 0, a: 1, b: 2 });
+    assert.equal(warnings.length, 0);
+    parent.destroy();
+    a.destroy();
+    b.destroy();
+    shared.destroy();
+});
+
+for (const length of [3, 4]) {
+    test(`ciclo di ${length} store: warning, l ultimo legame è rifiutato`, (t) => {
+        const warnings = captureConsole(t);
+        const stores = Array.from({ length }, (_, index) =>
+            mobStore({ [`prop${index}`]: index })
+        );
+        for (const [index, store] of stores.entries()) {
+            store.bindStore(stores[(index + 1) % length]);
+        }
+        assert.equal(warnings.length, 1);
+        assert.ok(warnings[0].includes('circular dependencies'));
+        assert.deepEqual(
+            mapSnapshot(stores[length - 1]),
+            emptySnapshot({ bindInstanceBy: [stores[length - 2].getId()] })
+        );
+        for (const store of stores) store.destroy();
+    });
+}
+
+test('ciclo di tre store con computed: i ricalcoli si fermano', async (t) => {
+    captureConsole(t);
+    const a = mobStore({ a: 0 });
+    const b = mobStore({ b: 0 });
+    const c = mobStore({ c: 0 });
+    a.bindStore(b);
+    b.bindStore(c);
+    c.bindStore(a);
+    let runs = 0;
+    a.computed(
+        'a',
+        ({ b }) => {
+            runs++;
+            return (b ?? 0) + 1;
+        },
+        ['b']
+    );
+    b.computed('b', ({ c }) => (c ?? 0) + 1, ['c']);
+    c.computed('c', ({ a }) => (a ?? 0) + 1, ['a']);
+    await nextLoop(20);
+    const before = runs;
+    await nextLoop(20);
+    const after = runs;
+    // Prima del confronto: se il ciclo tornasse, il test deve fallire e non tenere vivo il processo.
+    a.destroy();
+    b.destroy();
+    c.destroy();
+    assert.equal(after, before);
+});
+
+test('stesso store due volte nello stesso array: warning, nessun legame', (t) => {
+    const warnings = captureConsole(t);
+    const child = mobStore({ c: 0 });
+    const parent = mobStore({ p: 0 });
+    parent.bindStore([child, child]);
+    assert.equal(warnings.length, 1);
+    assert.ok(warnings[0].includes('binded more than once'));
+    assert.deepEqual(mapSnapshot(parent), emptySnapshot());
+    assert.deepEqual(mapSnapshot(child), emptySnapshot());
+    parent.destroy();
+    child.destroy();
 });

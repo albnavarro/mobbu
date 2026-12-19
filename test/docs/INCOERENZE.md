@@ -494,6 +494,159 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   riscritta e notificata; set senza la chiave non la tocca" (verde, fissa il comportamento). Doc: §`__skipEqual` in
   `store/readme.md` e `docs/data/mob-core/store.json`, JSDoc di `createStore` (`modules.js`) e `type.d.ts`.
 
+### 84. Watcher `wait`: resta con un valore vecchio se un altro watcher riscrive la prop — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/fire-queque.js`, `runCallbackQueqe`.
+- **Cosa**: un watcher `wait` deve ricevere l'ultimo valore. Non succedeva in due casi, con `set('a', 5)` e un watcher
+  che riporta a 3 i valori maggiori:
+    - correzione fatta in un callback `wait`: gli altri `wait` ricevevano solo `(5, 0)`. La voce usciva da `waitMap` dopo
+      i callback: il `set` interno la aggiornava senza prenotare un nuovo loop, poi veniva cancellata;
+    - correzione fatta in un watcher sincrono registrato prima: il `wait` riceveva `(5, 5)`. Il `set` annidato prenotava
+      3, poi il giro esterno riprendeva e lo sovrascriveva con 5. Con i watcher in ordine inverso era corretto.
+- **Altri effetti**: `emit` della stessa prop in un callback `wait` ignorato; dopo un errore in un callback `wait` i
+  `wait` di quella prop non scattavano più; destroy in un watcher sincrono, il `wait` registrato dopo scattava comunque.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O1).
+- **Esito** (2026-12-19): **corretto** (decisione dell'utente). La voce esce da `waitMap` prima dei callback; i `wait` si
+  prenotano prima di chiamare i sincroni. Conseguenza voluta: un `wait` che riscrive ogni volta un valore diverso gira a
+  ogni loop, prima si fermava dopo un giro. Test in `watch.test.js` (voce 84): quattro rossi sul codice precedente, uno
+  di non regressione (sincrono registrato dopo). Doc: `store/readme.md` §Watch, ARCHITETTURA §5.1, §5.2, I6.
+
+### 85. `computed` con target congelato: l'aggiornamento va perso — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `fireComputed`; `frozen-prop.js`, `setFrozenPropEntryPoint`.
+- **Cosa**: con `double = count * 2`, `freezeProp('double')`, `set('count', 5)`, `unFreezeProp('double')`, `double`
+  restava 2. `fireComputed` svuotava la coda delle dipendenze, poi `storeSetEntryPoint` saltava la scrittura in
+  silenzio: il target restava vecchio finché una dipendenza non cambiava di nuovo.
+- **Effetto**: in MobJs `repeat` e `invalidate` congelano la prop osservata mentre si aggiornano. Lista filtrata da un
+  computed, filtro cambiato in quel momento: stato e DOM restavano sul filtro precedente. Riprodotto con `invalidate`
+  (anche senza `beforeUpdate`) e con `repeat` con `beforeUpdate` asincrono o righe con un componente asincrono.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O2).
+- **Test**: `test/node/mob-core/store/frozen-prop.test.js` (8 test, 6 rossi sul codice precedente);
+  `test/browser/mob-js/computed-frozen-target.test.js` (10 test, 4 rossi sul codice precedente).
+- **Esito** (2026-12-19): **corretto** (decisione dell'utente). I target saltati sono segnati in
+  `computedSkippedByFreeze`; `unFreezeProp` prenota il ricalcolo al loop successivo, con i valori attuali. Un `set`
+  diretto su una prop congelata resta scartato. Conseguenza voluta: il modulo fa un secondo aggiornamento se il
+  risultato è cambiato. Doc: `store/readme.md` §freezeProp, ARCHITETTURA dello store §6.4, I8, ARCHITETTURA di MobJs
+  §7.3, `docs/data/mob-js/freeze-prop.json`.
+
+### 86. `checkEquality`: `TypeError` con valori non del tipo dichiarato, `Map` diverse considerate uguali — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/check-equality.js`, `checkEquality`, `areMapsEqual`.
+- **Cosa**: con `Array`, `Map` e `Set` il confronto presumeva due valori del tipo dichiarato. Non è vero in due casi:
+    - `{ __value: null, __type: Array }`: il valore iniziale resta nello store con un warning, poi il primo `set`
+      corretto lanciava `Cannot read properties of null (reading 'length')`. La prop non si poteva più correggere;
+    - gruppo, `set('g', { arr: null })`: il confronto che precede `__transform` usa il valore grezzo, non ancora
+      controllato. Lanciava invece di dare il warning di tipo.
+- **Nello stesso file**: con `__type: Map`, due `Map` della stessa dimensione con chiavi diverse e valori `undefined` risultavano uguali
+  (`get` di una chiave assente dà `undefined`): il `set` era saltato in silenzio.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O3); il caso delle `Map` analizzando la correzione.
+- **Test**: `test/node/mob-core/store/write.test.js` (voce 86), 10 test, rossi sul codice precedente.
+- **Esito** (2026-12-19): **corretto** (decisione dell'utente). Valori non entrambi del tipo dichiarato sono diversi: il
+  `set` prosegue e decide il controllo del tipo. `areMapsEqual` verifica anche che la chiave esista. Conseguenza: nei
+  gruppi il `__transform` della chiave riceve anche il valore sbagliato, come già per la prop singola. Doc: ARCHITETTURA
+  §4.3.
+
+### 87. Watcher `wait`: `oldValue` sbagliato se il valore precedente è `null` o `undefined` — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/fire-queque.js`, `runCallbackQueqe`.
+- **Cosa**: con più `set` nello stesso loop un watcher `wait` riceve l'ultimo valore e quello che c'era prima del primo
+  `set`. Con `p` iniziale `null` e `set` a 1, 2 e 3 riceveva `(3, 1)` invece di `(3, null)`:
+  `existing?.oldValue ?? oldValue` scambiava un `null` salvato per un valore mancante. Stesso caso con `undefined`; con
+  `0`, `''` e `false` era corretto.
+- **Effetto**: chi usa `oldValue === null` per riconoscere il primo caricamento di un dato non vedeva il passaggio.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O4).
+- **Test**: `test/node/mob-core/store/watch.test.js` (voce 87), 5 test: rossi sul codice precedente. Con valore iniziale
+  `0`, `''` e `false` il rosso viene dal secondo giro, che riparte da `null`.
+- **Esito** (2026-12-19): **corretto** (decisione dell'utente). Si controlla se la voce esiste, non il suo valore. Numero
+  di chiamate e valore nuovo invariati. Doc: ARCHITETTURA §5.2.
+
+### 88. `computed` rifiutato: scrive il target e chiama i watcher — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `storeComputedEntryPoint`, `storeComputedAction`; `index.js`,
+  `computed`.
+- **Cosa**: un computed con dipendenze circolari, o su un target che ne ha già uno, dà un warning e non viene registrato,
+  ma:
+    - il controllo del ciclo arrivava dopo la scrittura del valore iniziale. Con `a = 1` e `b = a * 10`, il computed
+      rifiutato `a = b + 1` portava `a` a 11 e `b` a 110; `c = c + 1` portava `c` da 0 a 1;
+    - `index.js` prenotava l'`emit` del target in ogni caso: i suoi watcher scattavano senza un cambio.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O5).
+- **Test**: `test/node/mob-core/store/computed.test.js` (voce 88), 4 test, rossi sul codice precedente.
+- **Esito** (2026-12-19): **corretto** (decisione dell'utente). Il ciclo si controlla prima di calcolare;
+  `storeComputedEntryPoint` restituisce se il computed è registrato e solo allora parte l'`emit`. Computed validi e
+  warning invariati. Senza dipendenze esplicite la funzione gira comunque una volta, per rilevarle. Doc: ARCHITETTURA
+  §6.1.
+
+### 89. Istanze di classe ed elementi DOM: confrontati e copiati come oggetti semplici — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/`: `check-equality.js` (`areObjectsEqual`), `store-proxi.js` (`shouldFreeze`),
+  `store-utils.js` (`cloneValueOrGet`).
+- **Cosa**:
+    - `skipEqual` confrontava due oggetti per proprietà enumerabili. Due elementi DOM diversi, due `Promise` o due istanze
+      con campi privati non ne hanno: risultavano uguali e il `set` era saltato in silenzio. Succedeva in una prop
+      `any`, in un `Array` e dentro un oggetto `any`;
+    - proxi e `update` con `clone: true` davano una copia semplice delle istanze, senza metodi, anche se il readme indica
+      `any` proprio per le classi.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O6); il confronto analizzando la correzione,
+  riprodotto in Chrome.
+- **Test**: `test/node/mob-core/store/write.test.js` e `proxi.test.js` (voce 89), `test/browser/mob-core/store-dom-types.test.js`.
+- **Esito** (2026-12-19): **corretto** (decisione dell'utente). Si copiano e si confrontano per contenuto solo gli oggetti
+  semplici (`isPlainObject`, `store-type.js`: prototipo `null` o `Object.prototype`, anche di un iframe); array, `Map`,
+  `Set`, `Date` e `RegExp` come prima. Conseguenze volute: il proxi restituisce l'istanza vera, non congelata; con
+  `clone` un'istanza passa per riferimento (una copia perderebbe i campi privati), quindi mutarla richiede `emit`; un
+  `set` con un'istanza nuova ma equivalente fa scattare i watcher. Doc: `store/readme.md` §Proxi, §Update,
+  §__skipEqual, `docs/data/mob-core/store.json`, ARCHITETTURA §4.2, §4.3, §7.
+
+### 90. `checkType(Function)` rifiuta le funzioni `async` e i generatori — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-type.js`, `isFunction`; usata anche da MobMotion e MobJs con
+  `MobCore.checkType`.
+- **Cosa**: il controllo accettava solo `[object Function]`, ma una funzione async è `[object AsyncFunction]`. In una prop
+  `__type: Function` il `set` era rifiutato con un warning di tipo, e un valore iniziale async aveva validation `false`.
+- **Effetto in MobMotion**: `add` e `addAsync` della timeline, `add` del sequencer e i callback dello scroller scartavano
+  una funzione async con un warning ("is not a function") e non la eseguivano.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O7).
+- **Test**: `test/node/mob-core/store/declaration.test.js` (3) e `test/node/mob-motion/clock/async-timeline.shared.js` (1, a
+  60 e 120Hz), voce 90, rossi sul codice precedente.
+- **Esito** (2026-12-19): **corretto** (decisione dell'utente). `typeof value === 'function'`. In MobMotion una funzione
+  async è eseguita ma non attesa; in `addAsync` deve comunque chiamare `resolve()`, altrimenti la timeline resta ferma,
+  come con una funzione normale. Dove serve un numero (es. `duration`) resta non valida: restituisce una Promise.
+
+### 91. `bindStore`: controlli di nomi e cicli incompleti — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/bind-store.js`, `bindStoreEntryPoint`.
+- **Cosa**:
+    - `bindStore(a)` e poi `bindStore(b)` con una prop in comune: accettato senza warning. `get()` dava il valore di `b`,
+      `getProp` e proxi quello di `a`. Nello stesso array il conflitto era invece rilevato;
+    - il confronto usava `get()`, che include gli store collegati al child: due child che collegano lo stesso store, o un
+      nome presente solo in un nipote, facevano rifiutare il legame anche se il parent non vede quelle prop;
+    - i cicli si riconoscevano solo tra due store. Con `a → b → c → a` e un computed per store che dipende dal successivo
+      i ricalcoli non finivano mai.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O8).
+- **Test**: `test/node/mob-core/store/bind-store.test.js` (voce 91), 6 test; aggiornato "bind circolare diretto", che si
+  aspettava il warning di conflitto.
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). Si confrontano le prop proprie di self, degli store già
+  collegati e dei nuovi; i cicli si cercano lungo tutta la catena. Ordine: cicli, doppioni, nomi: per un ciclo diretto o
+  uno store collegato a sé stesso il warning ora parla di dipendenza circolare. Doc: `store/readme.md` §BindStore,
+  ARCHITETTURA §8.
+
+### 92. Store: quattro dettagli incoerenti (warning doppio, commento, computed senza target, `emitAsync`) — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/`: `store-proxi.js`, `index.js`, `store-set.js` (`storeComputedEntryPoint`),
+  `store-emit.js` (`storeEmitAsyncEntryPoint`).
+- **Cosa**:
+    - scrivere via proxi sul target di un computed stampava due volte lo stesso warning (`checkIfPropIsComputed` avvisa
+      già);
+    - il commento di `getProxi` chiedeva di chiamare prima `bindStore`, ma il proxi rilegge lo store a ogni accesso e
+      vede anche i legami successivi;
+    - un computed con un target inesistente avvisava ma era registrato: la funzione girava a ogni cambio, con un warning
+      ogni volta. Con il target di uno store collegato il valore non cambiava, ma i watcher di quello store scattavano;
+    - `emitAsync` su uno store distrutto restituiva `''` invece di `{ success: false }`, come da tipo.
+- **Trovato** (2026-12-19) scrivendo `store/doc/ARCHITETTURA.md` (§14 O12).
+- **Test**: voce 92 in `computed.test.js` (2) e `proxi.test.js` (2, uno di non regressione); aggiornato `lifecycle.test.js`,
+  che fissava `''`.
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). Un computed su una prop non propria è rifiutato con un
+  warning, prima di eseguire la funzione. Doc: `store/readme.md` §Emit async, ARCHITETTURA §6.1.
+
 ## MobCore — utility
 
 ### 5. `LinkedList`: i nodi rimossi restano validi

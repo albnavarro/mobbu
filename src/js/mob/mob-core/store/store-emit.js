@@ -123,11 +123,11 @@ const storeEmitAsync = async ({ instanceId, prop }) => {
  * @param {Object} param
  * @param {string} param.instanceId
  * @param {string} param.prop
- * @returns {Promise<any>}
+ * @returns {Promise<{ success: boolean }>}
  */
 export const storeEmitAsyncEntryPoint = async ({ instanceId, prop }) => {
     const state = getStateFromMainMap(instanceId);
-    if (!state) return '';
+    if (!state) return { success: false };
 
     const { bindInstance } = state;
 

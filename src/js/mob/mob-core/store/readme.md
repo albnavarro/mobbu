@@ -2,6 +2,8 @@
 
 This module also powers the reactivity system in mobJs JavaScript components.
 
+Internal logic, invariants and flow diagrams: [doc/ARCHITETTURA.md](./doc/ARCHITETTURA.md) (Italian).
+
 ### Note:
 
 `MobCore.createStore` is an external reference that implement `mobStore`
@@ -194,13 +196,15 @@ Initial value
 
 The type can be defined as a native JavaScript object or in the form of a string.<br/>
 The `object` type has been intentionally omitted. Please refer to the `default controlled object` section or the `any` type.
+A single property (simple, or with a `__type` other than `'any'`) never accepts a plain object: the `set` is rejected
+with a warning, even when the property has no `__type`.
 An advanced property whose `__value` is a plain object must use `__type: 'any'`: without it (or with `Object`) a warning
 is logged at definition, the property behaves like a `controlled object` and its `__type`, `__transform`,
 `__validate`, `__strict` and `__skipEqual` are ignored.
 A `__value` of the wrong type logs a warning at definition: the value is kept, with validation `false` (`__validate`
 is not called).
 
-- `Function` | 'Function'
+- `Function` | 'Function' (`async` functions and generators included)
 - `String` | 'String'
 - `Number` | 'Number'
 - `Boolean` | 'Boolean'
@@ -216,6 +220,7 @@ is not called).
 
 Transformation function `(value, previousValue)` that processes values before type check and validation.
 It is not applied to the initial `__value`.
+If it returns `null` or `undefined` the result is ignored and the original value is used.
 
 Prefer idempotent transforms (clamp, round, format: applying them twice gives the same result). The transform also
 runs on values read from the store and written back, which are already transformed. With `(val) => val * 2`, after
@@ -242,6 +247,8 @@ a `set` that updates the validation writes a new object. `getValidation()` retur
 ### \_\_skipEqual
 
 If the value equals the previous one, the property won't update.
+Plain objects and arrays are compared by content; class instances, DOM elements and other native objects are equal only
+if they are the same reference.
 This prevents watch execution and makes the property irrelevant to its related computed values.
 The validation status is not changed either: `__validate` is called, but a skipped `set` keeps the status of the stored
 value, as a rejected one (relevant only if `__validate` depends on the previous value or on external state).
@@ -321,7 +328,7 @@ export const debugActiveComponentStore = MobCore.createStore<MyStoreType>({
 Returns a proxy wrapper for the original object.
 
 - `get`: The object automatically reflects the current state values.
-- `set`: Internally triggers `myStore.set('prop', value`) when modifying the object.
+- `set`: Goes through the same checks as `myStore.set('prop', value)` when modifying the object.
 
 Using proxies enables the simplest way to both read and modify state values.
 
@@ -330,6 +337,20 @@ The proxy mechanism ensures that when an array or object property (excluding Map
 It is important that the properties of connected stores are unique and do not cause collisions. The module is designed to maintain a reasonable level of simplicity. If you design a store to support one or more stores, the choice of property names becomes important. Compared to using tools like aliases, designing a proper naming convention allows you to manage the code in a simpler and more consistent way, both at the user level and at the library design level. The choice is debatable; at the moment I consider it the most coherent.
 
 **Note:** This is not a deep freeze—deeply nested properties will still be accessible. It is a compromise between simplicity and security.
+
+Writing a property that does not exist, belongs to a linked store, is the target of a computed or is read-only
+(`setProxiReadOnlyProp`) logs a warning and, in ES modules (strict mode), throws a `TypeError`. `set` and `update` only
+log the warning.
+
+The proxy reads single properties: `Object.keys(proxi)` and `{ ...proxi }` are empty, use `get()` for the entire state.
+Only arrays and plain objects are copied and frozen: class instances, DOM elements and other native objects are returned
+as they are, like Map and Set.
+
+With linked stores (see `BindStore`):
+
+- `getProxi()`: own properties and properties of the linked stores.
+- `getSelfProxi()`: own properties only.
+- `getBoundedProxi()`: properties of the linked stores only.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -367,7 +388,7 @@ proxi.myProp = 'test value 3';
 * SAFE:
 * override entire object and trigger reactivity.
 */
-proxi.myObj = { prop: 3 };
+proxi.myObj = { prop: 3, prop2: { nested: 10 } };
 
 /**
 * SAFE:
@@ -377,13 +398,15 @@ proxi.myObj = { ...proxi.myObj, prop: 4 }; // right
 
 /**
 * BLOCKED:
+* the copy is frozen, throws a TypeError in ES modules.
 */
 proxi.myObj.prop = 10;
 
 /**
 * !! DANGEROUS:
+* nested objects are not frozen: mutates the store without firing watchers.
 */
-proxi.myObj.prop.subprop = 10;
+proxi.myObj.prop2.nested = 20;
 ```
 
 ### Set
@@ -497,8 +520,9 @@ myStore.update('myObject', (obj) => {
 - `emit`: Modifies data without triggering reactions: watchers are not fired and related computed are not run. The value
   is already stored, so a later `set` of the same value is skipped by `skipEqual`: use `emit(prop)` to realign watchers
   and computed. Default: `true`.
-- `clone`: Passes the callback a **shallow** copy of the current value (`Map`, `Set`, object, array): top-level
-  mutations do not touch the original, nested objects are still shared. Default: `false`.
+- `clone`: Passes the callback a **shallow** copy of the current value (`Map`, `Set`, plain object, array): top-level
+  mutations do not touch the original, nested objects are still shared. Class instances and native objects cannot be
+  copied safely and are passed by reference: return a new instance, or mutate it and call `emit`. Default: `false`.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -624,6 +648,12 @@ unsubscribe();
 - `wait`: Defers callback execution until the current JavaScript event loop completes, using the latest value. Only effective when emit-async is not used. Default: `false`.
 - `immediate`: Triggers the initial callback with the current value right after subscription, at the end of the current JavaScript event loop (it performs an `emit` of the prop, so every watcher of the prop is fired, not only the new one). Default: `false`.
 
+A `wait` callback always ends up with the latest value: if it sets (or emits) the property it watches, every `wait`
+watcher of that property runs again in the next event loop. Make sure the value settles, otherwise it never stops.
+
+Calling `unsubscribe` does not cancel a `wait` callback already queued in the current event loop. Destroying the store
+does.
+
 ```JavaScript
 const unsubscribe = myStore.watch(
     'prop',
@@ -658,7 +688,8 @@ unsubscribe();
 
 ### Emit
 
-Triggers all property-specific callback functions.
+Triggers all property-specific callback functions with the current value as both `newValue` and `oldValue`, then updates
+the computed that depend on the property. Watchers with `wait` are fired at the end of the current event loop.
 
 ```JavaScript
 myStore.emit('prop');
@@ -674,7 +705,9 @@ myStore.emit(() => proxi.prop);
 
 ### Emit async
 
-Processes all asynchronous property-related callbacks.
+Processes all asynchronous property-related callbacks: they are awaited one after the other, in subscription order.
+Watchers with `wait` are skipped. Returns a promise resolved with `{ success: boolean }` (`false` if the property does
+not exist or the store is destroyed).
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -759,12 +792,16 @@ myStore.computed(
 
 console.log(myStore.get().prop); // 3
 
-myStore.set('prop', 2); // Error
+myStore.set('prop', 2); // Ignored, with a warning
 ```
 
 **With proxi ( autodetect dependencies )**
 
 Proxy automatically captures and tracks all accessed dependencies - no explicit declaration needed.
+
+Dependencies are detected once, when the computed is defined, by running the callback an extra time. Properties read
+only in a branch not taken at that moment are not tracked: with conditional reads
+(`proxi.flag ? proxi.a : proxi.b`) declare the dependencies explicitly.
 
 ```JavaScript
 // use proxi as calculation
@@ -797,6 +834,9 @@ myStore.computed(
 ```
 
 **Cascade computed**
+
+Each level is recomputed in its own event loop. A computed that depends on both a property and another computed derived
+from it runs twice: the first time with an intermediate value.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -840,11 +880,16 @@ You can connect multiple stores to:
 Connected stores will utilize these methods:
 
 - get
-- getProxi ( only as getter )
+- getProp
+- getProxi, getBoundedProxi ( only as getter )
 - watch
-- computed
+- computed ( linked properties as dependencies, not as target )
 - emit
 - emitAsync
+
+The link covers one level: if `storeA` binds `storeB` and `storeB` binds `storeC`, `storeA` does not see the properties of
+`storeC`. Binding is refused with a warning on a property name conflict (with the store itself or with another linked store, also
+linked by a previous call), a circular link of any length or a store already linked.
 
 Store that bind another store must be destroyed before binded store ( child store ) for consistency.
 
@@ -894,6 +939,15 @@ interface StoreOne extends WithSource<Store2> {
 
 Returns the unique ID of the store.
 
+### getValidation
+
+Returns the validation status of every property: a boolean, or an object with one boolean per key for a `controlled
+object`. It is the internal state: treat it as read-only.
+
+### debug / debugStore / debugValidate
+
+Log to the console, as JSON, the entire internal record of the store, its values, or its validation status.
+
 ### setProxiReadOnlyProp
 
 Utility to define which properties, when used through a proxy, will be read-only. Useful for integrations with other modules.
@@ -902,14 +956,21 @@ Utility to define which properties, when used through a proxy, will be read-only
 
 `freezeProp(prop)` makes a property temporarily immutable: `set`, `update` and proxy writes are skipped silently (no
 warning, no watcher, the `update` function is not called) until `unFreezeProp(prop)`. `emit` still fires the
-watchers. Used by MobJs (component `freezeProp`, repeat/invalidate rendering).
+watchers. Only the properties of the store itself can be frozen, not those of linked stores. Used by MobJs (component `freezeProp`, repeat/invalidate rendering).
+
+If the property is the target of a `computed`, the recalculation is postponed, not lost: in the event loop after
+`unFreezeProp` the computed runs once with the current values of its dependencies. Writes made with `set`, `update` or
+the proxy while the property is frozen are discarded.
 
 `getFrozenProps()` returns the names of the properties frozen right now, as a new array (changing it does not touch
 the store).
 
 ### Built-in objects Map/Set
 
-Map and Set, if not reassigned, are treated as shallow copies, so they will always reference the original object, which is why it is important to pay attention to setting the skipEqual property to false. In this specific case, reassignment makes little sense, since by directly mutating the map, the previous value and the current value will always be equal.
+Map and Set are always passed by reference, also by the proxi: mutating them directly changes the stored value without
+firing watchers, and `emit` is needed to notify the change (it does not check `skipEqual`).
+`set` or `update` with the same mutated instance compare the value with itself: with the default `__skipEqual` the
+change is skipped. Set `__skipEqual: false`, or use `update` with `clone: true`, which compares two different instances.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -972,11 +1033,16 @@ updateMainMap(instanceId, state); // Aggiornamento
 
 **Punti dove il Pattern è applicato**
 
+- `store-set.js` -> `setProp()`, `setObj()` -> `store`, `validationStatusObject`
 - `store-set.js` -> `addToComputedWaitLsit()` -> `computedPropsQueque` ( Set )
-- `store-set.js` -> `fireComputed()` -> `callbackComputed` ( iterazione )
-- `fire-queque.js` -> `runCallbackQueqe()` -> `waitMap` ( Map globale )
-- `store-watch.js` -> `subscribeWatch()` -> `watcherByProp`, `watcherMetadata`
-- `bind-store.js` -> `bindStoreEntryPoint()` -> `bindInstance` (array push implicito)
+- `store-set.js` -> `storeComputedAction()` -> `callbackComputed`, `computedByProp`
+- `store-watch.js` -> `subscribeWatch()`, `unsubScribeWatch()` -> `watcherByProp`, `watcherMetadata`
+- `store-set.js` -> `fireComputed()`, `initializeCompuntedProp()` -> `computedSkippedByFreeze` ( Set )
+- `frozen-prop.js` -> `frozenProp` ( Set ), `proxi-read-only.js` -> `proxiReadOnlyProp` ( Set )
+
+Altri campi sono invece **sostituiti** con un valore nuovo, visibile solo dopo `updateMainMap`: `bindInstance`,
+`bindInstanceBy`, `unsubscribeBindInstance`, `computedRunning`, i proxi, e `computedPropsQueque` quando `fireComputed()`
+lo svuota. `waitMap` ( `fire-queque.js` ) è una Map globale, fuori dal record dello store.
 
 **Perché è Sicuro**
 
@@ -992,6 +1058,8 @@ updateMainMap(instanceId, state); // Tick 1 - Fine
 
 - Nessuna Asincronicità nel Mezzo
   Non ci sono await, Promise o callback asincroni tra la lettura ( `getStateFromMainMap` ) e la scrittura ( `updateMainMap` ). Il flusso è puramente sincrono.
+  Tra lettura e scrittura girano però i callback sincroni dell'utente `__transform`, `__validate` e la funzione dei
+  computed: non devono modificare lo store.
 
 - Riferimento Condiviso Intenzionale
   La shallow copy restituisce un nuovo wrapper, ma le collection interne (Set/Map) sono riferimenti condivisi con l'oggetto nella mappa globale. Questo è intenzionale e sicuro perché:
@@ -1003,10 +1071,10 @@ updateMainMap(instanceId, state); // Tick 1 - Fine
 
 ```javascript
 // In fire-queque.js
-if (firstCycle) {
+if (isFirstCycle) {
     useNextLoop(() => {
         // Qui lo stato è garantito stabile
-        const propsPerIdNow = waitMap.get(instanceId);
+        const currentPropsPerId = waitMap.get(instanceId);
         // ...
     });
 }

@@ -65,4 +65,51 @@ await test('NodeList (costruttore, stringa in qualunque maiuscolo): accetta Node
     }
 });
 
+// INCOERENZA 89 (test/docs/INCOERENZE.md): due elementi diversi non hanno proprietà enumerabili, risultavano uguali.
+const createNode = (text) => {
+    const node = document.createElement('div');
+    node.textContent = text;
+    return node;
+};
+
+for (const [name, declare, read] of [
+    ['any', (node) => ({ __value: node, __type: 'any' }), (value) => value],
+    ['Array', (node) => ({ __value: [node], __type: Array }), ([node]) => node],
+    [
+        'oggetto any',
+        (node) => ({ __value: { node }, __type: 'any' }),
+        ({ node }) => node,
+    ],
+]) {
+    await test(`${name} con un elemento DOM: elemento diverso → scritto, watch; stesso elemento → nessun watch`, async () => {
+        const first = createNode('a');
+        const second = createNode('b');
+        const store = MobCore.createStore({ p: declare(first) });
+        let calls = 0;
+        store.watch('p', () => calls++);
+        store.set('p', declare(first).__value);
+        eq(calls, 0);
+        store.set('p', declare(second).__value);
+        eq(read(store.getProp('p')) === second, true);
+        eq(calls, 1);
+        store.destroy();
+    });
+}
+
+await test('any: oggetto semplice creato in un iframe, copiato e confrontato per contenuto', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const create = () => new frame.contentWindow.Object();
+    const store = MobCore.createStore({
+        p: { __value: create(), __type: 'any' },
+    });
+    let calls = 0;
+    store.watch('p', () => calls++);
+    store.set('p', create());
+    eq(calls, 0);
+    eq(Object.isFrozen(store.getProxi().p), true);
+    store.destroy();
+    frame.remove();
+});
+
 done();

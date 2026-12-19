@@ -32,7 +32,7 @@ proxi.myProp = 'test value 3';
 /**
  * SAFE: override entire object and trigger reactivity.
  */
-proxi.myObj = { prop: 3 };
+proxi.myObj = { prop: 3, prop2: { nested: 10 } };
 
 /**
  * SAFE: update object and trigger reactivity.
@@ -40,11 +40,11 @@ proxi.myObj = { prop: 3 };
 proxi.myObj = { ...proxi.myObj, prop: 4 }; // right
 
 /**
- * BLOCKED ( generate error ):
+ * BLOCKED: the copy is frozen, throws a TypeError in ES modules.
  */
 proxi.myObj.prop = 10;
 
 /**
- * !! DANGEROUS:
+ * !! DANGEROUS: nested objects are not frozen, mutates the store without firing watchers.
  */
-proxi.myObj.prop2.nested = 10;
+proxi.myObj.prop2.nested = 20;

@@ -10,7 +10,7 @@ const myStore = MobCore.createStore({
 /**
  * Clone a array and return new array with one item added with classic push methods.
  */
-myStore.updateState(
+myStore.update(
     'myArray',
     (value) => {
         value.push(10);

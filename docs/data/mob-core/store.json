@@ -210,7 +210,7 @@
                             "boxed": true,
                             "note": true
                         },
-                        "content": "To use an object with infinite insertions, employ the <span class='quote'>any</span> type. Every value is accepted (no type check) and replaced as a whole, without merge; <span class='quote'>__validate</span>, <span class='quote'>__strict</span>, <span class='quote'>__transform</span> and <span class='quote'>__skipEqual</span> (deep comparison) still apply, to the whole value. Note that this approach disables property-specific definitions for nested properties."
+                        "content": "To use an object with infinite insertions, employ the <span class='quote'>any</span> type. Every value is accepted (no type check) and replaced as a whole, without merge; <span class='quote'>__validate</span>, <span class='quote'>__strict</span>, <span class='quote'>__transform</span> and <span class='quote'>__skipEqual</span> (deep comparison) still apply, to the whole value. Note that this approach disables property-specific definitions for nested properties.<br />The <span class='quote'>any</span> type can also be used for custom data, such as classes and other personalized data implementations."
                     },
                     {
                         "component": "mob-snippet",
@@ -320,13 +320,13 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "The <span class='quote'>object</span> type has been intentionally omitted. Please refer to the default <strong>controlled object</strong> section or the <strong>any</strong> type.<br />An advanced property whose <span class='quote'>__value</span> is a plain object must use <span class='quote'>__type: 'any'</span>: without it (or with <span class='quote'>Object</span>) a warning is logged at definition, the property behaves like a <strong>controlled object</strong> and its <span class='quote'>__type</span>, <span class='quote'>__transform</span>, <span class='quote'>__validate</span>, <span class='quote'>__strict</span> and <span class='quote'>__skipEqual</span> are ignored.<br />A <span class='quote'>__value</span> of the wrong type logs a warning at definition: the value is kept, with validation <span class='quote'>false</span> (<span class='quote'>__validate</span> is not called)."
+                        "content": "The <span class='quote'>object</span> type has been intentionally omitted. Please refer to the default <strong>controlled object</strong> section or the <strong>any</strong> type.<br />A single property (simple, or with a <span class='quote'>__type</span> other than <span class='quote'>'any'</span>) never accepts a plain object: the <span class='quote'>set</span> is rejected with a warning, even when the property has no <span class='quote'>__type</span>.<br />An advanced property whose <span class='quote'>__value</span> is a plain object must use <span class='quote'>__type: 'any'</span>: without it (or with <span class='quote'>Object</span>) a warning is logged at definition, the property behaves like a <strong>controlled object</strong> and its <span class='quote'>__type</span>, <span class='quote'>__transform</span>, <span class='quote'>__validate</span>, <span class='quote'>__strict</span> and <span class='quote'>__skipEqual</span> are ignored.<br />A <span class='quote'>__value</span> of the wrong type logs a warning at definition: the value is kept, with validation <span class='quote'>false</span> (<span class='quote'>__validate</span> is not called)."
                     },
                     {
                         "component": "mob-list",
                         "props": {
                             "items": [
-                                "<span class='quote'>Function</span> | 'Function'",
+                                "<span class='quote'>Function</span> | 'Function' (<span class='quote'>async</span> functions and generators included)",
                                 "<span class='quote'>String</span> | 'String'",
                                 "<span class='quote'>Number</span> | 'Number'",
                                 "<span class='quote'>Boolean</span> | 'Boolean'",
@@ -358,7 +358,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Transformation function <span class='quote'>(value, previousValue)</span> that processes values before type check and validation.<br />It is not applied to the initial <span class='quote'>__value</span>."
+                        "content": "Transformation function <span class='quote'>(value, previousValue)</span> that processes values before type check and validation.<br />It is not applied to the initial <span class='quote'>__value</span>.<br />If it returns <span class='quote'>null</span> or <span class='quote'>undefined</span> the result is ignored and the original value is used."
                     },
                     {
                         "component": "mob-paragraph",
@@ -405,7 +405,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "If the value equals the previous one, the property won't update.<br /> This prevents watch execution and makes the property irrelevant to its related computed values.<br />The validation status is not changed either: <span class='quote'>__validate</span> is called, but a skipped <span class='quote'>set</span> keeps the status of the stored value, as a rejected one (relevant only if <span class='quote'>__validate</span> depends on the previous value or on external state).<br />In a <span class='quote'>controlled object</span> the skip applies to the whole <span class='quote'>set</span>, not to each key: the <span class='quote'>set</span> is skipped only if every key is equal. When at least one key changes, the validation of every key passed is rewritten, the unchanged ones included: <span class='quote'>update</span> with spread passes every key again, so a <span class='quote'>__validate</span> based on the previous value (<span class='quote'>(val, old) => val !== old</span>) fails on the unchanged keys. Pass only the keys that change or keep <span class='quote'>__validate</span> dependent on the value only.<br/> Default: <span class='quote'>true</span>."
+                        "content": "If the value equals the previous one, the property won't update. Plain objects and arrays are compared by content; class instances, DOM elements and other native objects are equal only if they are the same reference.<br /> This prevents watch execution and makes the property irrelevant to its related computed values.<br />The validation status is not changed either: <span class='quote'>__validate</span> is called, but a skipped <span class='quote'>set</span> keeps the status of the stored value, as a rejected one (relevant only if <span class='quote'>__validate</span> depends on the previous value or on external state).<br />In a <span class='quote'>controlled object</span> the skip applies to the whole <span class='quote'>set</span>, not to each key: the <span class='quote'>set</span> is skipped only if every key is equal. When at least one key changes, the validation of every key passed is rewritten, the unchanged ones included: <span class='quote'>update</span> with spread passes every key again, so a <span class='quote'>__validate</span> based on the previous value (<span class='quote'>(val, old) => val !== old</span>) fails on the unchanged keys. Pass only the keys that change or keep <span class='quote'>__validate</span> dependent on the value only.<br/> Default: <span class='quote'>true</span>."
                     },
                     {
                         "component": "mob-spacer",
@@ -625,7 +625,7 @@
                             "dots": false,
                             "items": [
                                 "<span class='quote'>get</span>: The object automatically reflects the current state values.",
-                                "<span class='quote'>set</span>: Internally triggers <span class='quote'>myStore.set('prop', value)</span> when modifying the object."
+                                "<span class='quote'>set</span>: Goes through the same checks as <span class='quote'>myStore.set('prop', value)</span> when modifying the object."
                             ]
                         }
                     },
@@ -640,13 +640,27 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": " The proxy mechanism ensures that when an array or <span class='quote'>object</span> property (excluding Map and Set) is accessed, it returns a <span class='quote'>frozen</span> copy of that property. This prevents accidental direct mutations to the original store data.<br/><br/><strong>Note:</strong> This is not a deep freeze—deeply nested properties will still be accessible. It is a compromise between simplicity and security. "
+                        "content": " The proxy mechanism ensures that when an array or <span class='quote'>object</span> property (excluding Map, Set, class instances and DOM elements) is accessed, it returns a <span class='quote'>frozen</span> copy of that property. This prevents accidental direct mutations to the original store data.<br/><br/><strong>Note:</strong> This is not a deep freeze—deeply nested properties will still be accessible. It is a compromise between simplicity and security. "
                     },
                     {
                         "component": "mob-spacer",
                         "props": {
                             "style": "small"
                         }
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "Writing a property that does not exist, belongs to a connected store, is the target of a computed or is read-only (<span class='quote'>setProxiReadOnlyProp</span>) logs a warning and, in ES modules (strict mode), throws a <span class='quote'>TypeError</span>. <span class='quote'>set</span> and <span class='quote'>update</span> only log the warning."
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "The proxy reads single properties: <span class='quote'>Object.keys(proxi)</span> and <span class='quote'>{ ...proxi }</span> are empty, use <span class='quote'>get()</span> for the entire state."
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": { "style": "small" }
                     },
                     {
                         "component": "mob-snippet",
@@ -820,7 +834,7 @@
                             "dots": false,
                             "items": [
                                 "<span class='quote'>emit</span>: &nbsp;Performs silent updates: watchers are not fired and related computed are not run.<br/>The value is already stored, so a later <span class='quote'>set</span> of the same value is skipped by <span class='quote'>skipEqual</span>: use <span class='quote'>emit(prop)</span> to realign watchers and computed.<br/> Default: <span class='quote'>true</span>.",
-                                "<span class='quote'>clone</span>: &nbsp;Passes the callback a shallow copy of the current value (Map, Set, object, array): top-level mutations do not touch the original, nested objects are still shared.<br/> Default: <span class='quote'>false</span>."
+                                "<span class='quote'>clone</span>: &nbsp;Passes the callback a shallow copy of the current value (Map, Set, plain object, array): top-level mutations do not touch the original, nested objects are still shared. Class instances and native objects cannot be copied safely and are passed by reference: return a new instance, or mutate it and call <span class='quote'>emit</span>.<br/> Default: <span class='quote'>false</span>."
                             ]
                         }
                     },
@@ -1012,6 +1026,16 @@
                         }
                     },
                     {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "A <span class='quote'>wait</span> callback always ends up with the latest value: if it sets (or emits) the property it watches, every <span class='quote'>wait</span> watcher of that property runs again in the next event loop. Make sure the value settles, otherwise it never stops."
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "Calling <span class='quote'>unsubscribe</span> does not cancel a <span class='quote'>wait</span> callback already queued in the current event loop. Destroying the store does."
+                    },
+                    {
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-core/watch-props.js",
@@ -1064,7 +1088,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Triggers all property-specific callback functions."
+                        "content": "Triggers all property-specific callback functions with the current value as both <span class='quote'>newValue</span> and <span class='quote'>oldValue</span>, then updates the computed that depend on the property. Watchers with <span class='quote'>wait</span> are fired at the end of the current event loop."
                     },
                     {
                         "component": "mob-snippet",
@@ -1119,7 +1143,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Processes all asynchronous property-related callbacks."
+                        "content": "Processes all asynchronous property-related callbacks: they are awaited one after the other, in subscription order. Watchers with <span class='quote'>wait</span> are skipped.<br />Returns a promise resolved with <span class='quote'>{ success: boolean }</span> (<span class='quote'>false</span> if the property does not exist or the store is destroyed)."
                     },
                     {
                         "component": "mob-snippet",
@@ -1204,6 +1228,15 @@
                             "boxed": true,
                             "note": true
                         },
+                        "content": "Computed properties must not contain side effects: only read operations should be performed inside them, and direct updates to the store are never allowed. This ensures the consistency of the module."
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": {
+                            "style": "medium",
+                            "boxed": true,
+                            "note": true
+                        },
                         "content": "To configure the target of a computed property and its optional dependencies, you may specify either:  <ul><li>Property keys as strings</li> <li>A function that returns the proxy's value</li></ul>"
                     },
                     {
@@ -1261,6 +1294,11 @@
                         "content": "Proxy automatically captures and tracks all accessed dependencies - no explicit declaration needed."
                     },
                     {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "Dependencies are detected once, when the computed is defined, by running the callback an extra time. Properties read only in a branch not taken at that moment are not tracked: with conditional reads (<span class='quote'>proxi.flag ? proxi.a : proxi.b</span>) declare the dependencies explicitly."
+                    },
+                    {
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-core/computed-auto.js",
@@ -1308,10 +1346,15 @@
                         "content": "Cascade computed"
                     },
                     {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "Each level is recomputed in its own event loop. A computed that depends on both a property and another computed derived from it runs twice: the first time with an intermediate value."
+                    },
+                    {
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-core/computed-multi.js",
-                            "numLines": 29
+                            "numLines": 32
                         }
                     },
                     {
@@ -1356,9 +1399,10 @@
                             "dots": true,
                             "items": [
                                 "<span class='quote'>get</span>",
-                                "<span class='quote'>getProxi</span> ( only as getter )",
+                                "<span class='quote'>getProp</span>",
+                                "<span class='quote'>getProxi</span>, <span class='quote'>getBoundedProxi</span> ( only as getter )",
                                 "<span class='quote'>watch</span>",
-                                "<span class='quote'>computed</span>",
+                                "<span class='quote'>computed</span> ( linked properties as dependencies, not as target )",
                                 "<span class='quote'>emit</span>",
                                 "<span class='quote'>emitAsync</span>"
                             ]
@@ -1384,6 +1428,20 @@
                         "props": {
                             "style": "small"
                         }
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "The link covers one level: if <span class='quote'>storeA</span> binds <span class='quote'>storeB</span> and <span class='quote'>storeB</span> binds <span class='quote'>storeC</span>, <span class='quote'>storeA</span> does not see the properties of <span class='quote'>storeC</span>."
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "Binding is refused with a warning on a property name conflict (with the store itself or with another linked store, also linked by a previous call), a circular link of any length or a store already linked."
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": { "style": "small" }
                     },
                     {
                         "component": "mob-snippet",
@@ -1433,7 +1491,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "<span class='quote'>Map</span> and <span class='quote'>Set</span>, if not reassigned, are treated as <span class='quote'>shallow copies</span>, so they will always reference the original object, which is why it is important to pay attention to setting the <span class='quote'>skipEqual</span> property to <span class='quote'>false</span>. In this specific case, reassignment makes little sense, since by directly mutating the map, the previous value and the current value will always be equal."
+                        "content": "<span class='quote'>Map</span> and <span class='quote'>Set</span> are always passed by reference, also by the proxi: mutating them directly changes the stored value without firing watchers, and <span class='quote'>emit</span> is needed to notify the change (it does not check <span class='quote'>skipEqual</span>).<br /><span class='quote'>set</span> or <span class='quote'>update</span> with the same mutated instance compare the value with itself: with the default <span class='quote'>__skipEqual</span> the change is skipped. Set <span class='quote'>__skipEqual: false</span>, or use <span class='quote'>update</span> with <span class='quote'>clone: true</span>, which compares two different instances."
                     },
                     {
                         "component": "mob-spacer",
@@ -1497,9 +1555,35 @@
                     },
                     {
                         "component": "mob-title",
-                        "props": {
-                            "tag": "h4"
-                        },
+                        "props": { "tag": "h4" },
+                        "content": "getValidation()"
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "Returns the validation status of every property: a boolean, or an object with one boolean per key for a <span class='quote'>controlled object</span>. It is the internal state: treat it as read-only."
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": { "style": "small" }
+                    },
+                    {
+                        "component": "mob-title",
+                        "props": { "tag": "h4" },
+                        "content": "debug()"
+                    },
+                    {
+                        "component": "mob-paragraph",
+                        "props": { "style": "medium" },
+                        "content": "Logs to the console, as JSON, the entire internal record of the store."
+                    },
+                    {
+                        "component": "mob-spacer",
+                        "props": { "style": "small" }
+                    },
+                    {
+                        "component": "mob-title",
+                        "props": { "tag": "h4" },
                         "content": "debugStore()"
                     },
                     {
@@ -1507,7 +1591,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "log store status."
+                        "content": "Logs to the console, as JSON, the values of the store."
                     },
                     {
                         "component": "mob-spacer",
@@ -1527,7 +1611,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "log validate status."
+                        "content": "Logs to the console, as JSON, the validation status of the store."
                     },
                     {
                         "component": "mob-spacer",
@@ -1587,7 +1671,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "<span class='quote'>freezeProp(prop)</span> makes a property temporarily immutable: <span class='quote'>set</span>, <span class='quote'>update</span> and proxy writes are skipped silently (no warning, no watcher, the <span class='quote'>update</span> function is not called) until <span class='quote'>unFreezeProp(prop)</span>. <span class='quote'>emit</span> still fires the watchers. Used by MobJs (component <span class='quote'>freezeProp</span>, repeat/invalidate rendering).<br/><br/><span class='quote'>getFrozenProps()</span> returns the names of the properties frozen right now, as a new array (changing it does not touch the store)."
+                        "content": "<span class='quote'>freezeProp(prop)</span> makes a property temporarily immutable: <span class='quote'>set</span>, <span class='quote'>update</span> and proxy writes are skipped silently (no warning, no watcher, the <span class='quote'>update</span> function is not called) until <span class='quote'>unFreezeProp(prop)</span>. <span class='quote'>emit</span> still fires the watchers. Only the properties of the store itself can be frozen, not those of linked stores. Used by MobJs (component <span class='quote'>freezeProp</span>, repeat/invalidate rendering).<br/><br/>If the property is the target of a <span class='quote'>computed</span>, the recalculation is postponed, not lost: in the event loop after <span class='quote'>unFreezeProp</span> the computed runs once with the current values of its dependencies. Writes made with <span class='quote'>set</span>, <span class='quote'>update</span> or the proxy while the property is frozen are discarded.<br/><br/><span class='quote'>getFrozenProps()</span> returns the names of the properties frozen right now, as a new array (changing it does not touch the store)."
                     },
                     {
                         "component": "mob-spacer",
@@ -1599,7 +1683,7 @@
                         "component": "mob-snippet",
                         "props": {
                             "source": "./snippets/mob-core/other.js",
-                            "numLines": 7
+                            "numLines": 11
                         }
                     },
                     {

@@ -74,54 +74,46 @@ export const removeSelfIdFromBindInstance = ({ selfId, bindById }) => {
 };
 
 /**
+ * Prop con lo stesso nome tra gli store che la nuova lettura vedrebbe insieme: self, gli store già collegati, i nuovi.
+ *
+ * - Si confrontano solo le prop proprie di ognuno: il legame vale un solo livello, le prop degli store collegati a un
+ *   child non sono visibili da qui.
+ *
  * @param {object} params
- * @param {import('./type').BindStoreValueType} params.bindStores
- * @param {import('./type').StoreMapValue} params.selfStore
+ * @param {string[]} params.ids
  * @returns {boolean}
  */
-const checkDuplicatedBindProp = ({ bindStores, selfStore }) => {
-    const storeToArray = checkType(Array, bindStores)
-        ? /** @type {import('./type').MobStoreReturnType<any>[]} */ (
-              bindStores
-          ).map((store) => store.get())
-        : [
-              /** @type {import('./type').MobStoreReturnType<any>} */ (
-                  bindStores
-              ).get(),
-          ];
+const hasConflictingProps = ({ ids }) => {
+    const keys = ids.flatMap((id) =>
+        Object.keys(getStateFromMainMap(id)?.store ?? {})
+    );
+    const duplicated = keys.filter((key, index) => keys.indexOf(key) !== index);
+    if (duplicated.length === 0) return false;
 
-    const stores = [...storeToArray, selfStore.store];
+    console.warn(
+        `bindStore: prop conflict on following prop: '${[...new Set(duplicated)]}', bind store key must be univoque'`
+    );
 
-    let hasConflict = false;
+    return true;
+};
 
-    /**
-     * All-Pairs Comparison: O(n × m).
-     *
-     * - 1 loop O(n) ( stores )
-     * - 2 loop O(m) ( key in stores )
-     */
-    for (const [index, store] of stores.entries()) {
-        for (const [indexCheck, storeCheck] of stores.entries()) {
-            // Skip: same store (index = indexCheck) and already checked pairs (index < indexCheck)
-            if (index <= indexCheck) continue;
+/**
+ * Seguendo i legami da `id` si arriva a `targetId`? Vale per cicli di qualunque lunghezza.
+ *
+ * @param {object} params
+ * @param {string} params.id
+ * @param {string} params.targetId
+ * @param {Set<string>} [params.visited]
+ * @returns {boolean}
+ */
+const canReachStore = ({ id, targetId, visited = new Set() }) => {
+    if (id === targetId) return true;
+    if (visited.has(id)) return false;
+    visited.add(id);
 
-            const duplicate = Object.keys(store).filter((key) => {
-                return Object.keys(storeCheck).includes(key);
-            });
-
-            if (duplicate.length === 0) {
-                continue;
-            }
-
-            hasConflict = true;
-
-            console.warn(
-                `bindStore: prop conflict on following prop: '${duplicate}', bind store key must be univoque'`
-            );
-        }
-    }
-
-    return hasConflict;
+    return (getStateFromMainMap(id)?.bindInstance ?? []).some((boundId) =>
+        canReachStore({ id: boundId, targetId, visited })
+    );
 };
 
 /**
@@ -136,19 +128,7 @@ export const bindStoreEntryPoint = ({ value, instanceId }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    /**
-     * Check if selfStore and duplicated store has conflict with keys.
-     *
-     * - In case has conflict skip
-     */
-    const hasConflict = checkDuplicatedBindProp({
-        bindStores: value,
-        selfStore: state,
-    });
-
-    if (hasConflict) return;
-
-    const { bindInstance, bindInstanceBy } = state;
+    const { bindInstance } = state;
     if (!bindInstance) return;
 
     const ids = checkType(Array, value)
@@ -162,27 +142,29 @@ export const bindStoreEntryPoint = ({ value, instanceId }) => {
           ];
 
     /**
-     * Check circular bindnds or store bind itSelf.
+     * Store bind itself, or a chain of binds that comes back here.
      */
-    const isBindable = bindInstanceBy.every((id) => !ids.includes(id));
-    const alreadyBound = ids.every((id) => !bindInstance.includes(id));
-    const tryToBindItself = ids.includes(instanceId);
-
-    if (!isBindable || tryToBindItself) {
+    if (ids.some((id) => canReachStore({ id, targetId: instanceId }))) {
         console.warn(
             `${instanceId}, binding store failed, circular dependencies found.`
         );
         return;
     }
 
-    if (!alreadyBound) {
+    const bindInstanceUpdated = [...bindInstance, ...ids];
+
+    /**
+     * Before the conflict check: the same store twice is always a conflict with itself.
+     */
+    if (new Set(bindInstanceUpdated).size !== bindInstanceUpdated.length) {
         console.warn(
             `${instanceId}, binding store failed, store is binded more than once.`
         );
         return;
     }
 
-    const bindInstanceUpdated = [...bindInstance, ...ids];
+    if (hasConflictingProps({ ids: [instanceId, ...bindInstanceUpdated] }))
+        return;
 
     updateMainMap(instanceId, {
         ...state,

@@ -221,3 +221,100 @@ test('un errore nel callback del computed alla dichiarazione propaga', () => {
     );
     store.destroy();
 });
+
+// INCOERENZA 88 (test/docs/INCOERENZE.md): un computed rifiutato non scrive il target e non chiama i suoi watcher.
+
+test('computed circolare rifiutato: target e computed esistenti invariati, nessun watch', async (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ a: 1, b: 0 });
+    store.computed('b', ({ a }) => a * 10, ['a']);
+    await nextLoop(3);
+    let calls = 0;
+    store.watch('a', () => calls++);
+    store.watch('b', () => calls++);
+    store.computed('a', ({ b }) => b + 1, ['b']);
+    assert.equal(store.getProp('a'), 1);
+    await nextLoop(3);
+    assert.deepEqual(store.get(), { a: 1, b: 10 });
+    assert.equal(calls, 0);
+    assert.equal(warnings.length, 1);
+    store.destroy();
+});
+
+for (const mode of ['esplicita', 'rilevata dal proxi']) {
+    test(`computed che dipende dal proprio target, dipendenza ${mode}: valore invariato, nessun watch`, async (t) => {
+        const warnings = captureConsole(t);
+        const store = mobStore({ c: 0 });
+        const proxi = store.getProxi();
+        let calls = 0;
+        store.watch('c', () => calls++);
+        if (mode === 'esplicita') {
+            store.computed('c', ({ c }) => c + 1, ['c']);
+        } else {
+            store.computed(
+                () => proxi.c,
+                () => proxi.c + 1
+            );
+        }
+        await nextLoop(3);
+        assert.equal(store.getProp('c'), 0);
+        assert.equal(calls, 0);
+        assert.equal(warnings.length, 1);
+        store.set('c', 5);
+        assert.equal(store.getProp('c'), 5, 'il target resta scrivibile');
+        store.destroy();
+    });
+}
+
+test('secondo computed sullo stesso target: warning, nessun watch, resta attivo il primo', async (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ a: 1, d: 0 });
+    store.computed('d', ({ a }) => a * 2, ['a']);
+    await nextLoop(3);
+    /** @type {any[]} */
+    const calls = [];
+    store.watch('d', (value) => calls.push(value));
+    store.computed('d', ({ a }) => a * 3, ['a']);
+    await nextLoop(3);
+    assert.equal(store.getProp('d'), 2);
+    assert.deepEqual(calls, []);
+    assert.equal(warnings.length, 1);
+    store.set('a', 4);
+    await nextLoop(3);
+    assert.deepEqual(calls, [8]);
+    store.destroy();
+});
+
+// INCOERENZA 92 (test/docs/INCOERENZE.md): un target non proprio non sarebbe mai scrivibile, il computed è rifiutato.
+for (const [name, target] of [
+    ['inesistente', 'missing'],
+    ['di uno store collegato', 'childProp'],
+]) {
+    test(`target ${name}: un warning, la funzione non gira, nessun watch`, async (t) => {
+        const warnings = captureConsole(t);
+        const child = mobStore({ childProp: 2 });
+        const store = mobStore({ a: 1 });
+        store.bindStore(child);
+        let runs = 0;
+        let calls = 0;
+        child.watch('childProp', () => calls++);
+        store.computed(
+            target,
+            ({ a }) => {
+                runs++;
+                return a;
+            },
+            ['a']
+        );
+        await nextLoop(3);
+        store.set('a', 2);
+        await nextLoop(3);
+        assert.equal(runs, 0);
+        assert.equal(calls, 0);
+        assert.equal(child.getProp('childProp'), 2);
+        assert.equal(warnings.length, 1);
+        assert.ok(warnings[0].includes(`store.${target} not exist`));
+        store.destroy();
+        child.destroy();
+    });
+}

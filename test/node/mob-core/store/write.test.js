@@ -277,3 +277,126 @@ test('Set: update con clone → watch; set con contenuto uguale → nessun watch
     assert.equal(calls, 1, 'stesso contenuto');
     store.destroy();
 });
+
+// INCOERENZA 86 (test/docs/INCOERENZE.md): il confronto di skipEqual accetta valori non del tipo dichiarato.
+
+/** @type {[string, any, () => any][]} */
+const COLLECTIONS = [
+    ['Array', Array, () => [1]],
+    ['Map', Map, () => new Map([['a', 1]])],
+    ['Set', Set, () => new Set([1])],
+];
+
+for (const [name, type, create] of COLLECTIONS) {
+    test(`${name}: valore iniziale non del tipo dichiarato, il primo set corretto lo sostituisce`, (t) => {
+        captureConsole(t);
+        for (const initial of [null, undefined, 'x', 3]) {
+            const store = mobStore({ p: { __value: initial, __type: type } });
+            /** @type {any[]} */
+            const calls = [];
+            store.watch('p', (value) => calls.push(value));
+            store.set('p', create());
+            assert.deepEqual(store.getProp('p'), create(), String(initial));
+            assert.deepEqual(calls, [create()], String(initial));
+            store.destroy();
+        }
+    });
+
+    test(`${name} in un gruppo: valore di tipo sbagliato → warning, gruppo invariato`, (t) => {
+        const warnings = captureConsole(t);
+        for (const bad of [null, undefined, 'x', 5]) {
+            const store = mobStore({
+                g: { list: { __value: create(), __type: type }, n: 1 },
+            });
+            let calls = 0;
+            store.watch('g', () => calls++);
+            warnings.length = 0;
+            store.set('g', { list: bad, n: 2 });
+            assert.equal(warnings.length, 1, String(bad));
+            assert.deepEqual(store.getProp('g'), { list: create(), n: 1 });
+            assert.equal(calls, 0);
+            store.destroy();
+        }
+    });
+
+    test(`${name} in un gruppo: valore iniziale null, il primo set corretto lo sostituisce`, (t) => {
+        captureConsole(t);
+        const store = mobStore({
+            g: { list: { __value: null, __type: type } },
+        });
+        store.set('g', { list: create() });
+        assert.deepEqual(store.getProp('g'), { list: create() });
+        store.destroy();
+    });
+}
+
+test('Map: chiavi diverse con valori undefined → non sono uguali', () => {
+    const store = mobStore({
+        p: { __value: new Map([['a', undefined]]), __type: Map },
+    });
+    let calls = 0;
+    store.watch('p', () => calls++);
+    store.set('p', new Map([['b', undefined]]));
+    assert.deepEqual([...store.getProp('p').keys()], ['b']);
+    assert.equal(calls, 1);
+    store.set('p', new Map([['b', undefined]]));
+    assert.equal(calls, 1, 'stesso contenuto');
+    store.destroy();
+});
+
+// INCOERENZA 89 (test/docs/INCOERENZE.md): istanze e oggetti nativi si confrontano e si passano per riferimento.
+
+class Private {
+    #value;
+    constructor(value) {
+        this.#value = value;
+    }
+    get value() {
+        return this.#value;
+    }
+    increment() {
+        this.#value++;
+        return this;
+    }
+}
+
+for (const [name, declare, read] of /** @type {const} */ ([
+    ['any', (value) => ({ __value: value, __type: 'any' }), (value) => value],
+    ['Array', (value) => ({ __value: [value], __type: Array }), ([v]) => v],
+    [
+        'oggetto any',
+        (value) => ({ __value: { node: value }, __type: 'any' }),
+        ({ node }) => node,
+    ],
+])) {
+    test(`${name}: istanza diversa con campi privati → scritta, watch; stessa istanza → nessun watch`, () => {
+        const first = new Private(1);
+        const second = new Private(5);
+        const store = mobStore({ p: declare(first) });
+        let calls = 0;
+        store.watch('p', () => calls++);
+        store.set('p', declare(first).__value);
+        assert.equal(calls, 0);
+        store.set('p', declare(second).__value);
+        assert.equal(read(store.getProp('p')), second);
+        assert.equal(calls, 1);
+        store.destroy();
+    });
+}
+
+test('update con clone su un istanza: fn riceve l istanza, i metodi funzionano', () => {
+    const instance = new Private(1);
+    const store = mobStore({ p: { __value: instance, __type: 'any' } });
+    let calls = 0;
+    store.watch('p', () => calls++);
+    store.update('p', (value) => value.increment(), { clone: true });
+    assert.equal(store.getProp('p'), instance);
+    assert.equal(store.getProp('p').value, 2);
+    assert.equal(calls, 0, 'stesso riferimento: serve emit');
+    store.update('p', (value) => new Private(value.value + 1), {
+        clone: true,
+    });
+    assert.equal(store.getProp('p').value, 3);
+    assert.equal(calls, 1);
+    store.destroy();
+});

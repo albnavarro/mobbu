@@ -153,9 +153,9 @@ export const mobStore = (data = {}) => {
         /**
          * Restituisce un Proxy reattivo sullo store.
          *
-         * - IMPORTANTE: Se usi `bindStore()`, chiámalo PRIMA di `getProxi()`.
-         * - Il proxy viene creato e cachato alla prima chiamata;
-         * - Binding successivi non saranno riflessi nell'istanza proxy esistente.
+         * - Il proxy viene creato alla prima chiamata, poi è sempre lo stesso.
+         * - Non contiene dati: rilegge lo store a ogni accesso, quindi vede anche uno store collegato in seguito con
+         *   `bindStore()`.
          */
         getProxi: () => {
             return getProxiEntryPoint({ instanceId, strategy: PROXI_ALL });
@@ -208,12 +208,14 @@ export const mobStore = (data = {}) => {
             /**
              * - Insiee entryPoint check is compured is duplicated.
              */
-            storeComputedEntryPoint({
+            const { success } = storeComputedEntryPoint({
                 instanceId,
                 prop: propParsed,
                 keys: keysParsed,
                 callback,
             });
+
+            if (!success) return;
 
             useNextLoop(() => {
                 storeEmitEntryPoint({ instanceId, prop: propParsed });

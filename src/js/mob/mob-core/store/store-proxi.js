@@ -11,10 +11,9 @@ import { setCurrentDependencies } from './current-key';
 import { getLogStyle } from './log-style';
 import { storeMap, updateMainMap } from './store-map';
 import { storeSetEntryPoint } from './store-set';
-import { checkType } from './store-type';
+import { checkType, isPlainObject } from './store-type';
 import { checkIfPropIsComputed } from './store-utils';
 import {
-    storeComputedPropUsedWarning,
     storePropInProxiWarning,
     storeProxiReadOnlyWarning,
 } from './store-warining';
@@ -39,7 +38,7 @@ const shouldFreeze = (value) => {
         /**
          * `checkType(Object)` è falso per gli array: vanno inclusi esplicitamente.
          */
-        (checkType(Object, value) || checkType(Array, value)) &&
+        (isPlainObject(value) || checkType(Array, value)) &&
         !checkType(Map, value) &&
         !checkType(Set, value) &&
         !checkType(Function, value)
@@ -74,11 +73,13 @@ const createDynamicProxy = (instanceId, strategy) => {
                     return false;
                 }
 
+                /**
+                 * Il warning per il target di un computed è già in `checkIfPropIsComputed`.
+                 */
                 const isComputed = checkIfPropIsComputed({ instanceId, prop });
                 const isReadOnly = mainState.proxiReadOnlyProp.has(prop);
 
                 if (isReadOnly) storeProxiReadOnlyWarning(prop, logStyle);
-                if (isComputed) storeComputedPropUsedWarning(prop, logStyle);
 
                 if (isComputed || isReadOnly) return false;
 

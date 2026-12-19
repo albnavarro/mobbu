@@ -257,3 +257,58 @@ test('getProxi / getSelfProxi / getBoundedProxi con uno store collegato', (t) =>
     parent.destroy();
     child.destroy();
 });
+
+// INCOERENZA 89 (test/docs/INCOERENZE.md): solo gli oggetti semplici si copiano, le istanze passano per riferimento.
+
+test('istanza di classe letta via proxi: è la stessa istanza, con metodi e campi privati', () => {
+    class Counter {
+        #value = 1;
+        get value() {
+            return this.#value;
+        }
+    }
+    const counter = new Counter();
+    const store = mobStore({ p: { __value: counter, __type: 'any' } });
+    const proxi = store.getProxi();
+    assert.equal(proxi.p, counter);
+    assert.equal(proxi.p.value, 1);
+    store.destroy();
+});
+
+test('oggetto semplice o senza prototipo letto via proxi: copia congelata', () => {
+    for (const value of [
+        { a: 1 },
+        Object.assign(Object.create(null), { a: 1 }),
+    ]) {
+        const store = mobStore({ p: { __value: value, __type: 'any' } });
+        const read = store.getProxi().p;
+        assert.notEqual(read, value);
+        assert.ok(Object.isFrozen(read));
+        assert.equal(read.a, 1);
+        store.destroy();
+    }
+});
+
+// INCOERENZA 92 (test/docs/INCOERENZE.md).
+test('scrittura via proxi sul target di un computed: un solo warning + TypeError', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ a: 1, d: 0 });
+    store.computed('d', ({ a }) => a * 2, ['a']);
+    const proxi = store.getProxi();
+    assert.throws(() => {
+        proxi.d = 5;
+    }, TypeError);
+    assert.equal(store.getProp('d'), 2);
+    assert.equal(warnings.length, 1);
+    store.destroy();
+});
+
+test('bindStore dopo getProxi: il proxi già creato vede le prop collegate', () => {
+    const child = mobStore({ c: 2 });
+    const store = mobStore({ a: 1 });
+    const proxi = store.getProxi();
+    store.bindStore(child);
+    assert.equal(proxi.c, 2);
+    store.destroy();
+    child.destroy();
+});

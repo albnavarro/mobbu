@@ -12,6 +12,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, getNow } from '../../../infra/fake-browser.js';
+import { captureConsole } from '../../mob-core/store/helpers.js';
 import { guardLoopStop, setupClock, track, flush } from './helpers.js';
 
 const { MobTween, MobTimeline } =
@@ -101,6 +102,49 @@ export const asyncTimeline = (hz) => {
     });
 
     guardLoopStop(hz);
+
+    // INCOERENZA 90 (test/docs/INCOERENZE.md): `MobCore.checkType(Function, ...)` scartava le funzioni async.
+    test(`@${hz}Hz funzioni async: add eseguita senza attenderla, addAsync attende resolve`, async (t) => {
+        const warnings = captureConsole(t);
+        const { a, b, elapsed, moves } = create();
+        /** @type {[string, number][]} */
+        const events = [];
+        const timeline = createTimeline()
+            .add(async () => {
+                events.push(['add', elapsed()]);
+                await new Promise(() => {}); // mai risolta
+            })
+            .goTo(a, { x: 100 })
+            .addAsync(async ({ resolve }) => {
+                events.push(['addAsync', elapsed()]);
+                await new Promise((done) => {
+                    MobCore.useFrameIndex(
+                        () => done(undefined),
+                        Math.round(hz / 10)
+                    );
+                });
+                events.push(['resolve', elapsed()]);
+                resolve();
+            })
+            .goTo(b, { y: 50 });
+        const promise = track(timeline.play());
+        await run(2000);
+
+        assert.equal(promise.state, 'resolved');
+        assert.deepEqual(
+            events.map(([name]) => name),
+            ['add', 'addAsync', 'resolve']
+        );
+        assert.deepEqual(a.get(), { x: 100 });
+        assert.deepEqual(b.get(), { y: 50 });
+        const [, [, asyncAt], [, resolvedAt]] = events;
+        assert.ok(resolvedAt - asyncAt >= 100 - frameMs);
+        assert.ok(moves('b')[0].start >= resolvedAt, 'attende resolve');
+        assert.equal(warnings.length, 0);
+        timeline.destroy();
+        a.destroy();
+        b.destroy();
+    });
 
     test(`@${hz}Hz sequenza: goTo, add, addAsync in ordine, durate rispettate, Promise risolta`, async () => {
         const { a, b, elapsed, moves } = create();

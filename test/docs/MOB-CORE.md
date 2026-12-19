@@ -119,6 +119,11 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `set(..., { emit: false })`.
 - [x] ~~`quickSetProp`~~: rimosso dallo store (INCOERENZA 57), test eliminati.
 - [x] Map/Set: mutazione + `emit`, `update` con `clone: true`, `__skipEqual: false`.
+- [x] Array/Map/Set: valore iniziale o chiave di un gruppo di tipo sbagliato, nessun `TypeError`; Map con chiavi diverse
+      e valori `undefined` (INCOERENZA 86, corretto).
+- [x] `__type: Function` con funzioni `async` e generatori (INCOERENZA 90, corretto).
+- [x] Istanze di classe ed elementi DOM: confronto, proxi e `clone` per riferimento (INCOERENZA 89, corretto); nel browser
+      `store-dom-types.test.js`.
 
 **Gruppi × opzioni** (`group-options.test.js`)
 
@@ -156,6 +161,9 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `watch` sincrono, `(new, old, validation)`; unsubscribe.
 - [x] più watcher sulla stessa prop (supportato per scelta, readme §Watch).
 - [x] `wait: true` (un solo callback con l'ultimo valore).
+- [x] `wait`: stessa prop riscritta in un callback `wait` o in un watcher sincrono, `emit` nel callback, destroy in un
+      sincrono (INCOERENZA 84, corretto).
+- [x] `wait`: `oldValue` iniziale `null` o `undefined` con più `set` nello stesso loop (INCOERENZA 87, corretto).
 - [x] `immediate: true`: nessuna chiamata sincrona; dopo il loop chiamata con il valore corrente; scattano anche
       gli altri watcher della prop (§1).
 - [x] `watch` con proxi `() => proxi.prop`.
@@ -163,6 +171,11 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `computed`: dipendenze esplicite (stringhe), via proxi (autodetect), proxi con dipendenze esplicite.
 - [x] `computed` a cascata.
 - [x] `computed` blocca il `set` manuale del target.
+- [x] `computed` su un target inesistente o di uno store collegato: rifiutato, un warning; `emitAsync` su store
+      distrutto `{ success: false }` (INCOERENZA 92, corretto).
+- [x] `computed` rifiutato (ciclo, target già calcolato): target invariato, nessun watch (INCOERENZA 88, corretto).
+- [x] `computed` con target congelato: ricalcolo rimandato a `unFreezeProp` (INCOERENZA 85, corretto); in MobJs
+      `computed-frozen-target.test.js`.
 
 **Proxi**
 
@@ -172,6 +185,8 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 
 **Più store**
 
+- [x] `bindStore`: conflitti di nome tra chiamate separate, prop dei nipoti ignorate, cicli di 3 e 4 store (INCOERENZA
+      91, corretto).
 - [x] `bindStore`: `get`, proxi in lettura, `watch`, `computed`, `emit`, `emitAsync` su prop dello store collegato.
 - [x] ordine di destroy (chi fa bind va distrutto prima): cosa succede nell'ordine sbagliato → fissare.
 

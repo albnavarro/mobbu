@@ -1,3 +1,6 @@
+const validation = myStore.getValidation();
+
+myStore.debug();
 myStore.debugStore();
 myStore.debugValidate();
 
