@@ -19,7 +19,8 @@ v24.7.0
 npm i
 
 ### Development:
-npm run dev || npm run serve
+npm run dev ( with native esbuild )
+npm run serve ( with browserSync )
 
 ### Build:
 npm run build
