@@ -13,6 +13,18 @@ export const storeObjectValueNotAnyWarning = (prop, style) => {
 };
 
 /**
+ * @param {string} prop
+ * @param {string} style
+ * @returns {void}
+ */
+export const storeInstanceAsGroupWarning = (prop, style) => {
+    console.warn(
+        `%c MobStore error: the property ${prop} is declared with a class instance (or another non-plain object) as value: it is read as a controlled object, only its enumerable properties are kept, prototype and private fields are lost. Use { __value: instance, __type: 'any' } to store the instance.`,
+        style
+    );
+};
+
+/**
  * @param {number} data
  * @param {string} style
  * @returns {void}

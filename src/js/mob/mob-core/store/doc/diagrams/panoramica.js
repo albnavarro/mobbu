@@ -290,8 +290,8 @@ export const buildPanoramica = () => {
             title: `${BR} \`fireComputed\``,
             ref: '§6.2–§6.4 · I7',
             lines: [
-                'valori propri + store collegati → calcola tutti',
-                'i risultati → svuota la coda → li scrive',
+                'valori propri + store collegati → svuota la',
+                'coda → calcola tutti i risultati → li scrive',
                 'un target che è dipendenza prenota il loop dopo',
                 'target congelato: riprende con `unFreezeProp`',
             ],
@@ -438,6 +438,7 @@ export const buildPanoramica = () => {
                 'unica per la pagina, ordine di prenotazione',
                 'svuotata prima di essere eseguita: chi',
                 'prenota mentre gira va al loop dopo',
+                'errore: le rimaste girano al loop dopo (I14)',
             ],
         },
     ]);

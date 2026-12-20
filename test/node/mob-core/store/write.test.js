@@ -210,6 +210,29 @@ test('set/update con { emit: false }: valore aggiornato, nessun watch, nessun co
     store.destroy();
 });
 
+/**
+ * Eccezione a I8 (ARCHITETTURA §6.2): una dipendenza scritta con `emit: false` lascia il computed vecchio.
+ */
+test('dipendenza scritta con { emit: false }: il computed si riallinea con emit o al cambio successivo', async () => {
+    const store = mobStore({ count: 0, double: 0 });
+    store.computed('double', ({ count }) => count * 2, ['count']);
+    await nextLoop();
+
+    store.set('count', 5, { emit: false });
+    await nextLoop();
+    assert.equal(store.getProp('double'), 0);
+
+    store.emit('count');
+    await nextLoop();
+    assert.equal(store.getProp('double'), 10, 'emit legge il valore attuale');
+
+    store.set('count', 7, { emit: false });
+    store.set('count', 8);
+    await nextLoop();
+    assert.equal(store.getProp('double'), 16, 'cambio successivo');
+    store.destroy();
+});
+
 test('Map: mutazione diretta via proxi + emit → watch con la Map aggiornata', () => {
     const store = mobStore({
         myMap: { __value: new Map(), __type: Map, __skipEqual: false },

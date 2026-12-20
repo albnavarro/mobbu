@@ -10,6 +10,7 @@ import {
 import {
     storeComputedPropUsedWarning,
     storeDepthWarning,
+    storeInstanceAsGroupWarning,
     storeObjectValueNotAnyWarning,
 } from './store-warining.js';
 
@@ -75,6 +76,14 @@ export const getDataRecursive = (data, shouldRecursive = true) => {
              * - This step set shouldRecursive to false.
              */
             if (shouldRecursive && !isComplex && storeType.isObject(value)) {
+                /**
+                 * Istanza di classe in forma breve: è letta come un gruppo e perde prototipo e campi privati. Il dato
+                 * resta gestito come prima, il warning indica la causa ( INCOERENZA 98 ).
+                 */
+                if (!isPlainObject(value)) {
+                    storeInstanceAsGroupWarning(key, getLogStyle());
+                }
+
                 return [key, getDataRecursive(value, false)];
             }
 

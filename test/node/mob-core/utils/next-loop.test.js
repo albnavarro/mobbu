@@ -82,3 +82,94 @@ test('useMicrotask prima di useNextLoop a parità di accodamento', async () => {
     await timeout();
     assert.deepEqual(calls, ['micro', 'loop']);
 });
+
+/**
+ * INCOERENZA 93 (test/docs/INCOERENZE.md): un errore non deve far perdere le funzioni rimaste nel giro.
+ *
+ * L'errore non è intercettato (`try/finally`): arriva a `uncaughtException`. Il test sostituisce i listener del
+ * processo per la sua durata, altrimenti il runner lo conterebbe come fallimento.
+ *
+ * @returns {{ errors: string[]; restore: () => void }}
+ */
+const captureUncaught = () => {
+    /** @type {string[]} */
+    const errors = [];
+    const previous = process.listeners('uncaughtException');
+    process.removeAllListeners('uncaughtException');
+    process.on('uncaughtException', (error) => errors.push(error.message));
+
+    return {
+        errors,
+        restore: () => {
+            process.removeAllListeners('uncaughtException');
+            for (const listener of previous)
+                process.on('uncaughtException', listener);
+        },
+    };
+};
+
+test('useNextLoop: una funzione lancia, l errore propaga e le rimaste girano al loop successivo, in ordine', async () => {
+    const { errors, restore } = captureUncaught();
+    const calls = [];
+    useNextLoop(() => calls.push('a'));
+    useNextLoop(() => {
+        throw new Error('boom');
+    });
+    useNextLoop(() => calls.push('c'));
+    useNextLoop(() => calls.push('d'));
+    await timeout();
+    assert.deepEqual(calls, ['a'], 'il giro si ferma all errore');
+    assert.deepEqual(errors, ['boom'], 'errore non intercettato');
+    await timeout();
+    assert.deepEqual(calls, ['a', 'c', 'd']);
+    restore();
+});
+
+test('useNextLoop: dopo un errore le rimaste girano prima di quelle accodate durante il giro, nello stesso loop', async () => {
+    const { errors, restore } = captureUncaught();
+    const calls = [];
+    useNextLoop(() => {
+        useNextLoop(() => calls.push('nested'));
+        throw new Error('boom');
+    });
+    useNextLoop(() => calls.push('rest'));
+    await timeout();
+    assert.deepEqual(calls, []);
+    await timeout();
+    assert.deepEqual(calls, ['rest', 'nested']);
+    assert.deepEqual(errors, ['boom']);
+    restore();
+});
+
+test('useNextLoop: più funzioni lanciano, un errore per loop, nessuna funzione persa', async () => {
+    const { errors, restore } = captureUncaught();
+    const calls = [];
+    useNextLoop(() => {
+        throw new Error('boom 1');
+    });
+    useNextLoop(() => {
+        throw new Error('boom 2');
+    });
+    useNextLoop(() => calls.push('last'));
+    await timeout();
+    await timeout();
+    await timeout();
+    assert.deepEqual(errors, ['boom 1', 'boom 2']);
+    assert.deepEqual(calls, ['last']);
+    restore();
+});
+
+test('useNextLoop: errore nell ultima funzione, nessun giro in più e la coda riparte', async () => {
+    const { errors, restore } = captureUncaught();
+    const calls = [];
+    useNextLoop(() => calls.push('a'));
+    useNextLoop(() => {
+        throw new Error('boom');
+    });
+    await timeout();
+    assert.deepEqual(errors, ['boom']);
+    useNextLoop(() => calls.push('after'));
+    await timeout();
+    assert.deepEqual(calls, ['a', 'after']);
+    restore();
+});

@@ -190,6 +190,68 @@ test('riassegnare un oggetto via proxi con spread: merge e watch', () => {
     store.destroy();
 });
 
+/**
+ * Eccezione nota (ARCHITETTURA §7, I9, O13): `setProp`/`setObj` riscrivono il record con la copia letta prima del
+ * callback, che non ha il proxi appena creato. Il test fissa il comportamento, non una garanzia.
+ */
+for (const option of ['__validate', '__transform']) {
+    test(`primo getProxi dentro ${option}: la richiesta successiva crea un altro proxi, entrambi funzionano`, () => {
+        /** @type {any} */
+        let inside;
+        /** @type {any} */
+        let store;
+        store = mobStore({
+            v: {
+                __value: 0,
+                [option]: (/** @type {number} */ value) => {
+                    if (store) inside = store.getProxi();
+                    return option === '__validate' ? true : value;
+                },
+            },
+        });
+
+        store.set('v', 1);
+        const outside = store.getProxi();
+        assert.notEqual(inside, outside);
+        assert.equal(store.getProxi(), outside, 'da qui in poi è stabile');
+
+        inside.v = 2;
+        assert.equal(outside.v, 2);
+        outside.v = 3;
+        assert.equal(inside.v, 3);
+        store.destroy();
+    });
+}
+
+test('primo getProxi dentro la funzione di un computed o di update: resta lo stesso proxi', async () => {
+    const store = mobStore({ n: 1, double: 0 });
+    /** @type {any} */
+    let insideComputed;
+    let first = true;
+    store.computed(
+        'double',
+        ({ n }) => {
+            if (!first) insideComputed = store.getSelfProxi();
+            first = false;
+            return n * 2;
+        },
+        ['n']
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    store.set('n', 2);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(insideComputed, store.getSelfProxi());
+
+    /** @type {any} */
+    let insideUpdate;
+    store.update('n', (/** @type {number} */ value) => {
+        insideUpdate = store.getProxi();
+        return value + 1;
+    });
+    assert.equal(insideUpdate, store.getProxi());
+    store.destroy();
+});
+
 test('Map e Set letti via proxi non sono congelati: è la stessa istanza dello store', () => {
     const map = new Map();
     const store = mobStore({ myMap: { __value: map, __type: Map } });

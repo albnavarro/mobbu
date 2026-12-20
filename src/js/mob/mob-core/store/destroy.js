@@ -48,7 +48,7 @@ export const destroyStoreEntryPoint = (instanceId) => {
      * Unsubscribe binded watcher
      */
     for (const unsubscribe of [...unsubscribeBindInstance].toReversed()) {
-        unsubscribe?.();
+        unsubscribe?.({ removeQueued: true });
     }
 
     state.unsubscribeBindInstance.length = 0;

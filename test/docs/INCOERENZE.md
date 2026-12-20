@@ -510,6 +510,11 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   prenotano prima di chiamare i sincroni. Conseguenza voluta: un `wait` che riscrive ogni volta un valore diverso gira a
   ogni loop, prima si fermava dopo un giro. Test in `watch.test.js` (voce 84): quattro rossi sul codice precedente, uno
   di non regressione (sincrono registrato dopo). Doc: `store/readme.md` §Watch, ARCHITETTURA §5.1, §5.2, I6.
+- **Effetto collaterale** (2026-12-20, rilettura a freddo): un watcher `wait` registrato da un watcher sincrono durante
+  il giro non riceve più il valore di quel giro (prima lo riceveva al loop dopo), parte dal cambio successivo; un
+  sincrono aggiunto durante il giro è ancora chiamato subito. **Voluto, documentato** (decisione dell'utente):
+  registrare watcher dentro altri watcher è un pattern da evitare, non si aggiunge codice per sostenerlo. Test in
+  `watch.test.js` ("watcher aggiunti da un watcher sincrono"), ARCHITETTURA §5.1 e O9, readme §Watch.
 
 ### 85. `computed` con target congelato: l'aggiornamento va perso — **corretto**
 
@@ -646,6 +651,135 @@ Per vedere i `todo` aperti: `npm test 2>&1 | grep '# INCOERENZA'` (Node e browse
   che fissava `''`.
 - **Esito** (2026-12-20): **corretto** (decisione dell'utente). Un computed su una prop non propria è rifiutato con un
   warning, prima di eseguire la funzione. Doc: `store/readme.md` §Emit async, ARCHITETTURA §6.1.
+
+### 93. Un errore in un callback del loop successivo blocca per sempre altri store — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/utils/next-tick.js`, `useNextLoop`; `store/store-set.js`, `fireComputed`.
+- **Cosa**: la coda di `useNextLoop` è una per tutta l'app. Se una funzione lanciava, quelle dopo di lei nello stesso
+  giro erano scartate. Ma ognuna era l'unica a poter sbloccare lo stato che l'aveva prenotata:
+    - `fireComputed` scartato: `computedRunning` restava `true`, nessun ricalcolo veniva più prenotato. Tutti i computed
+      di quello store erano fermi per sempre;
+    - giro dei `wait` scartato: la voce restava in `waitMap`, i `wait` di quella prop non scattavano più;
+    - la funzione di un computed che lancia: stesso blocco per il suo store, perché `computedRunning` si abbassava dopo
+      il calcolo.
+- **Esempio**: il `wait` dello store A lancia; nello stesso loop lo store B ha un computed in coda e C un `wait`. B
+  restava a `double = 2` anche dopo `set('n', 7)` e `set('n', 9)` in loop successivi, il watcher di C non veniva più
+  chiamato. In console un solo errore, quello di A.
+- **Storia**: era l'osservazione O14 di `store/doc/ARCHITETTURA.md`, confermata come voluta il 2026-12-20 con la
+  descrizione "un errore ferma le altre funzioni dello stesso loop". Il blocco permanente non era nell'analisi: trovato
+  lo stesso giorno rileggendo a freddo documento e fix. Presente da prima delle voci 84–92. Il readme dice che un errore
+  deve fermare lo script, ma dentro un `setTimeout` lo script continua.
+- **Test**: `test/node/mob-core/utils/next-loop.test.js` (4, tre rossi sul codice precedente e uno di non regressione);
+  `test/node/mob-core/store/lifecycle.test.js` (2, rossi sul codice precedente).
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). `useNextLoop` esegue il giro in un `try/finally`:
+  l'errore non è intercettato, le funzioni rimaste tornano in coda davanti a quelle prenotate nel frattempo e girano al
+  loop successivo. `fireComputed` svuota la coda e abbassa `computedRunning` prima di chiamare le funzioni. Conseguenze:
+  dopo un errore le funzioni rimaste arrivano un loop più tardi; si perde solo il lavoro della funzione che ha lanciato;
+  un `set` dentro la funzione di un computed (uso vietato) non perde più il ricalcolo dei computed dipendenti. Vale per
+  tutto ciò che usa `useNextLoop`, anche MobJs. Non toccato: `useMicrotask` ha la stessa forma, ma lo store non lo usa.
+  Doc: `store/readme.md` §useNextLoop e "architectural note", ARCHITETTURA §1, §2.4, §6.2, I14, O13, O14.
+
+### 94. Destroy di uno store: un suo watcher `wait` su una prop di uno store collegato scatta ancora — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/`: `destroy.js`, `store-watch.js` (`watchMobStore`), `fire-queque.js`.
+- **Cosa**: `parent.bindStore(child)`, `parent.watch('c', cb, { wait: true })` su una prop del child, `child.set('c', 1)`
+  e `parent.destroy()` nello stesso loop: al loop successivo `cb` veniva chiamato. Il watcher vive nel child, quindi la
+  voce in `waitMap` è sotto l'id del child: `removeIdFromWaitMap` del parent non la raggiunge, e l'unsubscribe chiamato
+  dal destroy, per regola, non ferma un callback già in coda. Per le prop proprie il destroy lo fermava.
+- **Effetto**: in MobJs il `watch` del componente passa `wait` allo store e i componenti collegano store globali: il
+  callback di un componente distrutto poteva girare una volta.
+- **Trovato** (2026-12-20) rileggendo a freddo `store/doc/ARCHITETTURA.md` (§5.2 "Il `destroy` sì", I12). Presente da
+  prima delle voci 84–92.
+- **Test**: `test/node/mob-core/store/bind-store.test.js` (voce 94), 4 test: due rossi sul codice precedente, due di non
+  regressione (unsubscribe normale; destroy dentro un callback dello stesso giro).
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). L'unsubscribe interno accetta `{ removeQueued: true }` e
+  toglie il callback dalla voce in coda (`removeCallbackFromWaitMap`); lo usa solo `destroy.js`. La voce resta, gli
+  altri callback girano. Limiti accettati: la stessa funzione registrata con `wait` sulla stessa prop da due store è
+  tolta dalla coda per entrambi, per quel giro (già oggi gira una volta sola, i callback in coda sono deduplicati); un
+  destroy dentro un callback `wait` dello stesso giro non ferma i callback successivi, come per le prop proprie.
+  L'opzione è raggiungibile anche dall'unsubscribe restituito da `watch`, ma non è API pubblica. Doc: `store/readme.md`
+  §Watch, `docs/data/mob-core/store.json`, ARCHITETTURA §5.2, §10, I12, O15.
+
+### 95. Scrittura via proxi dopo il destroy dello store: `TypeError` — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-proxi.js`, trap `set` di `createDynamicProxy`.
+- **Cosa**: dopo `store.destroy()`, `proxi.a = 1` lanciava `TypeError` ("'set' on proxy: trap returned falsish"), senza
+  warning, con `getProxi`, `getSelfProxi` e `getBoundedProxi`. Senza record la trap restituiva `false`. `set`,
+  `update`, `emit` e la lettura dal proxi escono invece in silenzio.
+- **Effetto**: in MobJs il componente riceve il proxi dello store. Una scrittura in un callback asincrono (fetch,
+  timeline, timeout) arrivata dopo il destroy del componente lanciava; la stessa scrittura con `setState` no.
+- **Trovato** (2026-12-20) rileggendo a freddo `store/doc/ARCHITETTURA.md` (§1 "ogni metodo esce subito", §9 senza la
+  riga). Presente da prima delle voci 84–92.
+- **Test**: `test/node/mob-core/store/lifecycle.test.js` (voce 95), 2 test: uno rosso sul codice precedente, uno di non
+  regressione (i `TypeError` per errori di programmazione restano).
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). La trap restituisce `true` quando lo store non esiste più:
+  scrittura ignorata, nessun errore e nessun warning. Invariati i `TypeError` con warning per prop non propria, target
+  di un computed e sola lettura. Doc: `store/readme.md` §Destroy, `docs/data/mob-core/store.json`, ARCHITETTURA §1, §7,
+  §9, O16.
+
+### 96. `watch` con `immediate` su una prop inesistente: due warning — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/index.js`, `watch`; `store-watch.js`, `watchEntryPoint`, `watchMobStore`.
+- **Cosa**: `store.watch('missing', cb, { immediate: true })` dava il warning di `watch` e, al loop successivo, quello
+  di `emit`: l'`emit` di `immediate` era prenotato anche senza watcher registrato. Nessun callback chiamato, solo un
+  warning in più. È lo schema della voce 88 (computed rifiutato), non allineato su `watch`.
+- **Trovato** (2026-12-20) rileggendo a freddo `store/doc/ARCHITETTURA.md` (§12, percorsi paralleli). Presente da prima
+  delle voci 84–92.
+- **Test**: `test/node/mob-core/store/watch.test.js` (voce 96), 2 test: uno rosso sul codice precedente, uno di non
+  regressione (`immediate` su una prop di uno store collegato).
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). `watchEntryPoint` restituisce `{ unwatch, success }`,
+  come `storeComputedEntryPoint`; `index.js` prenota l'`emit` solo con `success`. Il valore restituito da `watch`
+  all'utente non cambia: sempre una funzione. Doc: ARCHITETTURA §5.3, §12, O17.
+
+### 97. `bindStore` di uno store già distrutto: accettato in silenzio — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/bind-store.js`, `bindStoreEntryPoint`.
+- **Cosa**: `parent.bindStore(child)` con `child` già distrutto non dava warning e lasciava l'id in
+  `parent.bindInstance`. Le letture saltano gli id senza record, quindi nessun valore sbagliato, ma: `getProp` di una
+  prop del child dava il warning generico di prop inesistente; un secondo `bindStore(child)` rispondeva "store is binded
+  more than once"; in un array con uno store vivo e uno distrutto erano legati entrambi. `bindStore` avvisa per ogni
+  altro legame impossibile (ciclo, doppione, conflitto di nomi).
+- **Trovato** (2026-12-20) rileggendo a freddo `store/doc/ARCHITETTURA.md` (§8, I11). Presente da prima delle voci 84–92.
+- **Test**: `test/node/mob-core/store/bind-store.test.js` (voce 97), 2 test, rossi sul codice precedente.
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). Se uno degli store non ha più il record il bind è
+  rifiutato con il warning "store is destroyed", prima degli altri controlli. Come gli altri rifiuti vale per tutta la
+  chiamata: nell'array non viene legato nemmeno lo store vivo. Doc: `store/readme.md` §BindStore,
+  `docs/data/mob-core/store.json`, ARCHITETTURA §8, O18.
+
+### 98. Istanza di classe dichiarata in forma breve: diventa un gruppo senza warning — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-utils.js`, `getDataRecursive`; `store-warining.js`.
+- **Cosa**: `mobStore({ p: new Foo() })` legge l'istanza come un gruppo: nello store resta un oggetto semplice con le
+  sole proprietà enumerabili, senza prototipo, metodi e campi privati. Nessun warning. Dichiarazione e scelta tra
+  `setProp` e `setObj` riconoscono un oggetto dal `toString` (`storeType.isObject`), vero anche per le istanze; la voce
+  89 ha introdotto `isPlainObject` solo per proxi, `clone` e confronto. Gli altri modi di arrivarci avvisavano già:
+  `__value` con un'istanza senza `'any'` (voce 50), `set` di un'istanza su una prop senza `'any'`.
+- **Trovato** (2026-12-20) rileggendo a freddo `store/doc/ARCHITETTURA.md` (§3 e §4.2 dicevano "oggetto semplice").
+  Presente da prima delle voci 84–92.
+- **Test**: `test/node/mob-core/store/declaration.test.js` (voce 98), 2 test: uno rosso sul codice precedente, uno di
+  non regressione (nessun warning per gli altri valori).
+- **Esito** (2026-12-20): **corretto con un warning** (decisione dell'utente). Il dato resta gestito come prima: la
+  forma breve con un oggetto è sempre un gruppo. La dichiarazione ora avvisa e indica
+  `{ __value: instance, __type: 'any' }`. Scartato: conservare l'istanza come prop `any`, cambierebbe il significato
+  della forma breve. Doc: `store/readme.md` §any, `docs/data/mob-core/store.json`, ARCHITETTURA §3, §4.2, O19.
+
+### 99. `computed` con target congelato: la funzione gira a vuoto a ogni ricalcolo dello store — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/store/store-set.js`, `fireComputed`.
+- **Cosa**: non un errore di valore, lavoro inutile. Dalla voce 85 `fireComputed` aggiunge sempre ai computed da
+  eseguire quelli segnati in `computedSkippedByFreeze` e controlla il freeze solo alla scrittura. Finché il target
+  restava congelato la funzione girava a ogni ricalcolo dello store, anche per il cambio di una prop non collegata, e il
+  risultato era scartato. Con `double = n * 2` congelato, un cambio di `n` e cinque di un'altra prop: 6 esecuzioni
+  durante il freeze, 7 in totale. Una funzione di computed può essere costosa (filtro di una lista di `repeat`).
+- **Trovato** (2026-12-20) rileggendo a freddo la correzione della voce 85.
+- **Test**: `test/node/mob-core/store/frozen-prop.test.js` (voce 99), 2 test, rossi sul codice precedente: il primo
+  conta le esecuzioni, il secondo fissa il cambio di tempi (watcher che scongela un target nello stesso giro).
+- **Esito** (2026-12-20): **corretto** (decisione dell'utente). I computed con il target congelato sono esclusi prima del
+  calcolo e restano segnati; il controllo alla scrittura resta per il target congelato dal watcher di un altro target
+  nello stesso giro. Nell'esempio: 0 esecuzioni durante il freeze, 1 dopo `unFreezeProp`, stesso valore finale.
+  Conseguenza: un target scongelato da un watcher durante la scrittura dello stesso giro arriva al loop successivo,
+  prima era scritto subito. Doc: `store/readme.md` §freezeProp, `docs/data/mob-core/store.json`, ARCHITETTURA §6.2,
+  §6.4, O20.
 
 ## MobCore — utility
 

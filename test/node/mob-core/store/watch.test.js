@@ -409,6 +409,39 @@ test('mappa: watch via proxi registra e rimuove come watch per nome', () => {
     store.destroy();
 });
 
+/**
+ * INCOERENZA 96 (test/docs/INCOERENZE.md): l'emit di `immediate` parte solo se il watcher è registrato.
+ */
+test('immediate su una prop inesistente: un solo warning, nessun emit al loop successivo', async (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ a: 0 });
+    let calls = 0;
+    const unwatch = store.watch('missing', () => calls++, { immediate: true });
+    await nextLoop();
+
+    assert.equal(warnings.length, 1);
+    assert.equal(calls, 0);
+    assert.equal(typeof unwatch, 'function');
+    unwatch();
+    store.destroy();
+});
+
+test('immediate su una prop di uno store collegato: il callback riceve il valore corrente', async (t) => {
+    const warnings = captureConsole(t);
+    const child = mobStore({ c: 3 });
+    const parent = mobStore({ p: 0 });
+    parent.bindStore(child);
+    /** @type {number[]} */
+    const calls = [];
+    parent.watch('c', (value) => calls.push(value), { immediate: true });
+    await nextLoop();
+
+    assert.deepEqual(calls, [3]);
+    assert.equal(warnings.length, 0);
+    parent.destroy();
+    child.destroy();
+});
+
 test('mappa: watch immediate registra un watcher normale, unwatch lo rimuove', async () => {
     const store = mobStore({ a: 0 });
     const unwatch = store.watch('a', () => {}, { immediate: true });
@@ -494,3 +527,31 @@ for (const initial of [null, undefined, 0, '', false]) {
         store.destroy();
     });
 }
+
+/**
+ * Registrare un watcher da dentro un altro watcher non è un uso previsto (ARCHITETTURA §5.1, O9; nota alla voce 84 di
+ * test/docs/INCOERENZE.md). Il test fissa il comportamento attuale, non una garanzia.
+ */
+test('watcher aggiunti da un watcher sincrono durante il giro: il sincrono è chiamato subito, il wait dal cambio successivo', async () => {
+    const store = mobStore({ a: 0 });
+    /** @type {string[]} */
+    const calls = [];
+    let added = false;
+    store.watch('a', () => {
+        if (added) return;
+        added = true;
+        store.watch('a', (value) => calls.push(`sync:${value}`));
+        store.watch('a', (value) => calls.push(`wait:${value}`), {
+            wait: true,
+        });
+    });
+
+    store.set('a', 1);
+    await nextLoop();
+    assert.deepEqual(calls, ['sync:1']);
+
+    store.set('a', 2);
+    await nextLoop();
+    assert.deepEqual(calls, ['sync:1', 'sync:2', 'wait:2']);
+    store.destroy();
+});

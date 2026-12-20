@@ -456,3 +456,49 @@ for (const [name, fn] of /** @type {[string, any][]} */ ([
 }
 
 // __type Element/HTMLElement/NodeList: in browser, test/browser/mob-core/store-dom-types.test.js.
+
+/**
+ * INCOERENZA 98 (test/docs/INCOERENZE.md): la forma breve con un oggetto è sempre un gruppo, anche per un'istanza.
+ */
+test('istanza di classe in forma breve: letta come gruppo, un warning che indica __value e any', (t) => {
+    const warnings = captureConsole(t);
+    class Foo {
+        value = 1;
+        #secret = 2;
+        hello() {
+            return this.#secret;
+        }
+    }
+
+    const store = mobStore({ p: new Foo() });
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /class instance/);
+    assert.match(warnings[0], /__type: 'any'/);
+    assert.equal(store.getProp('p') instanceof Foo, false);
+    assert.deepEqual(store.getProp('p'), { value: 1 });
+    store.destroy();
+
+    const kept = mobStore({ p: { __value: new Foo(), __type: 'any' } });
+    assert.equal(warnings.length, 1, 'con __value e any nessun warning');
+    assert.equal(kept.getProp('p') instanceof Foo, true);
+    assert.equal(kept.getProp('p').hello(), 2);
+    kept.destroy();
+});
+
+test('forma breve: nessun warning per oggetti semplici, senza prototipo, Date, Map, array, funzioni, null', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({
+        empty: {},
+        group: { x: 1 },
+        noProto: Object.create(null),
+        advanced: { __value: 1 },
+        list: [1],
+        fn: () => {},
+        date: new Date(0),
+        map: new Map(),
+        nothing: null,
+    });
+    assert.equal(warnings.length, 0);
+    assert.equal(store.getProp('date') instanceof Date, true);
+    store.destroy();
+});

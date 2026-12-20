@@ -142,6 +142,16 @@ export const bindStoreEntryPoint = ({ value, instanceId }) => {
           ];
 
     /**
+     * Store distrutto: non ha più un record, resterebbe un id morto in `bindInstance` ( INCOERENZA 97 ).
+     */
+    if (ids.some((id) => !getStateFromMainMap(id))) {
+        console.warn(
+            `${instanceId}, binding store failed, store is destroyed.`
+        );
+        return;
+    }
+
+    /**
      * Store bind itself, or a chain of binds that comes back here.
      */
     if (ids.some((id) => canReachStore({ id, targetId: instanceId }))) {

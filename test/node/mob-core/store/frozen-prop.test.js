@@ -232,3 +232,56 @@ test('computed con target congelato: destroy prima del recupero, il computed non
     await loops();
     assert.equal(runs, before);
 });
+
+/**
+ * INCOERENZA 99 (test/docs/INCOERENZE.md): un target congelato non viene calcolato, il risultato sarebbe scartato.
+ */
+test('computed con target congelato: la funzione non gira durante il freeze, una volta dopo unFreezeProp', async () => {
+    const store = mobStore({ n: 1, double: 0, other: 0, otherPlus: 0 });
+    let runs = 0;
+    store.computed(
+        'double',
+        ({ n }) => {
+            runs++;
+            return n * 2;
+        },
+        ['n']
+    );
+    store.computed('otherPlus', ({ other }) => other + 1, ['other']);
+    await nextLoop(2);
+    runs = 0;
+
+    store.freezeProp('double');
+    store.set('n', 2);
+    await nextLoop();
+    for (const value of [1, 2, 3]) {
+        store.set('other', value);
+        await nextLoop();
+    }
+    assert.equal(runs, 0);
+    assert.equal(store.getProp('double'), 2);
+    assert.equal(store.getProp('otherPlus'), 4, 'gli altri computed girano');
+
+    store.unFreezeProp('double');
+    await nextLoop();
+    assert.equal(runs, 1);
+    assert.equal(store.getProp('double'), 4);
+    store.destroy();
+});
+
+test('computed: il watcher di un target ne scongela un altro nello stesso ricalcolo, scritto al loop successivo', async () => {
+    const store = mobStore({ n: 1, a: 0, b: 0 });
+    store.computed('a', ({ n }) => n + 1, ['n']);
+    store.computed('b', ({ n }) => n + 2, ['n']);
+    await nextLoop(2);
+    store.watch('a', () => store.unFreezeProp('b'));
+
+    store.freezeProp('b');
+    store.set('n', 10);
+    await nextLoop();
+    assert.equal(store.getProp('a'), 11);
+    assert.equal(store.getProp('b'), 3, 'non calcolato in questo giro');
+    await nextLoop();
+    assert.equal(store.getProp('b'), 12);
+    store.destroy();
+});

@@ -1,4 +1,5 @@
 import { getUnivoqueId } from '../utils';
+import { removeCallbackFromWaitMap } from './fire-queque';
 import { getLogStyle } from './log-style';
 import { getStateFromMainMap, updateMainMap } from './store-map';
 import { storeWatchWarning } from './store-warining';
@@ -95,11 +96,11 @@ const unsubScribeWatch = ({ instanceId, unsubscribeId }) => {
  * @param {string} param.prop
  * @param {boolean} param.wait
  * @param {(current: any, previous: any, validate: boolean | { [key: string]: boolean }) => void} param.callback
- * @returns {() => any}
+ * @returns {{ unwatch: (options?: { removeQueued?: boolean }) => void; success: boolean }}
  */
 const watchMobStore = ({ instanceId, prop, callback, wait }) => {
     const state = getStateFromMainMap(instanceId);
-    if (!state) return () => {};
+    if (!state) return { unwatch: () => {}, success: false };
 
     const { state: newState, unsubscribeId } = subscribeWatch({
         state,
@@ -108,12 +109,22 @@ const watchMobStore = ({ instanceId, prop, callback, wait }) => {
         wait,
     });
 
-    if (!newState) return () => {};
+    if (!newState) return { unwatch: () => {}, success: false };
     updateMainMap(instanceId, newState);
 
-    return () => {
+    /**
+     * `removeQueued`: toglie anche il callback `wait` già in coda. Usato solo dal destroy dello store che ha messo il
+     * watcher su uno store collegato; un unsubscribe normale non ferma un callback già in coda.
+     */
+    const unwatch = ({ removeQueued = false } = {}) => {
         unsubScribeWatch({ instanceId, unsubscribeId });
+
+        if (removeQueued && wait) {
+            removeCallbackFromWaitMap({ id: instanceId, prop, fn: callback });
+        }
     };
+
+    return { unwatch, success: true };
 };
 
 /**
@@ -122,11 +133,12 @@ const watchMobStore = ({ instanceId, prop, callback, wait }) => {
  * @param {string} param.prop
  * @param {(current: any, previous: any, validate: boolean | { [key: string]: boolean }) => void} param.callback
  * @param {boolean} param.wait
- * @returns {() => any}
+ * @returns {{ unwatch: () => void; success: boolean }} - `success: false` se il watcher non è registrato (prop
+ *   inesistente, store distrutto): `index.js` non prenota l'`emit` di `immediate` ( INCOERENZA 96 ).
  */
 export const watchEntryPoint = ({ instanceId, prop, callback, wait }) => {
     const state = getStateFromMainMap(instanceId);
-    if (!state) return () => {};
+    if (!state) return { unwatch: () => {}, success: false };
 
     /**
      * Prioritá agli store propi ( itself )
@@ -152,10 +164,10 @@ export const watchEntryPoint = ({ instanceId, prop, callback, wait }) => {
      */
     if (!currentBindId) {
         storeWatchWarning(prop, getLogStyle());
-        return () => {};
+        return { unwatch: () => {}, success: false };
     }
 
-    const innerUnsubscribe = watchMobStore({
+    const { unwatch: innerUnsubscribe, success } = watchMobStore({
         instanceId: currentBindId,
         prop,
         callback,
@@ -169,14 +181,15 @@ export const watchEntryPoint = ({ instanceId, prop, callback, wait }) => {
      * - So reload fresh state.
      */
     const stateAfterWatchInit = getStateFromMainMap(instanceId);
-    if (!stateAfterWatchInit) return () => {};
+    if (!success || !stateAfterWatchInit)
+        return { unwatch: () => {}, success: false };
 
     updateMainMap(instanceId, {
         ...stateAfterWatchInit,
         unsubscribeBindInstance: [...unsubscribeBindInstance, innerUnsubscribe],
     });
 
-    return () => {
+    const unwatch = () => {
         innerUnsubscribe();
 
         const stateAfterUnsubscribe = getStateFromMainMap(instanceId);
@@ -190,4 +203,5 @@ export const watchEntryPoint = ({ instanceId, prop, callback, wait }) => {
                 ),
         });
     };
+    return { unwatch, success: true };
 };

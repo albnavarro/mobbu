@@ -173,14 +173,14 @@ export const mobStore = (data = {}) => {
         ) => {
             const propParsed = extractkeyFromProp(prop);
 
-            const unwatch = watchEntryPoint({
+            const { unwatch, success } = watchEntryPoint({
                 instanceId,
                 prop: propParsed,
                 callback,
                 wait,
             });
 
-            if (immediate) {
+            if (immediate && success) {
                 useNextLoop(() => {
                     storeEmitEntryPoint({ instanceId, prop: propParsed });
                 });

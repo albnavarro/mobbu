@@ -547,3 +547,132 @@ test('stesso store due volte nello stesso array: warning, nessun legame', (t) =>
     parent.destroy();
     child.destroy();
 });
+
+/**
+ * INCOERENZA 94 (test/docs/INCOERENZE.md): il destroy ferma anche i callback `wait` in coda sulle prop di uno store
+ * collegato. La voce in `waitMap` è sotto l'id dello store che possiede la prop.
+ */
+test('destroy del parent con un wait in coda su una prop del child: il callback non gira, quello del child sì', async () => {
+    const child = mobStore({ c: 0 });
+    const parent = mobStore({ p: 0 });
+    parent.bindStore(child);
+    /** @type {string[]} */
+    const calls = [];
+    parent.watch('c', (value) => calls.push(`parent:${value}`), {
+        wait: true,
+    });
+    child.watch('c', (value) => calls.push(`child:${value}`), { wait: true });
+
+    child.set('c', 1);
+    parent.destroy();
+    child.set('c', 2);
+    await nextLoop(2);
+    assert.deepEqual(calls, ['child:2']);
+    child.destroy();
+});
+
+test('due parent con un wait sulla stessa prop del child: il destroy di uno non ferma l altro', async () => {
+    const child = mobStore({ c: 0 });
+    const first = mobStore({ a: 0 });
+    const second = mobStore({ b: 0 });
+    first.bindStore(child);
+    second.bindStore(child);
+    /** @type {string[]} */
+    const calls = [];
+    first.watch('c', (value) => calls.push(`first:${value}`), { wait: true });
+    second.watch('c', (value) => calls.push(`second:${value}`), {
+        wait: true,
+    });
+
+    child.set('c', 1);
+    first.destroy();
+    await nextLoop();
+    assert.deepEqual(calls, ['second:1']);
+    second.destroy();
+    child.destroy();
+});
+
+test('unsubscribe normale di un wait su una prop del child: il callback già in coda gira (regola invariata)', async () => {
+    const child = mobStore({ c: 0 });
+    const parent = mobStore({ p: 0 });
+    parent.bindStore(child);
+    /** @type {number[]} */
+    const calls = [];
+    const unwatch = parent.watch('c', (value) => calls.push(value), {
+        wait: true,
+    });
+
+    child.set('c', 1);
+    unwatch();
+    await nextLoop();
+    assert.deepEqual(calls, [1]);
+
+    child.set('c', 2);
+    await nextLoop();
+    assert.deepEqual(calls, [1], 'dal cambio successivo non scatta più');
+    parent.destroy();
+    child.destroy();
+});
+
+test('destroy del parent dentro un callback wait dello stesso giro: i callback successivi del giro girano comunque', async () => {
+    const child = mobStore({ c: 0 });
+    const parent = mobStore({ p: 0 });
+    parent.bindStore(child);
+    /** @type {string[]} */
+    const calls = [];
+    child.watch(
+        'c',
+        () => {
+            calls.push('destroy');
+            parent.destroy();
+        },
+        { wait: true }
+    );
+    parent.watch('c', (value) => calls.push(`parent:${value}`), {
+        wait: true,
+    });
+
+    child.set('c', 1);
+    await nextLoop();
+    assert.deepEqual(calls, ['destroy', 'parent:1']);
+    child.destroy();
+});
+
+/**
+ * INCOERENZA 97 (test/docs/INCOERENZE.md): uno store distrutto non ha più un record, il legame lascerebbe un id morto.
+ */
+test('bindStore di uno store già distrutto: warning, nessun legame', (t) => {
+    const warnings = captureConsole(t);
+    const parent = mobStore({ a: 0 });
+    const child = mobStore({ b: 1 });
+    child.destroy();
+
+    parent.bindStore(child);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /destroyed/);
+    assert.deepEqual(mapSnapshot(parent), emptySnapshot());
+
+    parent.bindStore(child);
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[1], /destroyed/, 'non "binded more than once"');
+    parent.destroy();
+});
+
+test('bindStore di un array con uno store vivo e uno distrutto: warning, nessuno dei due è legato', (t) => {
+    const warnings = captureConsole(t);
+    const parent = mobStore({ a: 0 });
+    const alive = mobStore({ b: 1 });
+    const dead = mobStore({ c: 2 });
+    dead.destroy();
+
+    parent.bindStore([alive, dead]);
+    assert.equal(warnings.length, 1);
+    assert.deepEqual(mapSnapshot(parent), emptySnapshot());
+    assert.deepEqual(mapSnapshot(alive), emptySnapshot());
+
+    parent.bindStore(alive);
+    assert.equal(warnings.length, 1, 'lo store vivo si può ancora legare');
+    assert.equal(parent.getProp('b'), 1);
+    parent.destroy();
+    alive.destroy();
+});

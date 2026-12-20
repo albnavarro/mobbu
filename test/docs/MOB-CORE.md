@@ -80,6 +80,9 @@ Altre regole verificate:
 - `destroy()` → i watcher non scattano più.
 - Nessun `try/catch` attorno ai callback utente, per scelta ("architectural note" del readme): un errore in un
   callback deve propagare. Va testato come tale.
+- Un errore in un callback del loop successivo arriva a `uncaughtException`: il test sostituisce i listener del
+  processo per la sua durata (`captureUncaught` in `lifecycle.test.js` e `utils/next-loop.test.js`). Le funzioni
+  rimaste nella coda girano al loop dopo (INCOERENZA 93): servono due `nextLoop`.
 
 ## 5. Stato globale (isolamento)
 
@@ -116,7 +119,8 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 
 - [x] `set` con merge su oggetti annidati.
 - [x] `update(prop, fn)` e opzione `clone`.
-- [x] `set(..., { emit: false })`.
+- [x] `set(..., { emit: false })`; il computed che dipende dalla prop resta vecchio e si riallinea con `emit` o al
+      cambio successivo (ARCHITETTURA I8).
 - [x] ~~`quickSetProp`~~: rimosso dallo store (INCOERENZA 57), test eliminati.
 - [x] Map/Set: mutazione + `emit`, `update` con `clone: true`, `__skipEqual: false`.
 - [x] Array/Map/Set: valore iniziale o chiave di un gruppo di tipo sbagliato, nessun `TypeError`; Map con chiavi diverse
@@ -141,6 +145,8 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
       vuoto `{}` no-op silenzioso (nessuna scrittura, watch, warning).
 - [x] Prop avanzata con `__value` oggetto senza `'any'`: warning in dichiarazione, opzioni ignorate (INCOERENZA 50,
       corretto).
+- [x] Istanza di classe in forma breve: letta come gruppo, warning in dichiarazione; nessun warning per oggetti semplici,
+      senza prototipo, `Date`, `Map`, array, funzioni (INCOERENZA 98, corretto).
 - [x] ~~`quickSetProp` (forma, merge, validation; INCOERENZE 51 e 56)~~: superato, `quickSetProp` rimosso dallo store
       (INCOERENZA 57), test eliminati.
 - [x] `__validate` non booleana: warning e non valido, prop singola e gruppo; una chiamata per chiave; nessun errore
@@ -164,9 +170,14 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `wait`: stessa prop riscritta in un callback `wait` o in un watcher sincrono, `emit` nel callback, destroy in un
       sincrono (INCOERENZA 84, corretto).
 - [x] `wait`: `oldValue` iniziale `null` o `undefined` con più `set` nello stesso loop (INCOERENZA 87, corretto).
+- [x] watcher registrati da un watcher sincrono durante il giro (uso non previsto): sincrono chiamato subito, `wait`
+      dal cambio successivo (nota alla voce 84).
 - [x] `immediate: true`: nessuna chiamata sincrona; dopo il loop chiamata con il valore corrente; scattano anche
-      gli altri watcher della prop (§1).
+      gli altri watcher della prop (§1). Su una prop inesistente: un solo warning, nessun `emit` (INCOERENZA 96,
+      corretto).
 - [x] `watch` con proxi `() => proxi.prop`.
+- [x] primo `getProxi` dentro `__validate`/`__transform`: la richiesta successiva crea un altro proxi (eccezione nota,
+      ARCHITETTURA O13); dentro un computed o `update` resta lo stesso.
 - [x] `emit`, `emitAsync` (attende i watcher async).
 - [x] `computed`: dipendenze esplicite (stringhe), via proxi (autodetect), proxi con dipendenze esplicite.
 - [x] `computed` a cascata.
@@ -175,7 +186,7 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
       distrutto `{ success: false }` (INCOERENZA 92, corretto).
 - [x] `computed` rifiutato (ciclo, target già calcolato): target invariato, nessun watch (INCOERENZA 88, corretto).
 - [x] `computed` con target congelato: ricalcolo rimandato a `unFreezeProp` (INCOERENZA 85, corretto); in MobJs
-      `computed-frozen-target.test.js`.
+      `computed-frozen-target.test.js`. Durante il freeze la funzione non gira (INCOERENZA 99, corretto).
 
 **Proxi**
 
@@ -187,7 +198,11 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 
 - [x] `bindStore`: conflitti di nome tra chiamate separate, prop dei nipoti ignorate, cicli di 3 e 4 store (INCOERENZA
       91, corretto).
+- [x] `bindStore` di uno store già distrutto: warning, nessun legame, anche in un array con uno store vivo
+      (INCOERENZA 97, corretto).
 - [x] `bindStore`: `get`, proxi in lettura, `watch`, `computed`, `emit`, `emitAsync` su prop dello store collegato.
+- [x] destroy del parent con un `wait` in coda su una prop dello store collegato: il callback non gira, quelli degli
+      altri store sì; unsubscribe normale invariato (INCOERENZA 94, corretto).
 - [x] ordine di destroy (chi fa bind va distrutto prima): cosa succede nell'ordine sbagliato → fissare.
 
 **Ciclo di vita e memoria**
@@ -195,8 +210,12 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
 - [x] `destroy()`: nessun watcher, nessun computed, `storeMap` torna alla size iniziale, `waitMap` ripulita.
 - [x] stato interno in `storeMap` (helper `mapSnapshot`): `watcherByProp`/`watcherMetadata` dopo watch/unwatch, `bindInstance`/
       `bindInstanceBy`/`unsubscribeBindInstance` dopo bind, unwatch collegati e destroy (watch.test.js, bind-store.test.js).
+- [x] proxi ottenuto prima del destroy: lettura `undefined`, scrittura ignorata senza `TypeError` né warning, per
+      `getProxi`, `getSelfProxi`, `getBoundedProxi` (INCOERENZA 95, corretto).
 - [x] `getId` univoco tra istanze.
 - [x] errore in un callback: propaga (nessun try/catch).
+- [x] errore in un callback del loop successivo (`wait`, funzione di un computed): non intercettato, computed e `wait`
+      degli altri store e dello stesso store restano attivi (INCOERENZA 93).
 
 **Debug** (bassa priorità)
 

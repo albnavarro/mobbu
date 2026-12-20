@@ -77,6 +77,45 @@ test('un proxi ottenuto prima del destroy non legge più nulla', () => {
     assert.equal('count' in proxi, false);
 });
 
+/**
+ * INCOERENZA 95 (test/docs/INCOERENZE.md): la trap `set` restituiva `false` senza record → `TypeError` nei moduli ES.
+ */
+test('scrittura via proxi dopo il destroy: ignorata, nessun TypeError e nessun warning, con i tre proxi', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ count: 3 });
+    const proxies = [
+        store.getProxi(),
+        store.getSelfProxi(),
+        store.getBoundedProxi(),
+    ];
+    store.destroy();
+
+    for (const proxi of proxies) {
+        assert.doesNotThrow(() => {
+            proxi.count = 5;
+        });
+        assert.equal(proxi.count, undefined);
+    }
+
+    assert.equal(warnings.length, 0);
+});
+
+test('proxi di uno store vivo: prop inesistente e target di un computed lanciano ancora TypeError con warning', (t) => {
+    const warnings = captureConsole(t);
+    const store = mobStore({ count: 1, double: 0 });
+    const proxi = store.getProxi();
+    store.computed('double', ({ count }) => count * 2, ['count']);
+
+    assert.throws(() => {
+        proxi.missing = 1;
+    }, TypeError);
+    assert.throws(() => {
+        proxi.double = 1;
+    }, TypeError);
+    assert.equal(warnings.length, 2);
+    store.destroy();
+});
+
 test('getId univoco tra istanze', () => {
     const stores = Array.from({ length: 50 }, () => mobStore({}));
     const ids = new Set(stores.map((store) => store.getId()));
@@ -134,4 +173,108 @@ test('debug, debugStore, debugValidate: scrivono in console, non lanciano, non m
     assert.deepEqual(JSON.parse(logs[1]), { count: 1, position: { x: 0 } });
     assert.equal(JSON.stringify(store.get()), before);
     store.destroy();
+});
+
+/**
+ * INCOERENZA 93 (test/docs/INCOERENZE.md): un errore in un callback del loop successivo non blocca gli altri store.
+ *
+ * L'errore non è intercettato: arriva a `uncaughtException`. Il test sostituisce i listener del processo per la sua
+ * durata, altrimenti il runner lo conterebbe come fallimento.
+ *
+ * @returns {{ errors: string[]; restore: () => void }}
+ */
+const captureUncaught = () => {
+    /** @type {string[]} */
+    const errors = [];
+    const previous = process.listeners('uncaughtException');
+    process.removeAllListeners('uncaughtException');
+    process.on('uncaughtException', (error) => errors.push(error.message));
+
+    return {
+        errors,
+        restore: () => {
+            process.removeAllListeners('uncaughtException');
+            for (const listener of previous)
+                process.on('uncaughtException', listener);
+        },
+    };
+};
+
+test('errore in un watcher wait: computed e wait degli altri store girano al loop dopo e restano attivi', async () => {
+    const { errors, restore } = captureUncaught();
+    const a = mobStore({ x: 0 });
+    const b = mobStore({ n: 1, double: 0 });
+    const c = mobStore({ y: 0 });
+    b.computed('double', ({ n }) => n * 2, ['n']);
+    await nextLoop(2);
+
+    const waitCalls = [];
+    c.watch('y', (value) => waitCalls.push(value), { wait: true });
+    a.watch(
+        'x',
+        () => {
+            throw new Error('boom');
+        },
+        { wait: true }
+    );
+
+    a.set('x', 1);
+    b.set('n', 5);
+    c.set('y', 1);
+    await nextLoop(2);
+    assert.deepEqual(errors, ['boom'], 'errore non intercettato');
+    assert.equal(b.getProp('double'), 10, 'computed di un altro store');
+    assert.deepEqual(waitCalls, [1], 'wait di un altro store');
+
+    b.set('n', 7);
+    c.set('y', 2);
+    await nextLoop();
+    assert.equal(b.getProp('double'), 14);
+    assert.deepEqual(waitCalls, [1, 2]);
+
+    restore();
+    for (const store of [a, b, c]) store.destroy();
+});
+
+test('errore nella funzione di un computed: i computed dello store e degli altri store restano attivi', async () => {
+    const { errors, restore } = captureUncaught();
+    const a = mobStore({ n: 1, double: 0, other: 0, otherPlus: 0 });
+    const b = mobStore({ n: 1, double: 0 });
+    let shouldThrow = false;
+    a.computed(
+        'double',
+        ({ n }) => {
+            if (shouldThrow) throw new Error('boom');
+            return n * 2;
+        },
+        ['n']
+    );
+    a.computed('otherPlus', ({ other }) => other + 1, ['other']);
+    b.computed('double', ({ n }) => n * 2, ['n']);
+    await nextLoop(2);
+
+    shouldThrow = true;
+    a.set('n', 2);
+    b.set('n', 2);
+    await nextLoop(2);
+    assert.deepEqual(errors, ['boom']);
+    assert.equal(
+        a.getProp('double'),
+        2,
+        'il ricalcolo che ha lanciato è perso'
+    );
+    assert.equal(b.getProp('double'), 4, 'computed di un altro store');
+
+    shouldThrow = false;
+    a.set('n', 3);
+    a.set('other', 10);
+    b.set('n', 3);
+    await nextLoop();
+    assert.equal(a.getProp('double'), 6, 'il cambio successivo ricalcola');
+    assert.equal(a.getProp('otherPlus'), 11);
+    assert.equal(b.getProp('double'), 6);
+
+    restore();
+    a.destroy();
+    b.destroy();
 });

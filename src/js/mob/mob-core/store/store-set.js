@@ -675,14 +675,37 @@ const fireComputed = (instanceId) => {
     /**
      * Filtriamo da callbackComputed gli item che hanno un match cone computedToRun
      */
-    const computedFiltered = [...(callbackComputed ?? [])].filter(({ prop }) =>
+    const computedMatched = [...(callbackComputed ?? [])].filter(({ prop }) =>
         computedToRun.has(prop)
     );
+
+    /**
+     * Target già congelato: inutile calcolare un risultato che non verrà scritto. Resta segnato, `unFreezeProp` prenota
+     * il ricalcolo con i valori di quel momento.
+     */
+    const computedFiltered = computedMatched.filter(({ prop }) => {
+        if (!state.frozenProp.has(prop)) return true;
+
+        computedSkippedByFreeze.add(prop);
+        return false;
+    });
 
     /**
      * Merge current store with bindInstance.
      */
     const storeMerged = mergeStoreFromBindInstance({ store, bindInstance });
+
+    /**
+     * Reset running mode.
+     *
+     * - Prima di eseguire le funzioni dei computed: se una lancia, lo store non resta con `computedRunning` alzato e il
+     *   prossimo cambio prenota un nuovo ricalcolo ( INCOERENZA 93 ).
+     */
+    updateMainMap(instanceId, {
+        ...state,
+        computedPropsQueque: new Set(),
+        computedRunning: false,
+    });
 
     /**
      * Loop and fire computed with changed value
@@ -699,15 +722,6 @@ const fireComputed = (instanceId) => {
             prop,
             value: fn(valuesToObject),
         };
-    });
-
-    /**
-     * Reset running mode.
-     */
-    updateMainMap(instanceId, {
-        ...state,
-        computedPropsQueque: new Set(),
-        computedRunning: false,
     });
 
     /**

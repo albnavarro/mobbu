@@ -63,7 +63,12 @@ const createDynamicProxy = (instanceId, strategy) => {
         {
             set(_, /** @type {string} */ prop, value) {
                 const mainState = storeMap.get(instanceId);
-                if (!mainState) return false;
+
+                /**
+                 * Store distrutto: la scrittura è ignorata in silenzio, come `set()`. `true` e non `false`: nei moduli ES
+                 * una trap che restituisce `false` lancia `TypeError` ( INCOERENZA 95 ).
+                 */
+                if (!mainState) return true;
 
                 /**
                  * Set operation is applied only in `self` store.

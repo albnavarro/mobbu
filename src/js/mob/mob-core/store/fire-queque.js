@@ -25,6 +25,28 @@ export const removeIdFromWaitMap = (id) => {
 };
 
 /**
+ * Toglie un callback `wait` già in coda per una prop.
+ *
+ * - Usata al destroy di uno store che osserva una prop di uno store collegato: la voce in coda è sotto l'id dello store
+ *   che possiede la prop, `removeIdFromWaitMap` del proprio id non la raggiunge.
+ * - La voce resta: gli altri callback in coda girano normalmente.
+ *
+ * @param {object} params
+ * @param {string} params.id
+ * @param {string} params.prop
+ * @param {(...args: any[]) => void} params.fn
+ * @returns {void}
+ */
+export const removeCallbackFromWaitMap = ({ id, prop, fn }) => {
+    const entry = waitMap.get(id)?.get(prop);
+    if (!entry) return;
+
+    entry.callbacks = entry.callbacks.filter(
+        (/** @type {Function} */ callback) => callback !== fn
+    );
+};
+
+/**
  * Fire callback on state update ( setState, emit ). Used to fire callback in watch function.
  *
  * - Wait: ( fire next event loop )

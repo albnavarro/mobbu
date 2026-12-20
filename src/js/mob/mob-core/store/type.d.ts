@@ -57,7 +57,10 @@ export interface StoreMapValue {
     boundedProxiObject?: Record<string, any> | null | undefined;
     bindInstance: string[];
     bindInstanceBy: string[];
-    unsubscribeBindInstance: (() => void)[];
+    /**
+     * `removeQueued`: used by destroy, removes also the `wait` callback already queued in the bound store.
+     */
+    unsubscribeBindInstance: ((options?: { removeQueued?: boolean }) => void)[];
     proxiReadOnlyProp: Set<string>;
     frozenProp: Set<string>;
 }

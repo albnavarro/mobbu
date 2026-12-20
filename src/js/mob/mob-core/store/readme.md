@@ -25,6 +25,40 @@ function createStore(data) {
 /** @type{Set<() => any>} */
 const setTimeOutQueque = new Set();
 
+const runQueque = () => {
+    /**
+     * Work on a copy of the queue, cleared before running it:
+     * a useNextLoop called inside a callback goes to the next loop.
+     */
+    const current = [...setTimeOutQueque];
+    setTimeOutQueque.clear();
+
+    let index = 0;
+
+    try {
+        for (; index < current.length; index++) {
+            current[index]();
+        }
+    } finally {
+        /**
+         * A callback threw: the error is not caught, but the callbacks left
+         * go back to the queue ( before the ones added meanwhile ) and run in the next loop.
+         */
+        const remaining = current.slice(index + 1);
+
+        if (remaining.length > 0) {
+            const added = [...setTimeOutQueque];
+            setTimeOutQueque.clear();
+
+            for (const fn of [...remaining, ...added]) {
+                setTimeOutQueque.add(fn);
+            }
+
+            if (added.length === 0) setTimeout(runQueque, 0);
+        }
+    }
+};
+
 /**
  * @param {() => void} fn
  * @returns {void}
@@ -33,18 +67,7 @@ export const useNextLoop = (fn) => {
     setTimeOutQueque.add(fn);
 
     if (setTimeOutQueque.size === 1) {
-        setTimeout(() => {
-            /**
-             * Work on a copy of the queue, cleared before running it:
-             * a useNextLoop called inside a callback goes to the next loop.
-             */
-            const current = [...setTimeOutQueque];
-            setTimeOutQueque.clear();
-
-            for (const fn of current) {
-                fn();
-            }
-        }, 0);
+        setTimeout(runQueque, 0);
     }
 };
 ```
@@ -162,6 +185,10 @@ With any every value is accepted (no type check) and replaced as a whole, withou
 `__transform` and `__skipEqual` (deep comparison) still apply, to the whole value.
 
 The `any` type can also be used to handle custom data, such as classes and other personalized data implementations. When using `any`, no dynamic type checking will be performed.
+
+Without `any` a class instance is not kept: declared as `{ myProp: new MyClass() }` it is read as a controlled object,
+only its enumerable properties are stored (prototype and private fields are lost) and a warning is logged. Use
+`{ __value: new MyClass(), __type: 'any' }`.
 
 Note that this approach disables property-specific definitions for nested properties, this works only with advanced implementation.
 
@@ -634,6 +661,9 @@ The watch system intentionally supports multiple watchers on the same property, 
 wait flag is false or true. This is because the store will later be used to create JavaScript components where
 multiple watchers on the same property with different callbacks are anticipated.
 
+Do not register a watcher from inside another watcher: it is not a supported pattern. A synchronous watcher added while
+the watchers of the same prop are running is called in the same round, a `wait` one starts from the next change.
+
 ```JavaScript
 const unsubscribe = myStore.watch('prop', (newValue, oldValue, validation) => {
     //
@@ -652,7 +682,7 @@ A `wait` callback always ends up with the latest value: if it sets (or emits) th
 watcher of that property runs again in the next event loop. Make sure the value settles, otherwise it never stops.
 
 Calling `unsubscribe` does not cancel a `wait` callback already queued in the current event loop. Destroying the store
-does.
+does, also for the watchers it placed on the props of a bound store.
 
 ```JavaScript
 const unsubscribe = myStore.watch(
@@ -889,7 +919,7 @@ Connected stores will utilize these methods:
 
 The link covers one level: if `storeA` binds `storeB` and `storeB` binds `storeC`, `storeA` does not see the properties of
 `storeC`. Binding is refused with a warning on a property name conflict (with the store itself or with another linked store, also
-linked by a previous call), a circular link of any length or a store already linked.
+linked by a previous call), a circular link of any length, a store already linked or a store already destroyed. A refused call binds none of the stores passed.
 
 Store that bind another store must be destroyed before binded store ( child store ) for consistency.
 
@@ -959,7 +989,8 @@ warning, no watcher, the `update` function is not called) until `unFreezeProp(pr
 watchers. Only the properties of the store itself can be frozen, not those of linked stores. Used by MobJs (component `freezeProp`, repeat/invalidate rendering).
 
 If the property is the target of a `computed`, the recalculation is postponed, not lost: in the event loop after
-`unFreezeProp` the computed runs once with the current values of its dependencies. Writes made with `set`, `update` or
+`unFreezeProp` the computed runs once with the current values of its dependencies. While the property is frozen the
+function of the computed is not executed. Writes made with `set`, `update` or
 the proxy while the property is frozen are discarded.
 
 `getFrozenProps()` returns the names of the properties frozen right now, as a new array (changing it does not touch
@@ -1008,6 +1039,9 @@ myStore.update(
 
 Destroy store and remove all reference
 
+After `destroy` every method is a silent no-op. The same goes for a proxi obtained before: reads return `undefined`,
+writes are ignored without errors.
+
 ```JavaScript
 myStore.destroy();
 
@@ -1018,8 +1052,14 @@ myStore = null;
 ## architectural note:
 
 Currently, no type of try/catch is implemented for callbacks passed to the store. This is an explicit design choice
-at this stage. We aim to identify all issues with callbacks defined externally by the user and, in case of an error,
-halt the script.
+at this stage. We aim to identify all issues with callbacks defined externally by the user: an error is never caught
+and always reaches the console.
+
+- An error in a synchronous callback ( watcher, `__validate`, `__transform` ) propagates from `set`.
+- An error in a callback of the next loop ( `wait` watcher, computed, `immediate` ) is an uncaught error, but the script
+  does not stop there. To avoid leaving other stores silently blocked, the queue of `useNextLoop` uses `try/finally`
+  ( not `try/catch` ): the callbacks left in the queue run in the next loop, and the store whose callback threw
+  starts again at the next change. Only the work of the callback that threw is lost.
 
 #### 1) Sicurezza del Pattern di Mutazione Interna
 

@@ -210,7 +210,7 @@
                             "boxed": true,
                             "note": true
                         },
-                        "content": "To use an object with infinite insertions, employ the <span class='quote'>any</span> type. Every value is accepted (no type check) and replaced as a whole, without merge; <span class='quote'>__validate</span>, <span class='quote'>__strict</span>, <span class='quote'>__transform</span> and <span class='quote'>__skipEqual</span> (deep comparison) still apply, to the whole value. Note that this approach disables property-specific definitions for nested properties.<br />The <span class='quote'>any</span> type can also be used for custom data, such as classes and other personalized data implementations."
+                        "content": "To use an object with infinite insertions, employ the <span class='quote'>any</span> type. Every value is accepted (no type check) and replaced as a whole, without merge; <span class='quote'>__validate</span>, <span class='quote'>__strict</span>, <span class='quote'>__transform</span> and <span class='quote'>__skipEqual</span> (deep comparison) still apply, to the whole value. Note that this approach disables property-specific definitions for nested properties.<br />The <span class='quote'>any</span> type can also be used for custom data, such as classes and other personalized data implementations. Without <span class='quote'>any</span> a class instance is not kept: declared as <span class='quote'>{ myProp: new MyClass() }</span> it is read as a controlled object, only its enumerable properties are stored (prototype and private fields are lost) and a warning is logged. Use <span class='quote'>{ __value: new MyClass(), __type: 'any' }</span>."
                     },
                     {
                         "component": "mob-snippet",
@@ -1033,7 +1033,7 @@
                     {
                         "component": "mob-paragraph",
                         "props": { "style": "medium" },
-                        "content": "Calling <span class='quote'>unsubscribe</span> does not cancel a <span class='quote'>wait</span> callback already queued in the current event loop. Destroying the store does."
+                        "content": "Calling <span class='quote'>unsubscribe</span> does not cancel a <span class='quote'>wait</span> callback already queued in the current event loop. Destroying the store does, also for the watchers it placed on the props of a bound store."
                     },
                     {
                         "component": "mob-snippet",
@@ -1437,7 +1437,7 @@
                     {
                         "component": "mob-paragraph",
                         "props": { "style": "medium" },
-                        "content": "Binding is refused with a warning on a property name conflict (with the store itself or with another linked store, also linked by a previous call), a circular link of any length or a store already linked."
+                        "content": "Binding is refused with a warning on a property name conflict (with the store itself or with another linked store, also linked by a previous call), a circular link of any length, a store already linked or a store already destroyed. A refused call binds none of the stores passed."
                     },
                     {
                         "component": "mob-spacer",
@@ -1531,7 +1531,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Destroy store and remove all reference"
+                        "content": "Destroy store and remove all reference. After <span class='quote'>destroy</span> every method is a silent no-op. The same goes for a proxi obtained before: reads return <span class='quote'>undefined</span>, writes are ignored without errors."
                     },
                     {
                         "component": "mob-snippet",
@@ -1671,7 +1671,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "<span class='quote'>freezeProp(prop)</span> makes a property temporarily immutable: <span class='quote'>set</span>, <span class='quote'>update</span> and proxy writes are skipped silently (no warning, no watcher, the <span class='quote'>update</span> function is not called) until <span class='quote'>unFreezeProp(prop)</span>. <span class='quote'>emit</span> still fires the watchers. Only the properties of the store itself can be frozen, not those of linked stores. Used by MobJs (component <span class='quote'>freezeProp</span>, repeat/invalidate rendering).<br/><br/>If the property is the target of a <span class='quote'>computed</span>, the recalculation is postponed, not lost: in the event loop after <span class='quote'>unFreezeProp</span> the computed runs once with the current values of its dependencies. Writes made with <span class='quote'>set</span>, <span class='quote'>update</span> or the proxy while the property is frozen are discarded.<br/><br/><span class='quote'>getFrozenProps()</span> returns the names of the properties frozen right now, as a new array (changing it does not touch the store)."
+                        "content": "<span class='quote'>freezeProp(prop)</span> makes a property temporarily immutable: <span class='quote'>set</span>, <span class='quote'>update</span> and proxy writes are skipped silently (no warning, no watcher, the <span class='quote'>update</span> function is not called) until <span class='quote'>unFreezeProp(prop)</span>. <span class='quote'>emit</span> still fires the watchers. Only the properties of the store itself can be frozen, not those of linked stores. Used by MobJs (component <span class='quote'>freezeProp</span>, repeat/invalidate rendering).<br/><br/>If the property is the target of a <span class='quote'>computed</span>, the recalculation is postponed, not lost: in the event loop after <span class='quote'>unFreezeProp</span> the computed runs once with the current values of its dependencies. While the property is frozen the function of the computed is not executed. Writes made with <span class='quote'>set</span>, <span class='quote'>update</span> or the proxy while the property is frozen are discarded.<br/><br/><span class='quote'>getFrozenProps()</span> returns the names of the properties frozen right now, as a new array (changing it does not touch the store)."
                     },
                     {
                         "component": "mob-spacer",
