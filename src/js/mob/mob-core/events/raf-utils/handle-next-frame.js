@@ -9,7 +9,7 @@ const callbacks = [];
  * @example
  *     ```javascript
  *     const loop = () => {
- *         handleNextFrame.add(({ fps, time }) => {
+ *         handleNextFrame.add(({ fps, time, delta }) => {
  *             // code
  *             loop();
  *         });

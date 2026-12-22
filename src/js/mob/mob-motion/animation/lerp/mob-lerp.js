@@ -259,16 +259,16 @@ export default class MobLerp {
 
     /**
      * @param {number} _time
-     * @param {number} fps
+     * @param {number} delta Duration of the current frame in ms
      * @returns {void}
      */
-    #draw(_time, fps) {
+    #draw(_time, delta) {
         this.#isRunning = true;
 
         // Update values.
         this.#values = lerpGetValuesOnDraw({
             values: this.#values,
-            fps,
+            delta,
             velocity: this.#velocity,
             precision: this.#precision,
         });
@@ -336,18 +336,18 @@ export default class MobLerp {
         }
 
         MobCore.useFrame(() => {
-            MobCore.useNextTick(({ time, fps }) => {
-                if (this.#isRunning) this.#draw(time, fps);
+            MobCore.useNextTick(({ time, delta }) => {
+                if (this.#isRunning) this.#draw(time, delta);
             });
         });
     }
 
     /**
      * @param {number} time Current global time
-     * @param {number} fps Current FPS
+     * @param {number} delta Duration of the current frame in ms
      */
-    #onReuqestAnim(time, fps) {
-        this.#draw(time, fps);
+    #onReuqestAnim(time, delta) {
+        this.#draw(time, delta);
     }
 
     /**
@@ -447,7 +447,7 @@ export default class MobLerp {
          */
         initRaf({
             validationFunction: this.#externalValidations,
-            defaultRafInit: (time, fps) => this.#onReuqestAnim(time, fps),
+            defaultRafInit: (time, delta) => this.#onReuqestAnim(time, delta),
         });
     }
 
@@ -612,7 +612,7 @@ export default class MobLerp {
         this.unFreezeStagger();
 
         if (!this.#isRunning && this.#currentResolve) {
-            resume((time, fps) => this.#onReuqestAnim(time, fps));
+            resume((time, delta) => this.#onReuqestAnim(time, delta));
         }
     }
 

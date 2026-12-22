@@ -1,5 +1,5 @@
 import { getUnivoqueId } from '../../utils';
-import { getCurrentFrame } from './frame-state.js';
+import { getCurrentFrame, sanitizeFrame } from './frame-state.js';
 
 /**
  * Increment and decrement when we add or fire a item. hadleFrame use that to check if the requestAnimationFrame have to
@@ -110,6 +110,11 @@ const add = (fn = () => {}) => {
 /**
  * Add new data on existing id in a specific frame.
  *
+ * Subscriber in pausa: la distanza parte dal frame del `freeze`, come per le entry già in attesa. `unFreeze` le sposta
+ * tutte dei frame trascorsi e l'entry arriva `frame` frame dopo la ripresa. Contando dal frame corrente i frame passati
+ * in pausa prima dell'`update` sarebbero sommati due volte; con il contatore ripartito da 0 durante la pausa la chiave
+ * finirebbe nel passato, mai consegnata, e il loop resterebbe acceso (INCOERENZA 104).
+ *
  * @param {Object} obj
  * @param {string} obj.id
  * @param {Record<string, number>} obj.callbackObject
@@ -121,27 +126,30 @@ const update = ({ id, callbackObject, frame }) => {
 
     const currentFrame = getCurrentFrame();
 
+    const item = subscriberMap.get(id);
+
+    if (!item?.data) return;
+    const { data, freeze } = item;
+
     /**
-     * Frame must be positive.
+     * Frame must be a positive integer.
      *
      * `currentFrame === firedFrame`: update chiamato da un callback eseguito da `fire` in questo stesso frame, la chiave
      * corrente è già stata eseguita. Minimo 1: l'entry va al frame successivo invece di restare su una chiave che non
      * verrà più raggiunta (vedi `firedFrame`).
      */
-    const frameSanitized = Math.max(frame, currentFrame === firedFrame ? 1 : 0);
-
-    const item = subscriberMap.get(id);
-
-    if (!item?.data) return;
-    const { data } = item;
+    const key = freeze.active
+        ? freeze.atFrame + sanitizeFrame(frame, 0)
+        : currentFrame +
+          sanitizeFrame(frame, currentFrame === firedFrame ? 1 : 0);
 
     /**
-     * If frame is overridden the counter is not synchronized with real number of callback. So skip.
+     * Frame già occupato: vince l'ultimo valore, come per le funzioni di `useFrameIndex`, che girano tutte in ordine
+     * (INCOERENZA 106). L'entry resta una sola, quindi il contatore non cambia.
      */
-    if (data.has(frameSanitized + currentFrame)) return;
+    if (!data.has(key)) cacheCoutner++;
 
-    data.set(frameSanitized + currentFrame, callbackObject);
-    cacheCoutner++;
+    data.set(key, callbackObject);
 };
 
 /**
@@ -188,6 +196,10 @@ const freeze = (id) => {
  * Shifting is always on: without it an entry whose frame passed during the freeze would never fire, the cache counter
  * would never go back to 0 and handleFrame would request frames forever (former option `update: false`, removed).
  *
+ * Called by a callback fired by `fire` (es. `tween.resume()` nel `subscribeCache` di un altro tween) il frame corrente
+ * è già stato eseguito: un'entry a distanza 0 finirebbe su una chiave mai più raggiunta. Tutte le entry avanzano di un
+ * frame in più, non solo quella: le distanze, anche tra gli elementi di uno stagger, restano uguali (INCOERENZA 104).
+ *
  * @memberof module:handleCache
  * @param {object} params
  * @param {string} params.id
@@ -199,6 +211,8 @@ const unFreeze = ({ id }) => {
 
     const currentFrame = getCurrentFrame();
     const { atFrame } = item.freeze;
+    const firstFrame =
+        currentFrame === firedFrame ? currentFrame + 1 : currentFrame;
 
     /**
      * Temp map. Store new item updated here.
@@ -209,7 +223,7 @@ const unFreeze = ({ id }) => {
      * Get item with updated frame, and clear old freezed.
      */
     for (const [frame, value] of item.data) {
-        const delta = frame + currentFrame - atFrame;
+        const delta = frame + firstFrame - atFrame;
         item.data.delete(frame);
 
         newEntries.push({ frame: delta, value });
@@ -285,10 +299,17 @@ const fire = (frameCounter) => {
             continue;
         }
 
-        fn(callbackObject);
-
+        /**
+         * L'entry esce prima di chiamare la funzione:
+         *
+         * - Se la funzione chiama `clean`, `remove` o `unsubscribe` sul proprio id l'entry è scalata una volta sola,
+         *   altrimenti il contatore diventa negativo e il loop si ferma prima delle ultime consegne (INCOERENZA 101).
+         * - Se la funzione lancia, la ripresa del frame (`runFrame` in handle-frame.js) non la chiama di nuovo.
+         */
         data.delete(frameCounter);
         cacheCoutner--;
+
+        fn(callbackObject);
     }
 };
 

@@ -68,7 +68,8 @@
                         "props": {
                             "items": [
                                 "<span class='quote'>fps</span>: current fps value: number",
-                                "<span class='quote'>time</span>: current time: number"
+                                "<span class='quote'>time</span>: current time: number",
+                                "<span class='quote'>delta</span>: duration of the current frame in milliseconds: number. Use it to move something frame by frame at the same speed on every refresh rate"
                             ]
                         }
                     },
@@ -206,7 +207,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "It runs a cycle of <span class='quote'>30 frames ( default )</span> to determine the value of <span class='quote'>frames per second</span> supported by the monitor."
+                        "content": "It runs a cycle of <span class='quote'>at least 30 frames ( default )</span>, for at least <span class='quote'>400ms</span>, to determine the value of <span class='quote'>frames per second</span> supported by the monitor."
                     },
                     {
                         "component": "mob-list",

@@ -1,8 +1,8 @@
 /**
  * Spring e lerp con il clock finto, condiviso da `spring-lerp-<hz>hz.test.js` (una frequenza per processo).
  *
- * Entrambi integrano per frame con gli fps del loop (spring: Eulero semi-implicito con `dt = 1 / fps`; lerp: fattore
- * `velocity / fps * 60`). Invarianza: la traiettoria, allineata al primo valore emesso e interpolata a 100, 200, 300,
+ * Entrambi avanzano della durata reale del frame, `delta` (spring: Eulero semi-implicito; lerp: quota
+ * `1 - (1 - velocity) ** (delta / 16.67)`). Invarianza: la traiettoria, allineata al primo valore emesso e interpolata a 100, 200, 300,
  * 500, 800ms, deve coincidere con quella di riferimento misurata a 60Hz (`REFERENCE`, fissata dal codice il
  * 2026-12-09) entro una tolleranza. La differenza residua tra 60 e 120Hz è errore di discretizzazione: al massimo ~5
  * unità su 100 per le spring rigide nei primi 100ms, < 2 per il lerp. Non si confronta con la soluzione continua: a

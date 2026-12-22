@@ -1,5 +1,5 @@
 import { MobCore } from '@mobCore';
 
-MobCore.useframe(({ fps, time }) => {
+MobCore.useFrame(({ fps, time, delta }) => {
     // code ...
 });

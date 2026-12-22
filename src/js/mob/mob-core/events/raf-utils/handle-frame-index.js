@@ -1,5 +1,5 @@
 import { eventStore } from '../event-store.js';
-import { getCurrentFrame } from './frame-state.js';
+import { getCurrentFrame, sanitizeFrame } from './frame-state.js';
 
 /**
  * @type {Map<number, import('./type.js').HandleFrameCallbak[]>}
@@ -42,20 +42,24 @@ const updateKeys = (currentFrameLimit) => {
 };
 
 /**
- * Fire callback
+ * Fire callback.
+ *
+ * Se una funzione lancia l'errore non è intercettato: quelle dopo di lei restano sulla stessa chiave e `runFrame`
+ * (handle-frame.js) le riprende al loop successivo.
  *
  * @example
  *     ```javascript
- *     handleFrameIndex.fire(({ currentFrame, fps,  time });      *
+ *     handleFrameIndex.fire({ currentFrame, fps, time, delta });
  *     ```;
  *
  * @param {Object} obj
  * @param {number} obj.currentFrame
  * @param {number} obj.time
  * @param {number} obj.fps
+ * @param {number} obj.delta
  * @returns {void}
  */
-const fire = ({ currentFrame, time, fps }) => {
+const fire = ({ currentFrame, time, fps, delta }) => {
     firedFrame = currentFrame;
 
     /**
@@ -65,8 +69,22 @@ const fire = ({ currentFrame, time, fps }) => {
     const callabacks = indexCallbackMap.get(currentFrame) ?? [];
     if (!callabacks || callabacks.length === 0) return;
 
-    for (const item of callabacks) item({ time, fps });
-    indexCallbackMap.delete(currentFrame);
+    let fired = 0;
+
+    try {
+        for (const item of callabacks) {
+            fired++;
+            item({ time, fps, delta });
+        }
+    } finally {
+        const remaining = callabacks.slice(fired);
+
+        if (remaining.length > 0) {
+            indexCallbackMap.set(currentFrame, remaining);
+        } else {
+            indexCallbackMap.delete(currentFrame);
+        }
+    }
 };
 
 /**
@@ -75,14 +93,14 @@ const fire = ({ currentFrame, time, fps }) => {
  * @memberof module:handleFrameIndex
  * @example
  *     ```javascript
- *     handleFrameIndex.add(({ fps,  time }) => {
+ *     handleFrameIndex.add(({ fps, time, delta }) => {
  *         // code ...
  *     }, 5);
  *
  *     ```;
  *
  * @param {import('./type.js').HandleFrameCallbak} callback - Callback function
- * @param {number} index
+ * @param {number} index - Decimali arrotondati, `NaN` e `Infinity` valgono 0 con un warning (`sanitizeFrame`).
  */
 const add = (callback, index) => {
     const currentFrame = getCurrentFrame();
@@ -91,7 +109,7 @@ const add = (callback, index) => {
      * Current frame already fired (added by a handleFrameIndex / handleCache callback): run at the next frame.
      */
     const minIndex = currentFrame === firedFrame ? 1 : 0;
-    const indexSanitize = Math.max(index, minIndex);
+    const indexSanitize = sanitizeFrame(index, minIndex);
 
     /**
      * @type {number}

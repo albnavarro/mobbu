@@ -200,7 +200,7 @@ test('useCache: update consegna il valore al frame indicato', async () => {
     );
     MobCore.useCache.update({ id, callbackObject: { value: 'a' }, frame: 2 });
     MobCore.useCache.update({ id, callbackObject: { value: 'b' }, frame: 0 });
-    // Stesso frame già occupato: ignorato.
+    // Stesso frame già occupato: vince l’ultimo valore, il contatore non cambia (INCOERENZA 106).
     MobCore.useCache.update({ id, callbackObject: { value: 'x' }, frame: 2 });
     assert.equal(MobCore.useCache.getCacheCounter(), 2);
 
@@ -208,7 +208,7 @@ test('useCache: update consegna il valore al frame indicato', async () => {
     for (current = 1; current <= 4; current++) await frame();
     assert.deepEqual(calls, [
         ['b', 1],
-        ['a', 3],
+        ['x', 3],
     ]);
     assert.equal(MobCore.useCache.getCacheCounter(), 0);
     assert.equal(pendingFrames(), 0);
@@ -311,7 +311,11 @@ test('useCache: update({ frame: 0 }) da un callback della cache va al frame succ
         calls.push([obj.value, current]);
         if (!requeue) return;
         requeue = false;
-        MobCore.useCache.update({ id, callbackObject: { value: 'b' }, frame: 0 });
+        MobCore.useCache.update({
+            id,
+            callbackObject: { value: 'b' },
+            frame: 0,
+        });
     });
     MobCore.useCache.update({ id, callbackObject: { value: 'a' }, frame: 1 });
 
@@ -325,6 +329,44 @@ test('useCache: update({ frame: 0 }) da un callback della cache va al frame succ
     assert.equal(pendingFrames(), 0);
     unsubscribe();
 });
+
+for (const method of /** @type {const} */ ([
+    'clean',
+    'remove',
+    'unsubscribe',
+])) {
+    test(`useCache: ${method} dal proprio callback, il contatore resta 0 e le consegne successive arrivano`, async () => {
+        // INCOERENZA 101: la entry in esecuzione era scalata due volte, contatore a -1 e loop fermo in anticipo.
+        const own = MobCore.useCache.add(() => {
+            if (method === 'unsubscribe') own.unsubscribe();
+            else MobCore.useCache[method](own.id);
+        });
+        for (const frame of [0, 3])
+            MobCore.useCache.update({
+                id: own.id,
+                callbackObject: {},
+                frame,
+            });
+        MobCore.useFrame(() => {});
+        await frames(3);
+        assert.equal(MobCore.useCache.getCacheCounter(), 0);
+
+        let calls = 0;
+        const other = MobCore.useCache.add(() => calls++);
+        MobCore.useCache.update({
+            id: other.id,
+            callbackObject: {},
+            frame: 4,
+        });
+        MobCore.useFrame(() => {});
+        await frames(6);
+        assert.equal(calls, 1);
+        assert.equal(MobCore.useCache.getCacheCounter(), 0);
+        assert.equal(pendingFrames(), 0);
+        own.unsubscribe();
+        other.unsubscribe();
+    });
+}
 
 test('useCache: unFreeze dopo che il frame della entry è passato durante il freeze: consegnata, il loop si ferma', async () => {
     // L'opzione `update: false` (entry lasciate al frame originale, mai più raggiunto: loop acceso per sempre) è stata

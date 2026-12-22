@@ -1,7 +1,7 @@
 import { MobCore } from '@mobCore';
 
 MobCore.useFrame(() => {
-    MobCore.useNextTick(({ fps, time }) => {
+    MobCore.useNextTick(({ fps, time, delta }) => {
         // code
     });
 });

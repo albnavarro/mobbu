@@ -264,14 +264,14 @@ export default class MobSpring {
 
     /**
      * @param {number} _time
-     * @param {number} fps
+     * @param {number} delta Duration of the current frame in ms
      * @param {number} tension
      * @param {number} friction
      * @param {number} mass
      * @param {number} precision
      * @returns {void}
      */
-    #draw(_time, fps, tension, friction, mass, precision) {
+    #draw(_time, delta, tension, friction, mass, precision) {
         this.#isRunning = true;
 
         this.#values = springGetValuesOndraw({
@@ -280,7 +280,7 @@ export default class MobSpring {
             friction,
             mass,
             precision,
-            fps,
+            delta,
         });
 
         /**
@@ -350,9 +350,9 @@ export default class MobSpring {
         }
 
         MobCore.useFrame(() => {
-            MobCore.useNextTick(({ time, fps }) => {
+            MobCore.useNextTick(({ time, delta }) => {
                 if (this.#isRunning)
-                    this.#draw(time, fps, tension, friction, mass, precision);
+                    this.#draw(time, delta, tension, friction, mass, precision);
             });
         });
     }
@@ -463,9 +463,9 @@ export default class MobSpring {
 
     /**
      * @param {number} time Current global time
-     * @param {number} fps Current FPS
+     * @param {number} delta Duration of the current frame in ms
      */
-    #onReuqestAnim(time, fps) {
+    #onReuqestAnim(time, delta) {
         for (const item of this.#values) {
             item.velocity = Math.trunc(this.#configProps.velocity);
         }
@@ -478,7 +478,7 @@ export default class MobSpring {
         const mass = Math.max(1, this.#configProps.mass);
         const precision = this.#configProps.precision;
 
-        this.#draw(time, fps, tension, friction, mass, precision);
+        this.#draw(time, delta, tension, friction, mass, precision);
     }
 
     /**
@@ -578,7 +578,7 @@ export default class MobSpring {
          */
         initRaf({
             validationFunction: this.#externalValidations,
-            defaultRafInit: (time, fps) => this.#onReuqestAnim(time, fps),
+            defaultRafInit: (time, delta) => this.#onReuqestAnim(time, delta),
         });
     }
 
@@ -678,7 +678,7 @@ export default class MobSpring {
         this.unFreezeStagger();
 
         if (!this.#isRunning && this.#currentResolve) {
-            resume((time, fps) => this.#onReuqestAnim(time, fps));
+            resume((time, delta) => this.#onReuqestAnim(time, delta));
         }
     }
 

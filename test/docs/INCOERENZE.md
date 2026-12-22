@@ -961,6 +961,130 @@ data)` crea un nodo non collegato alla lista e incrementa `size`. Probabilmente 
 - **Verifica live** (2026-12-09, utente): ok su Mac 120Hz. Animazioni subito dopo il caricamento, cambio di workspace e
   di tab durante un'animazione lunga.
 
+### 100. Un errore in una funzione del loop ferma tutte le animazioni della pagina — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-frame.js` (`render`, `nextTickFn`), `handle-next-tick.js`,
+  `handle-frame-index.js`, `handle-cache.js` (`fire`).
+- **Cosa**: se una funzione di `useFrame`, `useFrameIndex`, `useCache`, `useNextTick` o `useNextFrame` lanciava, il resto
+  del giro non girava e `isFrameRuning` restava `true`: `initFrame` usciva subito a ogni chiamata successiva. Nessun
+  frame veniva più chiesto fino al ricaricamento della pagina, con entrambi i valori di `deferredNextTick`.
+- **Esempio**: un `throw` nel `subscribe` di un tween; una spring avviata insieme resta a 0, in console un solo errore.
+  Verificato anche in Chrome.
+- **Trovato** (2026-12-22) scrivendo `raf-utils/doc/ARCHITETTURA.md` (§14 O1). Stesso schema della voce 93.
+- **Scartata**: ripresa al rAF successivo. Una funzione che lancia a ogni frame dimezza la frequenza di tutte le
+  animazioni (spring a metà corsa in 633ms invece di 333 con un tween che lancia, 1333 con cinque; clock finto).
+- **Test**: `test/node/mob-core/raf/callback-error.test.js` (8, rossi sul codice precedente).
+- **Esito** (2026-12-22): **corretto** (decisione dell'utente). `try/finally` come nella voce 93: l'errore non è
+  intercettato, la coda toglie chi ha lanciato e conserva le funzioni rimaste, il giro riprende con `useNextLoop` dal
+  punto in cui si era fermato (`runFrame`, `currentStep`), con gli stessi `currentFrame`, `time` e `fps`. Limiti
+  accettati: le funzioni rimaste girano fuori dal rAF; con molti errori per frame il loop rallenta (Chrome: nessun
+  effetto con 5 tween che lanciano, spring a metà corsa in 1190ms invece di 298 con 20). Doc: ARCHITETTURA di raf-utils
+  §4.4, I11, O1.
+
+### 101. `useCache`: un subscriber che si ferma dal proprio callback rende negativo il contatore — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-cache.js`, `fire`.
+- **Cosa**: `fire` toglieva la entry dopo aver chiamato la funzione. Con `clean`, `remove` o `unsubscribe` sullo stesso id
+  dentro la funzione la entry era scalata due volte: `cacheCoutner` a -1 fino al ricaricamento, un altro -1 a ogni
+  ripetizione. Con il contatore negativo `nextTickFn` ferma il loop prima delle ultime consegne.
+- **Esempio**: `tween.stop()` nel proprio `subscribeCache`, tre volte; poi una sync timeline non collegata con un
+  sequencer con stagger: l'ultimo elemento si ferma a 93,4 invece di 100, finché qualcos'altro non riaccende il loop.
+- **Trovato** (2026-12-22) scrivendo `raf-utils/doc/ARCHITETTURA.md` (§14 O2).
+- **Test**: `raf-utils.test.js` ("clean/remove/unsubscribe dal proprio callback…", 3) e `loop-stop.shared.js` ("stop()
+  dentro il proprio subscribeCache…", a 60 e 120Hz), rossi sul codice precedente.
+- **Esito** (2026-12-22): **corretto** (decisione dell'utente) insieme alla voce 100, che richiede la stessa modifica:
+  la entry esce **prima** della chiamata. Doc: ARCHITETTURA di raf-utils §6, I8, O2.
+
+### 102. Spring e lerp alla velocità sbagliata quando gli fps non sono quelli reali — **corretto**
+
+- **Dove**: `mob-motion/animation/spring/get-values-on-draw.js`, `lerp/get-values-on-draw.js` (passo `1 / fps`);
+  `mob-core/events/raf-utils/handle-frame.js` (`fps`).
+- **Cosa**: `fps` è la media dell'ultimo secondo e a ogni ripartenza del loop torna a `instantFps` (60 finché non è
+  misurato). Quando non corrisponde ai frame reali, spring e lerp corrono o rallentano in proporzione.
+- **Esempio** (spring di default, tempo per arrivare a metà corsa; a regime 333ms a 60Hz, 308 a 120):
+    - avvio subito dopo l'import a 120Hz: 167ms;
+    - fps misurati a 120Hz, schermo a 60: 617ms; rAF a 30 al secondo: 667ms;
+    - per un secondo dopo un calo a 30fps, tornati a 60: 183ms. In Chrome 184–200ms invece di 315.
+- **Trovato** (2026-12-22) scrivendo `raf-utils/doc/ARCHITETTURA.md` (§14 O6); il caso dopo un calo durante l'analisi.
+- **Test**: `raf/frame-delta.test.js` (3), `pure/spring-lerp-step.test.js` (8), `clock/spring-lerp-before-fps.test.js` (1),
+  `clock/spring-lerp-frame-duration.test.js` (5). Rossi sul codice precedente quelli sugli scenari.
+- **Esito** (2026-12-22): **corretto** (decisione dell'utente). La misura degli fps richiede tempo e non si può
+  accelerare, ma a spring e lerp serve la durata del frame, che il loop conosce già: è passata a tutte le funzioni
+  come `delta`. La spring divide i frame lunghi in passi da circa 16ms; il lerp usa la formula esponenziale, identica a
+  prima a 60Hz.
+- **Cambia**: con frame persi spring e lerp restano a tempo invece di rallentare, come il time tween; a 120Hz il lerp è
+  poco più veloce, allineato ai 60Hz (default: fine a 2492ms invece di 2533). Lo stagger resta su `instantFps`. Doc:
+  ARCHITETTURA di raf-utils §7.1, O6.
+
+### 103. Segnali di calo alzati senza un calo — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-frame.js` (`updateRealFps`, `maxFps`); effetti di
+  `MobCore.shouldMakeSomething()` e `mustMakeSomething()` su scroller (valori arrotondati, `will-change`), smooth
+  scroller (`will-change`) e `about.js` (movimento fermo).
+- **Cosa**: i segnali si alzavano, ogni volta per 4 secondi, anche con la pagina fluida:
+    - dopo un'interruzione: cambio di workspace, ritorno alla tab con `visibilitychange` prima del frame, blocco. La
+      durata entrava nella media come 100ms;
+    - per un solo frame lungo (70ms a 60Hz, 50 a 120);
+    - per sempre dopo un passaggio da 120 a 60Hz: `maxFps` sale soltanto (poi lasciato così, vedi la revisione).
+- **Trovato** (2026-12-22) scrivendo `raf-utils/doc/ARCHITETTURA.md` (§14 O3, O4, O5).
+- **Contesto dall'utente**: il recupero del tempo (voce 8) non riguarda solo la tab ma ogni disallineamento, per esempio
+  il cambio di workspace del sistema operativo. Per questo la correzione usa la soglia `lagThreshold` e non l'evento di
+  visibilità.
+- **Test**: `slowdown-signals.shared.js` (11, a 60 e 120Hz); rossi sul codice precedente quelli dei falsi allarmi, verdi
+  prima e dopo quelli dei cali veri. `display-change.test.js` (1) fissa il limite voluto della revisione.
+- **Esito** (2026-12-22): **corretto** (decisione dell'utente). Un frame oltre 100ms non entra nella misura; il più lungo
+  dei 10 frame conta quanto il secondo. Un calo vero si vede al massimo due frame più tardi. Limite accettato: nessun
+  segnale sotto i 10fps fissi. Doc: ARCHITETTURA di raf-utils §8.3, O3, O4.
+- **Revisione** (2026-12-22, decisione dell'utente: il calo ha la precedenza sul cambio di monitor). La prima versione
+  faceva anche scendere `maxFps` dopo un secondo di frame regolari. **Tolta**: a 120Hz un carico che fa perdere un frame
+  su due dà 60fps regolari, uguali a uno schermo a 60Hz, e i segnali si spegnevano dopo 4 secondi con il calo ancora in
+  corso. Test: "calo regolare lungo, un frame perso su due", rosso a 120Hz con la prima versione. Limiti voluti: dopo un
+  passaggio da 120 a 60Hz i segnali restano alzati fino al ricaricamento (O5); `instantFps` si misura solo al
+  caricamento, quindi lo stagger tiene i ritardi della frequenza iniziale (O13).
+
+### 104. `useCache`: dopo una pausa un valore può finire su un frame già passato, loop acceso per sempre — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-cache.js`, `unFreeze` e `update`.
+- **Cosa**: valore mai consegnato, `cacheCoutner` mai a 0, un rAF dopo l'altro senza fine:
+    - `resume()` di un tween (o di una sync timeline con un sequencer in stagger) chiamato dal `subscribeCache` di un
+      altro tween, se quello in pausa è registrato prima: `fire` lo ha già superato per il frame corrente e
+      `unFreeze` non confrontava il segnalibro `firedFrame`, `update` sì. L'animazione arriva comunque alla fine, a
+      occhio non si vede nulla;
+    - `useCache.update` su un subscriber in pausa, con il loop fermato e ripartito durante la pausa. Con il loop rimasto
+      acceso il valore arrivava in ritardo di tutti i frame già passati in pausa. MobMotion non lo fa.
+- **Trovato** (2026-12-22) scrivendo `raf-utils/doc/ARCHITETTURA.md` (§14 O7).
+- **Test**: `future-frame-key.test.js` (4) e `stagger-resume-from-cache.test.js` (7: time tween, spring, lerp, sync
+  timeline).
+- **Esito** (2026-12-22): **corretto** (decisione dell'utente). Se il frame corrente è già eseguito `unFreeze` sposta
+  tutte le voci di un frame in più, così le distanze dello stagger restano uguali; `update` in pausa conta dal frame del
+  `freeze`. Completa la voce 22. Doc: ARCHITETTURA di raf-utils §6.1, O7.
+
+### 105. `useFrameIndex` e `useCache.update` con una distanza decimale o `NaN`: mai eseguiti, loop acceso — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-frame-index.js` (`add`), `handle-cache.js` (`update`).
+- **Cosa**: le code cercano la chiave esatta. Con `1.5`, `NaN` o `Infinity` la funzione non girava mai, senza warning, e
+  il loop restava acceso per sempre. Nessun caso nella libreria (lo stagger arrotonda): riguarda chi passa un valore
+  calcolato, per esempio da una durata.
+- **Trovato** (2026-12-22) scrivendo `raf-utils/doc/ARCHITETTURA.md` (§14 O8).
+- **Test**: `future-frame-key.test.js` (7).
+- **Esito** (2026-12-22): **corretto** (decisione dell'utente). `sanitizeFrame` (`frame-state.js`), usata dalle due code:
+  decimali arrotondati; `NaN` e `Infinity` valgono 0 con un `console.warn`, così la funzione gira comunque. Doc:
+  ARCHITETTURA di raf-utils §5.1, O8.
+
+### 106. `useCache.update` su un frame già occupato tiene il primo valore: `subscribeCache` fermo sul valore sbagliato — **corretto**
+
+- **Dove**: `src/js/mob/mob-core/events/raf-utils/handle-cache.js`, `update`.
+- **Cosa**: con due `draw` nello stesso frame su un sequencer o uno scroller tween con stagger, `draw({ partial: 3 })` e
+  `draw({ partial: 10 })`, `subscribe` esegue entrambe le chiamate e finisce a 100; `subscribeCache` scartava la seconda
+  e restava a 30. Il primo valore era tenuto per non falsare `cacheCoutner`. Time tween, spring, lerp e sync timeline
+  arrivavano comunque al valore giusto.
+- **Trovato** (2026-12-22) scrivendo `raf-utils/doc/ARCHITETTURA.md` (§14 O12); suggerimento dell'utente di usare il
+  valore nuovo.
+- **Test**: `stagger-double-draw.test.js` (4); `raf-utils.test.js` → "update consegna il valore al frame indicato"
+  fissava la regola precedente, aggiornato.
+- **Esito** (2026-12-22): **corretto** (decisione dell'utente). Vince l'ultimo valore; l'entry resta una sola, quindi il
+  contatore non aumenta e il loop si ferma come prima. Doc: ARCHITETTURA di raf-utils §6, O12.
+
 ### 9. Time tween e sync timeline: due chiamate nello stesso tick, la seconda Promise non si risolve mai — **corretto**
 
 - **Dove**: `src/js/mob/mob-motion/animation/tween/mob-time-tween.js`, `#startRaf` (`if (this.#fpsInLoading)

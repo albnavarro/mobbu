@@ -189,12 +189,21 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       aggiungere passi) riporta il tween ai dati iniziali e ferma un tween in corsa: voluto, prima si definisce poi si
       anima (INCOERENZA 46).
 - [x] master sequencer pilotato a mano (`draw`) e in sync timeline. Scroller tween: coperto nel browser
-      (`scroll-trigger.test.js`, `parallax.test.js`), non pilotato a mano in Node.
+      (`scroll-trigger.test.js`, `parallax.test.js`); in Node pilotato a mano solo in `stagger-double-draw.test.js`.
 - [x] MobCore raf-utils: `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, stop del loop
       quando la coda è vuota, `deferredNextTick`. Cache (code degli stagger): update/fire, `fireObject`, freeze/unFreeze
       (anche con il frame della entry passato durante il freeze), `clean`, `remove`, `unsubscribe`, `update({ frame: 0 })`
       da un callback della cache (segnalibro `firedFrame`). Limite del contatore dei frame (10M): `frame-limit.test.js`,
-      con i moduli interni pilotati nell'ordine di `handle-frame.js`.
+      con i moduli interni pilotati nell'ordine di `handle-frame.js`. Errore in una funzione di ogni coda:
+      `callback-error.test.js` (INCOERENZA 100). Subscriber della cache che si ferma da solo (INCOERENZA 101).
+      `delta`, la durata reale del frame: `frame-delta.test.js`; spring e lerp con fps non misurati, in ritardo o frame
+      persi: `spring-lerp-before-fps.test.js`, `spring-lerp-frame-duration.test.js` (INCOERENZA 102).
+      Segnali di calo (`shouldMakeSomething`, `mustMakeSomething`): `slowdown-signals.shared.js`,
+      `display-change.test.js` (INCOERENZA 103).
+      Chiavi dei frame futuri (`useFrameIndex`, `useCache` in pausa, distanze non intere): `future-frame-key.test.js`
+      (INCOERENZE 104, 105); `resume()` dal `subscribeCache` di un altro tween:
+      `mob-motion/clock/stagger-resume-from-cache.test.js`. Due `draw` nello stesso frame:
+      `mob-motion/clock/stagger-double-draw.test.js` (INCOERENZA 106).
 
 **Browser**
 

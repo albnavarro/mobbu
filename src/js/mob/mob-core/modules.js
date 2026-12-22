@@ -135,7 +135,8 @@ function createStore(data) {
 }
 
 /**
- * Get fps detect on page load. Start from 60fps. The real value is calculated after 30 Request animation frame.
+ * Get fps detect on page load. Start from 60fps. The real value is available after at least 30 request
+ * animation frames: 10 are discarded, then at least 20 are measured, for at least 400ms.
  *
  * @returns {number}
  */
@@ -153,7 +154,7 @@ function getFps() {
 }
 
 /**
- * If the current FPS drops below `2/5` of its maximum value the methods return true. The value will remain frozen for 4
+ * If the current FPS drops below `3/5` of its maximum value the methods return true. The value will remain frozen for 4
  * seconds in order to have time to take the right countermeasures.
  *
  * Note: created for mobMotion internal use.
@@ -163,7 +164,7 @@ function mustMakeSomething() {
 }
 
 /**
- * If the current FPS drops below `1/5` of its maximum value the methods return true. The value will remain frozen for 4
+ * If the current FPS drops below `4/5` of its maximum value the methods return true. The value will remain frozen for 4
  * seconds in order to have time to take the right countermeasures.
  *
  * Note: created for mobMotion internal use.
@@ -177,7 +178,7 @@ function shouldMakeSomething() {
  *
  * @example
  *     ```javascript
- *     MobCore.useframe(({ fps, shouldrender, time }) => {
+ *     MobCore.useFrame(({ fps, time, delta }) => {
  *         // code ...
  *     });
  *
@@ -197,7 +198,7 @@ function useFrame(callback = () => {}) {
  * @example
  *     ```javascript
  *     MobCore.useFrame(() => {
- *         MobCore.useNextTick(({ fps, time }) => {
+ *         MobCore.useNextTick(({ fps, time, delta }) => {
  *             // code
  *         });
  *     });
@@ -235,7 +236,7 @@ function useNextTick(callback = () => {}) {
  * @example
  *     ```javascript
  *     const loop = () => {
- *         MobCore.useNextFrame(({ fps, time }) => {
+ *         MobCore.useNextFrame(({ fps, time, delta }) => {
  *             // code
  *             loop();
  *         });
@@ -257,14 +258,14 @@ function useNextFrame(callback = () => {}) {
  *
  * @example
  *     ```javascript
- *     MobCore.useFrameIndex(({ fps, time }) => {
+ *     MobCore.useFrameIndex(({ fps, time, delta }) => {
  *         // code ...
  *     }, 5);
  *
  *     ```;
  *
  * @param {import('./events/raf-utils/type.js').HandleFrameCallbak} callback - Callback function
- * @param {number} frame
+ * @param {number} frame - Frames to wait. Decimals are rounded, `NaN` and `Infinity` count as 0 with a warning.
  * @returns {void}
  */
 function useFrameIndex(callback = () => {}, frame = 0) {

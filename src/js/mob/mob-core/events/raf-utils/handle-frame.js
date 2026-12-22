@@ -7,11 +7,14 @@ import { catchAnimationReject } from '../error-handler/catch-animation-reject.js
 import { loadFps } from './load-fps.js';
 import { setCurrentFrame } from './frame-state.js';
 import { eventStore } from '../event-store.js';
-import { defaultTimestep, getTime } from './time.js';
+import { getTime } from './time.js';
 import { useNextLoop } from '../../utils/next-tick.js';
 
 /**
- * 10000 is maximum stagger frame delay
+ * Frame massimo raggiunto dal contatore: al next tick riparte da 0 e tutte le chiavi in attesa sono spostate indietro
+ * (`performFrameCounterReset`). Evita numeri troppo grandi in un loop che non si ferma mai.
+ *
+ * @type {number}
  */
 const currentFrameLimit = 10_000_000;
 
@@ -28,7 +31,7 @@ let isFrameRuning = false;
 /**
  * @type {import('./type.js').HandleFrameArray}
  */
-let callback = [];
+const callback = [];
 
 /**
  * @type {number}
@@ -45,7 +48,8 @@ let loopTime = 0;
 
 /**
  * Oltre questa durata (ms) un frame è considerato un lag (main thread bloccato, cambio di workspace, app in background
- * senza visibilitychange) e conta come un solo frame. Valore percettivo, costante a qualunque frame rate.
+ * senza visibilitychange) e conta come un solo frame. Valore percettivo, costante a qualunque frame rate. Non è un frame
+ * lento ma un'interruzione: resta fuori anche dalla misura dei cali di performance.
  */
 const lagThreshold = 100;
 
@@ -60,6 +64,20 @@ let rawTime = getTime();
  * @type {number}
  */
 let timeElapsed = 0;
+
+/**
+ * Durata del frame corrente (ms), passata alle funzioni come `delta`: è il passo delle animazioni che avanzano per frame
+ * (spring, lerp).
+ *
+ * - Non si usa `1000 / fps`: `fps` è una media dell'ultimo secondo, sbagliata prima della misura iniziale, dopo un calo
+ *   di prestazioni e se il refresh cambia (INCOERENZA 102).
+ * - Segue le regole di `time`, tranne alla ripartenza: `time` non avanza, `delta` vale un frame nominale. Con 0 il primo
+ *   passo non muoverebbe nulla.
+ * - Il valore iniziale non è mai letto: `render` lo calcola prima di eseguire le code.
+ *
+ * @type {number}
+ */
+let frameDelta = 0;
 
 /**
  * ATTENZIONE: isStopped ha due significati:
@@ -82,6 +100,13 @@ let isStopped = true;
 let fps = 60;
 
 /**
+ * Fps di riferimento per rilevare i cali: il valore più alto raggiunto da `fps`, mai sotto 60.
+ *
+ * Non scende mai, è voluto. Un carico regolare (a 120Hz un frame perso su due, cioè 60fps esatti) dai frame non si
+ * distingue da un cambio di monitor: se il riferimento scendesse, i segnali si spegnerebbero con il calo ancora in
+ * corso. Il calo ha la precedenza: passando a uno schermo più lento i segnali restano alzati fino al ricaricamento
+ * della pagina.
+ *
  * @type {number}
  */
 let maxFps = fps;
@@ -117,9 +142,10 @@ let shouldMakeSomethingState = false;
  * - `fps` é una media su 1s calcolata sul tempo compensato: stabile, ma lenta e cieca ai freeze.
  * - `realFps` é la media mobile delle durate reali (timestamp rAF grezzo) degli ultimi N frame.
  * - Media delle durate e non degli fps: la media degli fps sovrastima i frame veloci e nasconde i cali.
- * - Ogni durata é limitata a 100ms (stessa soglia percettiva della compensazione lag) cosí un singolo freeze non domina
- *   la finestra.
- * - Usato solo per should/mustMakeSomething, `fps` e `maxFps` restano invariati.
+ * - Un frame oltre `lagThreshold` non entra: è un'interruzione (cambio di tab o di workspace, main thread bloccato), non un
+ *   frame lento.
+ * - Un solo frame lungo sotto la soglia non basta a segnalare un calo (vedi `updateRealFps`).
+ * - Usato solo per should/mustMakeSomething, `fps` resta invariato.
  */
 
 /**
@@ -128,11 +154,6 @@ let shouldMakeSomethingState = false;
  * @type {number}
  */
 const realFpsSamples = 10;
-
-/**
- * @type {number}
- */
-const realFpsMaxFrameDuration = 100;
 
 /**
  * @type {number[]}
@@ -175,14 +196,7 @@ const resetRealFps = () => {
  * @returns {void}
  */
 const updateRealFps = (duration) => {
-    /**
-     * Limita la durata del frame a un massimo di 100ms anche se il freeze dura di piu, questo per avere una media coerente.
-     * Qui salviamo la durata del singolo frame, il valore in fps verrá calcolato in seguito.
-     */
-    frameDurations[frameDurationsCursor] = Math.min(
-        Math.max(duration, 0),
-        realFpsMaxFrameDuration
-    );
+    frameDurations[frameDurationsCursor] = Math.max(duration, 0);
 
     /**
      * Buffer circolare: il cursore ( indice usato da frameDurations ) passa alla posizione successiva.
@@ -213,6 +227,13 @@ const updateRealFps = (duration) => {
      */
     let sum = 0;
     for (const value of frameDurations) sum += value;
+
+    /**
+     * Il frame piú lungo conta quanto il secondo: un blocco isolato non cambia la media, un calo ripetuto si.
+     */
+    const [longest, second] = frameDurations.toSorted((a, b) => b - a);
+    sum += second - longest;
+
     if (sum > 0) realFps = (1000 * realFpsSamples) / sum;
 };
 
@@ -222,7 +243,7 @@ const updateRealFps = (duration) => {
 const isRealFpsReady = () => frameDurationsCount >= realFpsSamples;
 
 /**
- * Check if frame dropped a lot.
+ * Calo forte: fps reali sotto i 3/5 del riferimento.
  *
  * @returns {boolean}
  */
@@ -230,15 +251,15 @@ const requiresMakeSomethingInstant = () =>
     isRealFpsReady() && realFps < (maxFps / 5) * 3;
 
 /**
- * @returns {boolean} Check
+ * Calo medio: fps reali sotto i 4/5 del riferimento.
  *
- *   If frame dropped medium.
+ * @returns {boolean}
  */
 const shouldMakeSomethingInstant = () =>
     isRealFpsReady() && realFps < (maxFps / 5) * 4;
 
 /**
- * If frame dropper for X seconds mustMakeSomethingIsActive = true
+ * Alza il segnale di calo forte per 4 secondi.
  *
  * @returns {void}
  */
@@ -252,7 +273,7 @@ const startRequiresMakeSomething = () => {
 };
 
 /**
- * If frame dropper for X seconds shouldMakeSomethingIsActive = true
+ * Alza il segnale di calo medio per 4 secondi.
  *
  * @returns {void}
  */
@@ -278,7 +299,10 @@ const performFrameCounterReset = () => {
 };
 
 /**
- * Next tick function
+ * Next tick function.
+ *
+ * Se una funzione di `useNextTick` lancia, `handleNextTick` conserva quelle rimaste e il next tick riprende nel loop
+ * successivo (vedi `runFrame`).
  *
  * @returns {void}
  */
@@ -294,7 +318,14 @@ const nextTickFn = () => {
     /*
         Fire next tick
         */
-    handleNextTick.fire({ time, fps });
+    let isInterrupted = true;
+
+    try {
+        handleNextTick.fire({ time, fps, delta: frameDelta });
+        isInterrupted = false;
+    } finally {
+        if (isInterrupted) useNextLoop(nextTickFn);
+    }
 
     /**
      * Get next callback
@@ -339,6 +370,92 @@ const nextTickFn = () => {
 };
 
 /**
+ * Esegue le funzioni di `useFrame`, poi svuota la lista.
+ *
+ * - Le funzioni aggiunte durante il ciclo girano nello stesso frame.
+ * - La lista si svuota qui e non a fine frame: le funzioni aggiunte dai callback di handleFrameIndex / handleCache (per
+ *   esempio un tween avviato da un elemento dello stagger) restano per il frame successivo.
+ * - Se una funzione lancia restano in lista quelle dopo di lei, per la ripresa (vedi `runFrame`).
+ *
+ * @returns {void}
+ */
+const fireCallback = () => {
+    let fired = 0;
+
+    try {
+        for (const item of callback) {
+            fired++;
+            item({ time, fps, delta: frameDelta });
+        }
+    } finally {
+        callback.splice(0, fired);
+    }
+};
+
+/**
+ * Code del frame, nell'ordine in cui girano.
+ *
+ * @type {(() => void)[]}
+ */
+const frameSteps = [
+    fireCallback,
+    () => handleFrameIndex.fire({ currentFrame, time, fps, delta: frameDelta }),
+    () => handleCache.fire(currentFrame),
+];
+
+/**
+ * Prossima coda da eseguire: diversa da 0 solo in un frame interrotto da un errore.
+ *
+ * @type {number}
+ */
+let currentStep = 0;
+
+/**
+ * Esegue le code del frame, poi passa al next tick.
+ *
+ * `try/finally`, non `try/catch`: un errore in una funzione non viene intercettato, resta visibile come errore non
+ * gestito. Il frame però va finito, altrimenti `isFrameRuning` resta `true` e il loop non riparte più per tutta la
+ * pagina (INCOERENZA 100).
+ *
+ * - Riprende al loop successivo, dalla coda interrotta e con le funzioni rimaste: stessi `currentFrame`, `time`, `fps` e
+ *   `delta`.
+ * - Non al rAF successivo: una funzione che lancia a ogni frame dimezzerebbe la frequenza di tutte le animazioni.
+ * - Ogni coda toglie la funzione che ha lanciato, quindi la ripresa va sempre avanti. Un errore per loop.
+ *
+ * @returns {void}
+ */
+const runFrame = () => {
+    let isInterrupted = true;
+
+    try {
+        for (const step of frameSteps.slice(currentStep)) {
+            step();
+            currentStep++;
+        }
+
+        isInterrupted = false;
+    } finally {
+        if (isInterrupted) useNextLoop(runFrame);
+    }
+
+    currentStep = 0;
+
+    /**
+     * Update currentFrame
+     */
+    currentFrame++;
+    setCurrentFrame(currentFrame);
+
+    const deferredNextTick = eventStore.getProp('deferredNextTick');
+
+    if (deferredNextTick) {
+        useNextLoop(nextTickFn);
+    } else {
+        nextTickFn();
+    }
+};
+
+/**
  * @param {number} timestamp
  * @returns {void}
  */
@@ -356,11 +473,12 @@ const render = (timestamp) => {
      */
     timeElapsed = timestamp - rawTime;
     rawTime = timestamp;
+    const isInterruption = timeElapsed > lagThreshold;
     const frameDuration = Math.round(1000 / fps);
     let delta = timeElapsed;
     if (isStopped) {
         delta = 0;
-    } else if (timeElapsed > lagThreshold) {
+    } else if (isInterruption) {
         delta = frameDuration;
     }
     loopTime += delta;
@@ -377,15 +495,19 @@ const render = (timestamp) => {
         frames++;
     }
 
+    frameDelta = isStopped ? 1000 / fps : delta;
+
     /**
      * Real fps:
      *
      * - TimeElapsed é la durata reale del frame (non arrotondata, non compensata).
      * - Primi 2s esclusi (caricamento pagina), come per `fps`.
+     * - Interruzioni escluse: è la stessa regola con cui il tempo le assorbe. Copre anche i casi senza evento (cambio di
+     *   workspace) e il ritorno alla tab quando `visibilitychange` arriva prima del frame.
      */
     if (isStopped || time <= firstRunDuration) {
         resetRealFps();
-    } else {
+    } else if (!isInterruption) {
         updateRealFps(timeElapsed);
     }
 
@@ -406,9 +528,6 @@ const render = (timestamp) => {
         frames = 0;
     }
 
-    /**
-     * Update max fps
-     */
     if (fps > maxFps) maxFps = fps;
 
     /**
@@ -422,47 +541,11 @@ const render = (timestamp) => {
     startShouldMakeSomething();
 
     /**
-     * Fire callbnack
-     */
-    for (const item of callback) item({ time, fps });
-
-    /**
-     * Reset callback list right after its loop:
-     *
-     * - Callbacks added during the loop above are run by the loop itself (same frame).
-     * - Callbacks added by handleFrameIndex / handleCache callbacks below (e.g. a tween started from a staggered
-     *   subscriber) are kept for the next frame: clearing the list at the end of render would drop them.
-     */
-    callback.length = 0;
-
-    /*
-     * Fire callback related to specific index frame
-     */
-    handleFrameIndex.fire({ currentFrame, time, fps });
-
-    /**
-     * Fire handleCache callback
-     */
-    handleCache.fire(currentFrame);
-
-    /**
-     * Update currentFrame
-     */
-    currentFrame++;
-    setCurrentFrame(currentFrame);
-
-    /**
      * Reset props
      */
     isStopped = false;
 
-    const deferredNextTick = eventStore.getProp('deferredNextTick');
-
-    if (deferredNextTick) {
-        useNextLoop(() => nextTickFn());
-    } else {
-        nextTickFn();
-    }
+    runFrame();
 };
 
 /**
@@ -473,12 +556,7 @@ const render = (timestamp) => {
 const initFrame = () => {
     if (isFrameRuning) return;
 
-    if (typeof globalThis === 'undefined') {
-        setTimeout(() => render(getTime()), defaultTimestep);
-    } else {
-        requestAnimationFrame(render);
-    }
-
+    requestAnimationFrame(render);
     isFrameRuning = true;
 };
 
@@ -513,14 +591,14 @@ export const handleFrame = (() => {
     const getFps = () => fps;
 
     /**
-     * Return the mustMakeSomethingIsActive status. If frame dropped the value is true for X seconds.
+     * Segnale di calo forte (sotto i 3/5 del riferimento), alzato per 4 secondi.
      *
      * @returns {boolean}
      */
     const mustMakeSomething = () => requiresMakeSomethingState; // eslint-disable-line unicorn/consistent-boolean-name -- public MobCore API name
 
     /**
-     * Return the mustMakeSomethingIsActive status. If frame dropped the value is true for X seconds.
+     * Segnale di calo medio (sotto i 4/5 del riferimento), alzato per 4 secondi.
      *
      * @returns {boolean}
      */
@@ -531,7 +609,7 @@ export const handleFrame = (() => {
      *
      * @example
      *     ```javascript
-     *     handleFrame.add(({ fps, time }) => {
+     *     handleFrame.add(({ fps, time, delta }) => {
      *         // code ...
      *     });
      *
@@ -545,19 +623,8 @@ export const handleFrame = (() => {
         initFrame();
     };
 
-    /**
-     * Add an array of callback
-     *
-     * @param {import('./type.js').HandleFrameArray} arr - Array of callback
-     */
-    const addMultiple = (arr = []) => {
-        callback = [...callback, ...arr];
-        initFrame();
-    };
-
     return {
         add,
-        addMultiple,
         getFps,
         mustMakeSomething,
         shouldMakeSomething,

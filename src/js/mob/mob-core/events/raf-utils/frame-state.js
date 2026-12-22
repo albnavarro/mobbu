@@ -25,3 +25,27 @@ export const getCurrentFrame = () => currentFrame;
 export const setCurrentFrame = (value) => {
     currentFrame = value;
 };
+
+/**
+ * Distanza in frame valida per una chiave di handleFrameIndex e handleCache (INCOERENZA 105).
+ *
+ * Le code cercano la chiave esatta: una distanza decimale, `NaN` o `Infinity` crea una chiave che il contatore non
+ * raggiunge mai, la funzione non gira e il loop resta acceso per sempre.
+ *
+ * - Decimale: arrotondato all'intero più vicino, come fa lo stagger (`getEachByFps`).
+ * - `NaN`, `Infinity`: prima distanza disponibile, con un warning. La funzione gira comunque.
+ *
+ * @param {number} frame
+ * @param {number} minFrame - 0, oppure 1 se il frame corrente è già stato eseguito.
+ * @returns {number}
+ */
+export const sanitizeFrame = (frame, minFrame) => {
+    const rounded = Math.round(frame);
+    if (Number.isFinite(rounded)) return Math.max(rounded, minFrame);
+
+    console.warn(
+        `MobCore raf-utils: frame must be a finite number, received ${frame}. The first available frame is used.`
+    );
+
+    return minFrame;
+};

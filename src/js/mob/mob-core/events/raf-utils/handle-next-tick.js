@@ -1,5 +1,5 @@
 /**
- * @type {{ priority: number; cb: (arg0: { time: number; fps: number }) => void }[]}
+ * @type {{ priority: number; cb: import('./type').HandleFrameCallbak }[]}
  */
 const callbacks = [];
 
@@ -9,7 +9,7 @@ const callbacks = [];
  * @example
  *     ```javascript
  *     handleFrame.add(() => {
- *         handleNextTick.add(({ fps, time }) => {
+ *         handleNextTick.add(({ fps, time, delta }) => {
  *             // code
  *         });
  *     });
@@ -40,22 +40,34 @@ const add = (cb = () => {}, priority = 100) => {
 };
 
 /**
- * Fire callback
+ * Fire callback.
+ *
+ * Se una funzione lancia l'errore non è intercettato: quelle dopo di lei restano in coda e `nextTickFn`
+ * (handle-frame.js) le riprende al loop successivo.
  *
  * @example
  *     ```javascript
- *        handleNextTick.fire({ time, fps });
+ *        handleNextTick.fire({ time, fps, delta });
  *
  *     ```;
  *
  * @param {import('./type.js').HandleFrame} cb - Callback function
  */
-const fire = ({ time, fps }) => {
+const fire = ({ time, fps, delta }) => {
     if (callbacks.length === 0) return;
 
     callbacks.sort((a, b) => a.priority - b.priority);
-    for (const { cb } of callbacks) cb({ time, fps });
-    callbacks.length = 0;
+
+    let fired = 0;
+
+    try {
+        for (const { cb } of callbacks) {
+            fired++;
+            cb({ time, fps, delta });
+        }
+    } finally {
+        callbacks.splice(0, fired);
+    }
 };
 
 /**

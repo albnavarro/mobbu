@@ -7,12 +7,12 @@ import { MobCore } from '../../../mob-core';
  *
  * @param {object} params
  * @param {{ validation: () => boolean; callback: () => void }[]} params.validationFunction
- * @param {(time: number, fps: number) => void} params.defaultRafInit
+ * @param {(time: number, delta: number) => void} params.defaultRafInit
  * @returns {void}
  */
 export const initRaf = ({ validationFunction, defaultRafInit }) => {
     MobCore.useFrame(() => {
-        MobCore.useNextTick(({ time, fps }) => {
+        MobCore.useNextTick(({ time, delta }) => {
             /**
              * Find first validation that retrurn true from last inserted.
              */
@@ -23,7 +23,7 @@ export const initRaf = ({ validationFunction, defaultRafInit }) => {
             /**
              * Default run
              */
-            defaultRafInit(time, fps);
+            defaultRafInit(time, delta);
 
             /**
              * After default initialization launch custom function if there is one. Fire callback

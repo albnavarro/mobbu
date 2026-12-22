@@ -280,7 +280,7 @@ export const loopStop = (hz) => {
     });
 
     /**
-     * Lerp che non arriva mai (fix 9cab1111f, `lerpGetValuesOnDraw`). Il passo per frame è `distanza * velocity * 60 /
+     * Lerp che non arriva mai (fix 9cab1111f, `lerpGetValuesOnDraw`). Il passo per frame è circa `distanza * velocity * 60 /
      * fps`: quando scende sotto 0.00005 l'arrotondamento a 4 decimali restituisce lo stesso valore e il lerp non si
      * avvicina più. Il blocco avviene a distanza ≈ `0.00005 * fps / (60 * velocity)`: se è oltre `precision` il lerp
      * non si assesta, la Promise non si risolve e il loop gira all'infinito. Più alta la frequenza, più alta la soglia:
@@ -601,6 +601,44 @@ export const loopStop = (hz) => {
         assert.equal(promise.state, 'resolved');
         await assertIdle('async timeline');
         destroy();
+    });
+
+    test(`@${hz}Hz stop() dentro il proprio subscribeCache: un'altra timeline con stagger consegna tutti i valori finali`, async () => {
+        // INCOERENZA 101: ogni stop dal proprio callback toglieva 1 di troppo al contatore della cache; con il contatore
+        // negativo il loop si fermava prima delle ultime consegne, anche di animazioni non collegate.
+        for (let i = 0; i < 3; i++) {
+            const tween = create('tween', { each: EACH });
+            let calls = 0;
+            tween.subscribeCache(() => {
+                calls++;
+                if (calls === 5) tween.stop();
+            });
+            track(tween.goTo({ x: 100 }));
+            await run(1000);
+            assert.equal(calls, 5);
+            await assertIdle('stop dal proprio callback');
+            tween.destroy();
+        }
+
+        const sequencer = MobTween.createSequencer({
+            data: { x: 0 },
+            duration: 10,
+            stagger: { each: EACH },
+        });
+        sequencer.goTo({ x: 100 }, { start: 0, end: 10 });
+        const last = Array.from({ length: COUNT }, () => 0);
+        for (const index of last.keys())
+            sequencer.subscribeCache(({ x }) => (last[index] = x));
+        const timeline = MobTimeline.createSyncTimeline({
+            duration: 500,
+            repeat: 1,
+        });
+        timeline.add(sequencer);
+        track(timeline.play());
+        await settle();
+        assert.deepEqual(last, [100, 100, 100, 100]);
+        await assertIdle('sync timeline');
+        timeline.destroy();
     });
 
     test(`@${hz}Hz async timeline + tween staggerati: pausa poi stop, loop fermo`, async () => {

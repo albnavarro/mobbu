@@ -1,13 +1,13 @@
 import { MobCore } from '../../../mob-core';
 
 /**
- * @param {(time: number, fps: number) => void} rafFunction
+ * @param {(time: number, delta: number) => void} rafFunction
  * @returns {void}
  */
 export const resume = (rafFunction) => {
     MobCore.useFrame(() => {
-        MobCore.useNextTick(({ time, fps }) => {
-            rafFunction(time, fps);
+        MobCore.useNextTick(({ time, delta }) => {
+            rafFunction(time, delta);
         });
     });
 };

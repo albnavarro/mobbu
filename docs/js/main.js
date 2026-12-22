@@ -1643,10 +1643,7 @@
   });
 
   // src/js/mob/mob-core/events/raf-utils/time.js
-  var getTime = () => {
-    return typeof globalThis === "undefined" ? Date.now() : globalThis.performance.now();
-  };
-  var defaultTimestep = 1 / 60 * 1e3;
+  var getTime = () => performance.now();
 
   // src/js/mob/mob-core/events/throttle.js
   var throttle = (func, limit) => {
@@ -1789,13 +1786,14 @@
   var runQueque = () => {
     const current = [...settimeOutQueque];
     settimeOutQueque.clear();
-    let index = 0;
+    let fired = 0;
     try {
-      for (; index < current.length; index++) {
-        current[index]();
+      for (const fn of current) {
+        fired++;
+        fn();
       }
     } finally {
-      const remaining = current.slice(index + 1);
+      const remaining = current.slice(fired);
       if (remaining.length > 0) {
         const added = [...settimeOutQueque];
         settimeOutQueque.clear();
@@ -2461,7 +2459,7 @@
     instanceId,
     prop,
     val,
-    fireCallback = true,
+    fireCallback: fireCallback2 = true,
     useStrict = true,
     initalizeStep = false
   }) => {
@@ -2519,7 +2517,7 @@
     validationStatusObject[prop] = isValidated;
     store2[prop] = valueTransformed;
     updateMainMap(instanceId, { ...state, store: store2, validationStatusObject });
-    if (!fireCallback || initalizeStep) {
+    if (!fireCallback2 || initalizeStep) {
       return;
     }
     runCallbackQueqe({
@@ -2539,7 +2537,7 @@
     instanceId,
     prop,
     val,
-    fireCallback = true,
+    fireCallback: fireCallback2 = true,
     useStrict = true,
     initalizeStep = false
   }) => {
@@ -2671,7 +2669,7 @@
     }
     store2[prop] = newObjectValues;
     updateMainMap(instanceId, { ...state, store: store2, validationStatusObject });
-    if (!fireCallback || initalizeStep) {
+    if (!fireCallback2 || initalizeStep) {
       return;
     }
     runCallbackQueqe({
@@ -2691,7 +2689,7 @@
     instanceId,
     prop,
     value,
-    fireCallback = true,
+    fireCallback: fireCallback2 = true,
     clone = false,
     useStrict = true,
     action: action2,
@@ -2715,7 +2713,7 @@
         instanceId,
         prop,
         val: valueParsed,
-        fireCallback,
+        fireCallback: fireCallback2,
         useStrict,
         initalizeStep
       });
@@ -2725,7 +2723,7 @@
       instanceId,
       prop,
       val: valueParsed,
-      fireCallback,
+      fireCallback: fireCallback2,
       useStrict,
       initalizeStep
     });
@@ -3945,6 +3943,14 @@
   var setCurrentFrame = (value) => {
     currentFrame = value;
   };
+  var sanitizeFrame = (frame, minFrame) => {
+    const rounded = Math.round(frame);
+    if (Number.isFinite(rounded)) return Math.max(rounded, minFrame);
+    console.warn(
+      `MobCore raf-utils: frame must be a finite number, received ${frame}. The first available frame is used.`
+    );
+    return minFrame;
+  };
 
   // src/js/mob/mob-core/events/raf-utils/handle-cache.js
   var cacheCoutner = 0;
@@ -3982,13 +3988,12 @@
   var update = ({ id, callbackObject, frame }) => {
     if (!subscriberMap.has(id)) return;
     const currentFrame3 = getCurrentFrame();
-    const frameSanitized = Math.max(frame, currentFrame3 === firedFrame ? 1 : 0);
     const item = subscriberMap.get(id);
     if (!item?.data) return;
-    const { data } = item;
-    if (data.has(frameSanitized + currentFrame3)) return;
-    data.set(frameSanitized + currentFrame3, callbackObject);
-    cacheCoutner++;
+    const { data, freeze: freeze2 } = item;
+    const key = freeze2.active ? freeze2.atFrame + sanitizeFrame(frame, 0) : currentFrame3 + sanitizeFrame(frame, currentFrame3 === firedFrame ? 1 : 0);
+    if (!data.has(key)) cacheCoutner++;
+    data.set(key, callbackObject);
   };
   var remove = (id) => {
     const item = subscriberMap.get(id);
@@ -4010,9 +4015,10 @@
     if (!item || !item.freeze.active) return;
     const currentFrame3 = getCurrentFrame();
     const { atFrame } = item.freeze;
+    const firstFrame = currentFrame3 === firedFrame ? currentFrame3 + 1 : currentFrame3;
     const newEntries = [];
     for (const [frame, value] of item.data) {
-      const delta = frame + currentFrame3 - atFrame;
+      const delta = frame + firstFrame - atFrame;
       item.data.delete(frame);
       newEntries.push({ frame: delta, value });
     }
@@ -4043,9 +4049,9 @@
       if (!callbackObject || freeze2.active) {
         continue;
       }
-      fn(callbackObject);
       data.delete(frameCounter);
       cacheCoutner--;
+      fn(callbackObject);
     }
   };
   var fireObject = ({ id, obj = {} }) => {
@@ -4129,11 +4135,18 @@
   }, priority = 100) => {
     callbacks3.push({ cb, priority });
   };
-  var fire2 = ({ time: time2, fps: fps2 }) => {
+  var fire2 = ({ time: time2, fps: fps2, delta }) => {
     if (callbacks3.length === 0) return;
     callbacks3.sort((a, b) => a.priority - b.priority);
-    for (const { cb } of callbacks3) cb({ time: time2, fps: fps2 });
-    callbacks3.length = 0;
+    let fired = 0;
+    try {
+      for (const { cb } of callbacks3) {
+        fired++;
+        cb({ time: time2, fps: fps2, delta });
+      }
+    } finally {
+      callbacks3.splice(0, fired);
+    }
   };
   var handleNextTick = /* @__PURE__ */ (() => {
     return { add: add2, fire: fire2 };
@@ -4167,17 +4180,29 @@
     }
     resetFiredFrame2();
   };
-  var fire3 = ({ currentFrame: currentFrame3, time: time2, fps: fps2 }) => {
+  var fire3 = ({ currentFrame: currentFrame3, time: time2, fps: fps2, delta }) => {
     firedFrame2 = currentFrame3;
     const callabacks = indexCallbackMap.get(currentFrame3) ?? [];
     if (!callabacks || callabacks.length === 0) return;
-    for (const item of callabacks) item({ time: time2, fps: fps2 });
-    indexCallbackMap.delete(currentFrame3);
+    let fired = 0;
+    try {
+      for (const item of callabacks) {
+        fired++;
+        item({ time: time2, fps: fps2, delta });
+      }
+    } finally {
+      const remaining = callabacks.slice(fired);
+      if (remaining.length > 0) {
+        indexCallbackMap.set(currentFrame3, remaining);
+      } else {
+        indexCallbackMap.delete(currentFrame3);
+      }
+    }
   };
   var add4 = (callback2, index) => {
     const currentFrame3 = getCurrentFrame();
     const minIndex = currentFrame3 === firedFrame2 ? 1 : 0;
-    const indexSanitize = Math.max(index, minIndex);
+    const indexSanitize = sanitizeFrame(index, minIndex);
     const frameIndex = indexSanitize + currentFrame3;
     const callabacks = indexCallbackMap.get(frameIndex) ?? [];
     indexCallbackMap.set(frameIndex, [...callabacks, callback2]);
@@ -4293,6 +4318,7 @@
   var lagThreshold = 100;
   var rawTime = getTime();
   var timeElapsed = 0;
+  var frameDelta = 0;
   var isStopped = true;
   var fps = 60;
   var maxFps = fps;
@@ -4302,7 +4328,6 @@
   var requiresMakeSomethingState = false;
   var shouldMakeSomethingState = false;
   var realFpsSamples = 10;
-  var realFpsMaxFrameDuration = 100;
   var frameDurations = Array.from({ length: realFpsSamples }, () => 0);
   var frameDurationsCursor = 0;
   var frameDurationsCount = 0;
@@ -4312,15 +4337,14 @@
     frameDurationsCount = 0;
   };
   var updateRealFps = (duration) => {
-    frameDurations[frameDurationsCursor] = Math.min(
-      Math.max(duration, 0),
-      realFpsMaxFrameDuration
-    );
+    frameDurations[frameDurationsCursor] = Math.max(duration, 0);
     frameDurationsCursor = (frameDurationsCursor + 1) % realFpsSamples;
     frameDurationsCount = Math.min(frameDurationsCount + 1, realFpsSamples);
     if (frameDurationsCount < realFpsSamples) return;
     let sum = 0;
     for (const value of frameDurations) sum += value;
+    const [longest, second] = frameDurations.toSorted((a, b) => b - a);
+    sum += second - longest;
     if (sum > 0) realFps = 1e3 * realFpsSamples / sum;
   };
   var isRealFpsReady = () => frameDurationsCount >= realFpsSamples;
@@ -4350,7 +4374,13 @@
     if (currentFrame2 >= currentFrameLimit) {
       performFrameCounterReset();
     }
-    handleNextTick.fire({ time, fps });
+    let isInterrupted = true;
+    try {
+      handleNextTick.fire({ time, fps, delta: frameDelta });
+      isInterrupted = false;
+    } finally {
+      if (isInterrupted) useNextLoop(nextTickFn);
+    }
     const nextFrames = handleNextFrame.get();
     for (const nextFrame of nextFrames) {
       callback.push(nextFrame);
@@ -4366,14 +4396,53 @@
       handleCache.resetFiredFrame();
     }
   };
+  var fireCallback = () => {
+    let fired = 0;
+    try {
+      for (const item of callback) {
+        fired++;
+        item({ time, fps, delta: frameDelta });
+      }
+    } finally {
+      callback.splice(0, fired);
+    }
+  };
+  var frameSteps = [
+    fireCallback,
+    () => handleFrameIndex.fire({ currentFrame: currentFrame2, time, fps, delta: frameDelta }),
+    () => handleCache.fire(currentFrame2)
+  ];
+  var currentStep = 0;
+  var runFrame = () => {
+    let isInterrupted = true;
+    try {
+      for (const step of frameSteps.slice(currentStep)) {
+        step();
+        currentStep++;
+      }
+      isInterrupted = false;
+    } finally {
+      if (isInterrupted) useNextLoop(runFrame);
+    }
+    currentStep = 0;
+    currentFrame2++;
+    setCurrentFrame(currentFrame2);
+    const deferredNextTick = eventStore.getProp("deferredNextTick");
+    if (deferredNextTick) {
+      useNextLoop(nextTickFn);
+    } else {
+      nextTickFn();
+    }
+  };
   var render = (timestamp) => {
     timeElapsed = timestamp - rawTime;
     rawTime = timestamp;
+    const isInterruption = timeElapsed > lagThreshold;
     const frameDuration = Math.round(1e3 / fps);
     let delta = timeElapsed;
     if (isStopped) {
       delta = 0;
-    } else if (timeElapsed > lagThreshold) {
+    } else if (isInterruption) {
       delta = frameDuration;
     }
     loopTime += delta;
@@ -4385,9 +4454,10 @@
     } else {
       frames++;
     }
+    frameDelta = isStopped ? 1e3 / fps : delta;
     if (isStopped || time <= firstRunDuration) {
       resetRealFps();
-    } else {
+    } else if (!isInterruption) {
       updateRealFps(timeElapsed);
     }
     if (!isStopped && time > fpsPrevTime + 1e3) {
@@ -4396,29 +4466,15 @@
       frames = 0;
     }
     if (fps > maxFps) maxFps = fps;
+    console.log("render");
     startRequiresMakeSomething();
     startShouldMakeSomething();
-    for (const item of callback) item({ time, fps });
-    callback.length = 0;
-    handleFrameIndex.fire({ currentFrame: currentFrame2, time, fps });
-    handleCache.fire(currentFrame2);
-    currentFrame2++;
-    setCurrentFrame(currentFrame2);
     isStopped = false;
-    const deferredNextTick = eventStore.getProp("deferredNextTick");
-    if (deferredNextTick) {
-      useNextLoop(() => nextTickFn());
-    } else {
-      nextTickFn();
-    }
+    runFrame();
   };
   var initFrame = () => {
     if (isFrameRuning) return;
-    if (typeof globalThis === "undefined") {
-      setTimeout(() => render(getTime()), defaultTimestep);
-    } else {
-      requestAnimationFrame(render);
-    }
+    requestAnimationFrame(render);
     isFrameRuning = true;
   };
   var handleFrame = (() => {
@@ -4437,13 +4493,8 @@
       callback.push(cb);
       initFrame();
     };
-    const addMultiple = (arr = []) => {
-      callback = [...callback, ...arr];
-      initFrame();
-    };
     return {
       add: add5,
-      addMultiple,
       getFps: getFps2,
       mustMakeSomething: mustMakeSomething2,
       shouldMakeSomething: shouldMakeSomething2
@@ -8026,7 +8077,7 @@
     observedState,
     props,
     currentParentId,
-    fireCallback
+    fireCallback: fireCallback2
   }) => {
     if (!currentParentId) return;
     const parentState = getStateById(currentParentId);
@@ -8059,7 +8110,7 @@
     if (!newProps) return;
     for (const key in newProps) {
       setStateById(componentId, key, newProps[key], {
-        emit: fireCallback
+        emit: fireCallback2
       });
     }
   };
@@ -13797,11 +13848,11 @@
   // src/js/mob/mob-motion/animation/utils/init-raf.js
   var initRaf = ({ validationFunction, defaultRafInit }) => {
     modules_exports.useFrame(() => {
-      modules_exports.useNextTick(({ time: time2, fps: fps2 }) => {
+      modules_exports.useNextTick(({ time: time2, delta }) => {
         const result = validationFunction.findLast(
           ({ validation }) => validation()
         );
-        defaultRafInit(time2, fps2);
+        defaultRafInit(time2, delta);
         if (!result) {
           return;
         }
@@ -13827,8 +13878,8 @@
   // src/js/mob/mob-motion/animation/utils/resume-tween.js
   var resume = (rafFunction) => {
     modules_exports.useFrame(() => {
-      modules_exports.useNextTick(({ time: time2, fps: fps2 }) => {
-        rafFunction(time2, fps2);
+      modules_exports.useNextTick(({ time: time2, delta }) => {
+        rafFunction(time2, delta);
       });
     });
   };
@@ -13875,21 +13926,28 @@
   };
 
   // src/js/mob/mob-motion/animation/spring/get-values-on-draw.js
+  var FRAME_DURATION = 1e3 / 60;
   var springGetValuesOndraw = ({
     values,
     tension,
     friction,
     mass,
     precision,
-    fps: fps2
+    delta
   }) => {
+    const steps = Math.max(1, Math.round(delta / FRAME_DURATION));
+    const stepSeconds = delta / steps / 1e3;
     return values.map((item) => {
       const { currentValue, toValue, velocity } = item;
-      const tensionForce = -tension * (currentValue - toValue);
-      const dampingForce = -friction * velocity;
-      const acceleration = (tensionForce + dampingForce) / mass;
-      const newVelocity = velocity + acceleration * 1 / fps2;
-      const rawCurrentValue = currentValue + newVelocity * 1 / fps2;
+      let newVelocity = velocity;
+      let rawCurrentValue = currentValue;
+      for (let step = 0; step < steps; step++) {
+        const tensionForce = -tension * (rawCurrentValue - toValue);
+        const dampingForce = -friction * newVelocity;
+        const acceleration = (tensionForce + dampingForce) / mass;
+        newVelocity += acceleration * stepSeconds;
+        rawCurrentValue += newVelocity * stepSeconds;
+      }
       const newCurrentValue = getRoundedValue(rawCurrentValue);
       const isVelocity = Math.abs(newVelocity) <= 0.1;
       const isDisplacement = tension === 0 || Math.abs(toValue - newCurrentValue) <= precision;
@@ -14095,14 +14153,14 @@
     }
     /**
      * @param {number} _time
-     * @param {number} fps
+     * @param {number} delta Duration of the current frame in ms
      * @param {number} tension
      * @param {number} friction
      * @param {number} mass
      * @param {number} precision
      * @returns {void}
      */
-    #draw(_time, fps2, tension, friction, mass, precision) {
+    #draw(_time, delta, tension, friction, mass, precision) {
       this.#isRunning = true;
       this.#values = springGetValuesOndraw({
         values: this.#values,
@@ -14110,7 +14168,7 @@
         friction,
         mass,
         precision,
-        fps: fps2
+        delta
       });
       const callbackObject = getValueObj(this.#values, "currentValue");
       if (!this.#pauseStatus) {
@@ -14149,9 +14207,9 @@
         return;
       }
       modules_exports.useFrame(() => {
-        modules_exports.useNextTick(({ time: time2, fps: fps3 }) => {
+        modules_exports.useNextTick(({ time: time2, delta: delta2 }) => {
           if (this.#isRunning)
-            this.#draw(time2, fps3, tension, friction, mass, precision);
+            this.#draw(time2, delta2, tension, friction, mass, precision);
         });
       });
     }
@@ -14209,9 +14267,9 @@
     }
     /**
      * @param {number} time Current global time
-     * @param {number} fps Current FPS
+     * @param {number} delta Duration of the current frame in ms
      */
-    #onReuqestAnim(time2, fps2) {
+    #onReuqestAnim(time2, delta) {
       for (const item of this.#values) {
         item.velocity = Math.trunc(this.#configProps.velocity);
       }
@@ -14219,7 +14277,7 @@
       const friction = this.#configProps.friction;
       const mass = Math.max(1, this.#configProps.mass);
       const precision = this.#configProps.precision;
-      this.#draw(time2, fps2, tension, friction, mass, precision);
+      this.#draw(time2, delta, tension, friction, mass, precision);
     }
     /**
      * Inzialize stagger array
@@ -14284,7 +14342,7 @@
       }
       initRaf({
         validationFunction: this.#externalValidations,
-        defaultRafInit: (time2, fps2) => this.#onReuqestAnim(time2, fps2)
+        defaultRafInit: (time2, delta) => this.#onReuqestAnim(time2, delta)
       });
     }
     /**
@@ -14364,7 +14422,7 @@
       this.#pauseStatus = false;
       this.unFreezeStagger();
       if (!this.#isRunning && this.#currentResolve) {
-        resume((time2, fps2) => this.#onReuqestAnim(time2, fps2));
+        resume((time2, delta) => this.#onReuqestAnim(time2, delta));
       }
     }
     /**
@@ -15055,13 +15113,15 @@
   });
 
   // src/js/mob/mob-motion/animation/lerp/get-values-on-draw.js
-  var lerpGetValuesOnDraw = ({ values, fps: fps2, velocity, precision }) => {
+  var FRAME_DURATION2 = 1e3 / 60;
+  var lerpGetValuesOnDraw = ({ values, delta, velocity, precision }) => {
+    const amount = 1 - (1 - velocity) ** (delta / FRAME_DURATION2);
     return values.map((item) => {
       if (item.settled) return item;
       const { currentValue, toValue } = item;
-      const lerpValue = lerp(currentValue, toValue, velocity / fps2 * 60);
+      const lerpValue = lerp(currentValue, toValue, amount);
       const newCurrentValue = getRoundedValue(lerpValue);
-      const isSettled = Math.round(Math.abs(toValue - newCurrentValue) * 1e4) / 1e4 <= precision || newCurrentValue === currentValue;
+      const isSettled = Math.round(Math.abs(toValue - newCurrentValue) * 1e4) / 1e4 <= precision || delta > 0 && newCurrentValue === currentValue;
       if (isSettled) {
         return {
           ...item,
@@ -15258,14 +15318,14 @@
     }
     /**
      * @param {number} _time
-     * @param {number} fps
+     * @param {number} delta Duration of the current frame in ms
      * @returns {void}
      */
-    #draw(_time, fps2) {
+    #draw(_time, delta) {
       this.#isRunning = true;
       this.#values = lerpGetValuesOnDraw({
         values: this.#values,
-        fps: fps2,
+        delta,
         velocity: this.#velocity,
         precision: this.#precision
       });
@@ -15307,17 +15367,17 @@
         return;
       }
       modules_exports.useFrame(() => {
-        modules_exports.useNextTick(({ time: time2, fps: fps3 }) => {
-          if (this.#isRunning) this.#draw(time2, fps3);
+        modules_exports.useNextTick(({ time: time2, delta: delta2 }) => {
+          if (this.#isRunning) this.#draw(time2, delta2);
         });
       });
     }
     /**
      * @param {number} time Current global time
-     * @param {number} fps Current FPS
+     * @param {number} delta Duration of the current frame in ms
      */
-    #onReuqestAnim(time2, fps2) {
-      this.#draw(time2, fps2);
+    #onReuqestAnim(time2, delta) {
+      this.#draw(time2, delta);
     }
     /**
      * Inzialize stagger array
@@ -15382,7 +15442,7 @@
       }
       initRaf({
         validationFunction: this.#externalValidations,
-        defaultRafInit: (time2, fps2) => this.#onReuqestAnim(time2, fps2)
+        defaultRafInit: (time2, delta) => this.#onReuqestAnim(time2, delta)
       });
     }
     /**
@@ -15500,7 +15560,7 @@
       this.#pauseStatus = false;
       this.unFreezeStagger();
       if (!this.#isRunning && this.#currentResolve) {
-        resume((time2, fps2) => this.#onReuqestAnim(time2, fps2));
+        resume((time2, delta) => this.#onReuqestAnim(time2, delta));
       }
     }
     /**
@@ -52872,9 +52932,9 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   };
 
   // src/js/component/layout/navigation/navigation/utils.js
-  var closeAllNavAccordion = ({ fireCallback = true } = {}) => {
+  var closeAllNavAccordion = ({ fireCallback: fireCallback2 = true } = {}) => {
     const mainNavigationMethods = modules_exports2.useMethodByName(mobNavigationName);
-    mainNavigationMethods?.closeAllAccordion({ fireCallback });
+    mainNavigationMethods?.closeAllAccordion({ fireCallback: fireCallback2 });
   };
 
   // src/js/component/layout/header/header-main-menu/main-menu-button/header-main-menu-button.js
@@ -53777,8 +53837,8 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   }) => {
     const proxi = getSelfProxi();
     const { navigation: data } = getCommonData();
-    addMethod("closeAllAccordion", ({ fireCallback = true } = {}) => {
-      setState(() => proxi.currentAccordionId, -1, { emit: fireCallback });
+    addMethod("closeAllAccordion", ({ fireCallback: fireCallback2 = true } = {}) => {
+      setState(() => proxi.currentAccordionId, -1, { emit: fireCallback2 });
     });
     return htmlObject({
       tag: "nav",

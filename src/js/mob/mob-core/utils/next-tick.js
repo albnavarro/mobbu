@@ -19,17 +19,18 @@ const runQueque = () => {
     const current = [...settimeOutQueque];
     settimeOutQueque.clear();
 
-    let index = 0;
+    let fired = 0;
 
     try {
-        for (; index < current.length; index++) {
-            current[index]();
+        for (const fn of current) {
+            fired++;
+            fn();
         }
     } finally {
         /**
-         * Giro interrotto da un errore: `index` è la funzione che ha lanciato.
+         * Giro interrotto da un errore: `fired` conta anche la funzione che ha lanciato, che non torna in coda.
          */
-        const remaining = current.slice(index + 1);
+        const remaining = current.slice(fired);
 
         if (remaining.length > 0) {
             const added = [...settimeOutQueque];

@@ -1,7 +1,7 @@
 import { MobCore } from '@mobCore';
 
 const loop = () => {
-    MobCore.useNextFrame(({ fps, time }) => {
+    MobCore.useNextFrame(({ fps, time, delta }) => {
         // code
         loop();
     });
