@@ -1,7 +1,7 @@
-import { filterActiveProps } from './fitler-active-props';
+import { filterActiveProps } from './filter-active-props';
 
 /**
- * Get Obj data of tween in specific index Indlude check when multiple tween is synchronized index: get data until
+ * Get Obj data of tween in specific index Include check when multiple tween is synchronized index: get data until
  * specific index
  *
  * @param {object} params
@@ -29,7 +29,7 @@ export const reduceTweenUntilIndex = ({ timeline, tween, index }) => {
         });
 
         /*
-         * Align isntant without promise the tween so we have all the data of tween
+         * Align instant without promise the tween so we have all the data of tween
          * the current and the previous merged
          */
         /*

@@ -1,5 +1,5 @@
 import { mq } from '../../../utils/media-manager.js';
-import { horizontalScrollerContstant } from './horizontal-scroller-constant.js';
+import { horizontalScrollerConstant } from './horizontal-scroller-constant.js';
 
 /**
  * @param {string} columnAlign
@@ -7,11 +7,11 @@ import { horizontalScrollerContstant } from './horizontal-scroller-constant.js';
  */
 const getAlign = (columnAlign) => {
     switch (columnAlign) {
-        case horizontalScrollerContstant.END: {
+        case horizontalScrollerConstant.END: {
             return 'align-items:flex-end;';
         }
 
-        case horizontalScrollerContstant.CENTER: {
+        case horizontalScrollerConstant.CENTER: {
             return 'align-items:center;';
         }
 
@@ -50,7 +50,7 @@ export const horizontalScrollerCss = ({
     columnWidth,
     columnAlign,
 }) => {
-    const media = mq['getBreackpoint'](breakpoint);
+    const media = mq['getBreakpoint'](breakpoint);
 
     /**
      * Add if

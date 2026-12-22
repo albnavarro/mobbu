@@ -8,7 +8,7 @@ import {
 } from '../utils/tween-action/set-values.js';
 import { mergeDeep } from '../../utils/merge-deep.js';
 import { setStagger } from '../utils/stagger/set-stagger.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-costant.js';
+import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
 import {
     getStaggerFromProps,
     getStaggerArray,
@@ -32,7 +32,7 @@ import {
     compareKeysWarning,
     staggerIsOutOfRangeWarning,
 } from '../utils/warning.js';
-import { fpsLoadedLog } from '../utils/fps-log-inizialization.js';
+import { fpsLoadedLog } from '../utils/fps-log-initialization.js';
 import {
     durationIsNumberOrFunctionIsValid,
     easeTweenIsValid,
@@ -41,7 +41,7 @@ import {
     valueIsBooleanAndTrue,
 } from '../utils/tween-action/tween-validation.js';
 import { MobCore } from '../../../mob-core/index.js';
-import { shouldInizializzeStagger } from '../utils/stagger/should-inizialize.js';
+import { shouldInitializeStagger } from '../utils/stagger/should-initialize.js';
 import { mergeArrayTween } from '../utils/tween-action/merge-array.js';
 import {
     getValueObj,
@@ -188,7 +188,7 @@ export default class MobTimeTween {
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
-    #slowlestStagger;
+    #slowestStagger;
 
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
@@ -272,7 +272,7 @@ export default class MobTimeTween {
             reverse: false,
             immediate: false,
         };
-        this.#slowlestStagger = STAGGER_DEFAULT_INDEX_OBJ;
+        this.#slowestStagger = STAGGER_DEFAULT_INDEX_OBJ;
         this.#fastestStagger = STAGGER_DEFAULT_INDEX_OBJ;
 
         const props = data?.data;
@@ -362,7 +362,7 @@ export default class MobTimeTween {
                 callbackOnComplete: this.#callbackOnComplete,
                 callbackObject: callbackObject,
                 stagger: this.#stagger,
-                slowlestStagger: this.#slowlestStagger,
+                slowestStagger: this.#slowestStagger,
                 fastestStagger: this.#fastestStagger,
                 useStagger: this.#useStagger,
             });
@@ -383,24 +383,24 @@ export default class MobTimeTween {
      * @param {number} runId
      * @returns {void}
      */
-    #onReuqestAnim(time, runId) {
+    #onRequestAnim(time, runId) {
         if (runId !== this.#runId) return;
         this.#startTime = time;
         this.#draw(time, runId);
     }
 
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      *
      * @returns {Promise<any>}
      */
-    async #inzializeStagger() {
+    async #initializeStagger() {
         /**
          * First time il there is a stagger load fps then go next step next time no need to calculate stagger and jump
          * directly next step
          */
         if (
-            shouldInizializzeStagger(
+            shouldInitializeStagger(
                 this.#stagger.each,
                 this.#firstRun,
                 this.#callbackCache,
@@ -422,12 +422,12 @@ export default class MobTimeTween {
                 staggerArray,
                 staggerArrayOnComplete,
                 fastestStagger,
-                slowlestStagger,
+                slowestStagger,
             } = setStagger({
                 arrayDefault: cb,
                 arrayOnStop: this.#callbackOnComplete,
                 stagger: this.#stagger,
-                slowlestStagger: this.#slowlestStagger,
+                slowestStagger: this.#slowestStagger,
                 fastestStagger: this.#fastestStagger,
             });
 
@@ -444,7 +444,7 @@ export default class MobTimeTween {
             }
 
             this.#callbackOnComplete = staggerArrayOnComplete;
-            this.#slowlestStagger = slowlestStagger;
+            this.#slowestStagger = slowestStagger;
             this.#fastestStagger = fastestStagger;
             this.#firstRun = false;
         }
@@ -469,7 +469,7 @@ export default class MobTimeTween {
 
         if (this.#firstRun) {
             this.#fpsInLoading = true;
-            await this.#inzializeStagger();
+            await this.#initializeStagger();
             this.#fpsInLoading = false;
 
             /**
@@ -487,7 +487,7 @@ export default class MobTimeTween {
         const runId = ++this.#runId;
         initRaf({
             validationFunction: this.#externalValidations,
-            defaultRafInit: (time) => this.#onReuqestAnim(time, runId),
+            defaultRafInit: (time) => this.#onRequestAnim(time, runId),
         });
     }
 
@@ -610,7 +610,7 @@ export default class MobTimeTween {
      *
      * @returns {void}
      */
-    clearCurretPromise() {
+    clearCurrentPromise() {
         if (this.#pauseStatus) {
             return;
         }
@@ -1013,7 +1013,7 @@ export default class MobTimeTween {
     }
 
     /**
-     * Get univoque Id
+     * Get unique Id
      *
      * @example
      *     ```javascript

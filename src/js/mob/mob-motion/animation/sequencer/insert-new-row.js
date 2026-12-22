@@ -37,7 +37,7 @@ export const insertNewRow = ({
     ];
 
     /**
-     * Ordr by start
+     * Order by start
      */
     const timelineOrderByStart = orderByProp(newTimeline, 'start');
 

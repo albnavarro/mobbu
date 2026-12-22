@@ -39,7 +39,7 @@ export type DefaultCallbackOnComplete = (arg0: {
     callbackCache: CallbackCache;
     callbackOnComplete: CallbackDefault;
     callbackObject: Record<string, number>;
-    slowlestStagger: StaggerFrameIndexObject;
+    slowestStagger: StaggerFrameIndexObject;
     fastestStagger: StaggerFrameIndexObject;
     useStagger: boolean;
 }) => void;

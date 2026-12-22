@@ -8,7 +8,7 @@ import {
     STAGGER_TYPE_CENTER,
     STAGGER_TYPE_EQUAL,
     STAGGER_DEFAULT_INDEX_OBJ,
-} from '../utils/stagger/stagger-costant.js';
+} from '../utils/stagger/stagger-constant.js';
 import {
     createStaggerEachWarning,
     createStaggerItemsTypeWarning,
@@ -139,7 +139,7 @@ const getStaggerSpecial = ({
  *     ```;
  *
  * @template T
- * @param {import('./type.js').CreateSequencerType<T> & import('../utils/stagger/type.js').StaggerPropiertiesObject} data
+ * @param {import('./type.js').CreateSequencerType<T> & import('../utils/stagger/type.js').StaggerPropertiesObject} data
  * @returns {import('./type.js').CreateStagger<T>[]} Stagger array
  */
 export const MobCreateStaggers = (data) => {
@@ -166,7 +166,7 @@ export const MobCreateStaggers = (data) => {
     });
 
     /**
-     * Check of array length is > 0 Recheck the items array after inizializtion to return fallback
+     * Check of array length is > 0 Recheck the items array after initialization to return fallback
      */
     if (!validateStaggerItems(items)) {
         return fallBack;
@@ -200,12 +200,12 @@ export const MobCreateStaggers = (data) => {
         arrayDefault: [...items].map((item) => ({ item })),
         arrayOnStop: [],
         stagger: stagger,
-        slowlestStagger: STAGGER_DEFAULT_INDEX_OBJ,
+        slowestStagger: STAGGER_DEFAULT_INDEX_OBJ,
         fastestStagger: STAGGER_DEFAULT_INDEX_OBJ,
     });
 
     /**
-     * Remove element with no dom item ,is possible with row and item fantasiose In tween there is no problem beciuse
+     * Remove element with no dom item ,is possible with row and item fantasiose In tween there is no problem because
      * use NOOP callback Accept only dom element and object
      */
     const staggerArrayFiltered = staggerArray.filter(

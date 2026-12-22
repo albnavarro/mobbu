@@ -3,16 +3,16 @@
 import { MobScrollerConstant } from './mob-scroller-constant';
 import {
     exactMatchInsensitive,
-    exactMatchInsesitiveNumberProp,
+    exactMatchInsensitiveNumberProp,
 } from '../utils/regex-validation.js';
 
 /**
- * Support function for parallaxPropiertiesIsValid Get exact prop name from constant ( resolve sensitive typing )
+ * Support function for parallaxPropertiesIsValid Get exact prop name from constant ( resolve sensitive typing )
  *
  * @param {string | undefined} value
  * @returns String
  */
-export const getPropiertiesValueFromConstant = (value) => {
+export const getPropertiesValueFromConstant = (value) => {
     /**
      * If null prevent regex error
      */
@@ -51,20 +51,20 @@ export const getPropiertiesValueFromConstant = (value) => {
 };
 
 /**
- * Return unit misure for parallax form lower/upper mix case typing
+ * Return unit of measure for parallax form lower/upper mix case typing
  *
  * @param {string | undefined} pattern
  * @returns {string}
  */
-export const getStartEndUnitMisure = (pattern) => {
+export const getStartEndUnitMeasure = (pattern) => {
     if (pattern) {
-        if (exactMatchInsesitiveNumberProp(pattern, MobScrollerConstant.PX))
+        if (exactMatchInsensitiveNumberProp(pattern, MobScrollerConstant.PX))
             return MobScrollerConstant.PX;
 
-        if (exactMatchInsesitiveNumberProp(pattern, MobScrollerConstant.VH))
+        if (exactMatchInsensitiveNumberProp(pattern, MobScrollerConstant.VH))
             return MobScrollerConstant.VH;
 
-        if (exactMatchInsesitiveNumberProp(pattern, MobScrollerConstant.VW))
+        if (exactMatchInsensitiveNumberProp(pattern, MobScrollerConstant.VW))
             return MobScrollerConstant.VW;
     }
 
@@ -77,7 +77,7 @@ export const getStartEndUnitMisure = (pattern) => {
  * @param {string} position
  * @returns String
  */
-export const getScrollerPositionFromContanst = (position) => {
+export const getScrollerPositionFromConstant = (position) => {
     if (exactMatchInsensitive(position, MobScrollerConstant.POSITION_TOP))
         return MobScrollerConstant.POSITION_TOP;
 
@@ -93,23 +93,23 @@ export const getScrollerPositionFromContanst = (position) => {
 };
 
 /**
- * Return range unit misure for parallax form lower/upper mix case typing
+ * Return range unit of measure for parallax form lower/upper mix case typing
  *
  * @param {string} string
  * @returns String
  */
-export const getRangeUnitMisure = (string) => {
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.PX))
+export const getRangeUnitMeasure = (string) => {
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.PX))
         return MobScrollerConstant.PX;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.VH))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.VH))
         return MobScrollerConstant.VH;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.VW))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.VW))
         return MobScrollerConstant.VW;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.WPERCENT))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.WPERCENT))
         return MobScrollerConstant.WPERCENT;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.HPERCENT))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.HPERCENT))
         return MobScrollerConstant.HPERCENT;
-    return exactMatchInsesitiveNumberProp(string, MobScrollerConstant.DEGREE)
+    return exactMatchInsensitiveNumberProp(string, MobScrollerConstant.DEGREE)
         ? MobScrollerConstant.DEGREE
         : MobScrollerConstant.PX;
 };

@@ -18,7 +18,7 @@ import {
 import { MobCore } from '../../../mob-core/index.js';
 import { handleSetUp } from '../../setup.js';
 import { getValueObj } from '../utils/tween-action/get-values.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-costant.js';
+import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
 
 export default class MobScrollerTween {
     /**
@@ -128,7 +128,7 @@ export default class MobScrollerTween {
     /**
      * Return the new array maeged with main array created in setData
      *
-     * @param {import('../utils/tween-action/type.js').GoToParamsType[]} newData New datato merge
+     * @param {import('../utils/tween-action/type.js').GoToParamsType[]} newData New data to merge
      * @returns {void}
      */
     #mergeData(newData) {
@@ -143,11 +143,11 @@ export default class MobScrollerTween {
     }
 
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      *
      * @returns {void}
      */
-    inzializeStagger() {
+    initializeStagger() {
         if (!(
             this.#stagger.each > 0 &&
             (this.#callbackCache.length > 0 || this.#callback.length > 0)
@@ -166,7 +166,7 @@ export default class MobScrollerTween {
             arrayDefault: cb,
             arrayOnStop: this.#callbackOnStop,
             stagger: this.#stagger,
-            slowlestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
+            slowestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
             fastestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
         });
 
@@ -199,7 +199,7 @@ export default class MobScrollerTween {
      * @param {object} obj
      * @param {number} obj.partial - Render at specific partial between 0 and duration
      * @param {boolean} obj.isLastDraw - Use the callback defined by the onStop method
-     * @param {boolean} obj.useFrame - Compatibiliey with sequencer for Parallxx
+     * @param {boolean} obj.useFrame - Compatibility with sequencer for Parallax
      */
     draw({ partial, isLastDraw }) {
         for (const item of this.#values) {

@@ -14,7 +14,7 @@ export const initRaf = ({ validationFunction, defaultRafInit }) => {
     MobCore.useFrame(() => {
         MobCore.useNextTick(({ time, delta }) => {
             /**
-             * Find first validation that retrurn true from last inserted.
+             * Find first validation that return true from last inserted.
              */
             const result = validationFunction.findLast(({ validation }) =>
                 validation()

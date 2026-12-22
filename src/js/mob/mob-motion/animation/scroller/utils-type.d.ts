@@ -1,6 +1,6 @@
 export interface scrollTriggerLimitValues {
     numberVal: string | number;
-    unitMisure: string;
+    unitMeasure: string;
     additionalVal: string;
     position: string;
 }

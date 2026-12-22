@@ -17,7 +17,7 @@ import {
     syncTimelineAddTimeWarning,
     sequencerLabelNameWarning,
     sequencerLabelTimeWarning,
-    durationWarining,
+    durationWarning,
 } from '../utils/warning.js';
 import {
     goToSyncUtils,
@@ -35,8 +35,8 @@ import { handleSetUp } from '../../setup.js';
 import { MobCore } from '../../../mob-core/index.js';
 import { directionConstant } from '../utils/timeline/timeline-constant.js';
 import { getValueObj } from '../utils/tween-action/get-values.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-costant.js';
-import { sequencerGetValusOnDraw } from './get-values-on-draw.js';
+import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
+import { sequencerGetValuesOnDraw } from './get-values-on-draw.js';
 import { setPropFromAncestor } from './set-prop-from-ancestor.js';
 import { insertNewRow } from './insert-new-row.js';
 import { mergeNewValues } from './merge-new-values.js';
@@ -294,7 +294,7 @@ export default class MobSequencer {
         /**
          * Get new values
          */
-        this.#values = sequencerGetValusOnDraw({
+        this.#values = sequencerGetValuesOnDraw({
             timeline: this.#timelineScaled,
             valuesState: this.#values,
             partial,
@@ -432,9 +432,9 @@ export default class MobSequencer {
     }
 
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      */
-    inzializeStagger() {
+    initializeStagger() {
         if (this.#staggerIsReady) return;
 
         if (
@@ -452,7 +452,7 @@ export default class MobSequencer {
                 arrayDefault: cb,
                 arrayOnStop: this.#callbackOnStop,
                 stagger: this.#stagger,
-                slowlestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
+                slowestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
                 fastestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
             });
 
@@ -530,7 +530,7 @@ export default class MobSequencer {
      * Set factor between timeline duration and sequencer getDuration So start and end propierties will be proportionate
      * to the duration of the timeline This methods is called by SyncTimeline
      *
-     * @type {import('./type.js').CequencerSetStretchFacor}
+     * @type {import('./type.js').SequencerSetStretchFactor}
      */
     setStretchFactor(duration = 0) {
         this.#stretchDuration = duration;
@@ -559,7 +559,7 @@ export default class MobSequencer {
         });
 
         /**
-         * First time add a set with initial data. We create a value for ancestor/reduce mechenism This row has priority
+         * First time add a set with initial data. We create a value for ancestor/reduce mechanism This row has priority
          * 0, so we are sure that is the first row of timeline array.
          */
         this.goTo(obj, { start: 0, end: 0 });
@@ -761,7 +761,7 @@ export default class MobSequencer {
      * Fire a function at a step in a range greater the 0 and minor duration. Both syncTimeline and scrollTrigger will
      * take care of processing the value as needed.
      *
-     * To interpect both end ( 0 and duration ) use the syncTimeline/scrollTrigger built in function:
+     * To intercept both end ( 0 and duration ) use the syncTimeline/scrollTrigger built in function:
      *
      * @type {import('./type.js').SequencerAdd}
      */
@@ -848,7 +848,7 @@ export default class MobSequencer {
      */
     setDuration(val = 0) {
         if (!isPositiveDuration(val)) {
-            durationWarining(val);
+            durationWarning(val);
             return;
         }
 

@@ -15,7 +15,7 @@ import {
     syncTimelineDurationDefault,
     springConfigDefault,
     tweenDurationDefault,
-    tweenRealtiveDefault,
+    tweenRelativeDefault,
 } from './animation/utils/set-up/set-up-validation.js';
 import { mergeDeep } from './utils/merge-deep.js';
 
@@ -59,7 +59,7 @@ function getData() {
         tween: {
             duration: tweenDurationDefault,
             ease: easeDefault,
-            relative: tweenRealtiveDefault,
+            relative: tweenRelativeDefault,
         },
         spring: {
             relative: false,

@@ -56,7 +56,7 @@ for (const [name, create] of Object.entries(tweens)) {
                     arrivals[index] = current;
                 });
             // Lo fanno sync timeline e scroller prima del primo `draw`.
-            tween.inzializeStagger();
+            tween.initializeStagger();
 
             // `draw` non accende il loop (ARCHITETTURA di raf-utils §14 V2).
             MobCore.useFrame(() => {});

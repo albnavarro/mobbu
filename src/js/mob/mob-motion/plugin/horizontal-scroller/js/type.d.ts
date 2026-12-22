@@ -56,7 +56,7 @@ export interface MobHorizontalScroller {
 
     /**
      * Enable the css property will-change: transform; when the frame rate falls below 3/5 of the optimal value. The
-     * property remains active for 4 sedonds. If after the previous value the fps value is back to normal the
+     * property remains active for 4 seconds. If after the previous value the fps value is back to normal the
      * will-change property is disabled. `Use with CAUTION only if necessary.` The default value is `false`.
      */
     useWillChange?: boolean;

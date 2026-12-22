@@ -1,6 +1,6 @@
-export const scrollerWarningNoUnitMiusure = () => {
+export const scrollerWarningNoUnitMeasure = () => {
     console.warn(
-        'parallax prop checker: value in start or end prop with no unit misure is not allowed, failed operation, use vh in vertical mode or vw in horizontal or px'
+        'parallax prop checker: value in start or end prop with no unit of measure is not allowed, failed operation, use vh in vertical mode or vw in horizontal or px'
     );
 };
 

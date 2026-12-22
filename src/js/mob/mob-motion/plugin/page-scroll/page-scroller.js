@@ -53,25 +53,25 @@ let rootElementToObserve;
 /**
  * @type {boolean}
  */
-let isWhelling = false;
+let isWheeling = false;
 
 /**
  * UTILS:
  */
-const removeWhellingClass = () => {
-    if (!isWhelling) return;
+const removeWheelingClass = () => {
+    if (!isWheeling) return;
 
-    isWhelling = false;
+    isWheeling = false;
     document.body.classList.remove('is-whelling');
 };
 
 /**
  * UTILS:
  */
-const addWhellingClass = () => {
-    if (isWhelling) return;
+const addWheelingClass = () => {
+    if (isWheeling) return;
 
-    isWhelling = true;
+    isWheeling = true;
     document.body.classList.add('is-whelling');
 };
 
@@ -139,7 +139,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
         if (isFreezed) return;
 
         shouldUseNativeScroll = false;
-        addWhellingClass();
+        addWheelingClass();
 
         const spinY = event.spinY ?? 0;
         const currentValue = MobMotionCore.clamp(
@@ -157,7 +157,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
      */
     const unsubscribeDebounceWheel = MobCore.useMouseWheel(
         MobCore.debounce(() => {
-            removeWhellingClass();
+            removeWheelingClass();
         }, 500)
     );
 
@@ -170,7 +170,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
      *   before it reaches its target ( freeze ).
      * - Only resync when the scroll comes from outside ( lerp idle ): eg. find in page, anchor jump.
      */
-    const unsubsribeScrollEnd = MobCore.useScrollEnd(() => {
+    const unsubscribeScrollEnd = MobCore.useScrollEnd(() => {
         if (lerp.isActive()) return;
 
         const value = window.scrollY;
@@ -189,7 +189,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
         }
 
         /**
-         * Get crrent scrollY value.
+         * Get current scrollY value.
          */
         const value = window.scrollY;
         lastScrollValue = value;
@@ -210,7 +210,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
      */
     const unsubscribePointerDown = MobCore.usePointerDown(() => {
         if (isFreezed) return;
-        removeWhellingClass();
+        removeWheelingClass();
 
         lerp.stop();
         lastScrollValue = window.scrollY;
@@ -238,7 +238,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
             lastScrollValue = 0;
             shouldUseNativeScroll = true;
             isFreezed = false;
-            removeWhellingClass();
+            removeWheelingClass();
 
             /**
              * Disconnect resizeObserver.
@@ -258,7 +258,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
             rootElementToObserve = null;
             unsubscribe();
             unsubscribeScroll();
-            unsubsribeScrollEnd();
+            unsubscribeScrollEnd();
             unsubscribeMouseWheel();
             unsubscribePointerDown();
             unsubscribeDebounceWheel();

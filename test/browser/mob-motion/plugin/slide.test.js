@@ -120,7 +120,7 @@ await test('subscribe due volte: warning, la seconda restituisce una funzione vu
         second = MobSlide.subscribe(el);
     });
     eq(warn.length, 1);
-    ok(/alredysubscribed/.test(warn[0]), warn[0]);
+    ok(/already subscribed/.test(warn[0]), warn[0]);
     // La seconda unsubscribe non toglie la prima registrazione.
     second();
     MobSlide.reset(el);

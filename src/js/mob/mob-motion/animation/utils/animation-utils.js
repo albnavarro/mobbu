@@ -1,5 +1,5 @@
 /**
- * Sanitize Number in case is in calculator enutation.
+ * Sanitize Number in case is in exponential notation.
  *
  * @param {any} x
  * @returns {number}

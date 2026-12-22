@@ -11,7 +11,7 @@ import {
     DIRECTION_COL,
     STAGGER_DEFAULT_OBJ,
     STAGGER_TYPE_START,
-} from './stagger-costant.js';
+} from './stagger-constant.js';
 
 /**
  * @param {number} each

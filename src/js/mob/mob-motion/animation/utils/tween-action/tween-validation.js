@@ -15,45 +15,45 @@ import {
     STAGGER_TYPE_END,
     STAGGER_TYPE_EQUAL,
     STAGGER_TYPE_START,
-} from '../stagger/stagger-costant.js';
+} from '../stagger/stagger-constant.js';
 import {
-    addAsyncFunctionWarining,
+    addAsyncFunctionWarning,
     asyncTimelineDelayWarning,
-    asyncTimelineTweenWaring,
+    asyncTimelineTweenWarning,
     booleanWarning,
     breakpointWarning,
     createStaggerItemsWarning,
     createStaggerTypeWarning,
-    durationNumberOrFunctionWarining,
-    durationWarining,
-    functionIsValidAndReturnDefaultWarining,
+    durationNumberOrFunctionWarning,
+    durationWarning,
+    functionIsValidAndReturnDefaultWarning,
     functionWarning,
-    genericEaseTypeWarining,
-    initialDataPropWarining,
-    initialDataValueWarining,
-    lerpPrecisionWarining,
-    lerpVelocityWarining,
-    naumberWarning,
-    scrollerAlignWarining,
-    scrollerDirectionWarining,
-    scrollerDynmicRangeValueWarining,
-    scrollerDynmicValueWarining,
-    scrollerEaseTypeWarining,
+    genericEaseTypeWarning,
+    initialDataPropWarning,
+    initialDataValueWarning,
+    lerpPrecisionWarning,
+    lerpVelocityWarning,
+    numberWarning,
+    scrollerAlignWarning,
+    scrollerDirectionWarning,
+    scrollerDynamicRangeValueWarning,
+    scrollerDynamicValueWarning,
+    scrollerEaseTypeWarning,
     scrollerLerpConfigWarning,
     scrollerNoTweenDefinedWarning,
-    scrollerOnSwitchWarining,
+    scrollerOnSwitchWarning,
     scrollerOpacityWarning,
-    scrollerPropiertiesWarining,
+    scrollerPropertiesWarning,
     scrollerRangeNumberWarning,
     scrollerRangeStringWarning,
-    scrollerSpringCongifWarining,
+    scrollerSpringConfigWarning,
     scrollerTweenWarning,
-    scrollerTypeWarining,
-    scrollerUseSequencerWarining,
+    scrollerTypeWarning,
+    scrollerUseSequencerWarning,
     scrollerUseTweenButNotProsDefinedWarning,
-    playLabelWarining,
-    relativeWarining,
-    repeatWarining,
+    playLabelWarning,
+    relativeWarning,
+    repeatWarning,
     scrollTriggerCustomRangeWarning,
     scrollTriggerRangeScaleWarning,
     scrollTriggerRangeWarning,
@@ -65,11 +65,11 @@ import {
     staggerEachWarning,
     staggerFromGenericWarning,
     staggerGridDirectionWarning,
-    staggerRowColGenericWarining,
+    staggerRowColGenericWarning,
     staggerWaitCompleteWarning,
     stringWarning,
-    timelineSetTweenArrayWarining,
-    timelineSetTweenLabelWarining,
+    timelineSetTweenArrayWarning,
+    timelineSetTweenLabelWarning,
     tweenEaseWarning,
     valueStringWarning,
     arrayWarning,
@@ -77,9 +77,9 @@ import {
 import {
     isOnlyNumberCheck,
     isOnlyNumberPositiveNegativeCheck,
-    exactMatchInsesitiveNumberPropArray,
+    exactMatchInsensitiveNumberPropArray,
 } from '../regex-validation';
-import { getPropiertiesValueFromConstant } from '../../scroller/get-constant-from-regex.js';
+import { getPropertiesValueFromConstant } from '../../scroller/get-constant-from-regex.js';
 import { MobCore } from '../../../../mob-core';
 
 /**
@@ -135,7 +135,7 @@ export const durationIsValid = (
 ) => {
     const isValid = isPositiveDuration(duration);
     if (!isValid && duration !== undefined && duration !== null)
-        durationWarining(duration);
+        durationWarning(duration);
 
     return isValid ? /** @type {number} */ (duration) : defaultValue;
 };
@@ -148,7 +148,7 @@ export const durationIsValid = (
  */
 export const repeatIsValid = (repeat) => {
     const isValid = MobCore.checkType(Number, repeat);
-    if (!isValid && repeat) repeatWarining(repeat);
+    if (!isValid && repeat) repeatWarning(repeat);
 
     return isValid && repeat ? repeat : 1;
 };
@@ -192,8 +192,8 @@ export const initialDataPropValidate = (prop, value) => {
     const propIsValid = MobCore.checkType(String, prop);
     const valueIsValid = MobCore.checkType(Number, value);
 
-    if (!propIsValid) initialDataPropWarining(prop);
-    if (!valueIsValid) initialDataValueWarining(value);
+    if (!propIsValid) initialDataPropWarning(prop);
+    if (!valueIsValid) initialDataValueWarning(value);
 
     return propIsValid && valueIsValid;
 };
@@ -244,7 +244,7 @@ export const validateStaggerColRow = (val) => {
     if (!val) return;
 
     const valIsValid = MobCore.checkType(Number, val);
-    if (!valIsValid) staggerRowColGenericWarining(val);
+    if (!valIsValid) staggerRowColGenericWarning(val);
 
     return valIsValid;
 };
@@ -308,14 +308,14 @@ export const staggerItemsIsValid = (arr = []) => {
 export const validateStaggerType = (type) => {
     if (!type) return;
 
-    const stagerTypeList = [
+    const staggerTypeList = [
         STAGGER_TYPE_EQUAL,
         STAGGER_TYPE_START,
         STAGGER_TYPE_END,
         STAGGER_TYPE_CENTER,
     ];
 
-    const isValid = stagerTypeList.includes(type);
+    const isValid = staggerTypeList.includes(type);
     if (!isValid) {
         createStaggerTypeWarning();
         return;
@@ -332,7 +332,7 @@ export const validateStaggerType = (type) => {
  */
 export const durationTweenIsValid = (duration) => {
     const isValid = MobCore.checkType(Number, duration);
-    if (!isValid && duration) durationWarining(duration);
+    if (!isValid && duration) durationWarning(duration);
 
     return isValid
         ? /** @type {number} */ (duration)
@@ -348,7 +348,7 @@ export const durationTweenIsValid = (duration) => {
  */
 export const relativeIsValid = (val, tweenType) => {
     const isValid = MobCore.checkType(Boolean, val);
-    if (!isValid && val) relativeWarining(val, tweenType);
+    if (!isValid && val) relativeWarning(val, tweenType);
 
     return isValid
         ? /** @type {boolean} */ (val)
@@ -476,14 +476,14 @@ export const durationIsNumberOrFunctionIsValid = (duration) => {
     const durationResult = durationIsFn ? duration() : duration;
     const isValid =
         MobCore.checkType(Number, durationResult) && durationResult >= 0;
-    if (!isValid && duration) durationNumberOrFunctionWarining(duration);
+    if (!isValid && duration) durationNumberOrFunctionWarning(duration);
 
     return isValid ? durationResult : handleSetUp.get('tween').duration;
 };
 
 /* eslint-disable unicorn/consistent-boolean-name -- raw input to validate, not guaranteed boolean */
 /**
- * Check if value is Boolan and true
+ * Check if value is Boolean and true
  *
  * @param {boolean} value
  * @param {string} label
@@ -498,7 +498,7 @@ export const valueIsBooleanAndTrue = (value, label) => {
 
 /* eslint-disable unicorn/consistent-boolean-name -- keep same signature as sibling valueIs*AndReturnDefault helpers */
 /**
- * Check if value is Boolan and reteurn Default
+ * Check if value is Boolean and return Default
  *
  * @param {boolean | undefined} value
  * @param {string} label
@@ -540,7 +540,7 @@ export const valueIsStringAndReturnDefault = (value, label, defaultValue) => {
  */
 export const valueIsNumberAndReturnDefault = (value, label, defaultValue) => {
     const isValid = MobCore.checkType(Number, value);
-    if (!isValid && value) naumberWarning(value, label);
+    if (!isValid && value) numberWarning(value, label);
 
     return isValid ? /** @type {number} */ (value) : defaultValue;
 };
@@ -588,7 +588,7 @@ export const valueIsArrayAndReturnDefault = (value, label, defaultValue) => {
 export const lerpVelocityIsValid = (value) => {
     // @ts-ignore
     const isValid = MobCore.checkType(Number, value) && value > 0 && value <= 1;
-    if (!isValid && value) lerpVelocityWarining();
+    if (!isValid && value) lerpVelocityWarning();
 
     return isValid
         ? /** @type {number} */ (value)
@@ -603,7 +603,7 @@ export const lerpVelocityIsValid = (value) => {
  */
 export const lerpPrecisionIsValid = (value) => {
     const isValid = MobCore.checkType(Number, value);
-    if (!isValid && value) lerpPrecisionWarining();
+    if (!isValid && value) lerpPrecisionWarning();
 
     return isValid
         ? /** @type {number} */ (value)
@@ -650,7 +650,7 @@ export const asyncTimelineTweenIsValid = (instance) => {
             instance.getType() === 'SPRING' ||
             instance.getType() === 'TWEEN');
 
-    if (!isValid && instance) asyncTimelineTweenWaring();
+    if (!isValid && instance) asyncTimelineTweenWarning();
 
     return isValid;
 };
@@ -662,7 +662,7 @@ export const asyncTimelineTweenIsValid = (instance) => {
  * @param {string | null} label
  */
 export const playLabelIsValid = (index, label) => {
-    if (index === -1) playLabelWarining(label);
+    if (index === -1) playLabelWarning(label);
 };
 
 /**
@@ -674,7 +674,7 @@ export const playLabelIsValid = (index, label) => {
  */
 export const functionIsValidAndReturnDefault = (fn, defaultValue, label) => {
     const isValid = MobCore.checkType(Function, fn);
-    if (!isValid && fn) functionIsValidAndReturnDefaultWarining(label, fn);
+    if (!isValid && fn) functionIsValidAndReturnDefaultWarning(label, fn);
 
     return isValid ? fn : defaultValue;
 };
@@ -687,7 +687,7 @@ export const functionIsValidAndReturnDefault = (fn, defaultValue, label) => {
  */
 export const addAsyncFunctionIsValid = (fn) => {
     const isValid = MobCore.checkType(Function, fn);
-    if (!isValid && fn) addAsyncFunctionWarining(fn);
+    if (!isValid && fn) addAsyncFunctionWarning(fn);
 
     return isValid
         ? fn
@@ -703,7 +703,7 @@ export const addAsyncFunctionIsValid = (fn) => {
  */
 export const timelineSetTweenArrayIsValid = (arr) => {
     const isValid = MobCore.checkType(Array, arr);
-    if (!isValid && arr) timelineSetTweenArrayWarining(arr);
+    if (!isValid && arr) timelineSetTweenArrayWarning(arr);
 
     return isValid;
 };
@@ -715,7 +715,7 @@ export const timelineSetTweenArrayIsValid = (arr) => {
  */
 export const timelineSetTweenLabelIsValid = (label) => {
     const isValid = MobCore.checkType(String, label);
-    if (!isValid && label) timelineSetTweenLabelWarining(label);
+    if (!isValid && label) timelineSetTweenLabelWarning(label);
 
     return isValid;
 };
@@ -776,7 +776,7 @@ export const directionIsValid = (direction, component) => {
     ];
 
     const isValid = choice.includes(direction);
-    if (!isValid && direction) scrollerDirectionWarining(direction, component);
+    if (!isValid && direction) scrollerDirectionWarning(direction, component);
 
     return isValid ? direction : MobScrollerConstant.DIRECTION_VERTICAL;
 };
@@ -813,13 +813,13 @@ export const scrollerDynamicValueIsValid = (obj, label) => {
 
     // Validate all
     const isValid = valueIsObject && positionIsValid && valueIsValid;
-    if (!isValid) scrollerDynmicValueWarining(label);
+    if (!isValid) scrollerDynamicValueWarning(label);
 
     return isValid ? obj : null;
 };
 
 /**
- * Check if dynamicRange is a functiom that return a Number
+ * Check if dynamicRange is a function that return a Number
  *
  * @param {Function | undefined} fn
  * @returns {Function | undefined}
@@ -828,7 +828,7 @@ export const scrollerDynamicRangeIsValid = (fn) => {
     const isValid =
         MobCore.checkType(Function, fn) && MobCore.checkType(Number, fn?.());
 
-    if (!isValid && fn) scrollerDynmicRangeValueWarining();
+    if (!isValid && fn) scrollerDynamicRangeValueWarning();
 
     return isValid ? fn : undefined;
 };
@@ -872,7 +872,7 @@ export const scrollerAlignIsValid = (value) => {
     // @ts-ignore
     const isValid = choice.includes(value) || MobCore.checkType(Number, value);
 
-    if (!isValid && value) scrollerAlignWarining(value, choice);
+    if (!isValid && value) scrollerAlignWarning(value, choice);
 
     return isValid ? value : MobScrollerConstant.ALIGN_CENTER;
 };
@@ -895,7 +895,7 @@ export const scrollerOnSwitchIsValid = (value) => {
 
     const isValid = choice.includes(value);
 
-    if (!isValid && value) scrollerOnSwitchWarining(value, choice);
+    if (!isValid && value) scrollerOnSwitchWarning(value, choice);
 
     return isValid ? value : false;
 };
@@ -933,8 +933,7 @@ export const scrollerTypeIsValid = (value) => {
     ];
 
     const isValid = choice.includes(valueLowerCase);
-    if (!isValid && valueLowerCase)
-        scrollerTypeWarining(valueLowerCase, choice);
+    if (!isValid && valueLowerCase) scrollerTypeWarning(valueLowerCase, choice);
 
     return isValid ? valueLowerCase : MobScrollerConstant.TYPE_PARALLAX;
 };
@@ -1027,7 +1026,7 @@ export const breakpointTypeIsValid = (type, label, component) => {
  * @param {boolean | undefined} tweenIsSequencer
  * @returns {{ propierties: string; shouldTrackOnlyEvents: boolean }}
  */
-export const scrollerPropiertiesIsValid = (
+export const scrollerPropertiesIsValid = (
     value,
     type,
     tweenIsParallaxTween,
@@ -1072,10 +1071,10 @@ export const scrollerPropiertiesIsValid = (
      * Check if is a string, custom css propierties is allowed
      */
     const isValid = MobCore.checkType(String, value);
-    if (!isValid && value) scrollerPropiertiesWarining(value, choice);
+    if (!isValid && value) scrollerPropertiesWarning(value, choice);
 
     /**
-     * Inside Parallax sequencer is not allowed So return verticasl props
+     * Inside Parallax sequencer is not allowed So return vertical props
      */
     const isNotParallaxTweenInsideParallax =
         type === MobScrollerConstant.TYPE_PARALLAX &&
@@ -1101,7 +1100,7 @@ export const scrollerPropiertiesIsValid = (
     )
         scrollerUseTweenButNotProsDefinedWarning();
 
-    if (isNotParallaxTweenInsideParallax) scrollerUseSequencerWarining();
+    if (isNotParallaxTweenInsideParallax) scrollerUseSequencerWarning();
     const valueParsed = isNotParallaxTweenInsideParallax
         ? MobScrollerConstant.PROP_VERTICAL
         : value;
@@ -1109,7 +1108,7 @@ export const scrollerPropiertiesIsValid = (
     /**
      * Get original value from constant
      */
-    const valueFromConstant = getPropiertiesValueFromConstant(valueParsed);
+    const valueFromConstant = getPropertiesValueFromConstant(valueParsed);
 
     return {
         propierties: isValid
@@ -1133,7 +1132,7 @@ export const scrollerEaseTypeIsValid = (value) => {
         MobScrollerConstant.EASE_LERP,
     ];
     const isValid = choice.includes(value);
-    if (!isValid) scrollerEaseTypeWarining(value, choice);
+    if (!isValid) scrollerEaseTypeWarning(value, choice);
 
     /**
      * Sequencer can not use spring
@@ -1154,7 +1153,7 @@ export const genericEaseTypeIsValid = (value, component) => {
     ];
 
     const isValid = choice.includes(value);
-    if (!isValid && value) genericEaseTypeWarining(value, choice, component);
+    if (!isValid && value) genericEaseTypeWarning(value, choice, component);
 
     return isValid ? value : MobScrollerConstant.EASE_LERP;
 };
@@ -1178,7 +1177,7 @@ export const scrollerSpringConfigIsValid = (config, type) => {
     const choice = Object.keys(springDefaultConfig);
 
     const isValid = choice.includes(config);
-    if (!isValid && config) scrollerSpringCongifWarining(config, choice);
+    if (!isValid && config) scrollerSpringConfigWarning(config, choice);
 
     return isValid ? config : defaultConfig;
 };
@@ -1212,8 +1211,8 @@ export const scrollerLerpConfigIsValid = (value, type) => {
  * @param {string} properties
  * @returns {string}
  */
-export const checkStringRangeOnPropierties = (value, properties) => {
-    const parallalxXYRangeChoice = [
+export const checkStringRangeOnProperties = (value, properties) => {
+    const parallaxXYRangeChoice = [
         MobScrollerConstant.PX,
         MobScrollerConstant.VW,
         MobScrollerConstant.VH,
@@ -1227,16 +1226,12 @@ export const checkStringRangeOnPropierties = (value, properties) => {
         properties === MobScrollerConstant.PROP_VERTICAL ||
         properties === MobScrollerConstant.PROP_HORIZONTAL
     ) {
-        const isValid = exactMatchInsesitiveNumberPropArray(
-            parallalxXYRangeChoice,
+        const isValid = exactMatchInsensitiveNumberPropArray(
+            parallaxXYRangeChoice,
             value
         );
         if (!isValid)
-            scrollTriggerRangeWarning(
-                value,
-                properties,
-                parallalxXYRangeChoice
-            );
+            scrollTriggerRangeWarning(value, properties, parallaxXYRangeChoice);
         return isValid ? value : '0px';
     }
 
@@ -1251,7 +1246,7 @@ export const checkStringRangeOnPropierties = (value, properties) => {
             MobScrollerConstant.PROP_ROTATEZ,
         ].includes(properties)
     ) {
-        const isValid = exactMatchInsesitiveNumberPropArray(
+        const isValid = exactMatchInsensitiveNumberPropArray(
             [MobScrollerConstant.DEGREE],
             value
         );
@@ -1279,7 +1274,7 @@ export const checkStringRangeOnPropierties = (value, properties) => {
     }
 
     /**
-     * Other props without unit misure Only Number
+     * Other props without unit of measure Only Number
      */
     const isValid = isOnlyNumberPositiveNegativeCheck(value);
     if (!isValid) scrollTriggerCustomRangeWarning(properties);

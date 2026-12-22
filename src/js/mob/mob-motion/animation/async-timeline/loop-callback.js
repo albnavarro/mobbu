@@ -33,7 +33,7 @@ export const resolveTweenPromise = async ({
     addToActiveTween,
 }) => {
     /*
-     * Promles section rejct timeline if:
+     * Promises section reject timeline if:
      * - This check is utils when delay is active
      */
     if (isStopped() || previousSessionId !== currentSessionId()) {

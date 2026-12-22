@@ -75,7 +75,7 @@ export interface MasterSequencerItem {
         useFrame: boolean;
         direction?: DirectionType;
     }) => void;
-    inzializeStagger: () => void;
+    initializeStagger: () => void;
     setDuration: (arg0: number) => void;
     getDuration: () => number;
     setStretchFactor: (arg0: number) => void;
@@ -93,7 +93,7 @@ export interface CreateSequencerType<T> {
     duration?: number;
 }
 
-export type CequencerSetStretchFacor = (arg0: number) => void;
+export type SequencerSetStretchFactor = (arg0: number) => void;
 
 export type SequencerSetData = (arg0: Record<string, number>) => MobSequencer;
 

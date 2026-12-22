@@ -7,7 +7,7 @@ import {
 } from '../../../../mob-core/utils/index.js';
 import { horizontalScrollerCss } from './horizontal-scroller-css.js';
 import { mq } from '../../../utils/media-manager.js';
-import { horizontalScrollerContstant } from './horizontal-scroller-constant';
+import { horizontalScrollerConstant } from './horizontal-scroller-constant';
 import { NOOP } from '../../../utils/functions-utils';
 import {
     breakpointIsValid,
@@ -242,7 +242,7 @@ export class MobHorizontalScroller {
     /**
      * @type {boolean}
      */
-    #moduleisActive;
+    #moduleIsActive;
 
     /**
      * @type {number}
@@ -408,7 +408,7 @@ export class MobHorizontalScroller {
         this.#firstTouchValue = 0;
         this.#container = data?.container ?? '';
         this.#buttons = [];
-        this.#moduleisActive = false;
+        this.#moduleIsActive = false;
         this.#horizontalWidth = 0;
         // @ts-ignore
         this.#scrollTriggerInstance = {};
@@ -513,7 +513,7 @@ export class MobHorizontalScroller {
 
         this.#columnAlign = data?.columnAlign
             ? data.columnAlign.toUpperCase()
-            : horizontalScrollerContstant.START;
+            : horizontalScrollerConstant.START;
 
         this.#onEnter = valueIsFunctionAndReturnDefault(
             data?.onEnter,
@@ -1117,7 +1117,7 @@ export class MobHorizontalScroller {
         });
         scrollTriggerInstance.init();
 
-        this.#moduleisActive = true;
+        this.#moduleIsActive = true;
         this.#scrollTriggerInstance = scrollTriggerInstance;
         this.#triggerTopPosition = offset(this.#trigger).top;
         this.#setLinkAttribute();
@@ -1153,7 +1153,7 @@ export class MobHorizontalScroller {
      * @type {(arg0: { destroyAll?: boolean }) => void}
      */
     #killScroller({ destroyAll = false }) {
-        if (!(destroyAll || this.#moduleisActive)) {
+        if (!(destroyAll || this.#moduleIsActive)) {
             return;
         }
 
@@ -1165,7 +1165,7 @@ export class MobHorizontalScroller {
         if (this.#trigger) this.#trigger.style.marginTop = '';
         this.#removeShadow();
         this.#removeLinkAttribute();
-        this.#moduleisActive = false;
+        this.#moduleIsActive = false;
 
         // Make sure that if component is running with ease the style is removed.
         MobCore.useFrameIndex(() => {
@@ -1209,7 +1209,7 @@ export class MobHorizontalScroller {
             this.#onLeaveBack = NOOP;
             // @ts-ignore
             this.#scrollTriggerInstance = null;
-            this.#moduleisActive = false;
+            this.#moduleIsActive = false;
             this.#buttons = [];
 
             MobCore.useNextTick(() => {
@@ -1226,7 +1226,7 @@ export class MobHorizontalScroller {
     }
 
     /**
-     * Initialize insatance
+     * Initialize instance
      *
      * @example
      *     myInstance.init();
@@ -1267,7 +1267,7 @@ export class MobHorizontalScroller {
      * @returns {void}
      */
     refresh() {
-        if (!this.#moduleisActive || !mq[this.#queryType](this.#breakpoint))
+        if (!this.#moduleIsActive || !mq[this.#queryType](this.#breakpoint))
             return;
 
         this.#getWidth();
@@ -1276,7 +1276,7 @@ export class MobHorizontalScroller {
         this.#scrollTriggerInstance?.stopMotion?.();
         this.#triggerTopPosition = offset(this.#trigger).top;
 
-        if (!this.#moduleisActive) {
+        if (!this.#moduleIsActive) {
             return;
         }
 
@@ -1288,15 +1288,15 @@ export class MobHorizontalScroller {
      * @type {(horizontalResize: boolean) => void}
      */
     onResize(horizontalResize) {
-        if (this.#moduleisActive && mq[this.#queryType](this.#breakpoint)) {
+        if (this.#moduleIsActive && mq[this.#queryType](this.#breakpoint)) {
             if (horizontalResize) this.refresh();
         } else if (
-            !this.#moduleisActive &&
+            !this.#moduleIsActive &&
             mq[this.#queryType](this.#breakpoint)
         ) {
             this.#createScroller();
         } else if (
-            this.#moduleisActive &&
+            this.#moduleIsActive &&
             !mq[this.#queryType](this.#breakpoint)
         ) {
             this.#killScroller({ destroyAll: false });

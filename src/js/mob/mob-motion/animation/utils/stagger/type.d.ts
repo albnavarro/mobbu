@@ -40,7 +40,7 @@ export interface StaggerObject {
     };
 }
 
-export interface StaggerPropiertiesObject {
+export interface StaggerPropertiesObject {
     stagger: Partial<StaggerObject>;
 }
 
@@ -59,13 +59,13 @@ export type SetStagger = <T extends any[], S extends any[]>(arg0: {
     arrayDefault: T;
     arrayOnStop: S;
     stagger: StaggerObject;
-    slowlestStagger: StaggerFrameIndexObject;
+    slowestStagger: StaggerFrameIndexObject;
     fastestStagger: StaggerFrameIndexObject;
 }) => {
     staggerArray: CallbackArrayStagger<T> | [];
     staggerArrayOnComplete: CallbackArrayStagger<S> | [];
     fastestStagger: StaggerFrameIndexObject;
-    slowlestStagger: StaggerFrameIndexObject;
+    slowestStagger: StaggerFrameIndexObject;
 };
 
 /**
@@ -76,7 +76,7 @@ type CallbackArrayStagger<Type> = {
     [Property in keyof Type]: Type[Property] & StaggerFrameIndexObject;
 };
 
-export type ShouldInizializzeStagger = (
+export type ShouldInitializeStagger = (
     each: number,
     isFirstRun: boolean,
     arrayToCompare1: CallbackObject<any>[],

@@ -2,9 +2,9 @@ import { MobCore } from '../../../../mob-core';
 import { staggerEachWarning } from '../warning';
 
 /**
- * @type {import('./type').ShouldInizializzeStagger}
+ * @type {import('./type').ShouldInitializeStagger}
  */
-export const shouldInizializzeStagger = (
+export const shouldInitializeStagger = (
     each,
     firstRun,
     arrayToCompare1,

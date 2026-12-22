@@ -63,7 +63,7 @@ export const defaultCallbackOnComplete = ({
     callbackOnComplete,
     callbackObject,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger,
     useStagger,
 }) => {
@@ -100,7 +100,7 @@ export const defaultCallbackOnComplete = ({
     for (const [index, { cb, frame }] of callback.entries()) {
         MobCore.useFrameIndex(() => {
             if (stagger.waitComplete) {
-                if (index === slowlestStagger.index) {
+                if (index === slowestStagger.index) {
                     cb(callbackObject);
                     onComplete();
                 }
@@ -123,7 +123,7 @@ export const defaultCallbackOnComplete = ({
     for (const [index, { cb, frame }] of callbackCache.entries()) {
         MobCore.useFrameIndex(() => {
             if (stagger.waitComplete) {
-                if (index === slowlestStagger.index) {
+                if (index === slowestStagger.index) {
                     MobCore.useCache.fireObject({
                         id: cb,
                         obj: callbackObject,
@@ -147,7 +147,7 @@ export const defaultCallbackOnComplete = ({
     }
 
     /**
-     * Fire on complete callbacon complete callback
+     * Fire on complete callback
      */
     for (const { cb, frame } of callbackOnComplete) {
         MobCore.useFrameIndex(() => {

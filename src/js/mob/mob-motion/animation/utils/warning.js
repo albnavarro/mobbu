@@ -4,7 +4,7 @@ import {
     STAGGER_TYPE_CENTER,
     STAGGER_TYPE_END,
     STAGGER_TYPE_EQUAL,
-} from './stagger/stagger-costant';
+} from './stagger/stagger-constant';
 
 /**
  * @param {string[]} choice
@@ -94,7 +94,7 @@ export const relativeTweenInsideTimelineWarning = () => {
  */
 export const timelineSuspendWarning = (val) => {
     console.warn(
-        `Timeline Supend: ${val()} is not a valid value, must be a boolean`
+        `Timeline Suspend: ${val()} is not a valid value, must be a boolean`
     );
 };
 
@@ -111,7 +111,7 @@ export const timelineReverseGoFromWarning = () => {
  * @param {any} items
  * @returns {void}
  */
-export const timelineSetTweenArrayWarining = (items) => {
+export const timelineSetTweenArrayWarning = (items) => {
     console.warn(`timeline setTween: ${items} is not an array of tween`);
 };
 
@@ -119,7 +119,7 @@ export const timelineSetTweenArrayWarining = (items) => {
  * @param {any} label
  * @returns {void}
  */
-export const timelineSetTweenLabelWarining = (label) => {
+export const timelineSetTweenLabelWarning = (label) => {
     console.warn(`timeline setTween: ${label} is not a string`);
 };
 
@@ -127,14 +127,14 @@ export const timelineSetTweenLabelWarining = (label) => {
  * @param {any} label
  * @returns {void}
  */
-export const timelineSetTweenLabelNotFoundWarining = (label) => {
+export const timelineSetTweenLabelNotFoundWarning = (label) => {
     console.warn(`asyncTimeline.setTween() label: ${label} not found`);
 };
 
 /**
  * @returns {void}
  */
-export const timelineSetTweenFailWarining = () => {
+export const timelineSetTweenFailWarning = () => {
     console.warn('setTween fail');
 };
 
@@ -201,7 +201,7 @@ export const springConfigPropWarning = () => {
  */
 export const springConfigSpecificPropWarning = (config) => {
     console.warn(
-        `Spring config: ${config}: config must have friction/mass/precision/tesnion props and must be a number`
+        `Spring config: ${config}: config must have friction/mass/precision/tension props and must be a number`
     );
 };
 
@@ -224,7 +224,7 @@ export const staggerEachWarning = () => {
  * @param {any} val
  * @returns {void}
  */
-export const staggerRowColGenericWarining = (val) => {
+export const staggerRowColGenericWarning = (val) => {
     console.warn(
         `stagger, row/col: ${val} value is not valid, must be a Number`
     );
@@ -287,7 +287,7 @@ export const staggerFromGenericWarning = (from) => {
  * @param {any} value
  * @returns {void}
  */
-export const durationWarining = (value) => {
+export const durationWarning = (value) => {
     console.warn(
         `duration error: ${value} is not valid duration must be a number greater than 0`
     );
@@ -297,7 +297,7 @@ export const durationWarining = (value) => {
  * @param {any} value
  * @returns {void}
  */
-export const durationNumberOrFunctionWarining = (value) => {
+export const durationNumberOrFunctionWarning = (value) => {
     console.warn(
         `duration error: ${value} is not valid duration must be a number greater than or equal to 0, or a Function that return it`
     );
@@ -307,7 +307,7 @@ export const durationNumberOrFunctionWarining = (value) => {
  * @param {any} value
  * @returns {void}
  */
-export const repeatWarining = (value) => {
+export const repeatWarning = (value) => {
     console.warn(
         `repeat error: ${value} is not valid repeat value must be a Number`
     );
@@ -325,9 +325,9 @@ export const easeWarning = (ease) => {
  * @param {any} prop
  * @returns {void}
  */
-export const initialDataPropWarining = (prop) => {
+export const initialDataPropWarning = (prop) => {
     console.warn(
-        `data inizializiation error; ${prop} is not a valid value, must be a string`
+        `data initialization error; ${prop} is not a valid value, must be a string`
     );
 };
 
@@ -335,9 +335,9 @@ export const initialDataPropWarining = (prop) => {
  * @param {any} value
  * @returns {void}
  */
-export const initialDataValueWarining = (value) => {
+export const initialDataValueWarning = (value) => {
     console.warn(
-        `data inizializiation error; ${value} is not a valid value, must be a number`
+        `data initialization error; ${value} is not a valid value, must be a number`
     );
 };
 
@@ -381,7 +381,7 @@ export const createStaggerEachWarning = (eachProportion) => {
  * @param {any} tweenType
  * @returns {void}
  */
-export const relativeWarining = (val, tweenType) => {
+export const relativeWarning = (val, tweenType) => {
     console.warn(
         `${tweenType}: relative prop: ${val} is not a valid parameter, must be a boolean `
     );
@@ -410,7 +410,7 @@ export const stringWarning = (val, label) => {
  * @param {any} label
  * @returns {void}
  */
-export const naumberWarning = (val, label) => {
+export const numberWarning = (val, label) => {
     console.warn(`${label}: '${val}' is not Number`);
 };
 
@@ -435,7 +435,7 @@ export const arrayWarning = (val, label) => {
 /**
  * @returns {void}
  */
-export const lerpVelocityWarining = () => {
+export const lerpVelocityWarning = () => {
     console.warn(
         'Lerp error: velocity is not valid, must be a Number greater than 0 and less than 1'
     );
@@ -444,7 +444,7 @@ export const lerpVelocityWarining = () => {
 /**
  * @returns {void}
  */
-export const lerpPrecisionWarining = () => {
+export const lerpPrecisionWarning = () => {
     console.warn(
         'Lerp error: precision is not valid, must be a number greater than 0'
     );
@@ -454,7 +454,7 @@ export const lerpPrecisionWarining = () => {
  * @param {any} methodName
  * @returns {void}
  */
-export const asyncTimelineMetodsInsideGroupWarining = (methodName) => {
+export const asyncTimelineMethodsInsideGroupWarning = (methodName) => {
     console.warn(
         `asyncTimeline error: ${methodName} cannot be used inside group`
     );
@@ -471,7 +471,7 @@ export const valueStringWarning = (label) => {
 /**
  * @returns {void}
  */
-export const asyncTimelineTweenWaring = () => {
+export const asyncTimelineTweenWarning = () => {
     console.warn(
         'tween added to asyncTimeline or used inside sync() method must be instance of HandleLerp | HandleTween | HandleSpring'
     );
@@ -481,14 +481,14 @@ export const asyncTimelineTweenWaring = () => {
  * @returns {void}
  */
 export const asyncTimelineDelayWarning = () => {
-    console.warn('asyncTimeline arror: delay must be a Number');
+    console.warn('asyncTimeline error: delay must be a Number');
 };
 
 /**
  * @param {any} label
  * @returns {void}
  */
-export const playLabelWarining = (label) => {
+export const playLabelWarning = (label) => {
     console.warn(`${label} not found`);
 };
 
@@ -496,7 +496,7 @@ export const playLabelWarining = (label) => {
  * @param {any} value
  * @returns {void}
  */
-export const addAsyncFunctionWarining = (value) => {
+export const addAsyncFunctionWarning = (value) => {
     console.warn(`timeline add async function, ${value} is not a function `);
 };
 
@@ -505,7 +505,7 @@ export const addAsyncFunctionWarining = (value) => {
  * @param {any} component
  * @returns {void}
  */
-export const scrollerDirectionWarining = (value, component) => {
+export const scrollerDirectionWarning = (value, component) => {
     console.warn(
         `${component} direction: ${value} is not valid value: must be ${MobScrollerConstant.DIRECTION_VERTICAL} | ${MobScrollerConstant.DIRECTION_HORIZONTAL}`
     );
@@ -515,7 +515,7 @@ export const scrollerDirectionWarining = (value, component) => {
  * @param {any} label
  * @returns {void}
  */
-export const scrollerDynmicValueWarining = (label) => {
+export const scrollerDynamicValueWarning = (label) => {
     console.warn(
         `scrollTrigger error; ${label} propierties: value must be a Object like { position: top|bottom|left|right, value: () => { return Number} } `
     );
@@ -524,7 +524,7 @@ export const scrollerDynmicValueWarining = (label) => {
 /**
  * @returns {void}
  */
-export const scrollerDynmicRangeValueWarining = () => {
+export const scrollerDynamicRangeValueWarning = () => {
     console.warn(
         `scrollTrigger error; dynamicRange propierties: value must be a Function that return a Number`
     );
@@ -535,7 +535,7 @@ export const scrollerDynmicRangeValueWarining = () => {
  */
 export const scrollerTweenWarning = () => {
     console.warn(
-        'parallax|scrolTrigger error: tween is not valid, must be an instance of HandleSequencer || ParallaxTween'
+        'parallax|scrollTrigger error: tween is not valid, must be an instance of HandleSequencer || ParallaxTween'
     );
 };
 
@@ -544,7 +544,7 @@ export const scrollerTweenWarning = () => {
  * @param {any} choice
  * @returns {void}
  */
-export const scrollerAlignWarining = (value, choice) => {
+export const scrollerAlignWarning = (value, choice) => {
     console.warn(
         `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
             choice
@@ -557,7 +557,7 @@ export const scrollerAlignWarining = (value, choice) => {
  * @param {any} choice
  * @returns {void}
  */
-export const scrollerOnSwitchWarining = (value, choice) => {
+export const scrollerOnSwitchWarning = (value, choice) => {
     console.warn(
         `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
             choice
@@ -581,7 +581,7 @@ export const scrollerOpacityWarning = (val, label) => {
  * @param {any} choice
  * @returns {void}
  */
-export const scrollerTypeWarining = (value, choice) => {
+export const scrollerTypeWarning = (value, choice) => {
     console.warn(
         `parallax error type propierties: ${value} is not valid must be one of ${possibleChoice(
             choice
@@ -594,11 +594,11 @@ export const scrollerTypeWarining = (value, choice) => {
  * @param {any} choice
  * @returns {void}
  */
-export const scrollerPropiertiesWarining = (value, choice) => {
+export const scrollerPropertiesWarning = (value, choice) => {
     console.warn(
         `parallax/scrollTrigger error propierties props: ${value} is not valid must be one of ${possibleChoice(
             choice
-        )} or a custom css propierites like margin|line-height|...`
+        )} or a custom css properties like margin|line-height|...`
     );
 };
 
@@ -607,7 +607,7 @@ export const scrollerPropiertiesWarining = (value, choice) => {
  * @param {any} choice
  * @returns {void}
  */
-export const scrollerEaseTypeWarining = (value, choice) => {
+export const scrollerEaseTypeWarning = (value, choice) => {
     console.warn(
         `parallax error easeType props: ${value} is not valid must be one of ${possibleChoice(
             choice
@@ -621,7 +621,7 @@ export const scrollerEaseTypeWarining = (value, choice) => {
  * @param {any} component
  * @returns {void}
  */
-export const genericEaseTypeWarining = (value, choice, component) => {
+export const genericEaseTypeWarning = (value, choice, component) => {
     console.warn(
         `${component} error easeType props: ${value} is not valid must be one of ${possibleChoice(
             choice
@@ -632,7 +632,7 @@ export const genericEaseTypeWarining = (value, choice, component) => {
 /**
  * @returns {void}
  */
-export const scrollerEaseTypeSpringWarining = () => {
+export const scrollerEaseTypeSpringWarning = () => {
     console.warn(
         'Scrolltrigger warning: spring animation is only available for native properties and scrollerTween, Check that with the "propierties" property set to "tween" no HandleSequencer is associated with the "tween" property'
     );
@@ -643,7 +643,7 @@ export const scrollerEaseTypeSpringWarining = () => {
  * @param {any} choice
  * @returns {void}
  */
-export const scrollerSpringCongifWarining = (value, choice) => {
+export const scrollerSpringConfigWarning = (value, choice) => {
     console.warn(
         `parallax/scrollTrigger error springConfig props: ${value} is not valid must be one of ${possibleChoice(
             choice
@@ -689,9 +689,9 @@ export const breakpointWarning = (mq, choice, label, component) => {
 /**
  * @returns {void}
  */
-export const scrollerUseSequencerWarining = () => {
+export const scrollerUseSequencerWarning = () => {
     console.warn(
-        'Parallax warning: if propierties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween propierites is not allowed inside a parallax'
+        'Parallax warning: if propierties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween properties is not allowed inside a parallax'
     );
 };
 
@@ -727,7 +727,7 @@ export const scrollerUseTweenButNotProsDefinedWarning = () => {
  * @param {any} value
  * @returns {void}
  */
-export const functionIsValidAndReturnDefaultWarining = (label, value) => {
+export const functionIsValidAndReturnDefaultWarning = (label, value) => {
     console.warn(`${label}: ${value} is not a function`);
 };
 
@@ -739,7 +739,7 @@ export const functionIsValidAndReturnDefaultWarining = (label, value) => {
  */
 export const scrollTriggerRangeWarning = (string, properties, choice) => {
     console.warn(
-        `scrollTrigger error range : with '${properties}' propierties ${string} is not valid, add one of the following unit misure: ${possibleChoice(
+        `scrollTrigger error range : with '${properties}' propierties ${string} is not valid, add one of the following unit of measure: ${possibleChoice(
             choice
         )}, es: 45deg|100px|50vw etc..`
     );
@@ -751,7 +751,7 @@ export const scrollTriggerRangeWarning = (string, properties, choice) => {
  */
 export const scrollTriggerCustomRangeWarning = (properties) => {
     console.warn(
-        `scrollTrigger error range : with custom css propierties '${properties}' no unit misure is necessary, the default unit misure will be used (px). Only '-' for negative value is allowed`
+        `scrollTrigger error range : with custom css propierties '${properties}' no unit of measure is necessary, the default unit of measure will be used (px). Only '-' for negative value is allowed`
     );
 };
 
@@ -762,6 +762,6 @@ export const scrollTriggerCustomRangeWarning = (properties) => {
  */
 export const scrollTriggerRangeScaleWarning = (string, properties) => {
     console.warn(
-        `scrollTrigger error range : with '${properties}' propierties ${string} is not valid no unit misure is necessary. Only '-' for negative value is allowed`
+        `scrollTrigger error range : with '${properties}' propierties ${string} is not valid no unit of measure is necessary. Only '-' for negative value is allowed`
     );
 };

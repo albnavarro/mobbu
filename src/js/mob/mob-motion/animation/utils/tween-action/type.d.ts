@@ -76,7 +76,7 @@ export type ApplyRelative = <P extends { prop: string }>(
 /**
  * Set toValProcessed, time tween.
  */
-export interface RequiredTwenFileds {
+export interface RequiredTweenFields {
     currentValue: number;
     fromValue: number;
     settled: boolean;
@@ -86,8 +86,8 @@ export interface RequiredTwenFileds {
 }
 
 export type SetToValProcessed = <T extends Record<string, any>>(
-    arr: (RequiredTwenFileds & T)[]
-) => (RequiredTwenFileds & T)[];
+    arr: (RequiredTweenFields & T)[]
+) => (RequiredTweenFields & T)[];
 
 /**
  * Update tween value from another.
@@ -99,7 +99,7 @@ export type UpdateTweenValue = <T extends Record<string, any>>(
 /**
  * Reverse tween value: froValue => toValue & toValue => fromValue
  */
-export interface SetReverseValueReuiredProps {
+export interface SetReverseValueRequiredProps {
     fromValue: number;
     toValue: number;
 }
@@ -109,5 +109,5 @@ export type SetReverseValues = <
     T extends Record<string, any>,
 >(
     obj: O,
-    arr: (SetReverseValueReuiredProps & T)[]
-) => (SetReverseValueReuiredProps & T)[];
+    arr: (SetReverseValueRequiredProps & T)[]
+) => (SetReverseValueRequiredProps & T)[];

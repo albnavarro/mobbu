@@ -38,13 +38,13 @@ let currentDirectionY = 0;
 /**
  * Params to detect threshold to detect mouse move.
  */
-const directionTresholdBase = 2;
+const directionThresholdBase = 2;
 const EXP_GROWTH_FACTOR = 0.6;
 const THRESHOLD_CAP = 60;
-let previousThreshold = directionTresholdBase;
+let previousThreshold = directionThresholdBase;
 
 /**
- * Il threshold scende lentamente con una logica di tupo LERP
+ * Il threshold scende lentamente con una logica di tipo LERP
  *
  * Più basso = scende più lentamente (0.1-0.5)
  */
@@ -106,15 +106,15 @@ const callbacks = new Map();
  * @param {number} currentSpeed
  * @returns {number}
  */
-const getDynamicTreshold = (currentSpeed) => {
-    if (currentSpeed <= 1) return directionTresholdBase;
+const getDynamicThreshold = (currentSpeed) => {
+    if (currentSpeed <= 1) return directionThresholdBase;
 
     const exponentialMultiplier = Math.exp(
         (currentSpeed - 1) * EXP_GROWTH_FACTOR
     );
 
     return Math.min(
-        directionTresholdBase * exponentialMultiplier,
+        directionThresholdBase * exponentialMultiplier,
         THRESHOLD_CAP
     );
 };
@@ -151,7 +151,7 @@ const updateVelocity = ({ clientX, clientY }) => {
         /**
          * Reset anche del threshold quando ricomincia
          */
-        previousThreshold = directionTresholdBase;
+        previousThreshold = directionThresholdBase;
 
         void tweenInstance
             .goTo(
@@ -172,7 +172,7 @@ const updateVelocity = ({ clientX, clientY }) => {
     /**
      * Track total distance
      *
-     * - Il calcolo dell' ipotenusa resituisce sempre un valore positivo.
+     * - Il calcolo dell' ipotenusa restituisce sempre un valore positivo.
      * - Questo rende inutile l' uso di Math.abs()
      */
     const distance = Math.hypot(diffX, diffY);
@@ -181,7 +181,7 @@ const updateVelocity = ({ clientX, clientY }) => {
     const vx = diffX / diffTime;
     const vy = diffY / diffTime;
     const speed = Math.hypot(vx, vy);
-    const targetThreshold = getDynamicTreshold(speed);
+    const targetThreshold = getDynamicThreshold(speed);
 
     /**
      * Asymmetric lerp: sale istantaneo, scende lento
@@ -234,7 +234,7 @@ const updateVelocity = ({ clientX, clientY }) => {
 };
 
 /**
- * Detect dell' evento virutale pointerMove.
+ * Detect dell' evento virtuale pointerMove.
  *
  * - Dobbiamo riallineare il valore di previousTime.
  */
@@ -331,7 +331,7 @@ const onPointerEnd = () => {
 
     currentDirectionX = 0;
     currentDirectionY = 0;
-    previousThreshold = directionTresholdBase;
+    previousThreshold = directionThresholdBase;
 
     /**
      * Gestiamo un gap temporale per considerare movimenti ravvicinati come un unico movimento.
@@ -347,7 +347,7 @@ const onPointerEnd = () => {
 
     /**
      * - Il primo evento deve essere sempre start.
-     * - L' evento move dese essere sempre successivo a start.
+     * - L' evento move deve essere sempre successivo a start.
      *
      * Per questo motivo prima dobbiamo:
      *
@@ -374,7 +374,7 @@ const onPointerEnd = () => {
 const initPointerEnd = () => {
     clearPendingDebounce();
 
-    const debouceFunctionReference = () => {
+    const debounceFunctionReference = () => {
         clearPendingDebounce();
 
         debounceTimeoutId = setTimeout(() => {
@@ -383,7 +383,7 @@ const initPointerEnd = () => {
         }, DEBOUNCE_DELAY);
     };
 
-    unsubscribeDetectEnd = MobCore.usePointerMove(debouceFunctionReference);
+    unsubscribeDetectEnd = MobCore.usePointerMove(debounceFunctionReference);
 };
 
 const init = () => {
@@ -420,7 +420,7 @@ const init = () => {
      * Subscribe lerp
      *
      * - Restituisce il valore durante l'interpolazione
-     * - Quando la velicitá degli assi e 1 per coerenza il valore della direzione sará 1.
+     * - Quando la velocitá degli assi e 1 per coerenza il valore della direzione sará 1.
      */
     tweenInstance.subscribe(({ speed, speedX, speedY }) => {
         /**
@@ -544,7 +544,7 @@ const addCallback = (cb) => {
         currentDirectionY = 0;
         currentClientX = 0;
         currentClientY = 0;
-        previousThreshold = directionTresholdBase;
+        previousThreshold = directionThresholdBase;
         totalDistance = 1;
         isCompleted = false;
         isPointerEnd = false;

@@ -146,7 +146,7 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
 - [x] easing di `tween-config.js`: estremi `f(0)=0`, `f(1)=1`, alcuni valori intermedi noti.
 - [x] `clamp` e utility di `animation-utils.js`.
 - [x] `merge-deep.js`, `functions-utils.js`.
-- [x] stagger (`stagger-costant.js`): `get-default-stagger`, `get-radial-stagger`, `type` (`equal`, `start`,
+- [x] stagger (`stagger-constant.js`): `get-default-stagger`, `get-radial-stagger`, `type` (`equal`, `start`,
       `end`, `center`), `each`, `waitComplete`, griglia (`col`, `row`, `direction`: `col`/`row`/`radial`), `from`
       (`start`, `end`, `center`, `edges`, `random`, indice, `{x,y}`) → ordine/ritardi attesi. `random` va
       testato per proprietà (permutazione valida), non per valori.
@@ -172,7 +172,7 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       `get`, `getInitialData`, `getFrom`, `getTo`, `get*NativeType`, `getType`, `getId`, `getRelative` (valore del
       costruttore), `isActive`, `resetData`; stato alla chiamata, in corsa, all'arrivo, dopo `stop`, `set`/`setImmediate`, `goFrom`/`goFromTo`, `reverse`,
       pausa; copie restituite; `relative` (spostamento dal valore corrente per tutti i metodi, solo chiavi passate,
-      from/to assoluti) (INCOERENZE 30–33, corrette). Metodi pubblici solo per uso interno (`clearCurretPromise`,
+      from/to assoluti) (INCOERENZE 30–33, corrette). Metodi pubblici solo per uso interno (`clearCurrentPromise`,
       `validateInitialization`, `setData`, `freezeStagger`/`unFreezeStagger`): coperti indirettamente da timeline e
       scroller, non testati come API.
 - [x] stagger su tween/spring: `subscribeCache`, ordine e ritardi.

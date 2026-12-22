@@ -20,7 +20,7 @@
  */
 export default class MobMasterSequencer {
     /**
-     * @trype {string}
+     * @type {string}
      */
     #type = 'sequencer';
 
@@ -67,9 +67,9 @@ export default class MobMasterSequencer {
     /**
      * @returns {void}
      */
-    inzializeStagger() {
+    initializeStagger() {
         for (const item of this.#children) {
-            item.inzializeStagger();
+            item.initializeStagger();
         }
     }
 

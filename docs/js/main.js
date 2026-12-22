@@ -11212,8 +11212,8 @@
   var scrollerTweenDurationDefault = 10;
   var tweenDurationDefault = 1e3;
   var syncTimelineDurationDefault = 1e3;
-  var tweenRealtiveDefault = false;
-  var springRealtiveDefault = false;
+  var tweenRelativeDefault = false;
+  var springRelativeDefault = false;
   var lerpRelativeDefault = false;
   var lerpPrecisionDefault = 0.01;
   var lerpVelocityDefault = 0.06;
@@ -11265,25 +11265,25 @@
       defaultValue: fallback?.syncTimeline?.duration ?? syncTimelineDurationDefault
     });
     const scrollTriggerSpringConfig = checkSetUpType({
-      prop: "scrolTrigger.springConfig",
+      prop: "scrollTrigger.springConfig",
       value: obj?.scrollTrigger?.springConfig,
       defaultValue: fallback?.scrollTrigger?.springConfig ?? springConfigDefault,
       type: String
     });
     const scrollTriggerLerpConfig = checkSetUpType({
-      prop: "scrolTrigger.lerpConfig",
+      prop: "scrollTrigger.lerpConfig",
       value: obj?.scrollTrigger?.lerpConfig,
       defaultValue: fallback?.scrollTrigger?.lerpConfig ?? lerpConfigDefault,
       type: Number
     });
     const scrollTriggerMarkerEnd = checkSetUpType({
-      prop: "scrolTrigger.markerColor.startEnd",
+      prop: "scrollTrigger.markerColor.startEnd",
       value: obj?.scrollTrigger?.markerColor?.startEnd,
       defaultValue: fallback?.scrollTrigger?.markerColor?.startEnd ?? markerStartDefault,
       type: String
     });
     const scrollTriggerMarkerItem = checkSetUpType({
-      prop: "scrolTrigger.markerColor.item",
+      prop: "scrollTrigger.markerColor.item",
       value: obj?.scrollTrigger?.markerColor?.item,
       defaultValue: fallback?.scrollTrigger?.markerColor?.item ?? markerItemDefault,
       type: String
@@ -11330,13 +11330,13 @@
     const tweenRelative = checkSetUpType({
       prop: "tween.relative",
       value: obj?.tween?.relative,
-      defaultValue: fallback?.tween?.relative ?? tweenRealtiveDefault,
+      defaultValue: fallback?.tween?.relative ?? tweenRelativeDefault,
       type: Boolean
     });
     const springRelative = checkSetUpType({
       prop: "spring.relative",
       value: obj?.spring?.relative,
-      defaultValue: fallback?.spring?.relative ?? springRealtiveDefault,
+      defaultValue: fallback?.spring?.relative ?? springRelativeDefault,
       type: Boolean
     });
     const lerpRelative = checkSetUpType({
@@ -11528,7 +11528,7 @@
       tween: {
         duration: tweenDurationDefault,
         ease: easeDefault,
-        relative: tweenRealtiveDefault
+        relative: tweenRelativeDefault
       },
       spring: {
         relative: false,
@@ -11581,11 +11581,11 @@
   var checkIsMin = (breakpoint = "desktop") => {
     return window.innerWidth >= handleSetUp.get("mq")[breakpoint];
   };
-  var getBreackpoint = (breakpoint = "desktop") => {
+  var getBreakpoint = (breakpoint = "desktop") => {
     return handleSetUp.get("mq")[breakpoint];
   };
   var mq = /* @__PURE__ */ (() => {
-    return { max: checkIsMax, min: checkIsMin, getBreackpoint };
+    return { max: checkIsMax, min: checkIsMin, getBreakpoint };
   })();
 
   // src/js/mob/mob-motion/animation/utils/animation-utils.js
@@ -11672,7 +11672,7 @@
     });
   };
 
-  // src/js/mob/mob-motion/animation/utils/stagger/stagger-costant.js
+  // src/js/mob/mob-motion/animation/utils/stagger/stagger-constant.js
   var DIRECTION_ROW = "row";
   var DIRECTION_COL = "col";
   var DIRECTION_RADIAL = "radial";
@@ -11705,7 +11705,7 @@
 
   // src/js/mob/mob-motion/animation/scroller/mob-scroller-constant.js
   var MobScrollerConstant = {
-    // Constant misure units
+    // Constant measure units
     /**
      * @type {string}
      */
@@ -11983,7 +11983,7 @@
   };
   var timelineSuspendWarning = (val) => {
     console.warn(
-      `Timeline Supend: ${val()} is not a valid value, must be a boolean`
+      `Timeline Suspend: ${val()} is not a valid value, must be a boolean`
     );
   };
   var timelineReverseGoFromWarning = () => {
@@ -11991,16 +11991,16 @@
       `asyncTimeline: in reverse ( or yoyo mode ) only goTo, goFromTo and set are allowed, goFrom makes no sense in this context. Enable forceFromTo to use goFrom in reverse mode`
     );
   };
-  var timelineSetTweenArrayWarining = (items) => {
+  var timelineSetTweenArrayWarning = (items) => {
     console.warn(`timeline setTween: ${items} is not an array of tween`);
   };
-  var timelineSetTweenLabelWarining = (label) => {
+  var timelineSetTweenLabelWarning = (label) => {
     console.warn(`timeline setTween: ${label} is not a string`);
   };
-  var timelineSetTweenLabelNotFoundWarining = (label) => {
+  var timelineSetTweenLabelNotFoundWarning = (label) => {
     console.warn(`asyncTimeline.setTween() label: ${label} not found`);
   };
-  var timelineSetTweenFailWarining = () => {
+  var timelineSetTweenFailWarning = () => {
     console.warn("setTween fail");
   };
   var syncTimelineLabelWarning = (label) => {
@@ -12028,7 +12028,7 @@
   };
   var springConfigSpecificPropWarning = (config) => {
     console.warn(
-      `Spring config: ${config}: config must have friction/mass/precision/tesnion props and must be a number`
+      `Spring config: ${config}: config must have friction/mass/precision/tension props and must be a number`
     );
   };
   var tweenEaseWarning = (preset) => {
@@ -12037,7 +12037,7 @@
   var staggerEachWarning = () => {
     console.warn(`stagger each must be a Number `);
   };
-  var staggerRowColGenericWarining = (val) => {
+  var staggerRowColGenericWarning = (val) => {
     console.warn(
       `stagger, row/col: ${val} value is not valid, must be a Number`
     );
@@ -12060,29 +12060,29 @@
       `Stagger error: from: ${from} is not a valid value, must be a string start/end/center/edges or a number or a Object {x:Number,y:Number}`
     );
   };
-  var durationWarining = (value) => {
+  var durationWarning = (value) => {
     console.warn(
       `duration error: ${value} is not valid duration must be a number greater than 0`
     );
   };
-  var durationNumberOrFunctionWarining = (value) => {
+  var durationNumberOrFunctionWarning = (value) => {
     console.warn(
       `duration error: ${value} is not valid duration must be a number greater than or equal to 0, or a Function that return it`
     );
   };
-  var repeatWarining = (value) => {
+  var repeatWarning = (value) => {
     console.warn(
       `repeat error: ${value} is not valid repeat value must be a Number`
     );
   };
-  var initialDataPropWarining = (prop) => {
+  var initialDataPropWarning = (prop) => {
     console.warn(
-      `data inizializiation error; ${prop} is not a valid value, must be a string`
+      `data initialization error; ${prop} is not a valid value, must be a string`
     );
   };
-  var initialDataValueWarining = (value) => {
+  var initialDataValueWarning = (value) => {
     console.warn(
-      `data inizializiation error; ${value} is not a valid value, must be a number`
+      `data initialization error; ${value} is not a valid value, must be a number`
     );
   };
   var createStaggerItemsWarning = () => {
@@ -12103,7 +12103,7 @@
       `createStagger:  each must be between 1 and ${eachProportion}`
     );
   };
-  var relativeWarining = (val, tweenType) => {
+  var relativeWarning = (val, tweenType) => {
     console.warn(
       `${tweenType}: relative prop: ${val} is not a valid parameter, must be a boolean `
     );
@@ -12114,7 +12114,7 @@
   var stringWarning = (val, label) => {
     console.warn(`${label}: '${val}' is not String`);
   };
-  var naumberWarning = (val, label) => {
+  var numberWarning = (val, label) => {
     console.warn(`${label}: '${val}' is not Number`);
   };
   var functionWarning = (val, label) => {
@@ -12123,17 +12123,17 @@
   var arrayWarning = (val, label) => {
     console.warn(`${label}: '${val}' is not a Array`);
   };
-  var lerpVelocityWarining = () => {
+  var lerpVelocityWarning = () => {
     console.warn(
       "Lerp error: velocity is not valid, must be a Number greater than 0 and less than 1"
     );
   };
-  var lerpPrecisionWarining = () => {
+  var lerpPrecisionWarning = () => {
     console.warn(
       "Lerp error: precision is not valid, must be a number greater than 0"
     );
   };
-  var asyncTimelineMetodsInsideGroupWarining = (methodName) => {
+  var asyncTimelineMethodsInsideGroupWarning = (methodName) => {
     console.warn(
       `asyncTimeline error: ${methodName} cannot be used inside group`
     );
@@ -12141,48 +12141,48 @@
   var valueStringWarning = (label) => {
     console.warn(`${label} value must be a string`);
   };
-  var asyncTimelineTweenWaring = () => {
+  var asyncTimelineTweenWarning = () => {
     console.warn(
       "tween added to asyncTimeline or used inside sync() method must be instance of HandleLerp | HandleTween | HandleSpring"
     );
   };
   var asyncTimelineDelayWarning = () => {
-    console.warn("asyncTimeline arror: delay must be a Number");
+    console.warn("asyncTimeline error: delay must be a Number");
   };
-  var playLabelWarining = (label) => {
+  var playLabelWarning = (label) => {
     console.warn(`${label} not found`);
   };
-  var addAsyncFunctionWarining = (value) => {
+  var addAsyncFunctionWarning = (value) => {
     console.warn(`timeline add async function, ${value} is not a function `);
   };
-  var scrollerDirectionWarining = (value, component) => {
+  var scrollerDirectionWarning = (value, component) => {
     console.warn(
       `${component} direction: ${value} is not valid value: must be ${MobScrollerConstant.DIRECTION_VERTICAL} | ${MobScrollerConstant.DIRECTION_HORIZONTAL}`
     );
   };
-  var scrollerDynmicValueWarining = (label) => {
+  var scrollerDynamicValueWarning = (label) => {
     console.warn(
       `scrollTrigger error; ${label} propierties: value must be a Object like { position: top|bottom|left|right, value: () => { return Number} } `
     );
   };
-  var scrollerDynmicRangeValueWarining = () => {
+  var scrollerDynamicRangeValueWarning = () => {
     console.warn(
       `scrollTrigger error; dynamicRange propierties: value must be a Function that return a Number`
     );
   };
   var scrollerTweenWarning = () => {
     console.warn(
-      "parallax|scrolTrigger error: tween is not valid, must be an instance of HandleSequencer || ParallaxTween"
+      "parallax|scrollTrigger error: tween is not valid, must be an instance of HandleSequencer || ParallaxTween"
     );
   };
-  var scrollerAlignWarining = (value, choice) => {
+  var scrollerAlignWarning = (value, choice) => {
     console.warn(
       `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
         choice
       )} or a Number between 0 and 100`
     );
   };
-  var scrollerOnSwitchWarining = (value, choice) => {
+  var scrollerOnSwitchWarning = (value, choice) => {
     console.warn(
       `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
         choice
@@ -12194,40 +12194,40 @@
       `${label}: '${val}' is not Number, must be a number between 0 and 100`
     );
   };
-  var scrollerTypeWarining = (value, choice) => {
+  var scrollerTypeWarning = (value, choice) => {
     console.warn(
       `parallax error type propierties: ${value} is not valid must be one of ${possibleChoice(
         choice
       )}`
     );
   };
-  var scrollerPropiertiesWarining = (value, choice) => {
+  var scrollerPropertiesWarning = (value, choice) => {
     console.warn(
       `parallax/scrollTrigger error propierties props: ${value} is not valid must be one of ${possibleChoice(
         choice
-      )} or a custom css propierites like margin|line-height|...`
+      )} or a custom css properties like margin|line-height|...`
     );
   };
-  var scrollerEaseTypeWarining = (value, choice) => {
+  var scrollerEaseTypeWarning = (value, choice) => {
     console.warn(
       `parallax error easeType props: ${value} is not valid must be one of ${possibleChoice(
         choice
       )}`
     );
   };
-  var genericEaseTypeWarining = (value, choice, component) => {
+  var genericEaseTypeWarning = (value, choice, component) => {
     console.warn(
       `${component} error easeType props: ${value} is not valid must be one of ${possibleChoice(
         choice
       )}`
     );
   };
-  var scrollerEaseTypeSpringWarining = () => {
+  var scrollerEaseTypeSpringWarning = () => {
     console.warn(
       'Scrolltrigger warning: spring animation is only available for native properties and scrollerTween, Check that with the "propierties" property set to "tween" no HandleSequencer is associated with the "tween" property'
     );
   };
-  var scrollerSpringCongifWarining = (value, choice) => {
+  var scrollerSpringConfigWarning = (value, choice) => {
     console.warn(
       `parallax/scrollTrigger error springConfig props: ${value} is not valid must be one of ${possibleChoice(
         choice
@@ -12251,9 +12251,9 @@
       )}`
     );
   };
-  var scrollerUseSequencerWarining = () => {
+  var scrollerUseSequencerWarning = () => {
     console.warn(
-      "Parallax warning: if propierties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween propierites is not allowed inside a parallax"
+      "Parallax warning: if propierties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween properties is not allowed inside a parallax"
     );
   };
   var scrollerLerpConfigWarning = () => {
@@ -12271,24 +12271,24 @@
       'parallax/ScrollTrrigger: there is tween associated but pros "propierties" is not set to "tween"'
     );
   };
-  var functionIsValidAndReturnDefaultWarining = (label, value) => {
+  var functionIsValidAndReturnDefaultWarning = (label, value) => {
     console.warn(`${label}: ${value} is not a function`);
   };
   var scrollTriggerRangeWarning = (string, properties, choice) => {
     console.warn(
-      `scrollTrigger error range : with '${properties}' propierties ${string} is not valid, add one of the following unit misure: ${possibleChoice(
+      `scrollTrigger error range : with '${properties}' propierties ${string} is not valid, add one of the following unit of measure: ${possibleChoice(
         choice
       )}, es: 45deg|100px|50vw etc..`
     );
   };
   var scrollTriggerCustomRangeWarning = (properties) => {
     console.warn(
-      `scrollTrigger error range : with custom css propierties '${properties}' no unit misure is necessary, the default unit misure will be used (px). Only '-' for negative value is allowed`
+      `scrollTrigger error range : with custom css propierties '${properties}' no unit of measure is necessary, the default unit of measure will be used (px). Only '-' for negative value is allowed`
     );
   };
   var scrollTriggerRangeScaleWarning = (string, properties) => {
     console.warn(
-      `scrollTrigger error range : with '${properties}' propierties ${string} is not valid no unit misure is necessary. Only '-' for negative value is allowed`
+      `scrollTrigger error range : with '${properties}' propierties ${string} is not valid no unit of measure is necessary. Only '-' for negative value is allowed`
     );
   };
 
@@ -12494,28 +12494,28 @@
     const result = string.match(regex) || [];
     return result.length;
   };
-  var exactMatchInsesitiveNumberProp = (string, pattern) => {
+  var exactMatchInsensitiveNumberProp = (string, pattern) => {
     const regex = new RegExp(`[0-9]${pattern}$`, "i");
     const result = string.match(regex) || [];
     return result.length;
   };
-  var exactMatchInsesitiveNumberPropArray = (arr, string) => {
-    return arr.some((unitMisure) => {
-      const regex = new RegExp(`[0-9]${unitMisure}$`, "i");
+  var exactMatchInsensitiveNumberPropArray = (arr, string) => {
+    return arr.some((unitMeasure) => {
+      const regex = new RegExp(`[0-9]${unitMeasure}$`, "i");
       const result = string.match(regex) || [];
       return result.length;
     });
   };
-  var exactMatchInsesitivePropArray = (arr, string) => {
-    return arr.some((unitMisure) => {
-      const regex = new RegExp(`^${escapeRegExp(unitMisure)}$`, "i");
+  var exactMatchInsensitivePropArray = (arr, string) => {
+    return arr.some((unitMeasure) => {
+      const regex = new RegExp(`^${escapeRegExp(unitMeasure)}$`, "i");
       const result = string.match(regex) || [];
       return result.length;
     });
   };
 
   // src/js/mob/mob-motion/animation/scroller/get-constant-from-regex.js
-  var getPropiertiesValueFromConstant = (value) => {
+  var getPropertiesValueFromConstant = (value) => {
     if (!value) return value;
     if (exactMatchInsensitive(value, MobScrollerConstant.PROP_VERTICAL))
       return MobScrollerConstant.PROP_VERTICAL;
@@ -12537,18 +12537,18 @@
       return MobScrollerConstant.PROP_SCALE_Y;
     return exactMatchInsensitive(value, MobScrollerConstant.PROP_TWEEN) ? MobScrollerConstant.PROP_TWEEN : value;
   };
-  var getStartEndUnitMisure = (pattern) => {
+  var getStartEndUnitMeasure = (pattern) => {
     if (pattern) {
-      if (exactMatchInsesitiveNumberProp(pattern, MobScrollerConstant.PX))
+      if (exactMatchInsensitiveNumberProp(pattern, MobScrollerConstant.PX))
         return MobScrollerConstant.PX;
-      if (exactMatchInsesitiveNumberProp(pattern, MobScrollerConstant.VH))
+      if (exactMatchInsensitiveNumberProp(pattern, MobScrollerConstant.VH))
         return MobScrollerConstant.VH;
-      if (exactMatchInsesitiveNumberProp(pattern, MobScrollerConstant.VW))
+      if (exactMatchInsensitiveNumberProp(pattern, MobScrollerConstant.VW))
         return MobScrollerConstant.VW;
     }
     return "";
   };
-  var getScrollerPositionFromContanst = (position2) => {
+  var getScrollerPositionFromConstant = (position2) => {
     if (exactMatchInsensitive(position2, MobScrollerConstant.POSITION_TOP))
       return MobScrollerConstant.POSITION_TOP;
     if (exactMatchInsensitive(position2, MobScrollerConstant.POSITION_BOTTOM))
@@ -12557,18 +12557,18 @@
       return MobScrollerConstant.POSITION_LEFT;
     return exactMatchInsensitive(position2, MobScrollerConstant.POSITION_RIGHT) ? MobScrollerConstant.POSITION_RIGHT : "";
   };
-  var getRangeUnitMisure = (string) => {
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.PX))
+  var getRangeUnitMeasure = (string) => {
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.PX))
       return MobScrollerConstant.PX;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.VH))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.VH))
       return MobScrollerConstant.VH;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.VW))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.VW))
       return MobScrollerConstant.VW;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.WPERCENT))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.WPERCENT))
       return MobScrollerConstant.WPERCENT;
-    if (exactMatchInsesitiveNumberProp(string, MobScrollerConstant.HPERCENT))
+    if (exactMatchInsensitiveNumberProp(string, MobScrollerConstant.HPERCENT))
       return MobScrollerConstant.HPERCENT;
-    return exactMatchInsesitiveNumberProp(string, MobScrollerConstant.DEGREE) ? MobScrollerConstant.DEGREE : MobScrollerConstant.PX;
+    return exactMatchInsensitiveNumberProp(string, MobScrollerConstant.DEGREE) ? MobScrollerConstant.DEGREE : MobScrollerConstant.PX;
   };
 
   // src/js/mob/mob-motion/animation/utils/tween-action/tween-validation.js
@@ -12587,7 +12587,7 @@
   var durationIsValid = (duration, defaultValue = handleSetUp.get("sequencer").duration) => {
     const isValid = isPositiveDuration(duration);
     if (!isValid && duration !== void 0 && duration !== null)
-      durationWarining(duration);
+      durationWarning(duration);
     return isValid ? (
       /** @type {number} */
       duration
@@ -12595,7 +12595,7 @@
   };
   var repeatIsValid = (repeat) => {
     const isValid = modules_exports.checkType(Number, repeat);
-    if (!isValid && repeat) repeatWarining(repeat);
+    if (!isValid && repeat) repeatWarning(repeat);
     return isValid && repeat ? repeat : 1;
   };
   var easeIsValid = (ease) => {
@@ -12611,8 +12611,8 @@
   var initialDataPropValidate = (prop, value) => {
     const propIsValid = modules_exports.checkType(String, prop);
     const valueIsValid = modules_exports.checkType(Number, value);
-    if (!propIsValid) initialDataPropWarining(prop);
-    if (!valueIsValid) initialDataValueWarining(value);
+    if (!propIsValid) initialDataPropWarning(prop);
+    if (!valueIsValid) initialDataValueWarning(value);
     return propIsValid && valueIsValid;
   };
   var validateStaggerEach = (each) => {
@@ -12640,7 +12640,7 @@
   var validateStaggerColRow = (val) => {
     if (!val) return;
     const valIsValid = modules_exports.checkType(Number, val);
-    if (!valIsValid) staggerRowColGenericWarining(val);
+    if (!valIsValid) staggerRowColGenericWarning(val);
     return valIsValid;
   };
   var validateStaggerDirection = (direction2) => {
@@ -12667,13 +12667,13 @@
   };
   var validateStaggerType = (type) => {
     if (!type) return;
-    const stagerTypeList = [
+    const staggerTypeList = [
       STAGGER_TYPE_EQUAL,
       STAGGER_TYPE_START,
       STAGGER_TYPE_END,
       STAGGER_TYPE_CENTER
     ];
-    const isValid = stagerTypeList.includes(type);
+    const isValid = staggerTypeList.includes(type);
     if (!isValid) {
       createStaggerTypeWarning();
       return;
@@ -12682,7 +12682,7 @@
   };
   var relativeIsValid = (val, tweenType) => {
     const isValid = modules_exports.checkType(Boolean, val);
-    if (!isValid && val) relativeWarining(val, tweenType);
+    if (!isValid && val) relativeWarning(val, tweenType);
     return isValid ? (
       /** @type {boolean} */
       val
@@ -12731,7 +12731,7 @@
     const durationIsFn = modules_exports.checkType(Function, duration);
     const durationResult = durationIsFn ? duration() : duration;
     const isValid = modules_exports.checkType(Number, durationResult) && durationResult >= 0;
-    if (!isValid && duration) durationNumberOrFunctionWarining(duration);
+    if (!isValid && duration) durationNumberOrFunctionWarning(duration);
     return isValid ? durationResult : handleSetUp.get("tween").duration;
   };
   var valueIsBooleanAndTrue = (value, label) => {
@@ -12751,7 +12751,7 @@
   };
   var valueIsNumberAndReturnDefault = (value, label, defaultValue) => {
     const isValid = modules_exports.checkType(Number, value);
-    if (!isValid && value) naumberWarning(value, label);
+    if (!isValid && value) numberWarning(value, label);
     return isValid ? (
       /** @type {number} */
       value
@@ -12769,7 +12769,7 @@
   };
   var lerpVelocityIsValid = (value) => {
     const isValid = modules_exports.checkType(Number, value) && value > 0 && value <= 1;
-    if (!isValid && value) lerpVelocityWarining();
+    if (!isValid && value) lerpVelocityWarning();
     return isValid ? (
       /** @type {number} */
       value
@@ -12777,7 +12777,7 @@
   };
   var lerpPrecisionIsValid = (value) => {
     const isValid = modules_exports.checkType(Number, value);
-    if (!isValid && value) lerpPrecisionWarining();
+    if (!isValid && value) lerpPrecisionWarning();
     return isValid ? (
       /** @type {number} */
       value
@@ -12795,32 +12795,32 @@
   };
   var asyncTimelineTweenIsValid = (instance) => {
     const isValid = instance?.getType?.() && (instance.getType() === "LERP" || instance.getType() === "SPRING" || instance.getType() === "TWEEN");
-    if (!isValid && instance) asyncTimelineTweenWaring();
+    if (!isValid && instance) asyncTimelineTweenWarning();
     return isValid;
   };
   var playLabelIsValid = (index, label) => {
-    if (index === -1) playLabelWarining(label);
+    if (index === -1) playLabelWarning(label);
   };
   var functionIsValidAndReturnDefault = (fn, defaultValue, label) => {
     const isValid = modules_exports.checkType(Function, fn);
-    if (!isValid && fn) functionIsValidAndReturnDefaultWarining(label, fn);
+    if (!isValid && fn) functionIsValidAndReturnDefaultWarning(label, fn);
     return isValid ? fn : defaultValue;
   };
   var addAsyncFunctionIsValid = (fn) => {
     const isValid = modules_exports.checkType(Function, fn);
-    if (!isValid && fn) addAsyncFunctionWarining(fn);
+    if (!isValid && fn) addAsyncFunctionWarning(fn);
     return isValid ? fn : ({ resolve }) => {
       resolve();
     };
   };
   var timelineSetTweenArrayIsValid = (arr) => {
     const isValid = modules_exports.checkType(Array, arr);
-    if (!isValid && arr) timelineSetTweenArrayWarining(arr);
+    if (!isValid && arr) timelineSetTweenArrayWarning(arr);
     return isValid;
   };
   var timelineSetTweenLabelIsValid = (label) => {
     const isValid = modules_exports.checkType(String, label);
-    if (!isValid && label) timelineSetTweenLabelWarining(label);
+    if (!isValid && label) timelineSetTweenLabelWarning(label);
     return isValid;
   };
   var domNodeIsValidAndReturnElOrWin = (element, shouldReturnWindow = false) => {
@@ -12846,7 +12846,7 @@
       MobScrollerConstant.DIRECTION_HORIZONTAL
     ];
     const isValid = choice.includes(direction2);
-    if (!isValid && direction2) scrollerDirectionWarining(direction2, component);
+    if (!isValid && direction2) scrollerDirectionWarning(direction2, component);
     return isValid ? direction2 : MobScrollerConstant.DIRECTION_VERTICAL;
   };
   var scrollerDynamicValueIsValid = (obj, label) => {
@@ -12860,12 +12860,12 @@
     const positionIsValid = valueIsObject && modules_exports.checkType(String, obj?.position) && positionChoice.includes(obj.position);
     const valueIsValid = valueIsObject && modules_exports.checkType(Function, obj.value) && modules_exports.checkType(Number, obj.value());
     const isValid = valueIsObject && positionIsValid && valueIsValid;
-    if (!isValid) scrollerDynmicValueWarining(label);
+    if (!isValid) scrollerDynamicValueWarning(label);
     return isValid ? obj : null;
   };
   var scrollerDynamicRangeIsValid = (fn) => {
     const isValid = modules_exports.checkType(Function, fn) && modules_exports.checkType(Number, fn?.());
-    if (!isValid && fn) scrollerDynmicRangeValueWarining();
+    if (!isValid && fn) scrollerDynamicRangeValueWarning();
     return isValid ? fn : void 0;
   };
   var scrollerTweenIsValid = (instance) => {
@@ -12885,7 +12885,7 @@
       MobScrollerConstant.ALIGN_END
     ];
     const isValid = choice.includes(value) || modules_exports.checkType(Number, value);
-    if (!isValid && value) scrollerAlignWarining(value, choice);
+    if (!isValid && value) scrollerAlignWarning(value, choice);
     return isValid ? value : MobScrollerConstant.ALIGN_CENTER;
   };
   var scrollerOnSwitchIsValid = (value) => {
@@ -12897,7 +12897,7 @@
       MobScrollerConstant.OUT_STOP
     ];
     const isValid = choice.includes(value);
-    if (!isValid && value) scrollerOnSwitchWarining(value, choice);
+    if (!isValid && value) scrollerOnSwitchWarning(value, choice);
     return isValid ? value : false;
   };
   var scrollerOpacityIsValid = (value, label, defaultValue) => {
@@ -12914,8 +12914,7 @@
       MobScrollerConstant.TYPE_SCROLLTRIGGER
     ];
     const isValid = choice.includes(valueLowerCase);
-    if (!isValid && valueLowerCase)
-      scrollerTypeWarining(valueLowerCase, choice);
+    if (!isValid && valueLowerCase) scrollerTypeWarning(valueLowerCase, choice);
     return isValid ? valueLowerCase : MobScrollerConstant.TYPE_PARALLAX;
   };
   var scrollerRangeIsValid = (value, type) => {
@@ -12954,7 +12953,7 @@
     if (!isValid && type) breakpointWarning(type, choice, label, component);
     return isValid ? type : defaultType;
   };
-  var scrollerPropiertiesIsValid = (value, type, tweenIsParallaxTween, tweenIsSequencer) => {
+  var scrollerPropertiesIsValid = (value, type, tweenIsParallaxTween, tweenIsSequencer) => {
     if (!value && tweenIsSequencer)
       return {
         propierties: MobScrollerConstant.PROP_VERTICAL,
@@ -12980,15 +12979,15 @@
       MobScrollerConstant.PROP_TWEEN
     ];
     const isValid = modules_exports.checkType(String, value);
-    if (!isValid && value) scrollerPropiertiesWarining(value, choice);
+    if (!isValid && value) scrollerPropertiesWarning(value, choice);
     const isNotParallaxTweenInsideParallax = type === MobScrollerConstant.TYPE_PARALLAX && value === MobScrollerConstant.PROP_TWEEN && !tweenIsParallaxTween;
     if (!tweenIsParallaxTween && !tweenIsSequencer && value === MobScrollerConstant.PROP_TWEEN)
       scrollerNoTweenDefinedWarning();
     if ((tweenIsParallaxTween || tweenIsSequencer) && value !== MobScrollerConstant.PROP_TWEEN)
       scrollerUseTweenButNotProsDefinedWarning();
-    if (isNotParallaxTweenInsideParallax) scrollerUseSequencerWarining();
+    if (isNotParallaxTweenInsideParallax) scrollerUseSequencerWarning();
     const valueParsed = isNotParallaxTweenInsideParallax ? MobScrollerConstant.PROP_VERTICAL : value;
-    const valueFromConstant = getPropiertiesValueFromConstant(valueParsed);
+    const valueFromConstant = getPropertiesValueFromConstant(valueParsed);
     return {
       propierties: isValid ? valueFromConstant ?? MobScrollerConstant.PROP_VERTICAL : MobScrollerConstant.PROP_VERTICAL,
       shouldTrackOnlyEvents
@@ -13001,7 +13000,7 @@
       MobScrollerConstant.EASE_LERP
     ];
     const isValid = choice.includes(value);
-    if (!isValid) scrollerEaseTypeWarining(value, choice);
+    if (!isValid) scrollerEaseTypeWarning(value, choice);
     const fallback = isValid ? value : MobScrollerConstant.EASE_LERP;
     return isValid ? value : fallback;
   };
@@ -13011,7 +13010,7 @@
       MobScrollerConstant.EASE_LERP
     ];
     const isValid = choice.includes(value);
-    if (!isValid && value) genericEaseTypeWarining(value, choice, component);
+    if (!isValid && value) genericEaseTypeWarning(value, choice, component);
     return isValid ? value : MobScrollerConstant.EASE_LERP;
   };
   var scrollerSpringConfigIsValid = (config, type) => {
@@ -13020,7 +13019,7 @@
     const springDefaultConfig = handleSetUp.get("spring").config;
     const choice = Object.keys(springDefaultConfig);
     const isValid = choice.includes(config);
-    if (!isValid && config) scrollerSpringCongifWarining(config, choice);
+    if (!isValid && config) scrollerSpringConfigWarning(config, choice);
     return isValid ? config : defaultConfig;
   };
   var scrollerLerpConfigIsValid = (value, type) => {
@@ -13035,8 +13034,8 @@
       value
     ) : defaultConfig;
   };
-  var checkStringRangeOnPropierties = (value, properties) => {
-    const parallalxXYRangeChoice = [
+  var checkStringRangeOnProperties = (value, properties) => {
+    const parallaxXYRangeChoice = [
       MobScrollerConstant.PX,
       MobScrollerConstant.VW,
       MobScrollerConstant.VH,
@@ -13044,16 +13043,12 @@
       MobScrollerConstant.HPERCENT
     ];
     if (properties === MobScrollerConstant.PROP_VERTICAL || properties === MobScrollerConstant.PROP_HORIZONTAL) {
-      const isValid2 = exactMatchInsesitiveNumberPropArray(
-        parallalxXYRangeChoice,
+      const isValid2 = exactMatchInsensitiveNumberPropArray(
+        parallaxXYRangeChoice,
         value
       );
       if (!isValid2)
-        scrollTriggerRangeWarning(
-          value,
-          properties,
-          parallalxXYRangeChoice
-        );
+        scrollTriggerRangeWarning(value, properties, parallaxXYRangeChoice);
       return isValid2 ? value : "0px";
     }
     if ([
@@ -13062,7 +13057,7 @@
       MobScrollerConstant.PROP_ROTATEY,
       MobScrollerConstant.PROP_ROTATEZ
     ].includes(properties)) {
-      const isValid2 = exactMatchInsesitiveNumberPropArray(
+      const isValid2 = exactMatchInsensitiveNumberPropArray(
         [MobScrollerConstant.DEGREE],
         value
       );
@@ -13121,11 +13116,11 @@
     const previousFrame = new Set(
       arrayChunk.slice(0, index).map((item) => item.frame)
     );
-    const posibileFrame = arrayChunk.map((_item, i) => i * each);
-    const randomChoice = posibileFrame.filter((x) => !previousFrame.has(x));
+    const possibleFrame = arrayChunk.map((_item, i) => i * each);
+    const randomChoice = possibleFrame.filter((x) => !previousFrame.has(x));
     return randomChoice;
   };
-  var getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
+  var getStaggerIndex = (index, arrayLength, stagger, randomChoice = []) => {
     const { from, each } = stagger;
     if (from === STAGGER_RANDOM) {
       return {
@@ -13143,11 +13138,11 @@
     if (from === STAGGER_END) {
       return {
         index,
-        frame: (arraylenght - 1 - index) * eachByFps
+        frame: (arrayLength - 1 - index) * eachByFps
       };
     }
     if (from === STAGGER_CENTER) {
-      const half = Math.trunc(arraylenght / 2);
+      const half = Math.trunc(arrayLength / 2);
       return (() => {
         if (index > half) {
           return {
@@ -13156,11 +13151,11 @@
           };
         }
         if (index < half) {
-          return oddCheck(arraylenght) === 0 && half - index === 1 ? {
+          return oddCheck(arrayLength) === 0 && half - index === 1 ? {
             index,
             frame: 0
           } : (() => {
-            return oddCheck(arraylenght) === 0 ? {
+            return oddCheck(arrayLength) === 0 ? {
               index,
               frame: (half - index - 1) * eachByFps
             } : {
@@ -13176,42 +13171,42 @@
       })();
     }
     if (from === STAGGER_EDGES) {
-      const half = Math.trunc(arraylenght / 2);
+      const half = Math.trunc(arrayLength / 2);
       return (() => {
         if (index > half) {
           return {
             index,
-            frame: (arraylenght - half - 1 - (index - half)) * eachByFps
+            frame: (arrayLength - half - 1 - (index - half)) * eachByFps
           };
         }
         if (index < half) {
-          return oddCheck(arraylenght) === 0 && half - index === 1 ? {
+          return oddCheck(arrayLength) === 0 && half - index === 1 ? {
             index,
             frame: (half - 1) * eachByFps
           } : (() => {
-            return oddCheck(arraylenght) === 0 ? {
+            return oddCheck(arrayLength) === 0 ? {
               index,
-              frame: (arraylenght - half - (half - index)) * eachByFps
+              frame: (arrayLength - half - (half - index)) * eachByFps
             } : {
               index,
-              frame: (arraylenght - half - 1 - (half - index)) * eachByFps
-              // dfault,
+              frame: (arrayLength - half - 1 - (half - index)) * eachByFps
+              // default,
             };
           })();
         }
-        return oddCheck(arraylenght) ? {
+        return oddCheck(arrayLength) ? {
           index,
           frame: half * eachByFps
-          // dfault,
+          // default,
         } : {
           index,
           frame: (half - 1) * eachByFps
-          // dfault,
+          // default,
         };
       })();
     }
     if (from && checkType(Number, from)) {
-      const half = from >= arraylenght ? arraylenght - 1 : from;
+      const half = from >= arrayLength ? arrayLength - 1 : from;
       return (() => {
         if (index > half) {
           return {
@@ -13238,9 +13233,9 @@
       frame: 0
     };
   };
-  var getItemsByRow = (arrayDefault, stagger, chunckSizeCol) => {
+  var getItemsByRow = (arrayDefault, stagger, chunkSizeCol) => {
     if (stagger.grid.direction === DIRECTION_ROW) {
-      const chunkByCol = sliceIntoChunks(arrayDefault, chunckSizeCol);
+      const chunkByCol = sliceIntoChunks(arrayDefault, chunkSizeCol);
       const colToRowArray = Array.from({ length: stagger.grid.col }).keys().reduce((previous, _, index) => {
         return [...previous, ...arrayColumn(chunkByCol, index)];
       }, []);
@@ -13252,24 +13247,20 @@
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger
   }) => {
-    const chunckSizeCol = stagger?.grid?.col <= 1 ? arrayDefault.length : stagger.grid.col;
-    const chunckSizeRow = stagger?.grid?.row <= 1 ? arrayDefault.length : stagger.grid.row;
-    const itemByRow = getItemsByRow(arrayDefault, stagger, chunckSizeCol);
+    const chunkSizeCol = stagger?.grid?.col <= 1 ? arrayDefault.length : stagger.grid.col;
+    const chunkSizeRow = stagger?.grid?.row <= 1 ? arrayDefault.length : stagger.grid.row;
+    const itemByRow = getItemsByRow(arrayDefault, stagger, chunkSizeCol);
     const staggerArray = itemByRow.map((item) => {
       return item && item !== void 0 ? item : { index: 0, frame: 0 };
     });
-    const itemCompleteByRow = getItemsByRow(
-      arrayOnStop,
-      stagger,
-      chunckSizeCol
-    );
+    const itemCompleteByRow = getItemsByRow(arrayOnStop, stagger, chunkSizeCol);
     const staggerArrayOnComplete = itemCompleteByRow.map((item) => {
       return item && item !== void 0 ? item : { index: 0, frame: 0 };
     });
-    const chunksize = stagger.grid.direction === DIRECTION_ROW ? chunckSizeRow : chunckSizeCol;
+    const chunksize = stagger.grid.direction === DIRECTION_ROW ? chunkSizeRow : chunkSizeCol;
     const chunked = sliceIntoChunks(staggerArray, chunksize);
     const firstChunk = chunked[0];
     const eachByFps = getEachByFps(stagger.each);
@@ -13282,8 +13273,8 @@
       );
       item.index = index;
       item.frame = frame;
-      if (frame >= slowlestStagger.frame)
-        slowlestStagger = {
+      if (frame >= slowestStagger.frame)
+        slowestStagger = {
           index,
           frame
         };
@@ -13316,7 +13307,7 @@
       staggerArray,
       staggerArrayOnComplete,
       fastestStagger,
-      slowlestStagger
+      slowestStagger
     };
   };
 
@@ -13428,7 +13419,7 @@
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger
   }) => {
     if (!modules_exports.checkType(Object, stagger?.from)) {
@@ -13448,8 +13439,8 @@
         const frame = i * eachByFps;
         item.index = counter2;
         item.frame = frame;
-        if (frame >= slowlestStagger.frame)
-          slowlestStagger = {
+        if (frame >= slowestStagger.frame)
+          slowestStagger = {
             index: counter2,
             frame
           };
@@ -13481,14 +13472,14 @@
       staggerArray,
       staggerArrayOnComplete: endstaggerArray,
       fastestStagger,
-      slowlestStagger
+      slowestStagger
     };
   };
   var getDefault = ({
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger
   }) => {
     const fromList = [
@@ -13507,7 +13498,7 @@
       arrayDefault,
       arrayOnStop,
       stagger,
-      slowlestStagger,
+      slowestStagger,
       fastestStagger
     });
   };
@@ -13515,7 +13506,7 @@
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger
   }) => {
     const isOnCompletePerElement = arrayOnStop.length === arrayDefault.length;
@@ -13523,20 +13514,20 @@
       arrayDefault,
       arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
       stagger,
-      slowlestStagger,
+      slowestStagger,
       fastestStagger
     }) : getDefault({
       arrayDefault,
       arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
       stagger,
-      slowlestStagger,
+      slowestStagger,
       fastestStagger
     });
     const staggerArray = result.staggerArray;
     const fastestStaggerUpdated = result.fastestStagger;
-    const slowlestStaggerUpdated = result.slowlestStagger;
+    const slowestStaggerUpdated = result.slowestStagger;
     const staggerArrayOnComplete = isOnCompletePerElement ? result.staggerArrayOnComplete : arrayOnStop.map((item) => {
-      const { index, frame } = stagger.waitComplete ? slowlestStaggerUpdated : fastestStaggerUpdated;
+      const { index, frame } = stagger.waitComplete ? slowestStaggerUpdated : fastestStaggerUpdated;
       item.index = index;
       item.frame = frame;
       return item;
@@ -13545,7 +13536,7 @@
       staggerArray,
       staggerArrayOnComplete,
       fastestStagger: fastestStaggerUpdated,
-      slowlestStagger: slowlestStaggerUpdated
+      slowestStagger: slowestStaggerUpdated
     };
   };
 
@@ -13586,7 +13577,7 @@
     callbackOnComplete,
     callbackObject,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger,
     useStagger
   }) => {
@@ -13608,7 +13599,7 @@
     for (const [index, { cb, frame }] of callback2.entries()) {
       modules_exports.useFrameIndex(() => {
         if (stagger.waitComplete) {
-          if (index === slowlestStagger.index) {
+          if (index === slowestStagger.index) {
             cb(callbackObject);
             onComplete2();
           }
@@ -13624,7 +13615,7 @@
     for (const [index, { cb, frame }] of callbackCache.entries()) {
       modules_exports.useFrameIndex(() => {
         if (stagger.waitComplete) {
-          if (index === slowlestStagger.index) {
+          if (index === slowestStagger.index) {
             modules_exports.useCache.fireObject({
               id: cb,
               obj: callbackObject
@@ -13861,13 +13852,13 @@
     });
   };
 
-  // src/js/mob/mob-motion/animation/utils/fps-log-inizialization.js
+  // src/js/mob/mob-motion/animation/utils/fps-log-initialization.js
   var fpsLoadedLog = (label, fps2) => {
     console.log(`stagger on ${label} loaded at: ${fps2} fps`);
   };
 
-  // src/js/mob/mob-motion/animation/utils/stagger/should-inizialize.js
-  var shouldInizializzeStagger = (each, firstRun, arrayToCompare1, arrayToCompare2) => {
+  // src/js/mob/mob-motion/animation/utils/stagger/should-initialize.js
+  var shouldInitializeStagger = (each, firstRun, arrayToCompare1, arrayToCompare2) => {
     if (!modules_exports.checkType(Number, each)) {
       staggerEachWarning();
     }
@@ -14061,7 +14052,7 @@
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
-    #slowlestStagger;
+    #slowestStagger;
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
@@ -14145,7 +14136,7 @@
         relative: this.#relative,
         immediate: false
       };
-      this.#slowlestStagger = STAGGER_DEFAULT_INDEX_OBJ;
+      this.#slowestStagger = STAGGER_DEFAULT_INDEX_OBJ;
       this.#fastestStagger = STAGGER_DEFAULT_INDEX_OBJ;
       const props = data?.data;
       if (props) this.setData(props);
@@ -14199,7 +14190,7 @@
           callbackOnComplete: this.#callbackOnComplete,
           callbackObject: cbObjectSettled,
           stagger: this.#stagger,
-          slowlestStagger: this.#slowlestStagger,
+          slowestStagger: this.#slowestStagger,
           fastestStagger: this.#fastestStagger,
           useStagger: this.#useStagger
         });
@@ -14240,8 +14231,8 @@
     /**
      * @type {import('../../utils/type.js').DoAction<import('./type.js').SpringActions>} obj To Values
      */
-    #doAction(newObjectParsed, newObjectRaw, spacialProps = {}) {
-      const { reverse, immediate } = this.#mergeProps(spacialProps);
+    #doAction(newObjectParsed, newObjectRaw, specialProps = {}) {
+      const { reverse, immediate } = this.#mergeProps(specialProps);
       this.#values = mergeArray(
         applyRelative(newObjectParsed, this.#values, this.#relative),
         this.#values
@@ -14268,7 +14259,7 @@
      * @param {number} time Current global time
      * @param {number} delta Duration of the current frame in ms
      */
-    #onReuqestAnim(time2, delta) {
+    #onRequestAnim(time2, delta) {
       for (const item of this.#values) {
         item.velocity = Math.trunc(this.#configProps.velocity);
       }
@@ -14279,12 +14270,12 @@
       this.#draw(time2, delta, tension, friction, mass, precision);
     }
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      *
      * @returns {Promise<any>}
      */
-    async #inzializeStagger() {
-      if (shouldInizializzeStagger(
+    async #initializeStagger() {
+      if (shouldInitializeStagger(
         this.#stagger.each,
         this.#firstRun,
         this.#callbackCache,
@@ -14302,12 +14293,12 @@
           staggerArray,
           staggerArrayOnComplete,
           fastestStagger,
-          slowlestStagger
+          slowestStagger
         } = setStagger({
           arrayDefault: cb,
           arrayOnStop: this.#callbackOnComplete,
           stagger: this.#stagger,
-          slowlestStagger: this.#slowlestStagger,
+          slowestStagger: this.#slowestStagger,
           fastestStagger: this.#fastestStagger
         });
         if (this.#callbackCache.length > this.#callback.length) {
@@ -14318,7 +14309,7 @@
           staggerArray;
         }
         this.#callbackOnComplete = staggerArrayOnComplete;
-        this.#slowlestStagger = slowlestStagger;
+        this.#slowestStagger = slowestStagger;
         this.#fastestStagger = fastestStagger;
         this.#firstRun = false;
       }
@@ -14335,13 +14326,13 @@
       if (this.#fpsInLoading) return;
       if (this.#firstRun) {
         this.#fpsInLoading = true;
-        await this.#inzializeStagger();
+        await this.#initializeStagger();
         this.#fpsInLoading = false;
         if (!this.#currentPromise) return;
       }
       initRaf({
         validationFunction: this.#externalValidations,
-        defaultRafInit: (time2, delta) => this.#onReuqestAnim(time2, delta)
+        defaultRafInit: (time2, delta) => this.#onRequestAnim(time2, delta)
       });
     }
     /**
@@ -14362,7 +14353,7 @@
      *
      * @returns {void}
      */
-    clearCurretPromise() {
+    clearCurrentPromise() {
       if (this.#pauseStatus) {
         return;
       }
@@ -14421,7 +14412,7 @@
       this.#pauseStatus = false;
       this.unFreezeStagger();
       if (!this.#isRunning && this.#currentResolve) {
-        resume((time2, delta) => this.#onReuqestAnim(time2, delta));
+        resume((time2, delta) => this.#onRequestAnim(time2, delta));
       }
     }
     /**
@@ -14486,12 +14477,12 @@
     /**
      * @type {import('../../utils/type.js').GoFrom<import('./type.js').SpringActions>} obj To Values
      */
-    goFrom(htmlObject2, spacialProps = {}) {
+    goFrom(htmlObject2, specialProps = {}) {
       if (this.#pauseStatus)
         return Promise.reject(modules_exports.ANIMATION_STOP_REJECT);
       this.#useStagger = true;
       const htmlObjectParsed = parseGoFromObject(htmlObject2);
-      return this.#doAction(htmlObjectParsed, htmlObject2, spacialProps);
+      return this.#doAction(htmlObjectParsed, htmlObject2, specialProps);
     }
     /**
      * @type {import('../../utils/type.js').GoFromTo<import('./type.js').SpringActions>} obj To Values
@@ -14642,7 +14633,7 @@
       return "SPRING";
     }
     /**
-     * Get univoque Id
+     * Get unique Id
      *
      * @example
      *     ```javascript
@@ -14809,10 +14800,10 @@
   var isCompleted = false;
   var currentDirectionX = 0;
   var currentDirectionY = 0;
-  var directionTresholdBase = 2;
+  var directionThresholdBase = 2;
   var EXP_GROWTH_FACTOR = 0.6;
   var THRESHOLD_CAP = 60;
-  var previousThreshold = directionTresholdBase;
+  var previousThreshold = directionThresholdBase;
   var RELEASE_LERP = 0.1;
   var isInitialized10 = false;
   var debounceTimeoutId = null;
@@ -14827,13 +14818,13 @@
   };
   var tweenInstance;
   var callbacks12 = /* @__PURE__ */ new Map();
-  var getDynamicTreshold = (currentSpeed) => {
-    if (currentSpeed <= 1) return directionTresholdBase;
+  var getDynamicThreshold = (currentSpeed) => {
+    if (currentSpeed <= 1) return directionThresholdBase;
     const exponentialMultiplier = Math.exp(
       (currentSpeed - 1) * EXP_GROWTH_FACTOR
     );
     return Math.min(
-      directionTresholdBase * exponentialMultiplier,
+      directionThresholdBase * exponentialMultiplier,
       THRESHOLD_CAP
     );
   };
@@ -14852,7 +14843,7 @@
       rawSpeed = 1;
       rawSpeedX = 1;
       rawSpeedY = 1;
-      previousThreshold = directionTresholdBase;
+      previousThreshold = directionThresholdBase;
       void tweenInstance.goTo(
         {
           speed: 1,
@@ -14871,7 +14862,7 @@
     const vx = diffX / diffTime;
     const vy = diffY / diffTime;
     const speed = Math.hypot(vx, vy);
-    const targetThreshold = getDynamicTreshold(speed);
+    const targetThreshold = getDynamicThreshold(speed);
     if (targetThreshold > previousThreshold) {
       previousThreshold = targetThreshold;
     } else {
@@ -14944,7 +14935,7 @@
     });
     currentDirectionX = 0;
     currentDirectionY = 0;
-    previousThreshold = directionTresholdBase;
+    previousThreshold = directionThresholdBase;
     gapTimeoutId = setTimeout(() => {
       gapTimeoutId = null;
       isCompleted = true;
@@ -14961,14 +14952,14 @@
   };
   var initPointerEnd = () => {
     clearPendingDebounce();
-    const debouceFunctionReference = () => {
+    const debounceFunctionReference2 = () => {
       clearPendingDebounce();
       debounceTimeoutId = setTimeout(() => {
         debounceTimeoutId = null;
         onPointerEnd();
       }, DEBOUNCE_DELAY);
     };
-    unsubscribeDetectEnd = modules_exports.usePointerMove(debouceFunctionReference);
+    unsubscribeDetectEnd = modules_exports.usePointerMove(debounceFunctionReference2);
   };
   var init10 = () => {
     if (isInitialized10) return;
@@ -15060,7 +15051,7 @@
       currentDirectionY = 0;
       currentClientX = 0;
       currentClientY = 0;
-      previousThreshold = directionTresholdBase;
+      previousThreshold = directionThresholdBase;
       totalDistance = 1;
       isCompleted = false;
       isPointerEnd = false;
@@ -15094,7 +15085,7 @@
         return mq["max"](breakpoint);
       }
       case "get": {
-        return mq["getBreackpoint"](breakpoint);
+        return mq["getBreakpoint"](breakpoint);
       }
     }
   }
@@ -15231,7 +15222,7 @@
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
-    #slowlestStagger;
+    #slowestStagger;
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
@@ -15310,7 +15301,7 @@
         relative: this.#relative,
         immediate: false
       };
-      this.#slowlestStagger = STAGGER_DEFAULT_INDEX_OBJ;
+      this.#slowestStagger = STAGGER_DEFAULT_INDEX_OBJ;
       this.#fastestStagger = STAGGER_DEFAULT_INDEX_OBJ;
       const props = data?.data;
       if (props) this.setData(props);
@@ -15359,7 +15350,7 @@
           callbackOnComplete: this.#callbackOnComplete,
           callbackObject: cbObjectSettled,
           stagger: this.#stagger,
-          slowlestStagger: this.#slowlestStagger,
+          slowestStagger: this.#slowestStagger,
           fastestStagger: this.#fastestStagger,
           useStagger: this.#useStagger
         });
@@ -15375,16 +15366,16 @@
      * @param {number} time Current global time
      * @param {number} delta Duration of the current frame in ms
      */
-    #onReuqestAnim(time2, delta) {
+    #onRequestAnim(time2, delta) {
       this.#draw(time2, delta);
     }
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      *
      * @returns {Promise<any>}
      */
-    async #inzializeStagger() {
-      if (shouldInizializzeStagger(
+    async #initializeStagger() {
+      if (shouldInitializeStagger(
         this.#stagger.each,
         this.#firstRun,
         this.#callbackCache,
@@ -15402,12 +15393,12 @@
           staggerArray,
           staggerArrayOnComplete,
           fastestStagger,
-          slowlestStagger
+          slowestStagger
         } = setStagger({
           arrayDefault: cb,
           arrayOnStop: this.#callbackOnComplete,
           stagger: this.#stagger,
-          slowlestStagger: this.#slowlestStagger,
+          slowestStagger: this.#slowestStagger,
           fastestStagger: this.#fastestStagger
         });
         if (this.#callbackCache.length > this.#callback.length) {
@@ -15418,7 +15409,7 @@
           staggerArray;
         }
         this.#callbackOnComplete = staggerArrayOnComplete;
-        this.#slowlestStagger = slowlestStagger;
+        this.#slowestStagger = slowestStagger;
         this.#fastestStagger = fastestStagger;
         this.#firstRun = false;
       }
@@ -15435,13 +15426,13 @@
       if (this.#fpsInLoading) return;
       if (this.#firstRun) {
         this.#fpsInLoading = true;
-        await this.#inzializeStagger();
+        await this.#initializeStagger();
         this.#fpsInLoading = false;
         if (!this.#currentPromise) return;
       }
       initRaf({
         validationFunction: this.#externalValidations,
-        defaultRafInit: (time2, delta) => this.#onReuqestAnim(time2, delta)
+        defaultRafInit: (time2, delta) => this.#onRequestAnim(time2, delta)
       });
     }
     /**
@@ -15458,8 +15449,8 @@
     /**
      * @type {import('../../utils/type.js').DoAction<import('./type.js').LerpActions>} obj To Values
      */
-    #doAction(newObjectparsed, newObjectRaw, spacialProps = {}) {
-      const { reverse, immediate } = this.#mergeProps(spacialProps ?? {});
+    #doAction(newObjectparsed, newObjectRaw, specialProps = {}) {
+      const { reverse, immediate } = this.#mergeProps(specialProps ?? {});
       this.#values = mergeArray(
         applyRelative(newObjectparsed, this.#values, this.#relative),
         this.#values
@@ -15500,7 +15491,7 @@
      *
      * @returns {void}
      */
-    clearCurretPromise() {
+    clearCurrentPromise() {
       if (this.#pauseStatus) {
         return;
       }
@@ -15559,7 +15550,7 @@
       this.#pauseStatus = false;
       this.unFreezeStagger();
       if (!this.#isRunning && this.#currentResolve) {
-        resume((time2, delta) => this.#onReuqestAnim(time2, delta));
+        resume((time2, delta) => this.#onRequestAnim(time2, delta));
       }
     }
     /**
@@ -15606,12 +15597,12 @@
     /**
      * @type {import('../../utils/type.js').GoTo<import('./type.js').LerpActions>} obj To Values
      */
-    goTo(toObject, spacialProps = {}) {
+    goTo(toObject, specialProps = {}) {
       if (this.#pauseStatus)
         return Promise.reject(modules_exports.ANIMATION_STOP_REJECT);
       this.#useStagger = true;
       const toObjectparsed = parseGoToObject(toObject);
-      return this.#doAction(toObjectparsed, toObject, spacialProps);
+      return this.#doAction(toObjectparsed, toObject, specialProps);
     }
     /**
      * @type {import('../../utils/type.js').GoFrom<import('./type.js').LerpActions>} obj To Values
@@ -15772,7 +15763,7 @@
       return "LERP";
     }
     /**
-     * Get univoque Id
+     * Get unique Id
      *
      * @example
      *     ```javascript
@@ -16064,7 +16055,7 @@
     /**
      * Return the new array maeged with main array created in setData
      *
-     * @param {import('../utils/tween-action/type.js').GoToParamsType[]} newData New datato merge
+     * @param {import('../utils/tween-action/type.js').GoToParamsType[]} newData New data to merge
      * @returns {void}
      */
     #mergeData(newData) {
@@ -16076,11 +16067,11 @@
       });
     }
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      *
      * @returns {void}
      */
-    inzializeStagger() {
+    initializeStagger() {
       if (!(this.#stagger.each > 0 && (this.#callbackCache.length > 0 || this.#callback.length > 0))) {
         return;
       }
@@ -16093,7 +16084,7 @@
         arrayDefault: cb,
         arrayOnStop: this.#callbackOnStop,
         stagger: this.#stagger,
-        slowlestStagger: STAGGER_DEFAULT_INDEX_OBJ,
+        slowestStagger: STAGGER_DEFAULT_INDEX_OBJ,
         //sequencer doesn't support fastestStagger
         fastestStagger: STAGGER_DEFAULT_INDEX_OBJ
         //sequencer doesn't support fastestStagger
@@ -16121,7 +16112,7 @@
      * @param {object} obj
      * @param {number} obj.partial - Render at specific partial between 0 and duration
      * @param {boolean} obj.isLastDraw - Use the callback defined by the onStop method
-     * @param {boolean} obj.useFrame - Compatibiliey with sequencer for Parallxx
+     * @param {boolean} obj.useFrame - Compatibility with sequencer for Parallax
      */
     draw({ partial, isLastDraw }) {
       for (const item of this.#values) {
@@ -16262,7 +16253,7 @@
   // src/js/mob/mob-motion/animation/sequencer/mob-master-sequencer.js
   var MobMasterSequencer = class {
     /**
-     * @trype {string}
+     * @type {string}
      */
     #type = "sequencer";
     /**
@@ -16303,9 +16294,9 @@
     /**
      * @returns {void}
      */
-    inzializeStagger() {
+    initializeStagger() {
       for (const item of this.#children) {
-        item.inzializeStagger();
+        item.initializeStagger();
       }
     }
     /**
@@ -16494,7 +16485,11 @@
   };
 
   // src/js/mob/mob-motion/animation/sequencer/get-values-on-draw.js
-  var sequencerGetValusOnDraw = ({ timeline, valuesState, partial }) => {
+  var sequencerGetValuesOnDraw = ({
+    timeline,
+    valuesState,
+    partial
+  }) => {
     for (const valueItem of valuesState) {
       valueItem.settled = false;
       let activeSegment = null;
@@ -16834,7 +16829,7 @@
       if (!this.#firstRun && (direction2 === directionConstant.BACKWARD || direction2 === directionConstant.FORWARD)) {
         this.#direction = direction2;
       }
-      this.#values = sequencerGetValusOnDraw({
+      this.#values = sequencerGetValuesOnDraw({
         timeline: this.#timelineScaled,
         valuesState: this.#values,
         partial
@@ -16923,9 +16918,9 @@
       }));
     }
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      */
-    inzializeStagger() {
+    initializeStagger() {
       if (this.#staggerIsReady) return;
       if (this.#stagger.each > 0 && (this.#callbackCache.length > 0 || this.#callback.length > 0)) {
         const cb = getStaggerArray(this.#callbackCache, this.#callback);
@@ -16937,7 +16932,7 @@
           arrayDefault: cb,
           arrayOnStop: this.#callbackOnStop,
           stagger: this.#stagger,
-          slowlestStagger: STAGGER_DEFAULT_INDEX_OBJ,
+          slowestStagger: STAGGER_DEFAULT_INDEX_OBJ,
           //sequencer doesn't support fastestStagger
           fastestStagger: STAGGER_DEFAULT_INDEX_OBJ
           //sequencer doesn't support fastestStagger
@@ -17006,7 +17001,7 @@
      * Set factor between timeline duration and sequencer getDuration So start and end propierties will be proportionate
      * to the duration of the timeline This methods is called by SyncTimeline
      *
-     * @type {import('./type.js').CequencerSetStretchFacor}
+     * @type {import('./type.js').SequencerSetStretchFactor}
      */
     setStretchFactor(duration = 0) {
       this.#stretchDuration = duration;
@@ -17192,7 +17187,7 @@
      * Fire a function at a step in a range greater the 0 and minor duration. Both syncTimeline and scrollTrigger will
      * take care of processing the value as needed.
      *
-     * To interpect both end ( 0 and duration ) use the syncTimeline/scrollTrigger built in function:
+     * To intercept both end ( 0 and duration ) use the syncTimeline/scrollTrigger built in function:
      *
      * @type {import('./type.js').SequencerAdd}
      */
@@ -17270,7 +17265,7 @@
      */
     setDuration(val = 0) {
       if (!isPositiveDuration(val)) {
-        durationWarining(val);
+        durationWarning(val);
         return;
       }
       this.#duration = val;
@@ -17480,7 +17475,7 @@
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
-    #slowlestStagger;
+    #slowestStagger;
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
@@ -17562,7 +17557,7 @@
         reverse: false,
         immediate: false
       };
-      this.#slowlestStagger = STAGGER_DEFAULT_INDEX_OBJ;
+      this.#slowestStagger = STAGGER_DEFAULT_INDEX_OBJ;
       this.#fastestStagger = STAGGER_DEFAULT_INDEX_OBJ;
       const props = data?.data;
       if (props) this.setData(props);
@@ -17622,7 +17617,7 @@
           callbackOnComplete: this.#callbackOnComplete,
           callbackObject,
           stagger: this.#stagger,
-          slowlestStagger: this.#slowlestStagger,
+          slowestStagger: this.#slowestStagger,
           fastestStagger: this.#fastestStagger,
           useStagger: this.#useStagger
         });
@@ -17640,18 +17635,18 @@
      * @param {number} runId
      * @returns {void}
      */
-    #onReuqestAnim(time2, runId) {
+    #onRequestAnim(time2, runId) {
       if (runId !== this.#runId) return;
       this.#startTime = time2;
       this.#draw(time2, runId);
     }
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      *
      * @returns {Promise<any>}
      */
-    async #inzializeStagger() {
-      if (shouldInizializzeStagger(
+    async #initializeStagger() {
+      if (shouldInitializeStagger(
         this.#stagger.each,
         this.#firstRun,
         this.#callbackCache,
@@ -17669,12 +17664,12 @@
           staggerArray,
           staggerArrayOnComplete,
           fastestStagger,
-          slowlestStagger
+          slowestStagger
         } = setStagger({
           arrayDefault: cb,
           arrayOnStop: this.#callbackOnComplete,
           stagger: this.#stagger,
-          slowlestStagger: this.#slowlestStagger,
+          slowestStagger: this.#slowestStagger,
           fastestStagger: this.#fastestStagger
         });
         if (this.#callbackCache.length > this.#callback.length) {
@@ -17685,7 +17680,7 @@
           staggerArray;
         }
         this.#callbackOnComplete = staggerArrayOnComplete;
-        this.#slowlestStagger = slowlestStagger;
+        this.#slowestStagger = slowestStagger;
         this.#fastestStagger = fastestStagger;
         this.#firstRun = false;
       }
@@ -17702,14 +17697,14 @@
       if (this.#fpsInLoading) return;
       if (this.#firstRun) {
         this.#fpsInLoading = true;
-        await this.#inzializeStagger();
+        await this.#initializeStagger();
         this.#fpsInLoading = false;
         if (!this.#currentPromise) return;
       }
       const runId = ++this.#runId;
       initRaf({
         validationFunction: this.#externalValidations,
-        defaultRafInit: (time2) => this.#onReuqestAnim(time2, runId)
+        defaultRafInit: (time2) => this.#onRequestAnim(time2, runId)
       });
     }
     /**
@@ -17801,7 +17796,7 @@
      *
      * @returns {void}
      */
-    clearCurretPromise() {
+    clearCurrentPromise() {
       if (this.#pauseStatus) {
         return;
       }
@@ -18067,7 +18062,7 @@
       return "TWEEN";
     }
     /**
-     * Get univoque Id
+     * Get unique Id
      *
      * @example
      *     ```javascript
@@ -18281,7 +18276,7 @@
       arrayDefault: [...items].map((item) => ({ item })),
       arrayOnStop: [],
       stagger,
-      slowlestStagger: STAGGER_DEFAULT_INDEX_OBJ,
+      slowestStagger: STAGGER_DEFAULT_INDEX_OBJ,
       fastestStagger: STAGGER_DEFAULT_INDEX_OBJ
     });
     const staggerArrayFiltered = staggerArray.filter(
@@ -18369,7 +18364,7 @@
   var NOOP = () => {
   };
 
-  // src/js/mob/mob-motion/animation/async-timeline/fitler-active-props.js
+  // src/js/mob/mob-motion/animation/async-timeline/filter-active-props.js
   var filterActiveProps = ({ data, filterBy }) => {
     return Object.entries(data).map((item) => {
       const [prop, val] = item;
@@ -18810,10 +18805,10 @@
      */
     async #run() {
       const sessionId = this.#sessionId;
-      const currentTweelist = this.#tweenList[this.#currentIndex];
-      if (!currentTweelist) return;
-      this.#tweenList[this.#currentIndex] = settlePrevValueTo(currentTweelist);
-      const tweenPromises = currentTweelist.map((item) => {
+      const currentTweenList = this.#tweenList[this.#currentIndex];
+      if (!currentTweenList) return;
+      this.#tweenList[this.#currentIndex] = settlePrevValueTo(currentTweenList);
+      const tweenPromises = currentTweenList.map((item) => {
         const { data } = item;
         const {
           tween: tween2,
@@ -18833,7 +18828,7 @@
         if (isImmediate) newTweenProps.immediate = true;
         const stepFunction = {
           set: () => {
-            if (!this.#isInPause) tween2?.clearCurretPromise?.();
+            if (!this.#isInPause) tween2?.clearCurrentPromise?.();
             return tween2?.[
               /** @type {'set'} */
               action2
@@ -18843,7 +18838,7 @@
             );
           },
           goTo: () => {
-            if (!this.#isInPause) tween2?.clearCurretPromise?.();
+            if (!this.#isInPause) tween2?.clearCurrentPromise?.();
             return tween2?.[
               /** @type {'goTo'} */
               action2
@@ -18853,7 +18848,7 @@
             );
           },
           goFrom: () => {
-            if (!this.#isInPause) tween2?.clearCurretPromise?.();
+            if (!this.#isInPause) tween2?.clearCurrentPromise?.();
             return tween2?.[
               /** @type {'goFrom'} */
               action2
@@ -18863,7 +18858,7 @@
             );
           },
           goFromTo: () => {
-            if (!this.#isInPause) tween2?.clearCurretPromise?.();
+            if (!this.#isInPause) tween2?.clearCurrentPromise?.();
             return tween2?.[
               /** @type {'goFromTo'} */
               action2
@@ -19331,9 +19326,9 @@
      * Aggiunge sentinelle NOOP all'inizio e alla fine della timeline.
      *
      * - Chiamato dopo #addSetBlocks() e prima di #run().
-     * - Seplifica il resume della timeline quando abbiamo un suspend/add alla fine
+     * - Semplifica il resume della timeline quando abbiamo un suspend/add alla fine
      * - Wrappiamo la timeline in una NOOP per non doverci preoccupare del primo/ultimo frame
-     * - Se saltiamo il primo/ultimo frame non ci saranno effeti collaterali.
+     * - Se saltiamo il primo/ultimo frame non ci saranno effetti collaterali.
      *
      * @type {() => void}
      */
@@ -19361,7 +19356,7 @@
       return !this.#isStopped && sessionId === this.#sessionId;
     }
     /**
-     * Reject promise without error in console ( Firefix do not ).
+     * Reject promise without error in console ( Firefox do not ).
      */
     #rejectPromise() {
       if (!this.#currentReject) {
@@ -19613,7 +19608,7 @@
      */
     add(fn = NOOP) {
       if (this.#groupId) {
-        asyncTimelineMetodsInsideGroupWarining("add");
+        asyncTimelineMethodsInsideGroupWarning("add");
         return this;
       }
       this.#currentTweenCounter++;
@@ -19637,7 +19632,7 @@
      */
     addAsync(fn) {
       if (this.#groupId) {
-        asyncTimelineMetodsInsideGroupWarining("addAsync");
+        asyncTimelineMethodsInsideGroupWarning("addAsync");
         return this;
       }
       const callback2 = addAsyncFunctionIsValid(fn);
@@ -19656,7 +19651,7 @@
      */
     createGroup(groupProps = {}) {
       if (this.#groupId) {
-        asyncTimelineMetodsInsideGroupWarining("createGroup");
+        asyncTimelineMethodsInsideGroupWarning("createGroup");
         return this;
       }
       this.#currentTweenCounter++;
@@ -19689,7 +19684,7 @@
      */
     suspend(fn = () => true) {
       if (this.#groupId) {
-        asyncTimelineMetodsInsideGroupWarining("suspend");
+        asyncTimelineMethodsInsideGroupWarning("suspend");
         return this;
       }
       this.#currentTweenCounter++;
@@ -19707,7 +19702,7 @@
      */
     label(labelProps = {}) {
       if (this.#groupId) {
-        asyncTimelineMetodsInsideGroupWarining("label");
+        asyncTimelineMethodsInsideGroupWarning("label");
         return this;
       }
       if (!valueStringIsValid(labelProps?.name, "asyncTimeline label:"))
@@ -19743,7 +19738,7 @@
         return labelCheck === label;
       });
       if (index === -1) {
-        timelineSetTweenLabelNotFoundWarining(label);
+        timelineSetTweenLabelNotFoundWarning(label);
         throw new Error(
           `asyncTimeline.setTween() label: ${label} not found`
         );
@@ -19760,7 +19755,7 @@
         await Promise.all(tweenPromises);
         return { resolve: true };
       } catch {
-        timelineSetTweenFailWarining();
+        timelineSetTweenFailWarning();
       }
     }
     /**
@@ -20108,7 +20103,7 @@
     /**
      * @type {boolean}
      */
-    #isPlayngReverse;
+    #isPlayingReverse;
     /**
      * @type {number}
      */
@@ -20245,7 +20240,7 @@
       this.#timeAtReverseBack = 0;
       this.#isReverse = false;
       this.#startReverse = false;
-      this.#isPlayngReverse = false;
+      this.#isPlayingReverse = false;
       this.#loopCounter = 0;
       this.#loopIteration = 0;
       this.#minLoopIteration = 10;
@@ -20347,11 +20342,11 @@
         this.#goToNextFrame();
         return;
       }
-      if (this.#isPlayngReverse) {
+      if (this.#isPlayingReverse) {
         this.#resetTime();
         this.#startTime = time2;
         if (!this.#isReverse)
-          this.#isPlayngReverse = !this.#isPlayngReverse;
+          this.#isPlayingReverse = !this.#isPlayingReverse;
         this.#timeElapsed = this.#duration;
         this.#currentTime = this.#duration;
         this.#pauseTime = this.#duration;
@@ -20360,7 +20355,7 @@
       }
       this.#resetTime();
       this.#startTime = time2;
-      if (this.#isReverse) this.#isPlayngReverse = !this.#isPlayngReverse;
+      if (this.#isReverse) this.#isPlayingReverse = !this.#isPlayingReverse;
       this.#goToNextFrame();
     }
     /**
@@ -20412,7 +20407,7 @@
       this.#resetTime();
       this.#currentTime = time2;
       this.#timeAtReverseBack = -this.#currentTime;
-      this.#isPlayngReverse = false;
+      this.#isPlayingReverse = false;
       this.#loopIteration = 0;
       this.#fpsIsInLoading = true;
       this.#startAnimation(time2);
@@ -20439,14 +20434,14 @@
       this.#timeAtReverse = 0;
       this.#timeAtReverseBack = 0;
       this.#startReverse = true;
-      this.#isPlayngReverse = true;
+      this.#isPlayingReverse = true;
       this.#skipFirstRender = true;
       this.#loopIteration = 0;
       this.#fpsIsInLoading = true;
       this.#startAnimation(time2);
     }
     /**
-     * Find label than match the occurrency and return the time
+     * Find label than match the occurrence and return the time
      *
      * @param {number} partial
      * @returns {Promise<any>}
@@ -20459,7 +20454,7 @@
       fpsLoadedLog("sequencer", averageFPS);
       this.#isReverse = false;
       for (const item of this.#sequencers) {
-        item.inzializeStagger();
+        item.initializeStagger();
         item.disableStagger();
         item.draw({
           partial,
@@ -20702,7 +20697,7 @@
      */
     setDuration(duration) {
       if (!isPositiveDuration(duration)) {
-        durationWarining(duration);
+        durationWarning(duration);
         return this;
       }
       this.#duration = duration;
@@ -21161,7 +21156,7 @@
     /**
      * @type {number}
      */
-    #compesateValue;
+    #compensateValue;
     /**
      * @type {HTMLElement | null | undefined}
      */
@@ -21225,9 +21220,9 @@
      *
      * @type {string[]}
      */
-    #itemRequireStyleWhenTraspond;
+    #itemRequireStyleWhenTranspond;
     /**
-     * Paerent style to applied to pin
+     * Parent style to applied to pin
      *
      * @type {string[]}
      */
@@ -21253,7 +21248,7 @@
     /**
      * @type {boolean}
      */
-    #isInizialized;
+    #isInitialized;
     /**
      * @type {number}
      */
@@ -21297,7 +21292,7 @@
     /**
      * @type {number}
      */
-    #numeCycleToFreeze;
+    #numCycleToFreeze;
     /**
      * @type {string}
      */
@@ -21305,7 +21300,7 @@
     /**
      * @type {boolean}
      */
-    #shoulTranspond;
+    #shouldTranspond;
     /**
      * @type {boolean}
      */
@@ -21316,7 +21311,7 @@
       this.#getStart = () => 0;
       this.#getEnd = () => 0;
       this.#direction = MobScrollerConstant.DIRECTION_VERTICAL;
-      this.#compesateValue = 0;
+      this.#compensateValue = 0;
       this.#item = void 0;
       this.#spring = void 0;
       this.#wrapper = void 0;
@@ -21335,7 +21330,7 @@
       this.#screen = globalThis;
       this.#collisionStyleProp = "left";
       this.#anticipatePinOnLoad = true;
-      this.#shoulTranspond = false;
+      this.#shouldTranspond = false;
       this.#itemRequireStyleToWrapper = [
         "flex",
         "flex-shrink",
@@ -21353,7 +21348,7 @@
         "align-self",
         "justify-self"
       ];
-      this.#itemRequireStyleWhenTraspond = [
+      this.#itemRequireStyleWhenTranspond = [
         "font-size",
         "padding",
         "margin",
@@ -21370,7 +21365,7 @@
         "scale"
       ];
       this.#nonRelevantRule = ["none", "static"];
-      this.#isInizialized = false;
+      this.#isInitialized = false;
       this.#prevScroll = 0;
       this.#prevscrollY = 0;
       this.#animatePin = false;
@@ -21381,7 +21376,7 @@
       this.#lastStep = 0;
       this.#afterJustPinned = false;
       this.#afterJustPinnedCounter = 0;
-      this.#numeCycleToFreeze = 3;
+      this.#numCycleToFreeze = 3;
     }
     #setUpMotion() {
       this.#spring = new MobSpring({
@@ -21415,7 +21410,7 @@
       pin.append(this.#item);
       this.#wrapper = this.#item.closest(".pin-wrapper");
       this.#pin = this.#item.closest(".pin");
-      const requiredStyleToadd = this.#addRquiredStyle();
+      const requiredStyleToadd = this.#addRequiredStyle();
       const pinStyleFromItem = this.#addPinStyleFromItem();
       const markerWrapperStyle = getMarkerWrapperStyle({
         marker: this.#marker,
@@ -21473,10 +21468,10 @@
         );
         if (
           /**
-           * CSSStyleDeclaration é un oggetto hgost speciale.
+           * CSSStyleDeclaration é un oggetto host speciale.
            *
-           * - In firefix le propietá css sono esposte tramite prototype o meccanismo interni del motore.
-           * - Object.hasOwn() in firefix puó fallire in questo caso.
+           * - In firefox le proprietá css sono esposte tramite prototype o meccanismo interni del motore.
+           * - Object.hasOwn() in firefox puó fallire in questo caso.
            */
           Reflect.has(style, rule) && !this.#nonRelevantRule.includes(style[rule])
         ) {
@@ -21489,7 +21484,7 @@
     /**
      * @returns {Record<string, string> | {}}
      */
-    #addRquiredStyle() {
+    #addRequiredStyle() {
       if (!this.#pin) return {};
       const stylesObject = this.#parentRequireStyle.map((item) => {
         return this.#findStyle(this.#pin, item);
@@ -21503,10 +21498,10 @@
      */
     #checkIfShouldTranspond() {
       if (this.#forceTranspond) {
-        this.#shoulTranspond = true;
+        this.#shouldTranspond = true;
         return;
       }
-      this.#shoulTranspond = this.#styleToTranspond.map((item) => {
+      this.#shouldTranspond = this.#styleToTranspond.map((item) => {
         const style = this.#findStyle(this.#wrapper, item);
         if (!style) return false;
         const [key] = Object.keys(style);
@@ -21539,7 +21534,7 @@
         );
       }
       this.#startFromTop = this.#invertSide ? this.#start : this.#scrollerHeight - this.#start;
-      this.#compesateValue = this.#invertSide ? -Math.trunc(this.#end) : Math.trunc(this.#end);
+      this.#compensateValue = this.#invertSide ? -Math.trunc(this.#end) : Math.trunc(this.#end);
     }
     /**
      * @returns {number}
@@ -21611,10 +21606,10 @@
         this.#pin.style.position = "relative";
         if (this.#direction === MobScrollerConstant.DIRECTION_VERTICAL) {
           this.#pin.style.left = ``;
-          this.#pin.style.top = `${this.#compesateValue}px`;
+          this.#pin.style.top = `${this.#compensateValue}px`;
         } else {
           this.#pin.style.top = ``;
-          this.#pin.style.left = `${this.#compesateValue}px`;
+          this.#pin.style.left = `${this.#compensateValue}px`;
         }
       });
     }
@@ -21649,7 +21644,7 @@
     #addStyleToItem() {
       if (!this.#item) return {};
       const compStyles = globalThis.getComputedStyle(this.#item);
-      return this.#itemRequireStyleWhenTraspond.reduce((p, c) => {
+      return this.#itemRequireStyleWhenTranspond.reduce((p, c) => {
         return { ...p, [c]: compStyles.getPropertyValue(c) };
       }, {});
     }
@@ -21657,18 +21652,18 @@
      * @returns {object}
      */
     #removeStyleToItem() {
-      return this.#itemRequireStyleWhenTraspond.reduce((p, c) => {
+      return this.#itemRequireStyleWhenTranspond.reduce((p, c) => {
         return { ...p, [c]: "" };
       }, {});
     }
     /**
      * @returns {void}
      */
-    #activateTrasponder() {
-      if (!this.#shoulTranspond) {
+    #activateTransponder() {
+      if (!this.#shouldTranspond) {
         return;
       }
-      const requiredStyleToAdd = this.#addRquiredStyle();
+      const requiredStyleToAdd = this.#addRequiredStyle();
       const pinStyleFromItem = this.#addPinStyleFromItem();
       const styleToAdd = this.#addStyleToItem();
       modules_exports.useFrame(() => {
@@ -21685,8 +21680,8 @@
     /**
      * @returns {void}
      */
-    #deactivateTrasponder() {
-      if (!this.#shoulTranspond || !this.#item || !this.#wrapper) return;
+    #deactivateTransponder() {
+      if (!this.#shouldTranspond || !this.#item || !this.#wrapper) return;
       modules_exports.useFrame(() => {
         if (!this.#pin) return;
         Object.assign(this.#item.style, this.#removeStyleToItem());
@@ -21699,7 +21694,7 @@
      */
     #getAnticipate(scrollTop) {
       const step = this.#afterJustPinned && this.#afterJustPinnedCounter < 3 ? this.#lastStep : clamp3(Math.abs(scrollTop - this.#prevScroll), 0, 250);
-      if (this.#afterJustPinned && this.#afterJustPinnedCounter < this.#numeCycleToFreeze) {
+      if (this.#afterJustPinned && this.#afterJustPinnedCounter < this.#numCycleToFreeze) {
         this.#afterJustPinnedCounter++;
       } else {
         this.#afterJustPinnedCounter = 0;
@@ -21774,14 +21769,14 @@
       this.#scrollerHeight = data?.scrollerHeight;
       this.#refreshCollisionPoint();
       this.#collisionStyleProp = this.#direction === MobScrollerConstant.DIRECTION_VERTICAL ? "top" : "left";
-      this.#isInizialized = true;
+      this.#isInitialized = true;
       this.#firstTime = true;
       this.#createPin();
       this.#addStyleFromPinToWrapper();
       this.#setPinSize();
       this.#setUpMotion();
       this.#unsubscribeScrollStart = modules_exports.useScrollStart(() => {
-        if (!this.#isInizialized) return;
+        if (!this.#isInitialized) return;
         if (this.#screen !== globalThis && this.#isInner && this.#pin) {
           modules_exports.useFrame(() => {
             if (this.#pin)
@@ -21790,7 +21785,7 @@
         }
       });
       this.#unsubscribeScroll = modules_exports.useScroll(({ scrollY }) => {
-        if (!this.#isInizialized || this.#screen === globalThis || this.#screen === document.documentElement) {
+        if (!this.#isInitialized || this.#screen === globalThis || this.#screen === document.documentElement) {
           return;
         }
         if (this.#direction === MobScrollerConstant.DIRECTION_VERTICAL) {
@@ -21817,7 +21812,7 @@
      * @returns {void}
      */
     destroy() {
-      if (!this.#isInizialized) return;
+      if (!this.#isInitialized) return;
       this.#spring?.stop?.();
       this.#unsubscribeSpring();
       this.#unsubscribeScroll();
@@ -21839,14 +21834,14 @@
       this.#wrapper.remove();
       this.#wrapper = void 0;
       this.#pin = void 0;
-      this.#isInizialized = false;
+      this.#isInitialized = false;
     }
     /**
      * @param {number} scrollTop
      */
     onScroll(scrollTop) {
-      if (!this.#isInizialized || !this.#wrapper) return;
-      if (this.#justPinned && this.#afterPinCounter < this.#numeCycleToFreeze) {
+      if (!this.#isInitialized || !this.#wrapper) return;
+      if (this.#justPinned && this.#afterPinCounter < this.#numCycleToFreeze) {
         this.#afterPinCounter++;
         return;
       }
@@ -21860,7 +21855,7 @@
       if (shouldPlacebottom) {
         if (!this.#isUnder) {
           this.#resetStyleWhenUnder();
-          this.#deactivateTrasponder();
+          this.#deactivateTransponder();
           this.#isUnder = true;
           this.#isInner = false;
           this.#isOver = false;
@@ -21869,7 +21864,7 @@
         if (!this.#isInner) {
           this.#setFixedPosition();
           const fireSpring = scrollDirection === MobScrollerConstant.SCROLL_DOWN && !this.#invertSide || scrollDirection === MobScrollerConstant.SCROLL_UP && this.#invertSide;
-          this.#activateTrasponder();
+          this.#activateTransponder();
           if (fireSpring) {
             this.#animateCollision();
           } else {
@@ -21882,7 +21877,7 @@
       } else {
         if (!this.#isOver) {
           this.#resetStyleWhenOver();
-          this.#deactivateTrasponder();
+          this.#deactivateTransponder();
           this.#isUnder = false;
           this.#isInner = false;
           this.#isOver = true;
@@ -21894,9 +21889,9 @@
   };
 
   // src/js/mob/mob-motion/animation/scroller/warning.js
-  var scrollerWarningNoUnitMiusure = () => {
+  var scrollerWarningNoUnitMeasure = () => {
     console.warn(
-      "parallax prop checker: value in start or end prop with no unit misure is not allowed, failed operation, use vh in vertical mode or vw in horizontal or px"
+      "parallax prop checker: value in start or end prop with no unit of measure is not allowed, failed operation, use vh in vertical mode or vw in horizontal or px"
     );
   };
   var scrollerWarningVhIsNotAllowed = () => {
@@ -21914,7 +21909,7 @@
   var returnWhenFail = () => {
     return {
       numberVal: 0,
-      unitMisure: "",
+      unitMeasure: "",
       additionalVal: "",
       position: ""
     };
@@ -21946,7 +21941,7 @@
     }
     return isFromTopLeft ? scrollerHeight - screenUnit * endValInNumber - startPoint : screenUnit * endValInNumber - startPoint;
   };
-  var checkIfisInViewport = ({
+  var checkIfIsInViewport = ({
     offset: offset2,
     height,
     gap,
@@ -21962,20 +21957,20 @@
         (current) => !Number.isNaN(Number.parseFloat(current))
       );
     });
-    const unitMisure = getStartEndUnitMisure(numberInString);
-    if (numberInString && !unitMisure) {
-      scrollerWarningNoUnitMiusure();
+    const unitMeasure = getStartEndUnitMeasure(numberInString);
+    if (numberInString && !unitMeasure) {
+      scrollerWarningNoUnitMeasure();
       return returnWhenFail();
     }
-    if (numberInString && unitMisure === MobScrollerConstant.VH && direction2 === MobScrollerConstant.DIRECTION_HORIZONTAL) {
+    if (numberInString && unitMeasure === MobScrollerConstant.VH && direction2 === MobScrollerConstant.DIRECTION_HORIZONTAL) {
       scrollerWarningVhIsNotAllowed();
       return returnWhenFail();
     }
-    if (numberInString && unitMisure === MobScrollerConstant.VW && direction2 === MobScrollerConstant.DIRECTION_VERTICAL) {
+    if (numberInString && unitMeasure === MobScrollerConstant.VW && direction2 === MobScrollerConstant.DIRECTION_VERTICAL) {
       scrollerWarningVwIsNotAllowed();
       return returnWhenFail();
     }
-    const additionaChoice = [
+    const additionalChoice = [
       MobScrollerConstant.PLUS_HEIGHT,
       MobScrollerConstant.PLUS_HEIGHT_HALF,
       MobScrollerConstant.PLUS_WIDTH,
@@ -21986,7 +21981,7 @@
       MobScrollerConstant.MINUS_WIDTH_HALF
     ];
     const getAdditionalVal = values.find((item) => {
-      return exactMatchInsesitivePropArray(additionaChoice, item);
+      return exactMatchInsensitivePropArray(additionalChoice, item);
     });
     const positionMap = [
       MobScrollerConstant.POSITION_BOTTOM,
@@ -21995,11 +21990,11 @@
       MobScrollerConstant.POSITION_RIGHT
     ];
     const getPosition2 = values.find((item) => {
-      return exactMatchInsesitivePropArray(positionMap, item);
+      return exactMatchInsensitivePropArray(positionMap, item);
     });
     return {
       numberVal: numberInString || 0,
-      unitMisure,
+      unitMeasure,
       additionalVal: getAdditionalVal ?? "",
       position: getPosition2 ?? MobScrollerConstant.POSITION_BOTTOM
     };
@@ -22007,34 +22002,28 @@
   var getStartPoint = (screenUnit, data, direction2) => {
     const str = data;
     const values = str.split(" ");
-    const { numberVal, unitMisure, additionalVal, position: position2 } = getStartEndValue(
-      values,
-      direction2
-    );
+    const { numberVal, unitMeasure, additionalVal, position: position2 } = getStartEndValue(values, direction2);
     const val = Number.parseFloat(String(numberVal));
     const startValInNumber = Number.isNaN(val) ? 0 : val;
-    return unitMisure === MobScrollerConstant.PX ? {
+    return unitMeasure === MobScrollerConstant.PX ? {
       value: startValInNumber,
       additionalVal,
-      position: getScrollerPositionFromContanst(position2)
+      position: getScrollerPositionFromConstant(position2)
     } : {
       value: screenUnit * startValInNumber,
       additionalVal,
-      position: getScrollerPositionFromContanst(position2)
+      position: getScrollerPositionFromConstant(position2)
     };
   };
   var getEndPoint = (screenUnit, data, startPoint, scrollerHeight, shouldInvertSide, direction2) => {
     const str = data;
     const values = str.split(" ");
-    const { numberVal, unitMisure, additionalVal, position: position2 } = getStartEndValue(
-      values,
-      direction2
-    );
+    const { numberVal, unitMeasure, additionalVal, position: position2 } = getStartEndValue(values, direction2);
     const val = Number.parseFloat(String(numberVal));
     const endValInNumber = Number.isNaN(val) ? 0 : val;
-    const positionFromConstant = getScrollerPositionFromContanst(position2);
+    const positionFromConstant = getScrollerPositionFromConstant(position2);
     const isFromTopLeft = positionFromConstant === MobScrollerConstant.POSITION_TOP || positionFromConstant === MobScrollerConstant.POSITION_LEFT;
-    return unitMisure === MobScrollerConstant.PX ? {
+    return unitMeasure === MobScrollerConstant.PX ? {
       value: getValueInPx({
         invert: shouldInvertSide,
         endValInNumber,
@@ -22082,8 +22071,8 @@
     }
     return exactMatchInsensitive(str, MobScrollerConstant.MINUS_WIDTH) ? value - width : value;
   };
-  var getValueOnSwitch = ({ switchPropierties, isReverse, value }) => {
-    switch (switchPropierties) {
+  var getValueOnSwitch = ({ switchProperties, isReverse, value }) => {
+    switch (switchProperties) {
       case MobScrollerConstant.IN_STOP: {
         return !isReverse && value > 0 || isReverse && value < 0 ? 0 : value;
       }
@@ -22122,7 +22111,7 @@
     /**
      * @type {boolean}
      */
-    #isInzialized = false;
+    #isInitialized = false;
     /**
      * @type {boolean}
      */
@@ -22238,7 +22227,7 @@
     /**
      * @type {string}
      */
-    #unitMisure;
+    #unitMeasure;
     /**
      * @type {number}
      */
@@ -22413,7 +22402,7 @@
     /**
      * @type {string}
      */
-    #propierties;
+    #properties;
     /**
      * Skip render and set a default 100px value for trigger the events.
      *
@@ -22584,7 +22573,7 @@
       this.#iSControlledFromOutside = false;
       this.#force3D = false;
       this.#pinInstance = void 0;
-      this.#unitMisure = "";
+      this.#unitMeasure = "";
       this.#startPoint = 0;
       this.#endPoint = 0;
       this.#unsubscribeMotion = () => {
@@ -22722,13 +22711,13 @@
         "queryType",
         "parallax/scrolltrigger"
       );
-      const { propierties, shouldTrackOnlyEvents } = scrollerPropiertiesIsValid(
+      const { propierties, shouldTrackOnlyEvents } = scrollerPropertiesIsValid(
         data?.propierties,
         this.#type,
         tweenIsParallaxTween,
         tweenIsSequencer
       );
-      this.#propierties = propierties;
+      this.#properties = propierties;
       this.#shouldTrackOnlyEvents = shouldTrackOnlyEvents;
       this.#range = shouldTrackOnlyEvents ? "100px" : scrollerRangeIsValid(data?.range, this.#type);
       this.#ease = valueIsBooleanAndReturnDefault(
@@ -22737,7 +22726,7 @@
         false
       );
       if (tweenIsSequencer && data?.easeType === MobScrollerConstant.EASE_SPRING)
-        scrollerEaseTypeSpringWarining();
+        scrollerEaseTypeSpringWarning();
       this.#easeType = tweenIsSequencer ? MobScrollerConstant.EASE_LERP : scrollerEaseTypeIsValid(data?.easeType);
       this.#springConfig = scrollerSpringConfigIsValid(
         data?.springConfig,
@@ -22774,7 +22763,7 @@
       this.#motion.setData({ val: initialValue });
       this.#unsubscribeMotion = this.#motion.subscribe(({ val }) => {
         if (val === this.#lastValue) return;
-        if (this.#propierties === MobScrollerConstant.PROP_TWEEN && this.#tween?.draw) {
+        if (this.#properties === MobScrollerConstant.PROP_TWEEN && this.#tween?.draw) {
           this.#tween.draw({
             partial: val,
             isLastDraw: false,
@@ -22792,7 +22781,7 @@
       });
       this.#unsubscribeOnComplete = this.#motion.onComplete(({ val }) => {
         this.#force3D = false;
-        if (this.#propierties === MobScrollerConstant.PROP_TWEEN && this.#tween?.draw) {
+        if (this.#properties === MobScrollerConstant.PROP_TWEEN && this.#tween?.draw) {
           this.#tween.draw({
             partial: val,
             isLastDraw: true,
@@ -22821,20 +22810,20 @@
         }
       }
     }
-    #calcRangeAndUnitMiusure() {
+    #calcRangeAndUnitMeasure() {
       if (this.#dynamicRange) {
         const range = this.#dynamicRange();
         this.#numericRange = Number.isNaN(range) ? 0 : range;
-        this.#unitMisure = MobScrollerConstant.PX;
+        this.#unitMeasure = MobScrollerConstant.PX;
       } else {
         const str = String(this.#range);
-        const strParsed = checkStringRangeOnPropierties(
+        const strParsed = checkStringRangeOnProperties(
           str,
-          this.#propierties
+          this.#properties
         );
         const value = Number.parseFloat(str);
         this.#numericRange = Number.isNaN(value) ? 0 : value;
-        this.#unitMisure = getRangeUnitMisure(strParsed);
+        this.#unitMeasure = getRangeUnitMeasure(strParsed);
       }
     }
     #calcFixedLimit() {
@@ -23020,7 +23009,7 @@
       } else {
         this.#scrollerScroll = -scrollVal;
       }
-      this.#isInViewport = checkIfisInViewport({
+      this.#isInViewport = checkIfIsInViewport({
         offset: this.#offset,
         height: this.#height,
         gap: this.#gap,
@@ -23038,7 +23027,7 @@
           break;
         }
         default: {
-          switch (this.#propierties) {
+          switch (this.#properties) {
             case MobScrollerConstant.PROP_OPACITY: {
               this.#endValue = getRoundedValue(
                 this.#getOpacityValue()
@@ -23055,7 +23044,7 @@
           }
         }
       }
-      const reverseValue = this.#reverse && this.#type !== MobScrollerConstant.TYPE_SCROLLTRIGGER ? getRetReverseValue(this.#propierties, this.#endValue) : this.#endValue;
+      const reverseValue = this.#reverse && this.#type !== MobScrollerConstant.TYPE_SCROLLTRIGGER ? getRetReverseValue(this.#properties, this.#endValue) : this.#endValue;
       this.#endValue = this.#type === MobScrollerConstant.TYPE_SCROLLTRIGGER ? reverseValue : this.#getSwitchAfterZeroValue(reverseValue);
     }
     /**
@@ -23088,7 +23077,7 @@
           this.#force3D = !forceRender;
         if (!this.#disableForce3D && this.#iSControlledFromOutside)
           this.#force3D = parentIsMoving && this.#isInViewport;
-        if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+        if (this.#properties === MobScrollerConstant.PROP_TWEEN) {
           this.#tween.draw({
             partial: this.#endValue,
             isLastDraw: !this.#force3D,
@@ -23112,13 +23101,13 @@
       const partials = this.#invertSide ? -(this.#scrollerScroll + this.#startPoint + this.#endPoint - (this.#offset + this.#endPoint)) : -(this.#scrollerScroll + this.#scrollerHeight - this.#startPoint - (this.#offset + this.#endPoint));
       const maxVal = this.#endPoint / 100 * this.#numericRange;
       const partialVal = partials / 100 * this.#numericRange;
-      const valePerDirections = (() => {
+      const valuePerDirections = (() => {
         if (this.#reverse) {
           return this.#invertSide ? maxVal - partialVal : partialVal;
         }
         return this.#invertSide ? partialVal : maxVal - partialVal;
       })();
-      const clampValue = maxVal > 0 ? -clamp3(valePerDirections, 0, maxVal) : -clamp3(valePerDirections, maxVal, 0);
+      const clampValue = maxVal > 0 ? -clamp3(valuePerDirections, 0, maxVal) : -clamp3(valuePerDirections, maxVal, 0);
       this.#fixedShouldRender = this.#prevFixedClamp !== clampValue;
       this.#prevFixedClamp = clampValue;
       if (!this.#fixedShouldRender && !this.#firstTime) return this.#endValue;
@@ -23126,7 +23115,7 @@
       if (this.#onEnter || this.#onEnterBack || this.#onLeave || this.#onLeaveBack) {
         MobScrollerEmitter({
           prevValue: this.#prevFixedRawValue,
-          value: valePerDirections,
+          value: valuePerDirections,
           // Usiamo il valore grezzo per rilevare transizioni precise
           maxVal,
           onEnter: this.#onEnter,
@@ -23135,11 +23124,11 @@
           onLeaveBack: this.#onLeaveBack
         });
       }
-      this.#prevFixedRawValue = valePerDirections;
-      switch (this.#propierties) {
+      this.#prevFixedRawValue = valuePerDirections;
+      switch (this.#properties) {
         case MobScrollerConstant.PROP_HORIZONTAL:
         case MobScrollerConstant.PROP_VERTICAL: {
-          return this.#getHVval(percentValue);
+          return this.#getHVal(percentValue);
         }
         case MobScrollerConstant.PROP_SCALE:
         case MobScrollerConstant.PROP_SCALE_X:
@@ -23155,8 +23144,8 @@
     /**
      * @param {number} percent
      */
-    #getHVval(percent) {
-      switch (this.#unitMisure) {
+    #getHVal(percent) {
+      switch (this.#unitMeasure) {
         case MobScrollerConstant.VW: {
           return this.#windowInnerWidth / 100 * -percent;
         }
@@ -23224,7 +23213,7 @@
      */
     #getSwitchAfterZeroValue(value) {
       return getValueOnSwitch({
-        switchPropierties: this.#onSwitch,
+        switchProperties: this.#onSwitch,
         isReverse: this.#reverse,
         value
       });
@@ -23239,37 +23228,37 @@
       if (!el || this.#shouldTrackOnlyEvents) return;
       const force3DStyle = this.#force3D ? "translate3D(0px, 0px, 0px)" : "";
       this.#willChangeIsActive = this.#useWillChange ? modules_exports.mustMakeSomething() : false;
-      const propiertiesToWillChange = this.#willChangeIsActive && this.#force3D ? "transform" : "";
+      const propertiesToWillChange = this.#willChangeIsActive && this.#force3D ? "transform" : "";
       const valueParsed = modules_exports.shouldMakeSomething() ? Math.round(value) : value;
-      switch (this.#propierties) {
+      switch (this.#properties) {
         case MobScrollerConstant.PROP_VERTICAL: {
           el.style.transform = `${force3DStyle} translateY(${valueParsed}px)`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_HORIZONTAL: {
           el.style.transform = `${force3DStyle} translateX(${valueParsed}px)`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_ROTATE: {
           el.style.transform = `${force3DStyle} rotate(${valueParsed}deg)`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_ROTATEY: {
           el.style.transform = `${force3DStyle} rotateY(${valueParsed}deg)`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_ROTATEX: {
           el.style.transform = `${force3DStyle} rotateX(${valueParsed}deg)`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_ROTATEZ: {
           el.style.transform = `${force3DStyle} rotateZ(${valueParsed}deg)`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_OPACITY: {
@@ -23279,23 +23268,23 @@
         case MobScrollerConstant.PROP_SCALE: {
           const scaleVal = this.#type === MobScrollerConstant.TYPE_SCROLLTRIGGER ? value : 1 + value / 1e3;
           el.style.transform = `${force3DStyle} scale(${scaleVal})`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_SCALE_X: {
           const scaleVal = this.#type === MobScrollerConstant.TYPE_SCROLLTRIGGER ? value : 1 + value / 1e3;
           el.style.transform = `${force3DStyle} scaleX(${scaleVal})`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         case MobScrollerConstant.PROP_SCALE_Y: {
           const scaleVal = this.#type === MobScrollerConstant.TYPE_SCROLLTRIGGER ? value : 1 + value / 1e3;
           el.style.transform = `${force3DStyle} scaleY(${scaleVal})`;
-          el.style.willChange = propiertiesToWillChange;
+          el.style.willChange = propertiesToWillChange;
           break;
         }
         default: {
-          el.style[this.#propierties.toLowerCase()] = `${value}px`;
+          el.style[this.#properties.toLowerCase()] = `${value}px`;
           break;
         }
       }
@@ -23313,7 +23302,7 @@
      */
     #getResetStyle() {
       if (this.#shouldTrackOnlyEvents) return;
-      switch (this.#propierties) {
+      switch (this.#properties) {
         case MobScrollerConstant.PROP_VERTICAL:
         case MobScrollerConstant.PROP_HORIZONTAL:
         case MobScrollerConstant.PROP_ROTATE:
@@ -23331,7 +23320,7 @@
           return { opacity: `` };
         }
         default: {
-          return { [this.#propierties.toLowerCase()]: `` };
+          return { [this.#properties.toLowerCase()]: `` };
         }
       }
     }
@@ -23339,13 +23328,13 @@
      * Initialize instance
      */
     init() {
-      if (this.#isInzialized) {
+      if (this.#isInitialized) {
         console.warn(
           "Parallax/scrollTrigger: The init() method cannot be launched more than once. If you are passing the instance to components like horizontalScroller or smoothScroller via the children property, they will initialize the instance."
         );
         return;
       }
-      this.#isInzialized = true;
+      this.#isInitialized = true;
       this.#setMotion();
       this.#calcScreenPosition();
       this.#calcOffset();
@@ -23353,14 +23342,14 @@
       this.#calcWidth();
       this.#getScreenHeight();
       this.setPerspective();
-      if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+      if (this.#properties === MobScrollerConstant.PROP_TWEEN) {
         this.#range = this.#tween?.getDuration ? this.#tween.getDuration() : 0;
         this.#dynamicRange = () => this.#range;
-        this.#tween?.inzializeStagger?.();
+        this.#tween?.initializeStagger?.();
       }
       if (this.#type == MobScrollerConstant.TYPE_SCROLLTRIGGER) {
         this.#limiterOff = true;
-        this.#calcRangeAndUnitMiusure();
+        this.#calcRangeAndUnitMeasure();
         this.#calcFixedLimit();
       }
       if (this.#ease) {
@@ -23488,7 +23477,7 @@
       this.#getScreenHeight();
       if (this.#type == MobScrollerConstant.TYPE_SCROLLTRIGGER) {
         this.#calcFixedLimit();
-        if (this.#dynamicRange) this.#calcRangeAndUnitMiusure();
+        if (this.#dynamicRange) this.#calcRangeAndUnitMeasure();
         if (this.#pin && this.#pinInstance && mq[this.#queryType](this.#breakpoint)) {
           this.#pinInstance?.init(this.#getPinParams());
         }
@@ -23656,7 +23645,7 @@
       this.#endValue = 0;
       const el = this.#applyTo ?? this.#item;
       if (el && "style" in el) {
-        if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+        if (this.#properties === MobScrollerConstant.PROP_TWEEN) {
           this.#resetTweenStyle(el);
         } else {
           Object.assign(el.style, this.#getResetStyle() ?? {});
@@ -23702,15 +23691,15 @@
   var update2 = () => {
   };
   var rootElementToObserve;
-  var isWhelling = false;
-  var removeWhellingClass = () => {
-    if (!isWhelling) return;
-    isWhelling = false;
+  var isWheeling = false;
+  var removeWheelingClass = () => {
+    if (!isWheeling) return;
+    isWheeling = false;
     document.body.classList.remove("is-whelling");
   };
-  var addWhellingClass = () => {
-    if (isWhelling) return;
-    isWhelling = true;
+  var addWheelingClass = () => {
+    if (isWheeling) return;
+    isWheeling = true;
     document.body.classList.add("is-whelling");
   };
   var MobPageScroller = ({ velocity, rootElement }) => {
@@ -23738,7 +23727,7 @@
       if (shouldUsePrevent) event.preventDefault();
       if (isFreezed) return;
       shouldUseNativeScroll = false;
-      addWhellingClass();
+      addWheelingClass();
       const spinY = event.spinY ?? 0;
       const currentValue = core_exports.clamp(
         spinY * velocity + lastScrollValue,
@@ -23751,10 +23740,10 @@
     });
     const unsubscribeDebounceWheel = modules_exports.useMouseWheel(
       modules_exports.debounce(() => {
-        removeWhellingClass();
+        removeWheelingClass();
       }, 500)
     );
-    const unsubsribeScrollEnd = modules_exports.useScrollEnd(() => {
+    const unsubscribeScrollEnd = modules_exports.useScrollEnd(() => {
       if (lerp2.isActive()) return;
       const value = window.scrollY;
       lastScrollValue = value;
@@ -23770,7 +23759,7 @@
     });
     const unsubscribePointerDown = modules_exports.usePointerDown(() => {
       if (isFreezed) return;
-      removeWhellingClass();
+      removeWheelingClass();
       lerp2.stop();
       lastScrollValue = window.scrollY;
       shouldUseNativeScroll = true;
@@ -23789,7 +23778,7 @@
         lastScrollValue = 0;
         shouldUseNativeScroll = true;
         isFreezed = false;
-        removeWhellingClass();
+        removeWheelingClass();
         if (rootElementToObserve) {
           resizeObserver.unobserve(rootElementToObserve);
           resizeObserver.disconnect();
@@ -23800,7 +23789,7 @@
         rootElementToObserve = null;
         unsubscribe3();
         unsubscribeScroll();
-        unsubsribeScrollEnd();
+        unsubscribeScrollEnd();
         unsubscribeMouseWheel();
         unsubscribePointerDown();
         unsubscribeDebounceWheel();
@@ -23959,7 +23948,7 @@
   })();
 
   // src/js/mob/mob-motion/plugin/horizontal-scroller/js/horizontal-scroller-constant.js
-  var horizontalScrollerContstant = {
+  var horizontalScrollerConstant = {
     END: "END",
     START: "START",
     CENTER: "CENTER"
@@ -23968,10 +23957,10 @@
   // src/js/mob/mob-motion/plugin/horizontal-scroller/js/horizontal-scroller-css.js
   var getAlign = (columnAlign) => {
     switch (columnAlign) {
-      case horizontalScrollerContstant.END: {
+      case horizontalScrollerConstant.END: {
         return "align-items:flex-end;";
       }
-      case horizontalScrollerContstant.CENTER: {
+      case horizontalScrollerConstant.CENTER: {
         return "align-items:center;";
       }
       default: {
@@ -23993,7 +23982,7 @@
     columnWidth,
     columnAlign
   }) => {
-    const media = mq["getBreackpoint"](breakpoint);
+    const media = mq["getBreakpoint"](breakpoint);
     const userSelect = `user-select:none`;
     const triggerPosition = useSticky ? "relative" : "absolute";
     const rowSticky = useSticky ? "position:sticky;top:0;" : "";
@@ -24187,7 +24176,7 @@
     /**
      * @type {boolean}
      */
-    #moduleisActive;
+    #moduleIsActive;
     /**
      * @type {number}
      */
@@ -24340,7 +24329,7 @@
       this.#firstTouchValue = 0;
       this.#container = data?.container ?? "";
       this.#buttons = [];
-      this.#moduleisActive = false;
+      this.#moduleIsActive = false;
       this.#horizontalWidth = 0;
       this.#scrollTriggerInstance = {};
       this.#percentRange = 0;
@@ -24424,7 +24413,7 @@
         "HorizontalScroller: columnWidth",
         null
       );
-      this.#columnAlign = data?.columnAlign ? data.columnAlign.toUpperCase() : horizontalScrollerContstant.START;
+      this.#columnAlign = data?.columnAlign ? data.columnAlign.toUpperCase() : horizontalScrollerConstant.START;
       this.#onEnter = valueIsFunctionAndReturnDefault(
         data?.onEnter,
         "HorizontalScroller: onEnter",
@@ -24862,7 +24851,7 @@
         onLeaveBack: this.#onLeaveBack
       });
       scrollTriggerInstance.init();
-      this.#moduleisActive = true;
+      this.#moduleIsActive = true;
       this.#scrollTriggerInstance = scrollTriggerInstance;
       this.#triggerTopPosition = offset(this.#trigger).top;
       this.#setLinkAttribute();
@@ -24895,7 +24884,7 @@
      * @type {(arg0: { destroyAll?: boolean }) => void}
      */
     #killScroller({ destroyAll = false }) {
-      if (!(destroyAll || this.#moduleisActive)) {
+      if (!(destroyAll || this.#moduleIsActive)) {
         return;
       }
       this.#scrollTriggerInstance?.destroy?.();
@@ -24905,7 +24894,7 @@
       if (this.#trigger) this.#trigger.style.marginTop = "";
       this.#removeShadow();
       this.#removeLinkAttribute();
-      this.#moduleisActive = false;
+      this.#moduleIsActive = false;
       modules_exports.useFrameIndex(() => {
         if (this.#row) {
           this.#row.style.width = "";
@@ -24931,7 +24920,7 @@
         this.#onLeave = NOOP;
         this.#onLeaveBack = NOOP;
         this.#scrollTriggerInstance = null;
-        this.#moduleisActive = false;
+        this.#moduleIsActive = false;
         this.#buttons = [];
         modules_exports.useNextTick(() => {
           this.#afterDestroy?.();
@@ -24945,7 +24934,7 @@
       }, 3);
     }
     /**
-     * Initialize insatance
+     * Initialize instance
      *
      * @example
      *     myInstance.init();
@@ -24981,14 +24970,14 @@
      * @returns {void}
      */
     refresh() {
-      if (!this.#moduleisActive || !mq[this.#queryType](this.#breakpoint))
+      if (!this.#moduleIsActive || !mq[this.#queryType](this.#breakpoint))
         return;
       this.#getWidth();
       this.#setDimension();
       this.#updateShadow();
       this.#scrollTriggerInstance?.stopMotion?.();
       this.#triggerTopPosition = offset(this.#trigger).top;
-      if (!this.#moduleisActive) {
+      if (!this.#moduleIsActive) {
         return;
       }
       this.#scrollTriggerInstance?.refresh?.();
@@ -24998,11 +24987,11 @@
      * @type {(horizontalResize: boolean) => void}
      */
     onResize(horizontalResize) {
-      if (this.#moduleisActive && mq[this.#queryType](this.#breakpoint)) {
+      if (this.#moduleIsActive && mq[this.#queryType](this.#breakpoint)) {
         if (horizontalResize) this.refresh();
-      } else if (!this.#moduleisActive && mq[this.#queryType](this.#breakpoint)) {
+      } else if (!this.#moduleIsActive && mq[this.#queryType](this.#breakpoint)) {
         this.#createScroller();
-      } else if (this.#moduleisActive && !mq[this.#queryType](this.#breakpoint)) {
+      } else if (this.#moduleIsActive && !mq[this.#queryType](this.#breakpoint)) {
         this.#killScroller({ destroyAll: false });
       }
     }
@@ -25045,7 +25034,7 @@
       };
       const isAlreadySubscribe = slideItems.has(target);
       if (isAlreadySubscribe) {
-        console.warn(`slide utils ${target} is alredysubscribed`);
+        console.warn(`slide utils ${target} is already subscribed`);
         return () => {
         };
       }
@@ -25170,12 +25159,12 @@
      * Track the is-whelling state to touch the DOM only once per gesture.
      *
      * - Safari invalidates style on every classList.add() call, even when the token is already present.
-     * - `#addWhellingClass()` runs on every wheel event, so without this guard the class toggle would trigger a style
+     * - `#addWheelingClass()` runs on every wheel event, so without this guard the class toggle would trigger a style
      *   recalc per frame ( freeze on big scrollers ).
      *
      * @type {boolean}
      */
-    #isWhelling = false;
+    #isWheeling = false;
     /**
      * @type {number}
      */
@@ -25238,7 +25227,7 @@
      * @type {() => void}
      * @returns {void}
      */
-    #unSubscribeDebounceWhell;
+    #unSubscribeDebounceWheel;
     /**
      * @type {() => void}
      * @returns {void}
@@ -25325,7 +25314,7 @@
     /**
      * @type {(arg0: Event) => void}
      */
-    #scopedWhell;
+    #scopedWheel;
     /**
      * @type {(arg0: Event) => void}
      */
@@ -25442,7 +25431,7 @@
       this.#unSubscribeMouseMove = NOOP;
       this.#unSubscribeTouchMove = NOOP;
       this.#unSubscribeMouseClick = NOOP;
-      this.#unSubscribeDebounceWhell = NOOP;
+      this.#unSubscribeDebounceWheel = NOOP;
       this.#unSubscribeHandleTab = NOOP;
       const dir = document.documentElement.getAttribute("dir");
       this.#rtl = dir === "rtl" ? -1 : 1;
@@ -25577,10 +25566,10 @@
         element.setQueryType(this.#queryType);
         element.init();
       }
-      this.#scopedWhell = (event) => {
-        this.#addWhellingClass();
+      this.#scopedWheel = (event) => {
+        this.#addWheelingClass();
         const { spinY } = modules_exports.normalizeWheel(event);
-        this.#onScopedWhell({
+        this.#onScopedWheel({
           spinY
         });
       };
@@ -25610,26 +25599,26 @@
         this.#executeScroll();
         event.preventDefault();
       };
-      this.#unSubscribeDebounceWhell = modules_exports.useMouseWheel(
+      this.#unSubscribeDebounceWheel = modules_exports.useMouseWheel(
         modules_exports.debounce(() => {
-          this.#removeWhellingClass();
+          this.#removeWheelingClass();
         }, 500)
       );
     }
     /**
      * @type {() => void}
      */
-    #removeWhellingClass() {
-      if (!this.#scroller || !this.#isWhelling) return;
-      this.#isWhelling = false;
+    #removeWheelingClass() {
+      if (!this.#scroller || !this.#isWheeling) return;
+      this.#isWheeling = false;
       this.#scroller.classList.remove("is-whelling");
     }
     /**
      * @type {() => void}
      */
-    #addWhellingClass() {
-      if (!this.#scroller || this.#isWhelling) return;
-      this.#isWhelling = true;
+    #addWheelingClass() {
+      if (!this.#scroller || this.#isWheeling) return;
+      this.#isWheeling = true;
       this.#scroller.classList.add("is-whelling");
     }
     /**
@@ -25729,7 +25718,7 @@
     /**
      * @type {() => void}
      */
-    #setScrolerStyle() {
+    #setScrollerStyle() {
       if (!this.#scroller) return;
       this.#scroller.style["user-select"] = "none";
       const activeElements = (
@@ -25744,7 +25733,7 @@
     /**
      * @type {() => void}
      */
-    #removeScrolerStyle() {
+    #removeScrollerStyle() {
       if (!this.#scroller) return;
       this.#scroller.style["user-select"] = "";
       const activeElement = (
@@ -25763,8 +25752,8 @@
       if (!this.#motion) return;
       this.#subscribeMotion = this.#motion.subscribe(({ val }) => {
         this.#scroller.style.transform = this.#direction == MobScrollerConstant.DIRECTION_VERTICAL ? `translate3d(0px, 0px, 0px) translateY(${-Math.trunc(val)}px)` : `translate3d(0px, 0px, 0px) translateX(${-Math.trunc(val * this.#rtl)}px)`;
-        const willChangePropierties = modules_exports.shouldMakeSomething() ? "transform" : "";
-        this.#scroller.style.willChange = willChangePropierties;
+        const willChangeProperties = modules_exports.shouldMakeSomething() ? "transform" : "";
+        this.#scroller.style.willChange = willChangeProperties;
         for (const element of this.#children) {
           element.triggerScrollStart();
         }
@@ -25840,13 +25829,13 @@
       this.#executeScroll();
     }
     /**
-     * TODO: aggiungere spinX e controllo come per onWhell ( x or y ) ?
+     * TODO: aggiungere spinX e controllo come per onWheel ( x or y ) ?
      *
-     * - Scoped wheel ad ora tiene in cosiderazione solo l'asse delle Y.
+     * - Scoped wheel ad ora tiene in considerazione solo l'asse delle Y.
      *
      * @type {(arg0: { spinY: number }) => void}
      */
-    #onScopedWhell({ spinY = 0 }) {
+    #onScopedWheel({ spinY = 0 }) {
       if (!mq[this.#queryType](this.#breakpoint)) return;
       FreezeMobPageScroll();
       this.#dragEnable = false;
@@ -25938,9 +25927,9 @@
     /**
      * @type {import('./type.js').MobSmoothScrollerOnMouseEvent}
      */
-    #onWhell({ target, spinY = 0, spinX = 0, preventDefault }) {
+    #onWheel({ target, spinY = 0, spinX = 0, preventDefault }) {
       if (!mq[this.#queryType](this.#breakpoint)) return;
-      this.#addWhellingClass();
+      this.#addWheelingClass();
       if (target !== this.#scroller && !isDescendant(
         /** @type {HTMLElement} */
         this.#scroller,
@@ -25975,7 +25964,7 @@
     }
     /**
      * Schedula il reset di velocity ( per coerenza anche di freezeSnap ).
-     * Questo vuol dire che abbiamo una finestra di 4 frame per contrallare l'incremento della velocitá.
+     * Questo vuol dire che abbiamo una finestra di 4 frame per controllare l'incremento della velocitá.
      * In questa finestra temporale `#checkSnapOpportunity()` potra se necessario lanciare uno snap.
      *
      * - Viene chiamato dopo ogni wheel, dopo uno snap o al rilascio del drag.
@@ -25987,10 +25976,10 @@
      * Se arrivano azioni volontarie dell'utente durante questa finestra:
      *
      * - Il timer viene cancellato e rischedulato, permettendo alla velocity di accumularsi.
-     *   Questo vuol dire che dunrante piu scroll volontari e ravvicinati dell'utente possiamo accumulare i valori della velocitá.
+     *   Questo vuol dire che durante piu scroll volontari e ravvicinati dell'utente possiamo accumulare i valori della velocitá.
      *
-     * - Il layer di sicurezza 2 si occuperá di scartare gli eventi non voltari ( residui dati da device con momentum-scroll ).
-     *   Verrá infatti calcalato il lasso di tempo passato tra uno snap e un'azione di wheel, se troppo breve é un residuo del momentum-scroll
+     * - Il layer di sicurezza 2 si occuperá di scartare gli eventi non volontari ( residui dati da device con momentum-scroll ).
+     *   Verrá infatti calcolato il lasso di tempo passato tra uno snap e un'azione di wheel, se troppo breve é un residuo del momentum-scroll
      *
      * @type {() => void}
      */
@@ -26162,7 +26151,7 @@
       return this.#direction === MobScrollerConstant.DIRECTION_VERTICAL ? y : x;
     }
     /**
-     * Initialize insatance
+     * Initialize instance
      *
      * @example
      *     myInstance.init();
@@ -26191,7 +26180,7 @@
       if (this.#scopedEvent) {
         this.#scroller.addEventListener(
           "wheel",
-          this.#scopedWhell,
+          this.#scopedWheel,
           {
             passive: true
           }
@@ -26206,7 +26195,7 @@
       }
       if (!this.#scopedEvent) {
         this.#unSubscribeMouseWheel = modules_exports.useMouseWheel((data) => {
-          this.#onWhell(data);
+          this.#onWheel(data);
         });
         this.#unSubscribeMouseMove = modules_exports.useMouseMove((data) => {
           this.#onTouchMove(data);
@@ -26248,7 +26237,7 @@
       this.#initMotion();
       this.#setUsability();
       if (mq[this.#queryType](this.#breakpoint)) {
-        this.#setScrolerStyle();
+        this.#setScrollerStyle();
         this.#refreshScroller();
       }
       modules_exports.useFrameIndex(() => {
@@ -26283,7 +26272,7 @@
       return this.#motion.goTo({ val: this.#endValue });
     }
     /**
-     * Move scroller immediatr
+     * Move scroller immediate
      *
      * @example
      *     myInstance.set(val);
@@ -26310,7 +26299,7 @@
      */
     refresh() {
       if (!mq[this.#queryType](this.#breakpoint)) {
-        this.#removeScrolerStyle();
+        this.#removeScrollerStyle();
         this.#motion?.stop?.();
         modules_exports.useFrame(() => {
           modules_exports.useNextTick(() => {
@@ -26320,7 +26309,7 @@
         return;
       }
       this.#refreshScroller();
-      this.#setScrolerStyle();
+      this.#setScrollerStyle();
       modules_exports.useFrameIndex(() => {
         modules_exports.useNextTick(() => {
           this.#onAfterRefresh?.({
@@ -26342,8 +26331,8 @@
      */
     destroy() {
       this.#isDestroyed = true;
-      this.#removeWhellingClass();
-      this.#removeScrolerStyle();
+      this.#removeWheelingClass();
+      this.#removeScrollerStyle();
       this.#unSubscribeResize();
       this.#unSubscribeScrollStart();
       this.#unSubscribeScrollEnd();
@@ -26357,7 +26346,7 @@
       this.#unSubscribeMouseClick();
       this.#subscribeMotion();
       this.#subscribeOnComplete();
-      this.#unSubscribeDebounceWhell();
+      this.#unSubscribeDebounceWheel();
       this.#unSubscribeHandleTab();
       this.#motion?.destroy();
       this.#motion = null;
@@ -26389,7 +26378,7 @@
       if (this.#scopedEvent) {
         this.#scroller?.removeEventListener(
           "wheel",
-          this.#scopedWhell
+          this.#scopedWheel
         );
         this.#scroller?.removeEventListener(
           "mousemove",
@@ -26400,7 +26389,7 @@
           this.#scopedTouchMove
         );
         this.#scopedTouchMove = NOOP;
-        this.#scopedWhell = NOOP;
+        this.#scopedWheel = NOOP;
       }
       modules_exports.useFrameIndex(() => {
         modules_exports.useNextTick(() => {

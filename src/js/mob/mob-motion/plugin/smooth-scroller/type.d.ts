@@ -116,7 +116,7 @@ export interface MobSmoothScroller {
     velocityThreshold?: number;
 
     /**
-     * Smoothness of velocoty update, 1 is instant, below 1 velocity increase smoothly.
+     * Smoothness of velocity update, 1 is instant, below 1 velocity increase smoothly.
      *
      * - With < 1 value user must use more strong gesture to trigger snap.
      */

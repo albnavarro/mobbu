@@ -149,7 +149,7 @@ function createMasterSequencer() {
  *
  * @template T
  * @param {import('./animation/sequencer/type').CreateSequencerType<T> &
- *     import('./animation/utils/stagger/type').StaggerPropiertiesObject} data
+ *     import('./animation/utils/stagger/type').StaggerPropertiesObject} data
  * @returns {{ start: Number; end: Number; index: Number; item: T }[]} Stagger array
  */
 function createStaggers(data) {

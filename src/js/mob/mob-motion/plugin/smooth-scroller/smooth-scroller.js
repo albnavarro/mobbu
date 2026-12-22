@@ -105,12 +105,12 @@ export class MobSmoothScroller {
      * Track the is-whelling state to touch the DOM only once per gesture.
      *
      * - Safari invalidates style on every classList.add() call, even when the token is already present.
-     * - `#addWhellingClass()` runs on every wheel event, so without this guard the class toggle would trigger a style
+     * - `#addWheelingClass()` runs on every wheel event, so without this guard the class toggle would trigger a style
      *   recalc per frame ( freeze on big scrollers ).
      *
      * @type {boolean}
      */
-    #isWhelling = false;
+    #isWheeling = false;
 
     /**
      * @type {number}
@@ -187,7 +187,7 @@ export class MobSmoothScroller {
      * @type {() => void}
      * @returns {void}
      */
-    #unSubscribeDebounceWhell;
+    #unSubscribeDebounceWheel;
 
     /**
      * @type {() => void}
@@ -294,7 +294,7 @@ export class MobSmoothScroller {
     /**
      * @type {(arg0: Event) => void}
      */
-    #scopedWhell;
+    #scopedWheel;
 
     /**
      * @type {(arg0: Event) => void}
@@ -427,7 +427,7 @@ export class MobSmoothScroller {
         this.#unSubscribeMouseMove = NOOP;
         this.#unSubscribeTouchMove = NOOP;
         this.#unSubscribeMouseClick = NOOP;
-        this.#unSubscribeDebounceWhell = NOOP;
+        this.#unSubscribeDebounceWheel = NOOP;
         this.#unSubscribeHandleTab = NOOP;
 
         /**
@@ -603,11 +603,11 @@ export class MobSmoothScroller {
             element.init();
         }
 
-        this.#scopedWhell = (event) => {
-            this.#addWhellingClass();
+        this.#scopedWheel = (event) => {
+            this.#addWheelingClass();
 
             const { spinY } = MobCore.normalizeWheel(event);
-            this.#onScopedWhell({
+            this.#onScopedWheel({
                 spinY,
             });
         };
@@ -658,9 +658,9 @@ export class MobSmoothScroller {
         /**
          * Remove wheeling class at the end of wheel.
          */
-        this.#unSubscribeDebounceWhell = MobCore.useMouseWheel(
+        this.#unSubscribeDebounceWheel = MobCore.useMouseWheel(
             MobCore.debounce(() => {
-                this.#removeWhellingClass();
+                this.#removeWheelingClass();
             }, 500)
         );
     }
@@ -668,10 +668,10 @@ export class MobSmoothScroller {
     /**
      * @type {() => void}
      */
-    #removeWhellingClass() {
-        if (!this.#scroller || !this.#isWhelling) return;
+    #removeWheelingClass() {
+        if (!this.#scroller || !this.#isWheeling) return;
 
-        this.#isWhelling = false;
+        this.#isWheeling = false;
         // @ts-ignore
         this.#scroller.classList.remove('is-whelling');
     }
@@ -679,10 +679,10 @@ export class MobSmoothScroller {
     /**
      * @type {() => void}
      */
-    #addWhellingClass() {
-        if (!this.#scroller || this.#isWhelling) return;
+    #addWheelingClass() {
+        if (!this.#scroller || this.#isWheeling) return;
 
-        this.#isWhelling = true;
+        this.#isWheeling = true;
         // @ts-ignore
         this.#scroller.classList.add('is-whelling');
     }
@@ -829,7 +829,7 @@ export class MobSmoothScroller {
     /**
      * @type {() => void}
      */
-    #setScrolerStyle() {
+    #setScrollerStyle() {
         if (!this.#scroller) return;
 
         // @ts-ignore
@@ -849,7 +849,7 @@ export class MobSmoothScroller {
     /**
      * @type {() => void}
      */
-    #removeScrolerStyle() {
+    #removeScrollerStyle() {
         if (!this.#scroller) return;
 
         // @ts-ignore
@@ -878,19 +878,19 @@ export class MobSmoothScroller {
                     : `translate3d(0px, 0px, 0px) translateX(${-Math.trunc(val * this.#rtl)}px)`;
 
             // eslint-disable-next-line unicorn/consistent-boolean-name
-            const willChangePropierties = MobCore.shouldMakeSomething()
+            const willChangeProperties = MobCore.shouldMakeSomething()
                 ? 'transform'
                 : '';
 
             /** @type {HTMLElement} */ (this.#scroller).style.willChange =
-                willChangePropierties;
+                willChangeProperties;
 
             /**
              * TODO:
              *
              * - TriggerScrollStart() should be called once at the beginning of motion,
              * - Not on every tick. Currently there is no dedicated "first tick" event from
-             * - Internalli children set this.#force3D = true when triggerScrollStart is Called.
+             * - Internally children set this.#force3D = true when triggerScrollStart is Called.
              */
             for (const element of this.#children) {
                 element.triggerScrollStart();
@@ -984,20 +984,20 @@ export class MobSmoothScroller {
     }
 
     /**
-     * TODO: aggiungere spinX e controllo come per onWhell ( x or y ) ?
+     * TODO: aggiungere spinX e controllo come per onWheel ( x or y ) ?
      *
-     * - Scoped wheel ad ora tiene in cosiderazione solo l'asse delle Y.
+     * - Scoped wheel ad ora tiene in considerazione solo l'asse delle Y.
      *
      * @type {(arg0: { spinY: number }) => void}
      */
-    #onScopedWhell({ spinY = 0 }) {
+    #onScopedWheel({ spinY = 0 }) {
         if (!mq[this.#queryType](this.#breakpoint)) return;
         FreezeMobPageScroll();
 
         this.#dragEnable = false;
 
         /**
-         * Eseguiamo un reset del debounce per la detext del fine wheel.
+         * Eseguiamo un reset del debounce per la detect del fine wheel.
          *
          * - Evitiamo che i valori di velocity etc.. vengano resettati troppo presto dal timeout attivo.
          * - In questo modo goToNextSnap userá un valore di velocity reale e non forzato a 1.
@@ -1047,7 +1047,7 @@ export class MobSmoothScroller {
         this.#executeScroll();
 
         /**
-         * Schedula il timeout per schedulare il reset del valore delal velocitá.
+         * Schedula il timeout per schedulare il reset del valore della velocitá.
          */
         if (this.#snapPoints.length > 0) {
             this.#scheduleSnapTimeout();
@@ -1158,9 +1158,9 @@ export class MobSmoothScroller {
     /**
      * @type {import('./type.js').MobSmoothScrollerOnMouseEvent}
      */
-    #onWhell({ target, spinY = 0, spinX = 0, preventDefault }) {
+    #onWheel({ target, spinY = 0, spinX = 0, preventDefault }) {
         if (!mq[this.#queryType](this.#breakpoint)) return;
-        this.#addWhellingClass();
+        this.#addWheelingClass();
 
         if (
             target !== this.#scroller &&
@@ -1178,7 +1178,7 @@ export class MobSmoothScroller {
         FreezeMobPageScroll();
 
         /**
-         * Eseguiamo un reset del debounce per la detext del fine wheel.
+         * Eseguiamo un reset del debounce per la detect del fine wheel.
          *
          * - Evitiamo che i valori di velocity etc.. vengano resettati troppo presto dal timeout attivo.
          * - In questo modo goToNextSnap userá un valore di velocity reale e non forzato a 1.
@@ -1263,7 +1263,7 @@ export class MobSmoothScroller {
 
     /**
      * Schedula il reset di velocity ( per coerenza anche di freezeSnap ).
-     * Questo vuol dire che abbiamo una finestra di 4 frame per contrallare l'incremento della velocitá.
+     * Questo vuol dire che abbiamo una finestra di 4 frame per controllare l'incremento della velocitá.
      * In questa finestra temporale `#checkSnapOpportunity()` potra se necessario lanciare uno snap.
      *
      * - Viene chiamato dopo ogni wheel, dopo uno snap o al rilascio del drag.
@@ -1275,10 +1275,10 @@ export class MobSmoothScroller {
      * Se arrivano azioni volontarie dell'utente durante questa finestra:
      *
      * - Il timer viene cancellato e rischedulato, permettendo alla velocity di accumularsi.
-     *   Questo vuol dire che dunrante piu scroll volontari e ravvicinati dell'utente possiamo accumulare i valori della velocitá.
+     *   Questo vuol dire che durante piu scroll volontari e ravvicinati dell'utente possiamo accumulare i valori della velocitá.
      *
-     * - Il layer di sicurezza 2 si occuperá di scartare gli eventi non voltari ( residui dati da device con momentum-scroll ).
-     *   Verrá infatti calcalato il lasso di tempo passato tra uno snap e un'azione di wheel, se troppo breve é un residuo del momentum-scroll
+     * - Il layer di sicurezza 2 si occuperá di scartare gli eventi non volontari ( residui dati da device con momentum-scroll ).
+     *   Verrá infatti calcolato il lasso di tempo passato tra uno snap e un'azione di wheel, se troppo breve é un residuo del momentum-scroll
      *
      * @type {() => void}
      */
@@ -1478,7 +1478,7 @@ export class MobSmoothScroller {
          * Arriviamo da uno scorrimento continuo.
          *
          * Check su diffEndValue:
-         * - 1. Drag con movimento < 0.5px (arrotontato a 0 da Math.round())
+         * - 1. Drag con movimento < 0.5px (arrotondato a 0 da Math.round())
          * - 2. Scroll oltre i limiti (clamp blocca il valore)
          *
          * Check su difftime
@@ -1534,7 +1534,7 @@ export class MobSmoothScroller {
 
         /**
          * Dopo una pausa intenzionale gestiamo la ripresa dal valore neutro di velocitá pari a 1.
-         * - Controllo specifico per il drag, whell é giá coperto del debounce.
+         * - Controllo specifico per il drag, wheel é giá coperto del debounce.
          * - Nel caso del wheel avremmo perció un doppio check
          */
         if (diffTime > threshold) {
@@ -1560,8 +1560,8 @@ export class MobSmoothScroller {
 
             /**
              * Layer di sicurezza n2.
-             * Livello di protezione per i residui inviati da device con momentum-scroll ( es trakpad ).
-             * A differenza del layer 1 qui evitiamo di triggere snap involontari dati da device come il trackpad.
+             * Livello di protezione per i residui inviati da device con momentum-scroll ( es trackpad ).
+             * A differenza del layer 1 qui evitiamo di triggerare snap involontari dati da device come il trackpad.
              *
              * Nei primi 100ms dopo l'inizio di uno snap, qualsiasi evento è per definizione un residuo.
              * L'utente non può fisicamente generare un input volontario così vicino all'inizio di uno snap,
@@ -1569,11 +1569,11 @@ export class MobSmoothScroller {
              *
              * - Qui impediamo che #percent e #velocity vengano alterati.
              *
-             * Nel caso di un device come un trakpad gli eventi inviati posso essere residui del momentum e non azini voltarie.
+             * Nel caso di un device come un trackpad gli eventi inviati posso essere residui del momentum e non azioni volontarie.
              * Con lo snap attivo il wheel é gestito da `#onWheelDuringSnap()` ( stesso limite di 100ms ),
              * qui copriamo il caso in cui il freeze sia giá stato rilasciato dal timeout.
              *
-             * 100ms sono il tempo che si usa per bypassare eventi non voltari ma residui del `momentum-scroll`.
+             * 100ms sono il tempo che si usa per bypassare eventi non volontari ma residui del `momentum-scroll`.
              */
             const timeFromLastSnap = Math.abs(this.#lastSnapTime - currentTime);
             if (timeFromLastSnap < 100) return;
@@ -1601,7 +1601,7 @@ export class MobSmoothScroller {
          * Layer di sicurezza 3 ( ad ora non raggiungibile ).
          *
          * Ultimo livello di sicurezza, di fatte una `ridondanza` del Layer 1.
-         * Se uno snap é attivo `#goToNextSnap` ha chiamto `#move()`.
+         * Se uno snap é attivo `#goToNextSnap` ha chiamato `#move()`.
          * `#move()` si é gia occupato del `goTo`.
          * Non alteriamo lo snap attivo e skippiamo.
          */
@@ -1653,7 +1653,7 @@ export class MobSmoothScroller {
     }
 
     /**
-     * Initialize insatance
+     * Initialize instance
      *
      * @example
      *     myInstance.init();
@@ -1688,7 +1688,7 @@ export class MobSmoothScroller {
         if (this.#scopedEvent) {
             /** @type {HTMLElement} */ (this.#scroller).addEventListener(
                 'wheel',
-                this.#scopedWhell,
+                this.#scopedWheel,
                 {
                     passive: true,
                 }
@@ -1719,7 +1719,7 @@ export class MobSmoothScroller {
          */
         if (!this.#scopedEvent) {
             this.#unSubscribeMouseWheel = MobCore.useMouseWheel((data) => {
-                this.#onWhell(data);
+                this.#onWheel(data);
             });
 
             this.#unSubscribeMouseMove = MobCore.useMouseMove((data) => {
@@ -1766,9 +1766,9 @@ export class MobSmoothScroller {
         /**
          * TouchMove at moment do not use scoped vs !norScoped logic.
          *
-         * - With scped logc FreezeMobPageScroll is ok.
+         * - With scoped logic FreezeMobPageScroll is ok.
          * - But we does not now when fire UnFreezeMobPageScroll.
-         * - Event similar to mouseleave is missed from touch logix.
+         * - Event similar to mouseleave is missed from touch logic.
          * - TODO: how fire UnFreezeMobPageScroll with scoped touch.
          */
         this.#unSubscribeTouchMove = MobCore.useTouchMove((data) => {
@@ -1795,7 +1795,7 @@ export class MobSmoothScroller {
         this.#setUsability();
 
         if (mq[this.#queryType](this.#breakpoint)) {
-            this.#setScrolerStyle();
+            this.#setScrollerStyle();
             this.#refreshScroller();
         }
 
@@ -1843,7 +1843,7 @@ export class MobSmoothScroller {
     }
 
     /**
-     * Move scroller immediatr
+     * Move scroller immediate
      *
      * @example
      *     myInstance.set(val);
@@ -1879,7 +1879,7 @@ export class MobSmoothScroller {
      */
     refresh() {
         if (!mq[this.#queryType](this.#breakpoint)) {
-            this.#removeScrolerStyle();
+            this.#removeScrollerStyle();
             this.#motion?.stop?.();
 
             MobCore.useFrame(() => {
@@ -1893,7 +1893,7 @@ export class MobSmoothScroller {
         }
 
         this.#refreshScroller();
-        this.#setScrolerStyle();
+        this.#setScrollerStyle();
 
         MobCore.useFrameIndex(() => {
             MobCore.useNextTick(() => {
@@ -1918,8 +1918,8 @@ export class MobSmoothScroller {
      */
     destroy() {
         this.#isDestroyed = true;
-        this.#removeWhellingClass();
-        this.#removeScrolerStyle();
+        this.#removeWheelingClass();
+        this.#removeScrollerStyle();
         this.#unSubscribeResize();
         this.#unSubscribeScrollStart();
         this.#unSubscribeScrollEnd();
@@ -1933,7 +1933,7 @@ export class MobSmoothScroller {
         this.#unSubscribeMouseClick();
         this.#subscribeMotion();
         this.#subscribeOnComplete();
-        this.#unSubscribeDebounceWhell();
+        this.#unSubscribeDebounceWheel();
         this.#unSubscribeHandleTab();
         this.#motion?.destroy();
         // @ts-ignore
@@ -1972,7 +1972,7 @@ export class MobSmoothScroller {
         if (this.#scopedEvent) {
             /** @type {HTMLElement} */ (this.#scroller)?.removeEventListener(
                 'wheel',
-                this.#scopedWhell
+                this.#scopedWheel
             );
 
             /** @type {HTMLElement} */ (this.#scroller)?.removeEventListener(
@@ -1986,7 +1986,7 @@ export class MobSmoothScroller {
             );
 
             this.#scopedTouchMove = NOOP;
-            this.#scopedWhell = NOOP;
+            this.#scopedWheel = NOOP;
         }
 
         MobCore.useFrameIndex(() => {

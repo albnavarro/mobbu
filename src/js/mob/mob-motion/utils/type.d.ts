@@ -15,7 +15,7 @@ export type MqValues = StringWithAutocomplete<
     | 'xxLarge'
 >;
 
-// Tween/Spring/Lerp commone action type
+// Tween/Spring/Lerp common action type
 
 export type SetData = (arg0: Record<string, number>) => void;
 

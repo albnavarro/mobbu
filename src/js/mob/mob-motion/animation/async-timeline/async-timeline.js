@@ -16,12 +16,12 @@ import {
     valueStringIsValid,
 } from '../utils/tween-action/tween-validation.js';
 import {
-    asyncTimelineMetodsInsideGroupWarining,
+    asyncTimelineMethodsInsideGroupWarning,
     relativePropInsideTimelineWarning,
     relativeTweenInsideTimelineWarning,
     timelineReverseGoFromWarning,
-    timelineSetTweenFailWarining,
-    timelineSetTweenLabelNotFoundWarining,
+    timelineSetTweenFailWarning,
+    timelineSetTweenLabelNotFoundWarning,
     timelineSuspendWarning,
 } from '../utils/warning.js';
 import { reduceTweenUntilIndex } from './reduce-tween-until-index.js';
@@ -437,14 +437,14 @@ export default class MobAsyncTimeline {
         const sessionId = this.#sessionId;
 
         /**
-         * Store previous action to prevent two add/addAsync consegutive
+         * Store previous action to prevent two add/addAsync consecutive
          */
-        const currentTweelist = this.#tweenList[this.#currentIndex];
+        const currentTweenList = this.#tweenList[this.#currentIndex];
 
         /**
          * Prevent possible error when destroy instance.
          */
-        if (!currentTweelist) return;
+        if (!currentTweenList) return;
 
         /**
          * Each is item is a group, so we need to loop over each tween in group. Update prevValueSettled value for
@@ -453,12 +453,12 @@ export default class MobAsyncTimeline {
          * First immediate loop is necessary. Once every index is visited the map inside is always skipped.
          */
         this.#tweenList[this.#currentIndex] =
-            settlePrevValueTo(currentTweelist);
+            settlePrevValueTo(currentTweenList);
 
         /**
          * Each is item is a group, so we need to loop over each tween in group.
          */
-        const tweenPromises = currentTweelist.map((item) => {
+        const tweenPromises = currentTweenList.map((item) => {
             const { data } = item;
 
             const {
@@ -513,20 +513,20 @@ export default class MobAsyncTimeline {
              *
              * NORMALI TWEEN
              *
-             * - Create a fresh primise from tween: Tweens, when called with a new action while still running, do not
+             * - Create a fresh promise from tween: Tweens, when called with a new action while still running, do not
              *   create a new promise but instead reuse the first promise created. The promise is resolved once the
              *   tween completes. Here, we have a special case: with Promise.race (waitComplete: false), the
              *   longest-running tween will not create a new promise in the next step because it is still active. This
              *   leads to entering a step without a new promise to resolve. In this scenario, we need to ensure that
              *   whenever a tween executes an action in the current step, there is always a promise related to that
              *   step. Therefore, we force the tween to reject any active promises and create a new one.
-             * - Normalize pasue status, if timeline is not in pause tween should not be in pause.
-             *   tween.validateInitialization() if used set tween in pause. in next loop remov epause if timeline is
+             * - Normalize pause status, if timeline is not in pause tween should not be in pause.
+             *   tween.validateInitialization() if used set tween in pause. in next loop remove pause if timeline is
              *   not.
              */
             const stepFunction = {
                 set: () => {
-                    if (!this.#isInPause) tween?.clearCurretPromise?.();
+                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
 
                     return tween?.[/** @type {'set'} */ (action)](
                         valuesFrom,
@@ -534,7 +534,7 @@ export default class MobAsyncTimeline {
                     );
                 },
                 goTo: () => {
-                    if (!this.#isInPause) tween?.clearCurretPromise?.();
+                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
 
                     return tween?.[/** @type {'goTo'} */ (action)](
                         valuesTo,
@@ -542,7 +542,7 @@ export default class MobAsyncTimeline {
                     );
                 },
                 goFrom: () => {
-                    if (!this.#isInPause) tween?.clearCurretPromise?.();
+                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
 
                     return tween?.[/** @type {'goFrom'} */ (action)](
                         valuesFrom,
@@ -550,7 +550,7 @@ export default class MobAsyncTimeline {
                     );
                 },
                 goFromTo: () => {
-                    if (!this.#isInPause) tween?.clearCurretPromise?.();
+                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
 
                     return tween?.[/** @type {'goFromTo'} */ (action)](
                         valuesFrom,
@@ -625,7 +625,7 @@ export default class MobAsyncTimeline {
                 },
                 suspend: () => {
                     /*
-                     * Check callback that return a bollean to fire supend
+                     * Check callback that return a boolean to fire suspend
                      *
                      * The callback was fired twice ( checkType + sholudSuspend ), plus a third time inside
                      * timelineSuspendWarning, that interpolates `${val()}`. Fire it once and pass the resolved value
@@ -708,7 +708,7 @@ export default class MobAsyncTimeline {
         });
 
         /**
-         * When group have waitComplete === true, all the teen in group have the same props so, check if the griup item
+         * When group have waitComplete === true, all the tween in group have the same props so, check if the group item
          * is seted to waitComplete or not
          */
         const waitComplete = this.#tweenList[this.#currentIndex].some(
@@ -747,7 +747,7 @@ export default class MobAsyncTimeline {
              * Here we have reach the end, and callback will be fired to reach the right label ( this.#play() use 0 ).
              *
              * Is skipped by this.playReverse(): does not set callback
-             * simply reach the and of timeline in immediate mode then go on natuarally ( use this.#forceYoYo = false ).
+             * simply reach the end of timeline in immediate mode then go on naturally ( use this.#forceYoYo = false ).
              *
              */
             if (
@@ -949,7 +949,7 @@ export default class MobAsyncTimeline {
          * - When reconciliate time is over delay value the tween should go ( delay is ended ). NOTE: dealy is timeline
          *   internal property not tween property. th if is the real delay check.
          * - If the time elapsed in current timeline step is over delay value need to resolve or reject timeline item
-         *   group promsie.
+         *   group promise.
          * - If there is no problem run tween, if there is problem reject promise of current timeline group item, so
          *   timeline con go in next step.
          */
@@ -1266,9 +1266,9 @@ export default class MobAsyncTimeline {
      * Aggiunge sentinelle NOOP all'inizio e alla fine della timeline.
      *
      * - Chiamato dopo #addSetBlocks() e prima di #run().
-     * - Seplifica il resume della timeline quando abbiamo un suspend/add alla fine
+     * - Semplifica il resume della timeline quando abbiamo un suspend/add alla fine
      * - Wrappiamo la timeline in una NOOP per non doverci preoccupare del primo/ultimo frame
-     * - Se saltiamo il primo/ultimo frame non ci saranno effeti collaterali.
+     * - Se saltiamo il primo/ultimo frame non ci saranno effetti collaterali.
      *
      * @type {() => void}
      */
@@ -1306,7 +1306,7 @@ export default class MobAsyncTimeline {
     }
 
     /**
-     * Reject promise without error in console ( Firefix do not ).
+     * Reject promise without error in console ( Firefox do not ).
      */
     #rejectPromise() {
         if (!this.#currentReject) {
@@ -1672,7 +1672,7 @@ export default class MobAsyncTimeline {
          * Can't add this interpolation inside a group. groupId props is not null when active.
          */
         if (this.#groupId) {
-            asyncTimelineMetodsInsideGroupWarining('add');
+            asyncTimelineMethodsInsideGroupWarning('add');
             return this;
         }
 
@@ -1702,7 +1702,7 @@ export default class MobAsyncTimeline {
          * Can't add this interpolation inside a group. groupId props is not null when active.
          */
         if (this.#groupId) {
-            asyncTimelineMetodsInsideGroupWarining('addAsync');
+            asyncTimelineMethodsInsideGroupWarning('addAsync');
             return this;
         }
 
@@ -1728,7 +1728,7 @@ export default class MobAsyncTimeline {
          * Can't add this interpolation inside a group. groupId props is not null when active.
          */
         if (this.#groupId) {
-            asyncTimelineMetodsInsideGroupWarining('createGroup');
+            asyncTimelineMethodsInsideGroupWarning('createGroup');
             return this;
         }
 
@@ -1772,7 +1772,7 @@ export default class MobAsyncTimeline {
          * Can't add this interpolation inside a group. groupId props is not null when active.
          */
         if (this.#groupId) {
-            asyncTimelineMetodsInsideGroupWarining('suspend');
+            asyncTimelineMethodsInsideGroupWarning('suspend');
             return this;
         }
 
@@ -1797,7 +1797,7 @@ export default class MobAsyncTimeline {
          * Can't add this interpolation inside a group. groupId props is not null when active.
          */
         if (this.#groupId) {
-            asyncTimelineMetodsInsideGroupWarining('label');
+            asyncTimelineMethodsInsideGroupWarning('label');
             return this;
         }
 
@@ -1849,7 +1849,7 @@ export default class MobAsyncTimeline {
         });
 
         if (index === -1) {
-            timelineSetTweenLabelNotFoundWarining(label);
+            timelineSetTweenLabelNotFoundWarning(label);
             throw new Error(
                 `asyncTimeline.setTween() label: ${label} not found`
             );
@@ -1872,7 +1872,7 @@ export default class MobAsyncTimeline {
             await Promise.all(tweenPromises);
             return { resolve: true };
         } catch {
-            timelineSetTweenFailWarining();
+            timelineSetTweenFailWarning();
         }
     }
 
@@ -2087,7 +2087,7 @@ export default class MobAsyncTimeline {
             if (forceYoYoNow) this.#forceYoyo = true;
 
             /*
-             * Lalbel state, this run is for get prevValueSettled.
+             * Label state, this run is for get prevValueSettled.
              *
              * Set callback to fire when timeline reach end in immediate mode ( useLabel ). In case
              * this.playReverse() is called by play/playFromLabel/playFrom, need to reach right index after

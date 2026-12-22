@@ -42,7 +42,7 @@ const warnings = (t, fn) => {
 test('posizione, valore e aggiunta in qualsiasi ordine', () => {
     const expected = {
         numberVal: '+100px',
-        unitMisure: 'px',
+        unitMeasure: 'px',
         additionalVal: '-height',
         position: 'top',
     };
@@ -55,10 +55,10 @@ test('posizione, valore e aggiunta in qualsiasi ordine', () => {
 });
 
 test('maiuscole/minuscole indifferenti per posizione, unità e aggiunta', () => {
-    const { unitMisure, additionalVal, position } = parse(
+    const { unitMeasure, additionalVal, position } = parse(
         'TOP +100PX +HalfHeight'
     );
-    assert.equal(unitMisure, 'px');
+    assert.equal(unitMeasure, 'px');
     assert.equal(additionalVal, '+HalfHeight');
     assert.equal(position, 'TOP');
     // Il valore restituito resta quello scritto; getStartPoint lo normalizza.
@@ -69,7 +69,7 @@ test('posizione mancante: bottom; stringa vuota: bottom, 0, nessuna aggiunta', (
     assert.equal(parse('+100px').position, 'bottom');
     assert.deepEqual(parse(''), {
         numberVal: 0,
-        unitMisure: '',
+        unitMeasure: '',
         additionalVal: '',
         position: 'bottom',
     });
@@ -105,10 +105,10 @@ test('numero senza unità: warning, tutta la stringa scartata (anche la posizion
     let result;
     const messages = warnings(t, () => (result = parse('top 100')));
     assert.equal(messages.length, 1);
-    assert.match(messages[0], /no unit misure/);
+    assert.match(messages[0], /no unit of measure/);
     assert.deepEqual(result, {
         numberVal: 0,
-        unitMisure: '',
+        unitMeasure: '',
         additionalVal: '',
         position: '',
     });

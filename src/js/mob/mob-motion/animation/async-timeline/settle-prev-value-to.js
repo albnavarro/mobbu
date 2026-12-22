@@ -1,4 +1,4 @@
-import { filterActiveProps } from './fitler-active-props.js';
+import { filterActiveProps } from './filter-active-props.js';
 
 /**
  * Settle `prevValueTo` of every tween of a timeline group ( the value each tween has BEFORE the step is executed ).

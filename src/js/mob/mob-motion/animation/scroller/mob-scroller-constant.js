@@ -1,5 +1,5 @@
 export const MobScrollerConstant = {
-    // Constant misure units
+    // Constant measure units
     /**
      * @type {string}
      */

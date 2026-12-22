@@ -7,7 +7,7 @@ import {
     STAGGER_CENTER,
     STAGGER_EDGES,
     STAGGER_RANDOM,
-} from './stagger-costant.js';
+} from './stagger-constant.js';
 import { getEachByFps } from './stagger-utils.js';
 import { staggerColRowWarning } from '../warning.js';
 import { MobCore } from '../../../../mob-core/index.js';
@@ -19,7 +19,7 @@ const getRadial = ({
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger,
 }) => {
     /**
@@ -50,7 +50,7 @@ const getRadial = ({
 
     const { cleanArray: cleanCb } = getRadialArray(arrayDefault, stagger);
 
-    // Get stagger index the minumn and the fastest and the slowest
+    // Get stagger index the minimum and the fastest and the slowest
     let counter = 0;
     for (const [i, chunk] of cleanCb.entries()) {
         for (const item of chunk) {
@@ -62,8 +62,8 @@ const getRadial = ({
             item.index = counter;
             item.frame = frame;
 
-            if (frame >= slowlestStagger.frame)
-                slowlestStagger = {
+            if (frame >= slowestStagger.frame)
+                slowestStagger = {
                     index: counter,
                     frame,
                 };
@@ -106,7 +106,7 @@ const getRadial = ({
         staggerArray,
         staggerArrayOnComplete: endstaggerArray,
         fastestStagger,
-        slowlestStagger,
+        slowestStagger,
     };
 };
 
@@ -117,7 +117,7 @@ const getDefault = ({
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger,
 }) => {
     /**
@@ -149,7 +149,7 @@ const getDefault = ({
         arrayDefault,
         arrayOnStop,
         stagger,
-        slowlestStagger,
+        slowestStagger,
         fastestStagger,
     });
 };
@@ -161,7 +161,7 @@ export const setStagger = ({
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger,
 }) => {
     /**
@@ -176,20 +176,20 @@ export const setStagger = ({
                   arrayDefault,
                   arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
                   stagger,
-                  slowlestStagger,
+                  slowestStagger,
                   fastestStagger,
               })
             : getDefault({
                   arrayDefault,
                   arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
                   stagger,
-                  slowlestStagger,
+                  slowestStagger,
                   fastestStagger,
               });
 
     const staggerArray = result.staggerArray;
     const fastestStaggerUpdated = result.fastestStagger;
-    const slowlestStaggerUpdated = result.slowlestStagger;
+    const slowestStaggerUpdated = result.slowestStagger;
 
     /**
      * Not paired: every callback takes the frame where the animation is considered completed (the Promise
@@ -200,7 +200,7 @@ export const setStagger = ({
         ? result.staggerArrayOnComplete
         : arrayOnStop.map((item) => {
               const { index, frame } = stagger.waitComplete
-                  ? slowlestStaggerUpdated
+                  ? slowestStaggerUpdated
                   : fastestStaggerUpdated;
 
               item.index = index;
@@ -212,6 +212,6 @@ export const setStagger = ({
         staggerArray,
         staggerArrayOnComplete,
         fastestStagger: fastestStaggerUpdated,
-        slowlestStagger: slowlestStaggerUpdated,
+        slowestStagger: slowestStaggerUpdated,
     };
 };

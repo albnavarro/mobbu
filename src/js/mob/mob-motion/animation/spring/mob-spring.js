@@ -8,7 +8,7 @@ import {
 } from '../utils/tween-action/set-values.js';
 import { mergeDeep } from '../../utils/merge-deep.js';
 import { setStagger } from '../utils/stagger/set-stagger.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-costant.js';
+import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
 import {
     getStaggerFromProps,
     getStaggerArray,
@@ -32,7 +32,7 @@ import {
     compareKeysWarning,
     staggerIsOutOfRangeWarning,
 } from '../utils/warning.js';
-import { fpsLoadedLog } from '../utils/fps-log-inizialization.js';
+import { fpsLoadedLog } from '../utils/fps-log-initialization.js';
 import {
     relativeIsValid,
     springConfigIsValid,
@@ -42,7 +42,7 @@ import {
 } from '../utils/tween-action/tween-validation.js';
 import { handleSetUp } from '../../setup.js';
 import { MobCore } from '../../../mob-core/index.js';
-import { shouldInizializzeStagger } from '../utils/stagger/should-inizialize.js';
+import { shouldInitializeStagger } from '../utils/stagger/should-initialize.js';
 import { resume } from '../utils/resume-tween.js';
 import {
     getValueObj,
@@ -166,7 +166,7 @@ export default class MobSpring {
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
      */
-    #slowlestStagger;
+    #slowestStagger;
 
     /**
      * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
@@ -252,7 +252,7 @@ export default class MobSpring {
             relative: this.#relative,
             immediate: false,
         };
-        this.#slowlestStagger = STAGGER_DEFAULT_INDEX_OBJ;
+        this.#slowestStagger = STAGGER_DEFAULT_INDEX_OBJ;
         this.#fastestStagger = STAGGER_DEFAULT_INDEX_OBJ;
 
         /**
@@ -341,7 +341,7 @@ export default class MobSpring {
                 callbackOnComplete: this.#callbackOnComplete,
                 callbackObject: cbObjectSettled,
                 stagger: this.#stagger,
-                slowlestStagger: this.#slowlestStagger,
+                slowestStagger: this.#slowestStagger,
                 fastestStagger: this.#fastestStagger,
                 useStagger: this.#useStagger,
             });
@@ -366,7 +366,7 @@ export default class MobSpring {
         const springParams = handleSetUp.get('spring');
 
         /**
-         * Step 1 Get news confic props ( mass, friction etc... ) Get props from new config ( wobble etc.. ) or get each
+         * Step 1 Get new config props ( mass, friction etc... ) Get props from new config ( wobble etc.. ) or get each
          * default prop.
          *
          * @type {import('./type.js').SpringPresentConfigType}
@@ -379,7 +379,7 @@ export default class MobSpring {
 
         /*
          * Step 2
-         * Modify previuos confic ( newConfigPreset ) single value ( mass ... )
+         * Modify previous config ( newConfigPreset ) single value ( mass ... )
          * Merge single prop or {}
          */
         const configPropsToMerge = springConfigPropIsValid(props?.configProps);
@@ -412,8 +412,8 @@ export default class MobSpring {
     /**
      * @type {import('../../utils/type.js').DoAction<import('./type.js').SpringActions>} obj To Values
      */
-    #doAction(newObjectParsed, newObjectRaw, spacialProps = {}) {
-        const { reverse, immediate } = this.#mergeProps(spacialProps);
+    #doAction(newObjectParsed, newObjectRaw, specialProps = {}) {
+        const { reverse, immediate } = this.#mergeProps(specialProps);
 
         /**
          * Relative values become absolute before the merge (only the keys of the call).
@@ -465,7 +465,7 @@ export default class MobSpring {
      * @param {number} time Current global time
      * @param {number} delta Duration of the current frame in ms
      */
-    #onReuqestAnim(time, delta) {
+    #onRequestAnim(time, delta) {
         for (const item of this.#values) {
             item.velocity = Math.trunc(this.#configProps.velocity);
         }
@@ -482,17 +482,17 @@ export default class MobSpring {
     }
 
     /**
-     * Inzialize stagger array
+     * Initialize stagger array
      *
      * @returns {Promise<any>}
      */
-    async #inzializeStagger() {
+    async #initializeStagger() {
         /**
          * First time il there is a stagger load fps then go next step next time no need to calculate stagger and jump
          * directly next step
          */
         if (
-            shouldInizializzeStagger(
+            shouldInitializeStagger(
                 this.#stagger.each,
                 this.#firstRun,
                 this.#callbackCache,
@@ -514,12 +514,12 @@ export default class MobSpring {
                 staggerArray,
                 staggerArrayOnComplete,
                 fastestStagger,
-                slowlestStagger,
+                slowestStagger,
             } = setStagger({
                 arrayDefault: cb,
                 arrayOnStop: this.#callbackOnComplete,
                 stagger: this.#stagger,
-                slowlestStagger: this.#slowlestStagger,
+                slowestStagger: this.#slowestStagger,
                 fastestStagger: this.#fastestStagger,
             });
 
@@ -536,7 +536,7 @@ export default class MobSpring {
             }
 
             this.#callbackOnComplete = staggerArrayOnComplete;
-            this.#slowlestStagger = slowlestStagger;
+            this.#slowestStagger = slowestStagger;
             this.#fastestStagger = fastestStagger;
             this.#firstRun = false;
         }
@@ -561,7 +561,7 @@ export default class MobSpring {
 
         if (this.#firstRun) {
             this.#fpsInLoading = true;
-            await this.#inzializeStagger();
+            await this.#initializeStagger();
             this.#fpsInLoading = false;
 
             /**
@@ -578,7 +578,7 @@ export default class MobSpring {
          */
         initRaf({
             validationFunction: this.#externalValidations,
-            defaultRafInit: (time, delta) => this.#onReuqestAnim(time, delta),
+            defaultRafInit: (time, delta) => this.#onRequestAnim(time, delta),
         });
     }
 
@@ -601,7 +601,7 @@ export default class MobSpring {
      *
      * @returns {void}
      */
-    clearCurretPromise() {
+    clearCurrentPromise() {
         if (this.#pauseStatus) {
             return;
         }
@@ -678,7 +678,7 @@ export default class MobSpring {
         this.unFreezeStagger();
 
         if (!this.#isRunning && this.#currentResolve) {
-            resume((time, delta) => this.#onReuqestAnim(time, delta));
+            resume((time, delta) => this.#onRequestAnim(time, delta));
         }
     }
 
@@ -763,7 +763,7 @@ export default class MobSpring {
     /**
      * @type {import('../../utils/type.js').GoFrom<import('./type.js').SpringActions>} obj To Values
      */
-    goFrom(htmlObject, spacialProps = {}) {
+    goFrom(htmlObject, specialProps = {}) {
         /**
          * Skip if is in pause
          */
@@ -783,7 +783,7 @@ export default class MobSpring {
         /**
          * Fire action
          */
-        return this.#doAction(htmlObjectParsed, htmlObject, spacialProps);
+        return this.#doAction(htmlObjectParsed, htmlObject, specialProps);
     }
 
     /**
@@ -1003,7 +1003,7 @@ export default class MobSpring {
     }
 
     /**
-     * Get univoque Id
+     * Get unique Id
      *
      * @example
      *     ```javascript

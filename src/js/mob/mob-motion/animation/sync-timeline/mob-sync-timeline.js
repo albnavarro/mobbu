@@ -1,8 +1,5 @@
 import { clamp } from '../utils/animation-utils.js';
-import {
-    durationWarining,
-    syncTimelineLabelWarning,
-} from '../utils/warning.js';
+import { durationWarning, syncTimelineLabelWarning } from '../utils/warning.js';
 import { handleSetUp } from '../../setup.js';
 import {
     durationIsValid,
@@ -12,7 +9,7 @@ import {
 } from '../utils/tween-action/tween-validation.js';
 import { MobCore } from '../../../mob-core/index.js';
 import { directionConstant } from '../utils/timeline/timeline-constant.js';
-import { fpsLoadedLog } from '../utils/fps-log-inizialization.js';
+import { fpsLoadedLog } from '../utils/fps-log-initialization.js';
 
 export default class MobSyncTimeline {
     /**
@@ -78,7 +75,7 @@ export default class MobSyncTimeline {
     /**
      * @type {boolean}
      */
-    #isPlayngReverse;
+    #isPlayingReverse;
 
     /**
      * @type {number}
@@ -233,7 +230,7 @@ export default class MobSyncTimeline {
         this.#timeAtReverseBack = 0;
         this.#isReverse = false;
         this.#startReverse = false;
-        this.#isPlayngReverse = false;
+        this.#isPlayingReverse = false;
         this.#loopCounter = 0;
         this.#loopIteration = 0;
         this.#minLoopIteration = 10;
@@ -331,7 +328,7 @@ export default class MobSyncTimeline {
 
         /*
          * Start revere animation
-         * In start reverse the first framme jump directly here
+         * In start reverse the first frame jump directly here
          **/
         if (this.#startReverse) {
             this.#isReverse = true;
@@ -343,7 +340,7 @@ export default class MobSyncTimeline {
         }
 
         /*
-         * Store direction value before chengee during nextFrame
+         * Store direction value before change during nextFrame
          * (already cached at start of function)
          **/
         MobCore.useNextFrame(() => {
@@ -374,14 +371,14 @@ export default class MobSyncTimeline {
         });
 
         /**
-         * Timelinee is ended, no repeat or loop max iteration is reached
+         * Timeline is ended, no repeat or loop max iteration is reached
          */
         if (
             !this.#repeat ||
             (this.#loopCounter === this.#repeat - 1 &&
                 this.#loopIteration > this.#minLoopIteration)
         ) {
-            // Fire callbackLoop onStop of each sequencr
+            // Fire callbackLoop onStop of each sequencer
             // Prevent async problem, endTime back to start, so store the value
             const endTime = this.#currentTime;
             for (const item of this.#sequencers) {
@@ -405,7 +402,7 @@ export default class MobSyncTimeline {
         }
 
         /**
-         * In yoyo mode time line have to reverst at the end of cycle
+         * In yoyo mode time line have to revert at the end of cycle
          */
         if (this.#yoyo) {
             this.reverse();
@@ -416,11 +413,11 @@ export default class MobSyncTimeline {
         /**
          * Reverse playing
          */
-        if (this.#isPlayngReverse) {
+        if (this.#isPlayingReverse) {
             this.#resetTime();
             this.#startTime = time;
             if (!this.#isReverse)
-                this.#isPlayngReverse = !this.#isPlayngReverse;
+                this.#isPlayingReverse = !this.#isPlayingReverse;
             this.#timeElapsed = this.#duration;
             this.#currentTime = this.#duration;
             this.#pauseTime = this.#duration;
@@ -433,7 +430,7 @@ export default class MobSyncTimeline {
          */
         this.#resetTime();
         this.#startTime = time;
-        if (this.#isReverse) this.#isPlayngReverse = !this.#isPlayngReverse;
+        if (this.#isReverse) this.#isPlayingReverse = !this.#isPlayingReverse;
         this.#goToNextFrame();
     }
 
@@ -505,7 +502,7 @@ export default class MobSyncTimeline {
         /*
          * Generic prop
          */
-        this.#isPlayngReverse = false;
+        this.#isPlayingReverse = false;
         this.#loopIteration = 0;
 
         /*
@@ -548,7 +545,7 @@ export default class MobSyncTimeline {
          * Generic prop
          */
         this.#startReverse = true;
-        this.#isPlayngReverse = true;
+        this.#isPlayingReverse = true;
         this.#skipFirstRender = true;
         this.#loopIteration = 0;
 
@@ -560,7 +557,7 @@ export default class MobSyncTimeline {
     }
 
     /**
-     * Find label than match the occurrency and return the time
+     * Find label than match the occurrence and return the time
      *
      * @param {number} partial
      * @returns {Promise<any>}
@@ -576,7 +573,7 @@ export default class MobSyncTimeline {
         this.#isReverse = false;
 
         for (const item of this.#sequencers) {
-            item.inzializeStagger();
+            item.initializeStagger();
             item.disableStagger();
             item.draw({
                 partial,
@@ -837,11 +834,11 @@ export default class MobSyncTimeline {
 
         /**
          * Con lo stagger il render del last frame ( es senza translate3d) va in conflitto con cleanCached Il render
-         * parziale viene perso. Utitlizziamo il render onStop solo se clarCahe é diabilitato cosi da far finire in
+         * parziale viene perso. Utilizziamo il render onStop solo se clearCache é disabilitato cosi da far finire in
          * maniera naturale il tween di ogni stagger.
          */
 
-        // Fire callbackLoop onStop of each sequencr
+        // Fire callbackLoop onStop of each sequencer
         for (const item of this.#sequencers) {
             item.draw({
                 partial: this.#currentTime,
@@ -880,7 +877,7 @@ export default class MobSyncTimeline {
      */
     setDuration(duration) {
         if (!isPositiveDuration(duration)) {
-            durationWarining(duration);
+            durationWarning(duration);
             return this;
         }
 

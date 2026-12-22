@@ -57,8 +57,8 @@ export const scrollerRangeDefault = 8;
 export const scrollerTweenDurationDefault = 10;
 export const tweenDurationDefault = 1000;
 export const syncTimelineDurationDefault = 1000;
-export const tweenRealtiveDefault = false;
-export const springRealtiveDefault = false;
+export const tweenRelativeDefault = false;
+export const springRelativeDefault = false;
 export const lerpRelativeDefault = false;
 export const lerpPrecisionDefault = 0.01;
 export const lerpVelocityDefault = 0.06;
@@ -127,7 +127,7 @@ export const setupValidation = (obj, fallback) => {
     });
 
     const scrollTriggerSpringConfig = checkSetUpType({
-        prop: 'scrolTrigger.springConfig',
+        prop: 'scrollTrigger.springConfig',
         value: obj?.scrollTrigger?.springConfig,
         defaultValue:
             fallback?.scrollTrigger?.springConfig ?? springConfigDefault,
@@ -135,14 +135,14 @@ export const setupValidation = (obj, fallback) => {
     });
 
     const scrollTriggerLerpConfig = checkSetUpType({
-        prop: 'scrolTrigger.lerpConfig',
+        prop: 'scrollTrigger.lerpConfig',
         value: obj?.scrollTrigger?.lerpConfig,
         defaultValue: fallback?.scrollTrigger?.lerpConfig ?? lerpConfigDefault,
         type: Number,
     });
 
     const scrollTriggerMarkerEnd = checkSetUpType({
-        prop: 'scrolTrigger.markerColor.startEnd',
+        prop: 'scrollTrigger.markerColor.startEnd',
         value: obj?.scrollTrigger?.markerColor?.startEnd,
         defaultValue:
             fallback?.scrollTrigger?.markerColor?.startEnd ??
@@ -151,7 +151,7 @@ export const setupValidation = (obj, fallback) => {
     });
 
     const scrollTriggerMarkerItem = checkSetUpType({
-        prop: 'scrolTrigger.markerColor.item',
+        prop: 'scrollTrigger.markerColor.item',
         value: obj?.scrollTrigger?.markerColor?.item,
         defaultValue:
             fallback?.scrollTrigger?.markerColor?.item ?? markerItemDefault,
@@ -208,14 +208,14 @@ export const setupValidation = (obj, fallback) => {
     const tweenRelative = checkSetUpType({
         prop: 'tween.relative',
         value: obj?.tween?.relative,
-        defaultValue: fallback?.tween?.relative ?? tweenRealtiveDefault,
+        defaultValue: fallback?.tween?.relative ?? tweenRelativeDefault,
         type: Boolean,
     });
 
     const springRelative = checkSetUpType({
         prop: 'spring.relative',
         value: obj?.spring?.relative,
-        defaultValue: fallback?.spring?.relative ?? springRealtiveDefault,
+        defaultValue: fallback?.spring?.relative ?? springRelativeDefault,
         type: Boolean,
     });
 

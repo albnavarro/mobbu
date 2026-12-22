@@ -51,7 +51,7 @@ export class MobScrollerPin {
     /**
      * @type {number}
      */
-    #compesateValue;
+    #compensateValue;
 
     /**
      * @type {HTMLElement | null | undefined}
@@ -130,10 +130,10 @@ export class MobScrollerPin {
      *
      * @type {string[]}
      */
-    #itemRequireStyleWhenTraspond;
+    #itemRequireStyleWhenTranspond;
 
     /**
-     * Paerent style to applied to pin
+     * Parent style to applied to pin
      *
      * @type {string[]}
      */
@@ -163,7 +163,7 @@ export class MobScrollerPin {
     /**
      * @type {boolean}
      */
-    #isInizialized;
+    #isInitialized;
 
     /**
      * @type {number}
@@ -218,7 +218,7 @@ export class MobScrollerPin {
     /**
      * @type {number}
      */
-    #numeCycleToFreeze;
+    #numCycleToFreeze;
 
     /**
      * @type {string}
@@ -228,7 +228,7 @@ export class MobScrollerPin {
     /**
      * @type {boolean}
      */
-    #shoulTranspond;
+    #shouldTranspond;
 
     /**
      * @type {boolean}
@@ -241,7 +241,7 @@ export class MobScrollerPin {
         this.#getStart = () => 0;
         this.#getEnd = () => 0;
         this.#direction = MobScrollerConstant.DIRECTION_VERTICAL;
-        this.#compesateValue = 0;
+        this.#compensateValue = 0;
         this.#item = undefined;
         this.#spring = undefined;
         this.#wrapper = undefined;
@@ -257,7 +257,7 @@ export class MobScrollerPin {
         this.#screen = globalThis;
         this.#collisionStyleProp = 'left';
         this.#anticipatePinOnLoad = true;
-        this.#shoulTranspond = false;
+        this.#shouldTranspond = false;
 
         this.#itemRequireStyleToWrapper = [
             'flex',
@@ -277,7 +277,7 @@ export class MobScrollerPin {
             'justify-self',
         ];
 
-        this.#itemRequireStyleWhenTraspond = [
+        this.#itemRequireStyleWhenTranspond = [
             'font-size',
             'padding',
             'margin',
@@ -297,7 +297,7 @@ export class MobScrollerPin {
         ];
 
         this.#nonRelevantRule = ['none', 'static'];
-        this.#isInizialized = false;
+        this.#isInitialized = false;
         this.#prevScroll = 0;
         this.#prevscrollY = 0;
         this.#animatePin = false;
@@ -308,7 +308,7 @@ export class MobScrollerPin {
         this.#lastStep = 0;
         this.#afterJustPinned = false;
         this.#afterJustPinnedCounter = 0;
-        this.#numeCycleToFreeze = 3;
+        this.#numCycleToFreeze = 3;
     }
 
     #setUpMotion() {
@@ -374,10 +374,10 @@ export class MobScrollerPin {
         /**
          * Get style from parent and add to pin, es text-align
          */
-        const requiredStyleToadd = this.#addRquiredStyle();
+        const requiredStyleToadd = this.#addRequiredStyle();
 
         /**
-         * Get style from iem and add to pin, es z-index
+         * Get style from item and add to pin, es z-index
          */
         const pinStyleFromItem = this.#addPinStyleFromItem();
 
@@ -409,8 +409,8 @@ export class MobScrollerPin {
 
     #setPinSize() {
         /*
-        Firse time ww don't use raf to apply basic
-        misureimmediatly on component creation
+        First time we don't use raf to apply basic
+        measure immediately on component creation
         Otherwise we can have some wrong calculation after
         */
 
@@ -457,10 +457,10 @@ export class MobScrollerPin {
 
             if (
                 /**
-                 * CSSStyleDeclaration é un oggetto hgost speciale.
+                 * CSSStyleDeclaration é un oggetto host speciale.
                  *
-                 * - In firefix le propietá css sono esposte tramite prototype o meccanismo interni del motore.
-                 * - Object.hasOwn() in firefix puó fallire in questo caso.
+                 * - In firefox le proprietá css sono esposte tramite prototype o meccanismo interni del motore.
+                 * - Object.hasOwn() in firefox puó fallire in questo caso.
                  */
                 Reflect.has(style, rule) &&
                 !this.#nonRelevantRule.includes(style[rule])
@@ -476,7 +476,7 @@ export class MobScrollerPin {
     /**
      * @returns {Record<string, string> | {}}
      */
-    #addRquiredStyle() {
+    #addRequiredStyle() {
         if (!this.#pin) return {};
 
         const stylesObject = this.#parentRequireStyle
@@ -497,11 +497,11 @@ export class MobScrollerPin {
      */
     #checkIfShouldTranspond() {
         if (this.#forceTranspond) {
-            this.#shoulTranspond = true;
+            this.#shouldTranspond = true;
             return;
         }
 
-        this.#shoulTranspond = this.#styleToTranspond
+        this.#shouldTranspond = this.#styleToTranspond
             .map((item) => {
                 // @ts-ignore
                 const style = this.#findStyle(this.#wrapper, item);
@@ -534,7 +534,7 @@ export class MobScrollerPin {
      */
     #refreshCollisionPoint() {
         /**
-         * Align start && end value to paralllax current values
+         * Align start && end value to parallax current values
          */
         this.#updateStartEndValue();
 
@@ -554,7 +554,7 @@ export class MobScrollerPin {
             ? this.#start
             : this.#scrollerHeight - this.#start;
 
-        this.#compesateValue = this.#invertSide
+        this.#compensateValue = this.#invertSide
             ? -Math.trunc(this.#end)
             : Math.trunc(this.#end);
     }
@@ -654,10 +654,10 @@ export class MobScrollerPin {
 
             if (this.#direction === MobScrollerConstant.DIRECTION_VERTICAL) {
                 this.#pin.style.left = ``;
-                this.#pin.style.top = `${this.#compesateValue}px`;
+                this.#pin.style.top = `${this.#compensateValue}px`;
             } else {
                 this.#pin.style.top = ``;
-                this.#pin.style.left = `${this.#compesateValue}px`;
+                this.#pin.style.left = `${this.#compensateValue}px`;
             }
         });
     }
@@ -685,7 +685,7 @@ export class MobScrollerPin {
             this.#pin.style[style] = `${left}px`;
 
             /**
-             * Frezze pin for two frame so avoid possible visual jump Item stop can stop ain the middle of anticipate
+             * Frezze pin for two frame so avoid possible visual jump Item stop can stop in the middle of anticipate
              * step and just after item jump to original position
              */
             this.#justPinned = true;
@@ -712,7 +712,7 @@ export class MobScrollerPin {
         if (!this.#item) return {};
 
         const compStyles = globalThis.getComputedStyle(this.#item);
-        return this.#itemRequireStyleWhenTraspond.reduce((p, c) => {
+        return this.#itemRequireStyleWhenTranspond.reduce((p, c) => {
             return { ...p, [c]: compStyles.getPropertyValue(c) };
         }, {});
     }
@@ -721,7 +721,7 @@ export class MobScrollerPin {
      * @returns {object}
      */
     #removeStyleToItem() {
-        return this.#itemRequireStyleWhenTraspond.reduce((p, c) => {
+        return this.#itemRequireStyleWhenTranspond.reduce((p, c) => {
             return { ...p, [c]: '' };
         }, {});
     }
@@ -729,15 +729,15 @@ export class MobScrollerPin {
     /**
      * @returns {void}
      */
-    #activateTrasponder() {
-        if (!this.#shoulTranspond) {
+    #activateTransponder() {
+        if (!this.#shouldTranspond) {
             return;
         }
 
         /**
-         * Interrogato DOM before rendering, avoid recalculation sryle inside RAF
+         * Interrogato DOM before rendering, avoid recalculation style inside RAF
          */
-        const requiredStyleToAdd = this.#addRquiredStyle();
+        const requiredStyleToAdd = this.#addRequiredStyle();
         const pinStyleFromItem = this.#addPinStyleFromItem();
         const styleToAdd = this.#addStyleToItem();
 
@@ -758,8 +758,8 @@ export class MobScrollerPin {
     /**
      * @returns {void}
      */
-    #deactivateTrasponder() {
-        if (!this.#shoulTranspond || !this.#item || !this.#wrapper) return;
+    #deactivateTransponder() {
+        if (!this.#shouldTranspond || !this.#item || !this.#wrapper) return;
 
         MobCore.useFrame(() => {
             if (!this.#pin) return;
@@ -788,7 +788,7 @@ export class MobScrollerPin {
          */
         if (
             this.#afterJustPinned &&
-            this.#afterJustPinnedCounter < this.#numeCycleToFreeze
+            this.#afterJustPinnedCounter < this.#numCycleToFreeze
         ) {
             this.#afterJustPinnedCounter++;
         } else {
@@ -895,7 +895,7 @@ export class MobScrollerPin {
             this.#direction === MobScrollerConstant.DIRECTION_VERTICAL
                 ? 'top'
                 : 'left';
-        this.#isInizialized = true;
+        this.#isInitialized = true;
         this.#firstTime = true;
 
         this.#createPin();
@@ -907,7 +907,7 @@ export class MobScrollerPin {
          * Update pix top position when use custom screen ad scroll outside on window
          */
         this.#unsubscribeScrollStart = MobCore.useScrollStart(() => {
-            if (!this.#isInizialized) return;
+            if (!this.#isInitialized) return;
 
             if (this.#screen !== globalThis && this.#isInner && this.#pin) {
                 MobCore.useFrame(() => {
@@ -919,7 +919,7 @@ export class MobScrollerPin {
 
         this.#unsubscribeScroll = MobCore.useScroll(({ scrollY }) => {
             if (
-                !this.#isInizialized ||
+                !this.#isInitialized ||
                 this.#screen === globalThis ||
                 this.#screen === document.documentElement
             ) {
@@ -959,7 +959,7 @@ export class MobScrollerPin {
      * @returns {void}
      */
     destroy() {
-        if (!this.#isInizialized) return;
+        if (!this.#isInitialized) return;
 
         this.#spring?.stop?.();
         this.#unsubscribeSpring();
@@ -978,7 +978,7 @@ export class MobScrollerPin {
         }
 
         /**
-         * Pin transponded in body: remove style copied to item ( #activateTrasponder ).
+         * Pin transponded in body: remove style copied to item ( #activateTransponder ).
          */
         if (this.#item && this.#pin.parentNode === document.body)
             Object.assign(this.#item.style, this.#removeStyleToItem());
@@ -989,14 +989,14 @@ export class MobScrollerPin {
         this.#wrapper.remove();
         this.#wrapper = undefined;
         this.#pin = undefined;
-        this.#isInizialized = false;
+        this.#isInitialized = false;
     }
 
     /**
      * @param {number} scrollTop
      */
     onScroll(scrollTop) {
-        if (!this.#isInizialized || !this.#wrapper) return;
+        if (!this.#isInitialized || !this.#wrapper) return;
 
         /**
          * Skip pin check for 3 scroll if is if just pinned this to prevent glitch if item is pinned too son and user
@@ -1004,7 +1004,7 @@ export class MobScrollerPin {
          */
         if (
             this.#justPinned &&
-            this.#afterPinCounter < this.#numeCycleToFreeze
+            this.#afterPinCounter < this.#numCycleToFreeze
         ) {
             this.#afterPinCounter++;
             return;
@@ -1052,7 +1052,7 @@ export class MobScrollerPin {
                  * Reset style
                  */
                 this.#resetStyleWhenUnder();
-                this.#deactivateTrasponder();
+                this.#deactivateTransponder();
 
                 this.#isUnder = true;
                 this.#isInner = false;
@@ -1068,7 +1068,7 @@ export class MobScrollerPin {
                     (scrollDirection === MobScrollerConstant.SCROLL_UP &&
                         this.#invertSide);
 
-                this.#activateTrasponder();
+                this.#activateTransponder();
                 if (fireSpring) {
                     this.#animateCollision();
                 } else {
@@ -1082,7 +1082,7 @@ export class MobScrollerPin {
         } else {
             if (!this.#isOver) {
                 this.#resetStyleWhenOver();
-                this.#deactivateTrasponder();
+                this.#deactivateTransponder();
                 this.#isUnder = false;
                 this.#isInner = false;
                 this.#isOver = true;

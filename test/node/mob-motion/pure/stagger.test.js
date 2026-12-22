@@ -33,7 +33,7 @@ const run = (length, stagger = {}) => {
         arrayDefault: items,
         arrayOnStop: onStop,
         stagger: getStaggerFromProps({ stagger }),
-        slowlestStagger: { index: 0, frame: 0 },
+        slowestStagger: { index: 0, frame: 0 },
         fastestStagger: { index: 0, frame: 0 },
     });
 
@@ -43,7 +43,7 @@ const run = (length, stagger = {}) => {
         /** Ordine degli id nell'array restituito. */
         order: result.staggerArray.map(({ id }) => id),
         onStopFrames: result.staggerArrayOnComplete.map(({ frame }) => frame),
-        slowest: result.slowlestStagger,
+        slowest: result.slowestStagger,
         fastest: result.fastestStagger,
         result,
     };

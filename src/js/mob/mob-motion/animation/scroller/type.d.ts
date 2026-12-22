@@ -77,7 +77,7 @@ export interface MobScrollerCommon {
      * - Rotate|rotateY|rotateX|rotateZ: `45deg` | `-45deg`, The default value is 0.
      * - Scale: `+/-0.5`, The scale property is increased by 0.5, th default value is 0.
      * - Opacity: `+/-` number between 0 and 1.
-     * - CustomCssPropierites: ('margin', 'padding-left', etc ...) Each value will be converted to px, no unit misure is
+     * - CustomCssProperties: ('margin', 'padding-left', etc ...) Each value will be converted to px, no unit of measure is
      *   needed.
      * - Tween: There are no options the value will be controlled by the tween itself.
      */
@@ -228,7 +228,7 @@ export interface ScrollTrigger {
      * The values 2 & 3 will always be added from the chosen position towards the center of the screen, whether the
      * position corresponds to top|bottom left|right
      *
-     * Expamples: `bottom +50vh -halfHeight` the value corresponding to the element position centered in the viewport.
+     * Examples: `bottom +50vh -halfHeight` the value corresponding to the element position centered in the viewport.
      * All the values is case insensitive
      */
     start?: string;
@@ -246,14 +246,14 @@ export interface ScrollTrigger {
      * The values 2 & 3 will always be added from the chosen position towards the center of the screen, whether the
      * position corresponds to top|bottom left|right
      *
-     * Expamples: `bottom +50vh -halfHeight` the value corresponding to the element position centered in the viewport.
+     * Examples: `bottom +50vh -halfHeight` the value corresponding to the element position centered in the viewport.
      * All the values is case insensitive
      */
     end?: string;
 
     /**
      * Display start|end values with a solid line. In case you activate the pin property the top|bottom|right|left
-     * border of the pin warapper will have a highlight border applied. The value is a text string that will be added to
+     * border of the pin wrapper will have a highlight border applied. The value is a text string that will be added to
      * the fixed line. The default value is false.
      */
     marker?: string;

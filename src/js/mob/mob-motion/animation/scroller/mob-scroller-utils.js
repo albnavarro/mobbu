@@ -1,14 +1,14 @@
 import {
-    getScrollerPositionFromContanst,
-    getStartEndUnitMisure,
+    getScrollerPositionFromConstant,
+    getStartEndUnitMeasure,
 } from './get-constant-from-regex.js';
 import {
     exactMatchInsensitive,
-    exactMatchInsesitivePropArray,
+    exactMatchInsensitivePropArray,
 } from '../utils/regex-validation.js';
 import { MobScrollerConstant } from './mob-scroller-constant.js';
 import {
-    scrollerWarningNoUnitMiusure,
+    scrollerWarningNoUnitMeasure,
     scrollerWarningVhIsNotAllowed,
     scrollerWarningVwIsNotAllowed,
 } from './warning.js';
@@ -22,7 +22,7 @@ import { MobCore } from '../../../mob-core/index.js';
 const returnWhenFail = () => {
     return {
         numberVal: 0,
-        unitMisure: '',
+        unitMeasure: '',
         additionalVal: '',
         position: '',
     };
@@ -91,7 +91,7 @@ const getValueInVwVh = ({
  * @param {import('./utils-type.js').scrollTriggerIsInviewPort} obj
  * @returns {boolean}
  */
-export const checkIfisInViewport = ({
+export const checkIfIsInViewport = ({
     offset,
     height,
     gap,
@@ -129,15 +129,15 @@ export const getStartEndValue = (values, direction) => {
     });
 
     /**
-     * Get unit misure from nunmber case insensitive
+     * Get unit of measure from number case insensitive
      */
-    const unitMisure = getStartEndUnitMisure(numberInString);
+    const unitMeasure = getStartEndUnitMeasure(numberInString);
 
     /**
-     * Number without unit misure is not allowed
+     * Number without unit of measure is not allowed
      */
-    if (numberInString && !unitMisure) {
-        scrollerWarningNoUnitMiusure();
+    if (numberInString && !unitMeasure) {
+        scrollerWarningNoUnitMeasure();
         return returnWhenFail();
     }
 
@@ -146,7 +146,7 @@ export const getStartEndValue = (values, direction) => {
      */
     if (
         numberInString &&
-        unitMisure === MobScrollerConstant.VH &&
+        unitMeasure === MobScrollerConstant.VH &&
         direction === MobScrollerConstant.DIRECTION_HORIZONTAL
     ) {
         scrollerWarningVhIsNotAllowed();
@@ -158,7 +158,7 @@ export const getStartEndValue = (values, direction) => {
      */
     if (
         numberInString &&
-        unitMisure === MobScrollerConstant.VW &&
+        unitMeasure === MobScrollerConstant.VW &&
         direction === MobScrollerConstant.DIRECTION_VERTICAL
     ) {
         scrollerWarningVwIsNotAllowed();
@@ -166,9 +166,9 @@ export const getStartEndValue = (values, direction) => {
     }
 
     /**
-     * Get aditonal value +height +halfHeight -height -etc... if exist
+     * Get additional value +height +halfHeight -height -etc... if exist
      */
-    const additionaChoice = [
+    const additionalChoice = [
         MobScrollerConstant.PLUS_HEIGHT,
         MobScrollerConstant.PLUS_HEIGHT_HALF,
         MobScrollerConstant.PLUS_WIDTH,
@@ -179,7 +179,7 @@ export const getStartEndValue = (values, direction) => {
         MobScrollerConstant.MINUS_WIDTH_HALF,
     ];
     const getAdditionalVal = values.find((item) => {
-        return exactMatchInsesitivePropArray(additionaChoice, item);
+        return exactMatchInsensitivePropArray(additionalChoice, item);
     });
 
     /**
@@ -192,19 +192,19 @@ export const getStartEndValue = (values, direction) => {
         MobScrollerConstant.POSITION_RIGHT,
     ];
     const getPosition = values.find((item) => {
-        return exactMatchInsesitivePropArray(positionMap, item);
+        return exactMatchInsensitivePropArray(positionMap, item);
     });
 
     return {
         numberVal: numberInString || 0,
-        unitMisure,
+        unitMeasure,
         additionalVal: getAdditionalVal ?? '',
         position: getPosition ?? MobScrollerConstant.POSITION_BOTTOM,
     };
 };
 
 /**
- * Get start point withuot addition value
+ * Get start point without addition value
  *
  * @param {number} screenUnit
  * @param {string} data
@@ -221,10 +221,8 @@ export const getStartPoint = (screenUnit, data, direction) => {
     /**
      * Process split array
      */
-    const { numberVal, unitMisure, additionalVal, position } = getStartEndValue(
-        values,
-        direction
-    );
+    const { numberVal, unitMeasure, additionalVal, position } =
+        getStartEndValue(values, direction);
 
     /**
      * - Disable `prefer-number-coercion`, value should be number + string.
@@ -240,21 +238,21 @@ export const getStartPoint = (screenUnit, data, direction) => {
     /**
      * Get final value without height/halfHeight etc..
      */
-    return unitMisure === MobScrollerConstant.PX
+    return unitMeasure === MobScrollerConstant.PX
         ? {
               value: startValInNumber,
               additionalVal,
-              position: getScrollerPositionFromContanst(position),
+              position: getScrollerPositionFromConstant(position),
           }
         : {
               value: screenUnit * startValInNumber,
               additionalVal,
-              position: getScrollerPositionFromContanst(position),
+              position: getScrollerPositionFromConstant(position),
           };
 };
 
 /**
- * Get end point withuot addition value
+ * Get end point without addition value
  *
  * @param {number} screenUnit
  * @param {string} data
@@ -281,10 +279,8 @@ export const getEndPoint = (
     /**
      * Process split array
      */
-    const { numberVal, unitMisure, additionalVal, position } = getStartEndValue(
-        values,
-        direction
-    );
+    const { numberVal, unitMeasure, additionalVal, position } =
+        getStartEndValue(values, direction);
 
     /**
      * - Disable `prefer-number-coercion`, value should be number + string.
@@ -298,9 +294,9 @@ export const getEndPoint = (
     const endValInNumber = Number.isNaN(val) ? 0 : val;
 
     /**
-     * Get position constant from prallax constant
+     * Get position constant from parallax constant
      */
-    const positionFromConstant = getScrollerPositionFromContanst(position);
+    const positionFromConstant = getScrollerPositionFromConstant(position);
 
     /**
      * Check direction
@@ -312,7 +308,7 @@ export const getEndPoint = (
     /**
      * Get final value without height/halfHeight etc..
      */
-    return unitMisure === MobScrollerConstant.PX
+    return unitMeasure === MobScrollerConstant.PX
         ? {
               value: getValueInPx({
                   invert: shouldInvertSide,
@@ -389,13 +385,13 @@ export const processFixedLimit = (value, stringValue, height, width) => {
 
 /**
  * @param {object} obj
- * @param {string | boolean} obj.switchPropierties
+ * @param {string | boolean} obj.switchProperties
  * @param {boolean} obj.isReverse
  * @param {number} obj.value
  * @returns {number}
  */
-export const getValueOnSwitch = ({ switchPropierties, isReverse, value }) => {
-    switch (switchPropierties) {
+export const getValueOnSwitch = ({ switchProperties, isReverse, value }) => {
+    switch (switchProperties) {
         case MobScrollerConstant.IN_STOP: {
             return (!isReverse && value > 0) || (isReverse && value < 0)
                 ? 0
@@ -455,7 +451,7 @@ export const getRetReverseValue = (propierties, val) => {
  */
 export const getScrollFunction = ({ callback, pin, ease, useThrottle }) => {
     /**
-     * If use pin we have to get fresh value on scroll Otherwise we can optimize and fire scroll callback after requerst
+     * If use pin we have to get fresh value on scroll Otherwise we can optimize and fire scroll callback after request
      * animationFrame
      */
     if (pin) return MobCore.useScrollImmediate(callback);

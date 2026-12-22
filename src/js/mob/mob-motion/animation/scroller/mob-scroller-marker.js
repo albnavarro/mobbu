@@ -217,7 +217,7 @@ export const MobScrollerMarker = ({
     invertSide,
     label,
 }) => {
-    // Creat emarker if not exist
+    // Create marker if not exist
     const { lastStartMarker, lastEndMarkerEl } = getMarker({
         startMarker,
         endMarker,

@@ -190,7 +190,7 @@ function mq(action, breakpoint) {
         }
 
         case 'get': {
-            return _mq['getBreackpoint'](breakpoint);
+            return _mq['getBreakpoint'](breakpoint);
         }
     }
 }

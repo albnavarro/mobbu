@@ -14,7 +14,7 @@ import { checkIsLastUsableProp } from './reduce-function.js';
  *
  * The values are mutated in-place to avoid allocations in the requestAnimationFrame hot path.
  *
- * ValuesState is returned for leggebility in caller function, in reality only object pointer is passed.
+ * ValuesState is returned for readability in caller function, in reality only object pointer is passed.
  *
  * @param {Object} param
  * @param {import('./type.js').SequencerRow[]} param.timeline
@@ -22,7 +22,11 @@ import { checkIsLastUsableProp } from './reduce-function.js';
  * @param {number} param.partial
  * @returns {import('./type.js').SequencerValue[]}
  */
-export const sequencerGetValusOnDraw = ({ timeline, valuesState, partial }) => {
+export const sequencerGetValuesOnDraw = ({
+    timeline,
+    valuesState,
+    partial,
+}) => {
     for (const valueItem of valuesState) {
         /**
          * Reset settled before searching. If no active segment is found for this property, settled stays false and

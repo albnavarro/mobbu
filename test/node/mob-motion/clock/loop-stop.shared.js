@@ -268,7 +268,7 @@ export const loopStop = (hz) => {
             stagger: { each: EACH },
         }).goTo({ x: 100 }, { start: 0, end: 10 });
         for (let i = 0; i < COUNT; i++) sequencer.subscribeCache(() => {});
-        sequencer.inzializeStagger();
+        sequencer.initializeStagger();
         tween.subscribeCache(({ x }) =>
             sequencer.draw({ partial: x / 10, useFrame: true })
         );

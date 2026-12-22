@@ -16,7 +16,7 @@ export class MobMouseParallax {
     /**
      * @type {boolean}
      */
-    #centerToViewoport;
+    #centerToViewport;
 
     /**
      * @type {number}
@@ -98,7 +98,7 @@ export class MobMouseParallax {
      */
     constructor(data) {
         this.#item = data.item;
-        this.#centerToViewoport = data?.centerToViewoport ?? true;
+        this.#centerToViewport = data?.centerToViewoport ?? true;
         this.#rangex = data?.rangeX ?? 100;
         this.#rangey = data?.rangeY ?? 100;
         this.#height = 0;
@@ -159,7 +159,7 @@ export class MobMouseParallax {
      * @type {() => void}
      */
     #onMove() {
-        const { vw, vh } = this.#centerToViewoport
+        const { vw, vh } = this.#centerToViewport
             ? {
                   vw: window.innerWidth,
                   vh: window.innerHeight,
@@ -170,11 +170,11 @@ export class MobMouseParallax {
               };
 
         const x = this.#clientCoord.x;
-        const { y } = this.#centerToViewoport
+        const { y } = this.#centerToViewport
             ? this.#clientCoord
             : this.#pageCoord;
 
-        const { ax, ay } = this.#centerToViewoport
+        const { ax, ay } = this.#centerToViewport
             ? {
                   ax: (x - vw / 2) / this.#rangex,
                   ay: (y - vh / 2) / this.#rangey,
@@ -188,7 +188,7 @@ export class MobMouseParallax {
     }
 
     /**
-     * Initialize insatance
+     * Initialize instance
      *
      * @example
      *     myInstance.init();

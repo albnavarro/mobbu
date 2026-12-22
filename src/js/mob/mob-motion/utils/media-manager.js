@@ -20,7 +20,7 @@ const checkIsMin = (breakpoint = 'desktop') => {
  * @param {import('./type.js').MqValues} breakpoint
  * @returns {number}
  */
-const getBreackpoint = (breakpoint = 'desktop') => {
+const getBreakpoint = (breakpoint = 'desktop') => {
     return handleSetUp.get('mq')[breakpoint];
 };
 
@@ -30,16 +30,16 @@ const getBreackpoint = (breakpoint = 'desktop') => {
  *       Property schema:
  *       mq.min([string])
  *       mq.max([string])
- *       mq.getBreackpoint([string])
+ *       mq.getBreakpoint([string])
  *
  *       const isDesktop = mq.min('desktop'); // true/false
  *       const isMobile = mq.min('desktop'); // true/false
- *       const desktopBreackPoint = mobbu.getBreackpoint('desktop'); // 992
+ *       const desktopBreackPoint = mobbu.getBreakpoint('desktop'); // 992
  *
  *     ```;
  *
  * @type {Record<string, (arg0: any) => any>}
  */
 export const mq = (() => {
-    return { max: checkIsMax, min: checkIsMin, getBreackpoint };
+    return { max: checkIsMax, min: checkIsMin, getBreakpoint };
 })();

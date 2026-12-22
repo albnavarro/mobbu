@@ -7,7 +7,7 @@ import {
     STAGGER_EDGES,
     STAGGER_RANDOM,
     DIRECTION_ROW,
-} from './stagger-costant.js';
+} from './stagger-constant.js';
 import { getEachByFps } from './stagger-utils.js';
 
 /**
@@ -38,10 +38,10 @@ export const getRandomChoice = (arrayChunk, each, index) => {
     );
 
     // Get possible result
-    const posibileFrame = arrayChunk.map((_item, i) => i * each);
+    const possibleFrame = arrayChunk.map((_item, i) => i * each);
 
     // Get array of possible result without previous
-    const randomChoice = posibileFrame.filter((x) => !previousFrame.has(x));
+    const randomChoice = possibleFrame.filter((x) => !previousFrame.has(x));
 
     return randomChoice;
 };
@@ -50,12 +50,12 @@ export const getRandomChoice = (arrayChunk, each, index) => {
  * Get frame per index
  *
  * @param {number} index
- * @param {number} arraylenght
+ * @param {number} arrayLength
  * @param {import('./type.js').StaggerObject} stagger
  * @param {number[]} randomChoice
  * @returns {{ index: number; frame: number }}
  */
-const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
+const getStaggerIndex = (index, arrayLength, stagger, randomChoice = []) => {
     const { from, each } = stagger;
 
     if (from === STAGGER_RANDOM) {
@@ -80,12 +80,12 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
     if (from === STAGGER_END) {
         return {
             index: index,
-            frame: (arraylenght - 1 - index) * eachByFps,
+            frame: (arrayLength - 1 - index) * eachByFps,
         };
     }
 
     if (from === STAGGER_CENTER) {
-        const half = Math.trunc(arraylenght / 2);
+        const half = Math.trunc(arrayLength / 2);
 
         return (() => {
             if (index > half) {
@@ -98,13 +98,13 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
 
             if (index < half) {
                 // From half to end half
-                return oddCheck(arraylenght) === 0 && half - index === 1
+                return oddCheck(arrayLength) === 0 && half - index === 1
                     ? {
                           index: index,
                           frame: 0,
                       } // Center with even array
                     : (() => {
-                          return oddCheck(arraylenght) === 0
+                          return oddCheck(arrayLength) === 0
                               ? {
                                     index: index,
                                     frame: (half - index - 1) * eachByFps,
@@ -124,7 +124,7 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
     }
 
     if (from === STAGGER_EDGES) {
-        const half = Math.trunc(arraylenght / 2);
+        const half = Math.trunc(arrayLength / 2);
 
         return (() => {
             if (index > half) {
@@ -132,45 +132,45 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
                 return {
                     index: index,
                     frame:
-                        (arraylenght - half - 1 - (index - half)) * eachByFps,
+                        (arrayLength - half - 1 - (index - half)) * eachByFps,
                 };
             }
 
             if (index < half) {
                 // From half to end half
-                return oddCheck(arraylenght) === 0 && half - index === 1
+                return oddCheck(arrayLength) === 0 && half - index === 1
                     ? {
                           index: index,
                           frame: (half - 1) * eachByFps,
                       }
                     : (() => {
-                          return oddCheck(arraylenght) === 0
+                          return oddCheck(arrayLength) === 0
                               ? {
                                     index: index,
                                     frame:
-                                        (arraylenght - half - (half - index)) *
+                                        (arrayLength - half - (half - index)) *
                                         eachByFps,
                                 }
                               : {
                                     index: index,
                                     frame:
-                                        (arraylenght -
+                                        (arrayLength -
                                             half -
                                             1 -
                                             (half - index)) *
-                                        eachByFps, // dfault,
+                                        eachByFps, // default,
                                 };
                       })();
             }
 
-            return oddCheck(arraylenght)
+            return oddCheck(arrayLength)
                 ? {
                       index: index,
-                      frame: half * eachByFps, // dfault,
+                      frame: half * eachByFps, // default,
                   }
                 : {
                       index: index,
-                      frame: (half - 1) * eachByFps, // dfault,
+                      frame: (half - 1) * eachByFps, // default,
                   }; // center item
         })();
     }
@@ -179,7 +179,7 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
         // Secure check from must be a value in array length
 
         // @ts-ignore
-        const half = from >= arraylenght ? arraylenght - 1 : from;
+        const half = from >= arrayLength ? arrayLength - 1 : from;
 
         return (() => {
             // @ts-ignore
@@ -221,13 +221,13 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
  * @template {any[]} T
  * @param {T} arrayDefault
  * @param {import('./type.js').StaggerObject} stagger
- * @param {number} chunckSizeCol
+ * @param {number} chunkSizeCol
  * @returns {T} Arr
  */
-const getItemsByRow = (arrayDefault, stagger, chunckSizeCol) => {
+const getItemsByRow = (arrayDefault, stagger, chunkSizeCol) => {
     // Reorder main array if direction === row
     if (stagger.grid.direction === DIRECTION_ROW) {
-        const chunkByCol = sliceIntoChunks(arrayDefault, chunckSizeCol);
+        const chunkByCol = sliceIntoChunks(arrayDefault, chunkSizeCol);
 
         const colToRowArray = Array.from({ length: stagger.grid.col })
             .keys()
@@ -250,38 +250,32 @@ export const getDefaultStagger = ({
     arrayDefault,
     arrayOnStop,
     stagger,
-    slowlestStagger,
+    slowestStagger,
     fastestStagger,
 }) => {
     /**
      * If col/row is 1 use length of array, is used for default stagger without grid. With a value greater than 1
      * row/col logic is active
      */
-    const chunckSizeCol =
+    const chunkSizeCol =
         stagger?.grid?.col <= 1 ? arrayDefault.length : stagger.grid.col;
-    const chunckSizeRow =
+    const chunkSizeRow =
         stagger?.grid?.row <= 1 ? arrayDefault.length : stagger.grid.row;
 
     // main callback
-    const itemByRow = getItemsByRow(arrayDefault, stagger, chunckSizeCol);
+    const itemByRow = getItemsByRow(arrayDefault, stagger, chunkSizeCol);
     const staggerArray = itemByRow.map((item) => {
         return item && item !== undefined ? item : { index: 0, frame: 0 };
     });
 
     // onComplete callback
-    const itemCompleteByRow = getItemsByRow(
-        arrayOnStop,
-        stagger,
-        chunckSizeCol
-    );
+    const itemCompleteByRow = getItemsByRow(arrayOnStop, stagger, chunkSizeCol);
     const staggerArrayOnComplete = itemCompleteByRow.map((item) => {
         return item && item !== undefined ? item : { index: 0, frame: 0 };
     });
 
     const chunksize =
-        stagger.grid.direction === DIRECTION_ROW
-            ? chunckSizeRow
-            : chunckSizeCol;
+        stagger.grid.direction === DIRECTION_ROW ? chunkSizeRow : chunkSizeCol;
 
     // get chunkes array
     const chunked = sliceIntoChunks(staggerArray, chunksize);
@@ -306,8 +300,8 @@ export const getDefaultStagger = ({
         item.index = index;
         item.frame = frame;
 
-        if (frame >= slowlestStagger.frame)
-            slowlestStagger = {
+        if (frame >= slowestStagger.frame)
+            slowestStagger = {
                 index,
                 frame,
             };
@@ -352,6 +346,6 @@ export const getDefaultStagger = ({
         staggerArray,
         staggerArrayOnComplete,
         fastestStagger,
-        slowlestStagger,
+        slowestStagger,
     };
 };

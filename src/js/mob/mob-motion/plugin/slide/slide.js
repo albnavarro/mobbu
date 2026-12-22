@@ -70,7 +70,7 @@ export const MobSlide = (() => {
          */
         const isAlreadySubscribe = slideItems.has(target);
         if (isAlreadySubscribe) {
-            console.warn(`slide utils ${target} is alredysubscribed`);
+            console.warn(`slide utils ${target} is already subscribed`);
             return () => {};
         }
 

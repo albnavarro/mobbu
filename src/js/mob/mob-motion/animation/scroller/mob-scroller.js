@@ -9,11 +9,11 @@ import {
 import MobLerp from '../lerp/mob-lerp.js';
 import MobSpring from '../spring/mob-spring.js';
 import { clamp, getRoundedValue } from '../utils/animation-utils.js';
-import { getRangeUnitMisure } from './get-constant-from-regex.js';
+import { getRangeUnitMeasure } from './get-constant-from-regex.js';
 import {
     breakpointIsValid,
     breakpointTypeIsValid,
-    checkStringRangeOnPropierties,
+    checkStringRangeOnProperties,
     domNodeIsValidAndReturnElOrWin,
     domNodeIsValidAndReturnNull,
     functionIsValidAndReturnDefault,
@@ -25,7 +25,7 @@ import {
     scrollerLerpConfigIsValid,
     scrollerOnSwitchIsValid,
     scrollerOpacityIsValid,
-    scrollerPropiertiesIsValid,
+    scrollerPropertiesIsValid,
     scrollerRangeIsValid,
     scrollerSpringConfigIsValid,
     scrollerTweenIsValid,
@@ -44,11 +44,11 @@ import {
     getRetReverseValue,
     getStartPoint,
     getValueOnSwitch,
-    checkIfisInViewport,
+    checkIfIsInViewport,
     processFixedLimit,
     getScrollFunction,
 } from './mob-scroller-utils.js';
-import { scrollerEaseTypeSpringWarining } from '../utils/warning.js';
+import { scrollerEaseTypeSpringWarning } from '../utils/warning.js';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import MobScrollerTween from './mob-scroller-tween.js';
@@ -59,7 +59,7 @@ export default class MobScroller {
     /**
      * @type {boolean}
      */
-    #isInzialized = false;
+    #isInitialized = false;
 
     /**
      * @type {boolean}
@@ -204,7 +204,7 @@ export default class MobScroller {
     /**
      * @type {string}
      */
-    #unitMisure;
+    #unitMeasure;
 
     /**
      * @type {number}
@@ -423,7 +423,7 @@ export default class MobScroller {
     /**
      * @type {string}
      */
-    #propierties;
+    #properties;
 
     /**
      * Skip render and set a default 100px value for trigger the events.
@@ -599,7 +599,7 @@ export default class MobScroller {
         this.#iSControlledFromOutside = false;
         this.#force3D = false;
         this.#pinInstance = undefined;
-        this.#unitMisure = '';
+        this.#unitMeasure = '';
         this.#startPoint = 0;
         this.#endPoint = 0;
         this.#unsubscribeMotion = () => {};
@@ -791,14 +791,14 @@ export default class MobScroller {
          * In case of scrollTrigger if no propierties is specified skip render. Use scrollTrigger only for check events.
          */
         const { propierties, shouldTrackOnlyEvents } =
-            scrollerPropiertiesIsValid(
+            scrollerPropertiesIsValid(
                 data?.propierties,
                 this.#type,
                 tweenIsParallaxTween,
                 tweenIsSequencer
             );
 
-        this.#propierties = propierties;
+        this.#properties = propierties;
         this.#shouldTrackOnlyEvents = shouldTrackOnlyEvents;
         this.#range = shouldTrackOnlyEvents
             ? '100px'
@@ -817,7 +817,7 @@ export default class MobScroller {
             tweenIsSequencer &&
             data?.easeType === MobScrollerConstant.EASE_SPRING
         )
-            scrollerEaseTypeSpringWarining();
+            scrollerEaseTypeSpringWarning();
 
         this.#easeType = tweenIsSequencer
             ? MobScrollerConstant.EASE_LERP
@@ -878,7 +878,7 @@ export default class MobScroller {
             if (val === this.#lastValue) return;
 
             if (
-                this.#propierties === MobScrollerConstant.PROP_TWEEN &&
+                this.#properties === MobScrollerConstant.PROP_TWEEN &&
                 this.#tween?.draw
             ) {
                 this.#tween.draw({
@@ -902,7 +902,7 @@ export default class MobScroller {
             this.#force3D = false;
 
             if (
-                this.#propierties === MobScrollerConstant.PROP_TWEEN &&
+                this.#properties === MobScrollerConstant.PROP_TWEEN &&
                 this.#tween?.draw
             ) {
                 this.#tween.draw({
@@ -937,11 +937,11 @@ export default class MobScroller {
         }
     }
 
-    #calcRangeAndUnitMiusure() {
+    #calcRangeAndUnitMeasure() {
         if (this.#dynamicRange) {
             const range = this.#dynamicRange();
             this.#numericRange = Number.isNaN(range) ? 0 : range;
-            this.#unitMisure = MobScrollerConstant.PX;
+            this.#unitMeasure = MobScrollerConstant.PX;
         } else {
             const str = String(this.#range);
 
@@ -950,9 +950,9 @@ export default class MobScroller {
              *
              * Check if px|vw|deg or other is associated with the right props Es: rotate have a value like '45deg'
              */
-            const strParsed = checkStringRangeOnPropierties(
+            const strParsed = checkStringRangeOnProperties(
                 str,
-                this.#propierties
+                this.#properties
             );
 
             /**
@@ -970,7 +970,7 @@ export default class MobScroller {
             /**
              * Get px|vw|etc...
              */
-            this.#unitMisure = getRangeUnitMisure(strParsed);
+            this.#unitMeasure = getRangeUnitMeasure(strParsed);
         }
     }
 
@@ -1045,7 +1045,7 @@ export default class MobScroller {
             this.#direction
         );
 
-        // Get positive or negative multiplier to add or subtract value basedto the position
+        // Get positive or negative multiplier to add or subtract value based to the position
         const multiplier = (() => {
             if (this.#invertSide) {
                 return endPosition === MobScrollerConstant.POSITION_BOTTOM ||
@@ -1075,7 +1075,7 @@ export default class MobScroller {
         this.#setMarker();
 
         // From left to right or top to bottom
-        // the botom or right side of item sollide with start point
+        // the bottom or right side of item collide with start point
         if (this.#invertSide) this.#startPoint -= this.#height;
     }
 
@@ -1256,7 +1256,7 @@ export default class MobScroller {
             this.#scrollerScroll = -scrollVal;
         }
 
-        this.#isInViewport = checkIfisInViewport({
+        this.#isInViewport = checkIfIsInViewport({
             offset: this.#offset,
             height: this.#height,
             gap: this.#gap,
@@ -1283,7 +1283,7 @@ export default class MobScroller {
             }
 
             default: {
-                switch (this.#propierties) {
+                switch (this.#properties) {
                     case MobScrollerConstant.PROP_OPACITY: {
                         this.#endValue = getRoundedValue(
                             this.#getOpacityValue()
@@ -1310,11 +1310,11 @@ export default class MobScroller {
         const reverseValue =
             this.#reverse &&
             this.#type !== MobScrollerConstant.TYPE_SCROLLTRIGGER
-                ? getRetReverseValue(this.#propierties, this.#endValue)
+                ? getRetReverseValue(this.#properties, this.#endValue)
                 : this.#endValue;
 
         /**
-         * Get switch after 0 value for non scrolTrigger
+         * Get switch after 0 value for non scrollTrigger
          */
         this.#endValue =
             this.#type === MobScrollerConstant.TYPE_SCROLLTRIGGER
@@ -1346,7 +1346,7 @@ export default class MobScroller {
         )
             return;
 
-        // Maybe a destroy method is callad during animation, so check if exist.
+        // Maybe a destroy method is called during animation, so check if exist.
         if (!this.#motion) return;
 
         // First time render with no easing
@@ -1392,7 +1392,7 @@ export default class MobScroller {
             /**
              * Draw
              */
-            if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+            if (this.#properties === MobScrollerConstant.PROP_TWEEN) {
                 this.#tween.draw({
                     partial: this.#endValue,
                     isLastDraw: !this.#force3D,
@@ -1497,7 +1497,7 @@ export default class MobScroller {
          * Quando invertSide=false, valori più negativi di partialVal (siamo lontani) devono dare 0,
          * quindi facciamo maxVal - partialVal.
          */
-        const valePerDirections = (() => {
+        const valuePerDirections = (() => {
             if (this.#reverse) {
                 return this.#invertSide ? maxVal - partialVal : partialVal;
             }
@@ -1519,8 +1519,8 @@ export default class MobScroller {
          */
         const clampValue =
             maxVal > 0
-                ? -clamp(valePerDirections, 0, maxVal)
-                : -clamp(valePerDirections, maxVal, 0);
+                ? -clamp(valuePerDirections, 0, maxVal)
+                : -clamp(valuePerDirections, maxVal, 0);
 
         /*
          * PASSO 5: Ottimizzazione rendering (skip frame identici)
@@ -1549,10 +1549,10 @@ export default class MobScroller {
         /*
          * PASSO 7: Emissione eventi di lifecycle
          *
-         * valePerDirections (valore grezzo prima del clamp) determina le transizioni:
-         * - valePerDirections ≤ 0: Prima dell'inizio (non ancora entrati)
-         * - 0 < valePerDirections < maxVal: Dentro la zona attiva
-         * - valePerDirections ≥ maxVal: Dopo il completamento (usciti)
+         * valuePerDirections (valore grezzo prima del clamp) determina le transizioni:
+         * - valuePerDirections ≤ 0: Prima dell'inizio (non ancora entrati)
+         * - 0 < valuePerDirections < maxVal: Dentro la zona attiva
+         * - valuePerDirections ≥ maxVal: Dopo il completamento (usciti)
          *
          * Confrontando con prevValue possiamo determinare:
          * - Entrata da sopra: prev ≤ 0 e current > 0
@@ -1568,7 +1568,7 @@ export default class MobScroller {
         ) {
             MobScrollerEmitter({
                 prevValue: this.#prevFixedRawValue,
-                value: valePerDirections, // Usiamo il valore grezzo per rilevare transizioni precise
+                value: valuePerDirections, // Usiamo il valore grezzo per rilevare transizioni precise
                 maxVal: maxVal,
                 onEnter: this.#onEnter,
                 onEnterBack: this.#onEnterBack,
@@ -1580,7 +1580,7 @@ export default class MobScroller {
         /**
          * Aggiorniamo lo stato per il prossimo frame
          */
-        this.#prevFixedRawValue = valePerDirections;
+        this.#prevFixedRawValue = valuePerDirections;
 
         /*
          * PASSO 8: Conversione finale per proprietà specifiche
@@ -1594,12 +1594,12 @@ export default class MobScroller {
          * Per esempio con range scale 0.5: 1 - 0.5 = 0.5 (rimpicciolisce a metà)
          *
          * Per y/x/rotate: il valore è la percentuale diretta negata (-percent)
-         * che verrà poi moltiplicata per le unità (px, vh, deg) in #getHVval()
+         * che verrà poi moltiplicata per le unità (px, vh, deg) in #getHVal()
          */
-        switch (this.#propierties) {
+        switch (this.#properties) {
             case MobScrollerConstant.PROP_HORIZONTAL:
             case MobScrollerConstant.PROP_VERTICAL: {
-                return this.#getHVval(percentValue);
+                return this.#getHVal(percentValue);
             }
 
             case MobScrollerConstant.PROP_SCALE:
@@ -1618,8 +1618,8 @@ export default class MobScroller {
     /**
      * @param {number} percent
      */
-    #getHVval(percent) {
-        switch (this.#unitMisure) {
+    #getHVal(percent) {
+        switch (this.#unitMeasure) {
             case MobScrollerConstant.VW: {
                 return (this.#windowInnerWidth / 100) * -percent;
             }
@@ -1746,7 +1746,7 @@ export default class MobScroller {
      */
     #getSwitchAfterZeroValue(value) {
         return getValueOnSwitch({
-            switchPropierties: this.#onSwitch,
+            switchProperties: this.#onSwitch,
             isReverse: this.#reverse,
             value,
         });
@@ -1771,7 +1771,7 @@ export default class MobScroller {
         this.#willChangeIsActive = this.#useWillChange
             ? MobCore.mustMakeSomething()
             : false;
-        const propiertiesToWillChange =
+        const propertiesToWillChange =
             this.#willChangeIsActive && this.#force3D ? 'transform' : '';
 
         /**
@@ -1781,40 +1781,40 @@ export default class MobScroller {
             ? Math.round(value)
             : value;
 
-        switch (this.#propierties) {
+        switch (this.#properties) {
             case MobScrollerConstant.PROP_VERTICAL: {
                 el.style.transform = `${force3DStyle} translateY(${valueParsed}px)`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_HORIZONTAL: {
                 el.style.transform = `${force3DStyle} translateX(${valueParsed}px)`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATE: {
                 el.style.transform = `${force3DStyle} rotate(${valueParsed}deg)`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATEY: {
                 el.style.transform = `${force3DStyle} rotateY(${valueParsed}deg)`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATEX: {
                 el.style.transform = `${force3DStyle} rotateX(${valueParsed}deg)`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATEZ: {
                 el.style.transform = `${force3DStyle} rotateZ(${valueParsed}deg)`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
@@ -1829,7 +1829,7 @@ export default class MobScroller {
                         ? value
                         : 1 + value / 1000;
                 el.style.transform = `${force3DStyle} scale(${scaleVal})`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
@@ -1839,7 +1839,7 @@ export default class MobScroller {
                         ? value
                         : 1 + value / 1000;
                 el.style.transform = `${force3DStyle} scaleX(${scaleVal})`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
@@ -1849,13 +1849,13 @@ export default class MobScroller {
                         ? value
                         : 1 + value / 1000;
                 el.style.transform = `${force3DStyle} scaleY(${scaleVal})`;
-                el.style.willChange = propiertiesToWillChange;
+                el.style.willChange = propertiesToWillChange;
                 break;
             }
 
             default: {
                 // @ts-ignore
-                el.style[this.#propierties.toLowerCase()] = `${value}px`;
+                el.style[this.#properties.toLowerCase()] = `${value}px`;
                 break;
             }
         }
@@ -1877,7 +1877,7 @@ export default class MobScroller {
     #getResetStyle() {
         if (this.#shouldTrackOnlyEvents) return;
 
-        switch (this.#propierties) {
+        switch (this.#properties) {
             case MobScrollerConstant.PROP_VERTICAL:
             case MobScrollerConstant.PROP_HORIZONTAL:
             case MobScrollerConstant.PROP_ROTATE:
@@ -1897,7 +1897,7 @@ export default class MobScroller {
             }
 
             default: {
-                return { [this.#propierties.toLowerCase()]: `` };
+                return { [this.#properties.toLowerCase()]: `` };
             }
         }
     }
@@ -1906,14 +1906,14 @@ export default class MobScroller {
      * Initialize instance
      */
     init() {
-        if (this.#isInzialized) {
+        if (this.#isInitialized) {
             console.warn(
                 'Parallax/scrollTrigger: The init() method cannot be launched more than once. If you are passing the instance to components like horizontalScroller or smoothScroller via the children property, they will initialize the instance.'
             );
             return;
         }
 
-        this.#isInzialized = true;
+        this.#isInitialized = true;
         this.#setMotion();
         this.#calcScreenPosition();
         this.#calcOffset();
@@ -1922,17 +1922,17 @@ export default class MobScroller {
         this.#getScreenHeight();
         this.setPerspective();
 
-        if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+        if (this.#properties === MobScrollerConstant.PROP_TWEEN) {
             this.#range = this.#tween?.getDuration
                 ? this.#tween.getDuration()
                 : 0;
             this.#dynamicRange = () => this.#range;
-            this.#tween?.inzializeStagger?.();
+            this.#tween?.initializeStagger?.();
         }
 
         if (this.#type == MobScrollerConstant.TYPE_SCROLLTRIGGER) {
             this.#limiterOff = true;
-            this.#calcRangeAndUnitMiusure();
+            this.#calcRangeAndUnitMeasure();
             this.#calcFixedLimit();
         }
 
@@ -2115,7 +2115,7 @@ export default class MobScroller {
 
         if (this.#type == MobScrollerConstant.TYPE_SCROLLTRIGGER) {
             this.#calcFixedLimit();
-            if (this.#dynamicRange) this.#calcRangeAndUnitMiusure();
+            if (this.#dynamicRange) this.#calcRangeAndUnitMeasure();
 
             if (
                 this.#pin &&
@@ -2307,13 +2307,13 @@ export default class MobScroller {
         /**
          * Remove only the style applied by the instance.
          *
-         * - Built-in propierties: the propierty ( transform / opacity ) and will-change, other inline styles are kept.
+         * - Built-in propierties: the property ( transform / opacity ) and will-change, other inline styles are kept.
          * - Tween: style is written by the tween subscribers, unknown here: remove all inline style ( as refresh() out of
          *   breakpoint ).
          */
         const el = this.#applyTo ?? this.#item;
         if (el && 'style' in el) {
-            if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+            if (this.#properties === MobScrollerConstant.PROP_TWEEN) {
                 this.#resetTweenStyle(el);
             } else {
                 Object.assign(el.style, this.#getResetStyle() ?? {});

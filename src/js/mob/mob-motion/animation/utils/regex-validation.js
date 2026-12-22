@@ -85,25 +85,25 @@ export const exactMatchInsensitive = (string, pattern) => {
  *
  * @example
  *     // Returns 1 (finds "3test" at the end)
- *     exactMatchInsesitiveNumberProp('abc123test', 'test');
+ *     exactMatchInsensitiveNumberProp('abc123test', 'test');
  *
  * @example
  *     // Returns 1 (case-insensitive)
- *     exactMatchInsesitiveNumberProp('hello5TEST', 'test');
+ *     exactMatchInsensitiveNumberProp('hello5TEST', 'test');
  *
  * @example
  *     // Returns 0 (missing digit before the pattern)
- *     exactMatchInsesitiveNumberProp('helloTest', 'test');
+ *     exactMatchInsensitiveNumberProp('helloTest', 'test');
  *
  * @example
  *     // Returns 0 (pattern not at the end)
- *     exactMatchInsesitiveNumberProp('123testabc', 'test');
+ *     exactMatchInsensitiveNumberProp('123testabc', 'test');
  *
  * @param {string} string - The string to search for matches in
  * @param {string} pattern - The pattern to search for, preceded by a numeric digit
  * @returns {number} The number of matches found (0 or 1)
  */
-export const exactMatchInsesitiveNumberProp = (string, pattern) => {
+export const exactMatchInsensitiveNumberProp = (string, pattern) => {
     const regex = new RegExp(`[0-9]${pattern}$`, 'i');
     const result = string.match(regex) || [];
     return result.length;
@@ -114,9 +114,9 @@ export const exactMatchInsesitiveNumberProp = (string, pattern) => {
  * @param {string} string
  * @returns Boolean
  */
-export const exactMatchInsesitiveNumberPropArray = (arr, string) => {
-    return arr.some((unitMisure) => {
-        const regex = new RegExp(`[0-9]${unitMisure}$`, 'i');
+export const exactMatchInsensitiveNumberPropArray = (arr, string) => {
+    return arr.some((unitMeasure) => {
+        const regex = new RegExp(`[0-9]${unitMeasure}$`, 'i');
         const result = string.match(regex) || [];
         return result.length;
     });
@@ -127,9 +127,9 @@ export const exactMatchInsesitiveNumberPropArray = (arr, string) => {
  * @param {string} string
  * @returns Boolean
  */
-export const exactMatchInsesitivePropArray = (arr, string) => {
-    return arr.some((unitMisure) => {
-        const regex = new RegExp(`^${escapeRegExp(unitMisure)}$`, 'i');
+export const exactMatchInsensitivePropArray = (arr, string) => {
+    return arr.some((unitMeasure) => {
+        const regex = new RegExp(`^${escapeRegExp(unitMeasure)}$`, 'i');
         const result = string.match(regex) || [];
         return result.length;
     });
