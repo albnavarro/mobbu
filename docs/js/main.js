@@ -4466,7 +4466,6 @@
       frames = 0;
     }
     if (fps > maxFps) maxFps = fps;
-    console.log("render");
     startRequiresMakeSomething();
     startShouldMakeSomething();
     isStopped = false;
