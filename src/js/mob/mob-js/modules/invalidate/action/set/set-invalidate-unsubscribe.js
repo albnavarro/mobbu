@@ -11,7 +11,7 @@ import { invalidateInstancesMap } from '../../invalidate-id-instances-map';
  * @returns {void}
  */
 
-export const addInvalidateUnsubcribe = ({ invalidateId, unsubscribe }) => {
+export const addInvalidateUnsubscribe = ({ invalidateId, unsubscribe }) => {
     const item = invalidateInstancesMap.get(invalidateId);
     if (!item) return;
 

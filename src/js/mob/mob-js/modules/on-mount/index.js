@@ -15,7 +15,7 @@ export const onMountCallbackMap = new Map();
  * @param {import('./type').OnMountCallback} params.cb - OnMount callback
  * @returns {void}
  */
-export const addOnMoutCallback = ({ id, cb = () => {} }) => {
+export const addOnMountCallback = ({ id, cb = () => {} }) => {
     onMountCallbackMap.set(id, cb);
 };
 

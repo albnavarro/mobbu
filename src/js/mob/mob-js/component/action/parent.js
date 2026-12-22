@@ -83,7 +83,7 @@ export const getParentIdFromWeakElementMap = ({ element }) => {
 
 /**
  * Check if moduleScopeId ( repeater/invalidare scopeId ) is contained ( directly or parental ) by targetComponentId,
- * check recusivly parent repeater/invalidate id until we found a valid occurrence.
+ * check recursively parent repeater/invalidate id until we found a valid occurrence.
  *
  * @param {object} params
  * @param {string} params.moduleScopeId - Module scope id, the component where repeat/invalidate is defined.

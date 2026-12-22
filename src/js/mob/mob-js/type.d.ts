@@ -9,7 +9,7 @@ import {
     PartialBindEvents,
     PartialBindProps,
     PartialBindText,
-    PartialCompunted,
+    PartialComputed,
     PartialCurrent,
     PartialDelegateEvents,
     PartialEmit,
@@ -63,7 +63,7 @@ export type GetBoundedProxi<T> = PartialGetBoundedProxi<T>;
 export type ProxiBoundedState<T> = PartialGetBoundedProxiState<T>;
 export type Emit<T> = PartialEmit<T>;
 export type EmitAsync<T> = PartialEmitAsync<T>;
-export type Computed<T> = PartialCompunted<T>;
+export type Computed<T> = PartialComputed<T>;
 export type Watch<T> = PartialWatch<T>;
 export type RemoveDom = PartialRemoveDOM;
 export type Remove = PartialRemove;
@@ -93,7 +93,7 @@ export type UseMethodArrayByName<T = { methods: any }> =
     PartialUseMethodByName<T>[];
 
 /**
- * Use wqith bindSore to track original interface name.
+ * Use with bindStore to track original interface name.
  */
 export type WithSource<T> = {
     [K in keyof T]: T[K] & {

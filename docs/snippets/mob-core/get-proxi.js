@@ -23,7 +23,7 @@ myStore.watch('myProp', (value) => {
 });
 
 /**
- * Simple propierties
+ * Simple properties
  */
 proxi.myProp = 'test value';
 proxi.myProp = 'test value 2';

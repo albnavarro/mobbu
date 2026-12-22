@@ -33,7 +33,7 @@ export const transferAllAttributes = ({ source, target }) => {
         if (attr.name.startsWith('__')) continue;
 
         /**
-         * Style attribute should be added to existet.
+         * Style attribute should be added to existing.
          */
         if (attr.name === 'style') {
             target.style.cssText += ';' + attr.value;
@@ -41,7 +41,7 @@ export const transferAllAttributes = ({ source, target }) => {
         }
 
         /**
-         * Class attribute should be added to existet.
+         * Class attribute should be added to existing.
          */
         if (attr.name === 'class') {
             for (const cls of attr.value.split(/\s+/)) {

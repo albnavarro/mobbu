@@ -40,7 +40,7 @@ let scrollData = {
  */
 function handler() {
     /**
-     * If - if there is no subscritor remove handler
+     * If - if there is no subscriber remove handler
      */
     if (callbacks.size === 0) {
         globalThis.removeEventListener('scroll', handler);
@@ -70,7 +70,7 @@ function handler() {
 }
 
 /**
- * Init - if listener is not inizializad remove it
+ * Init - if listener is not initialized remove it
  *
  * @returns {void}
  */

@@ -327,20 +327,20 @@ export class LinkedList {
         /**
          * - Gestione degli adiacenti a node ( virtuale rimozione di node ).
          * - Il suo nodo precedente punta al suo node successivo.
-         * - Il suo node successivo punta al suo node precendente.
-         * - In pratica abbiamo eleminato il nodo dai suoi estremi.
+         * - Il suo node successivo punta al suo node precedente.
+         * - In pratica abbiamo eliminato il nodo dai suoi estremi.
          * - I suoi estremi puntano a se stessi saltando node.
          */
         if (node.prev) node.prev[SET_NEXT](node.next);
         if (node.next) node.next[SET_PREV](node.prev);
 
         /**
-         * Se il nodo era head ora il nuov head sará il suo prossimo nodo.
+         * Se il nodo era head ora il nuovo head sará il suo prossimo nodo.
          */
         if (node === this.#head) this.#head = node.next;
 
         /**
-         * Se il nodo era tail ora il nuovo tail sará il suo precendente nodo.
+         * Se il nodo era tail ora il nuovo tail sará il suo precedente nodo.
          */
         if (node === this.#tail) this.#tail = node.prev;
 
@@ -356,7 +356,7 @@ export class LinkedList {
             /**
              * Aggiorniamo il nodo adiacente ( next ) a target.
              *
-             * - Il prev del nodo successico a target ora punta al node
+             * - Il prev del nodo successivo a target ora punta al node
              */
             if (target.next) target.next[SET_PREV](node);
 
@@ -441,7 +441,7 @@ export class LinkedList {
         if (nodeB.next === nodeA) return this.moveAfter(nodeB, nodeA);
 
         /**
-         * Salviamo le refernze dei nodi intorno.
+         * Salviamo le referenze dei nodi intorno.
          */
         const aPrev = nodeA.prev;
         const aNext = nodeA.next;
@@ -457,7 +457,7 @@ export class LinkedList {
         const wasBTail = nodeB === this.#tail;
 
         /**
-         * Disconnetiamo il nodo dai vicini limitrofi.
+         * Disconnettiamo il nodo dai vicini limitrofi.
          */
         if (aPrev) aPrev[SET_NEXT](aNext);
         if (aNext) aNext[SET_PREV](aPrev);
@@ -465,7 +465,7 @@ export class LinkedList {
         if (bNext) bNext[SET_PREV](bPrev);
 
         /**
-         * Ricolleghiamo i nodi `scolelgati`.
+         * Ricolleghiamo i nodi `scollegati`.
          */
         nodeA[SET_PREV](bPrev);
         nodeA[SET_NEXT](bNext);

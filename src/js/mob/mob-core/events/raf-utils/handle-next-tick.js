@@ -1,5 +1,5 @@
 /**
- * @type {{ priority: number; cb: import('./type').HandleFrameCallbak }[]}
+ * @type {{ priority: number; cb: import('./type').HandleFrameCallback }[]}
  */
 const callbacks = [];
 
@@ -32,7 +32,7 @@ const callbacks = [];
  *     mobbu.default('set', { deferredNextTick: true });
  *     ```;
  *
- * @param {import('./type.js').HandleFrameCallbak} cb - Callback function
+ * @param {import('./type.js').HandleFrameCallback} cb - Callback function
  * @param {number} [priority]
  */
 const add = (cb = () => {}, priority = 100) => {

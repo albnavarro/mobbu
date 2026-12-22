@@ -6,7 +6,7 @@ import { storeType } from './store-type';
  * @param {import('./type').StoreMapValue} initialState
  * @returns {import('./type').StoreMapValue}
  */
-export const inizializeValidation = (initialState) => {
+export const initializeValidation = (initialState) => {
     const { store } = initialState;
 
     /**
@@ -31,11 +31,11 @@ export const inizializeValidation = (initialState) => {
  * @param {import('./type').StoreMapValue} initialState
  * @returns {void}
  */
-export const inizializeAllProps = (instanceId, initialState) => {
+export const initializeAllProps = (instanceId, initialState) => {
     const { store } = initialState;
 
     /**
-     * First run execute each propierites to check validation without fire event
+     * First run execute each properties to check validation without fire event
      */
     for (const item of Object.entries(store)) {
         const [prop, value] = item;
@@ -47,7 +47,7 @@ export const inizializeAllProps = (instanceId, initialState) => {
             fireCallback: false,
             useStrict: false,
             action: STORE_SET,
-            initalizeStep: true,
+            initializeStep: true,
         });
     }
 };

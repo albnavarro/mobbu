@@ -1,7 +1,7 @@
 // @ts-check
 
 import { repeatIdsMap } from '../../repeat-ids-map';
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * Initialize a repeat ( attach the watch ) reading its instance now.

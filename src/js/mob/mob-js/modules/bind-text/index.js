@@ -1,8 +1,8 @@
 import { MobCore } from '../../../mob-core';
 import { getStateById } from '../../component/action/state/get-state-by-id';
 import { watchById } from '../../component/action/watch';
-import { invalidateTick } from '../../queque/tick-invalidate';
-import { repeaterTick } from '../../queque/tick-repeater';
+import { invalidateTick } from '../../queue/tick-invalidate';
+import { repeaterTick } from '../../queue/tick-repeater';
 import { getInvalidateObservedByComponentid } from '../invalidate/action/get/get-invalidate-observed-by-component-id';
 import { getRepeaterObservedByComponentid } from '../repeater/action/get/get-repeater-observed-by-component-id';
 
@@ -21,7 +21,7 @@ export const bindTextToInitializeMap = new Map();
  * @param {String} bindTextId
  * @param {import('./type').BindTextToInitialize} params
  */
-export const addBindTextToInitialzie = (bindTextId, params) => {
+export const addBindTextToInitialize = (bindTextId, params) => {
     bindTextToInitializeMap.set(bindTextId, params);
 };
 
@@ -61,7 +61,7 @@ export const addBindTextPlaceholderMap = ({
 const arrayValuesFromProp = (value) => value.match(/(?<=\[).+?(?=])/g);
 
 /**
- * Split string until first square [ and return strign before [
+ * Split string until first square [ and return string before [
  *
  * @param {string} value
  * @returns {string}
@@ -126,7 +126,7 @@ export const renderBindText = (id, strings, ...values) => {
  * At the end of parse delete web component and add data to real map
  *
  * - Is called from parseComponentsWhile.
- * - Event there is no component ( es repeater without camponent ) parse function is called by eg: repeater or invalidate.
+ * - Event there is no component ( es repeater without component ) parse function is called by eg: repeater or invalidate.
  * - New map has componentId as key, so easy to destroy, one map for every bindText in component.
  * - We need end of parse to get real parent element ( slot/repeater/invalidate issue ).
  *
@@ -193,9 +193,9 @@ const createBindTextWatcher = ({
     let ref = new WeakRef(element);
 
     /**
-     * Merge keys with repater/invalidate key if scope component use it.
+     * Merge keys with repeater/invalidate key if scope component use it.
      *
-     * - Need when dom element is inside repearter/invalidate
+     * - Need when dom element is inside repeater/invalidate
      * - Unsubscribe module when DOM element is removed
      * - Sure, track modulo outside repeater/invalidate too, but is a light overload.
      */
@@ -209,7 +209,7 @@ const createBindTextWatcher = ({
         /**
          * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
          *
-         * - TODO: ebnable only for modulo inside repeater or invalidate ?
+         * - TODO: enable only for module inside repeater or invalidate ?
          * - Pros & cons ?
          */
         await repeaterTick();

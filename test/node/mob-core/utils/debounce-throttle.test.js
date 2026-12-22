@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { debounceFuncion as debounce } from '../../../../src/js/mob/mob-core/events/debounce.js';
+import { debounceFunction as debounce } from '../../../../src/js/mob/mob-core/events/debounce.js';
 import { throttle } from '../../../../src/js/mob/mob-core/events/throttle.js';
 
 /**

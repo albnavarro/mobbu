@@ -1,7 +1,7 @@
 import { useNextLoop } from '../utils/next-tick';
 
 /**
-@type {import('./type').MobStoreWatchWaintList}
+@type {import('./type').MobStoreWatchWaitList}
 */
 const waitMap = new Map();
 
@@ -55,7 +55,7 @@ export const removeCallbackFromWaitMap = ({ id, prop, fn }) => {
  * - Save Prop ( key ) invoked in current loop inside `waitMap` ( track instance id for each key ).
  * - Inside next loop get each invoked prop for all instance and get the updated value ( maybe changed ).
  * - Then fire normally.
- * - Prop is deleted from waitMap before its callbacks are fired, so when multiple runCallbackQueqe is inked only one
+ * - Prop is deleted from waitMap before its callbacks are fired, so when multiple runCallbackQueue is inked only one
  *   callback is fired, and a set/emit of the same prop inside a callback is queued for the next loop.
  * - `wait` watchers are queued before the synchronous ones are fired: a nested set of the same prop in a synchronous
  *   callback updates the queued value, it is never overwritten by the outer ( older ) one ( INCOERENZA 84 ).
@@ -63,7 +63,7 @@ export const removeCallbackFromWaitMap = ({ id, prop, fn }) => {
  * @param {import('./type').MobStoreCallbackQueue} param
  * @returns {void}
  */
-export const runCallbackQueqe = ({
+export const runCallbackQueue = ({
     watcherByProp,
     prop,
     newValue,
@@ -117,7 +117,7 @@ export const runCallbackQueqe = ({
             validationValue,
 
             /**
-             * NOTE: for more efficence consider to push `fn` instead use spread.
+             * NOTE: for more efficiency consider to push `fn` instead use spread.
              */
             callbacks: [...new Set([...callbacksAccumulated, fn])],
         });
@@ -130,7 +130,7 @@ export const runCallbackQueqe = ({
         /**
          * Fire callback one tick after.
          *
-         * - Fire only one time nextLoop is fired on first watch with wait props setteld.
+         * - Fire only one time nextLoop is fired on first watch with wait props settled.
          */
         if (isFirstCycle) {
             useNextLoop(() => {
@@ -152,7 +152,7 @@ export const runCallbackQueqe = ({
                 currentPropsPerId?.delete(prop);
 
                 /**
-                 * If instanceId has no more prop in queque delete.
+                 * If instanceId has no more prop in queue delete.
                  */
                 if (currentPropsPerId?.size === 0) {
                     waitMap.delete(instanceId);
@@ -186,7 +186,7 @@ export const runCallbackQueqe = ({
  * @param {import('./type').MobStoreCallbackQueue} param
  * @returns {Promise<any>}
  */
-export const runCallbackQueqeAsync = async ({
+export const runCallbackQueueAsync = async ({
     watcherByProp,
     prop,
     newValue,

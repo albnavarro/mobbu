@@ -1,6 +1,6 @@
 import { clamp, getUnivoqueId } from '../../utils/index.js';
 import { eventStore } from '../event-store.js';
-import { normalizeWheel } from './normalize-whell';
+import { normalizeWheel } from './normalize-wheel';
 
 /**
  * @param {Object} obj
@@ -55,7 +55,7 @@ function handleMouse(eventType) {
      */
     function handler(event) {
         /**
-         * If - if there is no subscritor remove handler
+         * If - if there is no subscriber remove handler
          */
         if (callbacks.size === 0) {
             globalThis.removeEventListener(eventType, handler);
@@ -139,7 +139,7 @@ function handleMouse(eventType) {
     }
 
     /**
-     * Init - if listener is not inizializad remove it
+     * Init - if listener is not initialized remove it
      *
      * @returns {void}
      */
@@ -286,7 +286,7 @@ export const handleTouchMove = handleMouse('touchmove');
 export const handleMouseUp = handleMouse('mouseup');
 
 /**
- * Add callback on touc end
+ * Add callback on touch end
  *
  * @example
  *     ```javascript

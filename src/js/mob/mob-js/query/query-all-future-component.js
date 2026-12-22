@@ -56,10 +56,10 @@ function selectAll(root, isFirstOccurrenceOnly) {
 
 /**
  * @param {Element | DocumentFragment} node
- * @param {boolean} isFirstOccurence
+ * @param {boolean} isFirstOccurrence
  * @returns {UserComponent[]}
  */
-export const queryAllFutureComponent = (node, isFirstOccurence = true) => {
+export const queryAllFutureComponent = (node, isFirstOccurrence = true) => {
     const root = node || document.body;
-    return selectAll(/** @type {Element} */ (root), isFirstOccurence);
+    return selectAll(/** @type {Element} */ (root), isFirstOccurrence);
 };

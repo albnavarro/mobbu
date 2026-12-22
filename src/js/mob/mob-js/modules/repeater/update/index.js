@@ -13,7 +13,7 @@ import { addWithoutKey } from './add-without-key';
 import { listKeyExist } from '../utils';
 
 /**
- * Update repater list.
+ * Update repeater list.
  *
  * @param {object} params
  * @param {string} params.state - Observed state.
@@ -64,7 +64,7 @@ export const updateRepeater = async ({
 
     /**
      * Parse inner component. Use pub/sub to avoid circular dependencies. Parse current HTMLDom to create inner
-     * component. Scan and await the end of possible noew component creation.
+     * component. Scan and await the end of possible new component creation.
      *
      * - FallBackParentId is used with autoDetectParentId strategy disabled only
      */

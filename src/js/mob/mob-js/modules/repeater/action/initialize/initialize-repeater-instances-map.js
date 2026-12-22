@@ -1,6 +1,6 @@
 // @ts-check
 
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * Is the first call to populate placeholderMap. Initialize all the props.

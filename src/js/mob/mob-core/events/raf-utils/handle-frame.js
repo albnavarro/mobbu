@@ -26,7 +26,7 @@ const firstRunDuration = 2000;
 /**
  * @type {boolean}
  */
-let isFrameRuning = false;
+let isFrameRunning = false;
 
 /**
  * @type {import('./type.js').HandleFrameArray}
@@ -309,7 +309,7 @@ const performFrameCounterReset = () => {
 const nextTickFn = () => {
     /*
      * If currentFrame reach currentFrameLimit back to zero to avoid big numbers
-     * executte the operation outside requestAnimationFrame if deferredNextTick is active
+     * execute the operation outside requestAnimationFrame if deferredNextTick is active
      */
     if (currentFrame >= currentFrameLimit) {
         performFrameCounterReset();
@@ -342,7 +342,7 @@ const nextTickFn = () => {
     /**
      * RequestAnimationFrame is ended, ready for another
      */
-    isFrameRuning = false;
+    isFrameRunning = false;
 
     if (
         callback.length > 0 ||
@@ -414,7 +414,7 @@ let currentStep = 0;
  * Esegue le code del frame, poi passa al next tick.
  *
  * `try/finally`, non `try/catch`: un errore in una funzione non viene intercettato, resta visibile come errore non
- * gestito. Il frame però va finito, altrimenti `isFrameRuning` resta `true` e il loop non riparte più per tutta la
+ * gestito. Il frame però va finito, altrimenti `isFrameRunning` resta `true` e il loop non riparte più per tutta la
  * pagina (INCOERENZA 100).
  *
  * - Riprende al loop successivo, dalla coda interrotta e con le funzioni rimaste: stessi `currentFrame`, `time`, `fps` e
@@ -554,10 +554,10 @@ const render = (timestamp) => {
  * @returns {void}
  */
 const initFrame = () => {
-    if (isFrameRuning) return;
+    if (isFrameRunning) return;
 
     requestAnimationFrame(render);
-    isFrameRuning = true;
+    isFrameRunning = true;
 };
 
 /**
@@ -615,7 +615,7 @@ export const handleFrame = (() => {
      *
      *     ```;
      *
-     * @param {import('./type.js').HandleFrameCallbak} cb - Callback function
+     * @param {import('./type.js').HandleFrameCallback} cb - Callback function
      * @returns {void}
      */
     const add = (cb) => {

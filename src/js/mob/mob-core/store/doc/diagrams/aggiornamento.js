@@ -243,7 +243,7 @@ export const buildAggiornamento = () => {
             'computed',
             668,
             L1 - 12,
-            ['`a` in', '`computedPropsQueque`'],
+            ['`a` in', '`computedPropsQueue`'],
             'wait'
         ),
         segment(

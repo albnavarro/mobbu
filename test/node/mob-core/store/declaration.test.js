@@ -2,7 +2,7 @@
  * Dichiarazione e lettura delle prop.
  *
  * Spec: src/js/mob/mob-core/store/readme.md (§Initialization, §Get, §Get props), docs/data/mob-core/store.json.
- * Codice: store/inizialize-instance.js, store-utils.js, store-set.js (setProp), store-type.js.
+ * Codice: store/initialize-instance.js, store-utils.js, store-set.js (setProp), store-type.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -363,7 +363,7 @@ test('tipo sbagliato alla dichiarazione in un gruppo: false sulla chiave, le alt
     assert.deepEqual(store.getValidation().g, { x: false, y: false, z: true });
     assert.deepEqual(validated, ['y']);
     assert.ok(
-        warnings.some((w) => w.includes('g.x propierties: a is not a Number'))
+        warnings.some((w) => w.includes('g.x properties: a is not a Number'))
     );
     assert.ok(
         warnings.some((w) =>

@@ -6,7 +6,7 @@ import {
     unFreezePropById,
 } from '../../../../component/action/freeze';
 import { clearNodeById } from '../../../../component/action/remove-and-destroy/clear-node-by-id';
-import { QUEQUE_TYPE_INVALIDATE } from '../../../../constant';
+import { QUEUE_TYPE_INVALIDATE } from '../../../../constant';
 import {
     MAIN_STORE_PARSER_ASYNC,
     PARSER_ASYNC_INVALIDATE,
@@ -20,19 +20,19 @@ import {
     setRepeatAttribute,
 } from '../../../../parse/steps/utils';
 import { queryAllFutureComponent } from '../../../../query/query-all-future-component';
-import { REPATE_PROXI_FAIL } from '../../../repeater/update/constant';
+import { REPEAT_PROXI_FAIL } from '../../../repeater/update/constant';
 import {
     getInvalidateRepeatContext,
     setInvalidateRepeatContext,
 } from '../set/set-invalidate-repeat-context';
-import { incrementTickQueuque } from '../../../../queque/tick';
-import { incrementInvalidateTickQueuque } from '../../../../queque/tick-invalidate';
-import { repeaterTick } from '../../../../queque/tick-repeater';
-import { inizializeNestedRepeat } from '../../../repeater/action/initialize/inizialize-nested-repeat';
-import { addInvalidateUnsubcribe } from '../set/set-invalidate-unsubcribe';
+import { incrementTickQueue } from '../../../../queue/tick';
+import { incrementInvalidateTickQueue } from '../../../../queue/tick-invalidate';
+import { repeaterTick } from '../../../../queue/tick-repeater';
+import { initializeNestedRepeat } from '../../../repeater/action/initialize/initialize-nested-repeat';
+import { addInvalidateUnsubscribe } from '../set/set-invalidate-unsubscribe';
 import { checkInvalidateExistence } from '../check-invalidate-existence';
 import { getInvalidateParent } from '../get/get-invalidate-parent';
-import { inizializeNestedInvalidate } from './inizialize-nested-invalidate';
+import { initializeNestedInvalidate } from './initialize-nested-invalidate';
 
 /**
  * @param {object} params
@@ -47,7 +47,7 @@ import { inizializeNestedInvalidate } from './inizialize-nested-invalidate';
  * @param {string[]} [params.missedProps] - Observed props changed between the first render and the initialization.
  * @returns {Promise<any>}
  */
-export const inizializeInvalidateWatch = async ({
+export const initializeInvalidateWatch = async ({
     observe = [],
     beforeUpdate = () => Promise.resolve(),
     afterUpdate = () => {},
@@ -87,20 +87,20 @@ export const inizializeInvalidateWatch = async ({
         });
 
         /**
-         * Track queque.
+         * Track queue.
          */
-        const descrementQueue = incrementTickQueuque({
+        const decrementQueue = incrementTickQueue({
             state,
             componentId: id,
             moduleId: invalidateId,
-            type: QUEQUE_TYPE_INVALIDATE,
+            type: QUEUE_TYPE_INVALIDATE,
         });
 
-        const decrementInvalidateQueque = incrementInvalidateTickQueuque({
+        const decrementInvalidateQueue = incrementInvalidateTickQueue({
             state,
             componentId: id,
             invalidateId,
-            type: QUEQUE_TYPE_INVALIDATE,
+            type: QUEUE_TYPE_INVALIDATE,
         });
 
         /**
@@ -109,8 +109,8 @@ export const inizializeInvalidateWatch = async ({
         const releaseUpdate = () => {
             isWatchRunning = false;
             unFreezePropById({ id, prop: state });
-            descrementQueue();
-            decrementInvalidateQueque();
+            decrementQueue();
+            decrementInvalidateQueue();
         };
 
         /**
@@ -179,7 +179,7 @@ export const inizializeInvalidateWatch = async ({
 
             const repeatValue = repeatContext?.current?.['value'];
 
-            if (repeatContext && repeatValue !== REPATE_PROXI_FAIL) {
+            if (repeatContext && repeatValue !== REPEAT_PROXI_FAIL) {
                 const { repeatId, observe, key, current } = repeatContext;
 
                 setRepeatAttribute({
@@ -237,8 +237,8 @@ export const inizializeInvalidateWatch = async ({
              * Run new invalidate init function. The prop is still frozen and the update still in the queues: the
              * nested modules start from a stable state.
              */
-            inizializeNestedInvalidate({ invalidateParent, id });
-            inizializeNestedRepeat({ repeatParent: invalidateParent, id });
+            initializeNestedInvalidate({ invalidateParent, id });
+            initializeNestedRepeat({ repeatParent: invalidateParent, id });
 
             releaseUpdate();
 
@@ -250,7 +250,7 @@ export const inizializeInvalidateWatch = async ({
         watch(state, onUpdate(state))
     );
 
-    addInvalidateUnsubcribe({
+    addInvalidateUnsubscribe({
         invalidateId,
         unsubscribe: unsubScribeArray,
     });

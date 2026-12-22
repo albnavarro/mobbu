@@ -1,4 +1,4 @@
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 import { repeatIdsMap } from '../../repeat-ids-map';
 
 /**
@@ -11,7 +11,7 @@ export const getRepeaterObservedByComponentid = ({ id }) => {
     if (!repeaterIdByComponent) return [];
 
     /**
-     * Use flatMap to filter observed propierties instead filter.
+     * Use flatMap to filter observed properties instead filter.
      *
      * - Perform only one operation
      */

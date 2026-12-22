@@ -1,7 +1,7 @@
 // @ts-check
 
 import { repeatIdsMap } from '../../repeat-ids-map';
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * Clean the two utils map on component destroy. Remove by componentId.

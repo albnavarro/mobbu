@@ -271,7 +271,7 @@ export const buildPanoramica = () => {
         },
         {
             kind: 'update',
-            title: '③ `addToComputedWaitLsit`',
+            title: '③ `addToComputedWaitList`',
             ref: '§6.2',
             lines: [
                 'un computed dipende dalla prop? la accoda',
@@ -280,7 +280,7 @@ export const buildPanoramica = () => {
             ],
             badges: [
                 ['computedByProp', 'durable'],
-                ['computedPropsQueque', 'transit'],
+                ['computedPropsQueue', 'transit'],
                 ['computedRunning', 'durable'],
                 ['bindInstanceBy', 'main'],
             ],
@@ -425,7 +425,7 @@ export const buildPanoramica = () => {
             ref: '§2.1',
             lines: [
                 '`waitMap` id → prop → valori e callback',
-                '`computedPropsQueque` dipendenze cambiate',
+                '`computedPropsQueue` dipendenze cambiate',
                 '`current_computed_keys` nomi letti dai',
                 'proxi durante una rilevazione',
             ],

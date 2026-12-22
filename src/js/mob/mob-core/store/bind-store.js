@@ -8,7 +8,7 @@ import { checkType } from './store-type';
  * - When: Use when a state is updated/emitted.
  * - Why: prop is used by another store with bindStore():
  * - Action: Self id is added to target store.
- * - Because: ComputedPropsQueque set() of targets store should be updated.
+ * - Because: ComputedPropsQueue set() of targets store should be updated.
  *
  * @param {object} params
  * @param {string} params.selfId
@@ -91,7 +91,7 @@ const hasConflictingProps = ({ ids }) => {
     if (duplicated.length === 0) return false;
 
     console.warn(
-        `bindStore: prop conflict on following prop: '${[...new Set(duplicated)]}', bind store key must be univoque'`
+        `bindStore: prop conflict on following prop: '${[...new Set(duplicated)]}', bind store key must be unique'`
     );
 
     return true;

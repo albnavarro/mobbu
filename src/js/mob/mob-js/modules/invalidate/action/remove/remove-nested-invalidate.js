@@ -25,14 +25,14 @@ export const destroyNestedInvalidate = ({
      * - Find module to destroy from modulePlaceholderMap
      * - Module must contained in moduleParent element
      */
-    const invalidatToDelete = getRepeatOrInvalidateInsideElement({
+    const invalidateToDelete = getRepeatOrInvalidateInsideElement({
         moduleParentElement: invalidateParent,
         componentId: id,
         module: MODULE_INVALIDATE,
         includeParentElement,
     });
 
-    for (const { unsubscribe, moduleId } of invalidatToDelete) {
+    for (const { unsubscribe, moduleId } of invalidateToDelete) {
         /**
          * Invalidate has multiple observe state so here we have multiple invalidate function.
          */

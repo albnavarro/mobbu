@@ -1,6 +1,6 @@
 // @ts-check
 
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * - Delete repeater webComponent ( host ) from the DOM and from the instance.
@@ -20,7 +20,7 @@ export const removeRepeaterWebComponent = ({ id }) => {
 
 /**
  * - Get repeat parent by repeat id.
- * - Delete reepater webComponent
+ * - Delete repeater webComponent
  *
  * @param {object} params
  * @param {string} params.id - Repeat Id

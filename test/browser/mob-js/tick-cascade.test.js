@@ -9,7 +9,7 @@
  * numero di nodi (creati in modo sincrono a fine repeat/invalidate), non classi o testo applicati nel frame.
  *
  * Spec: docs/data/mob-js/tick.json ("awaits full computation of bindProps, repeaters, invalidate"),
- * mob-js/queque/readme.md; test/docs/MOB-JS.md §3.
+ * mob-js/queue/readme.md; test/docs/MOB-JS.md §3.
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import { test, eq, frames, done } from '../../infra/browser-harness.js';

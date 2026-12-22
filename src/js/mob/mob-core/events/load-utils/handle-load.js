@@ -15,7 +15,7 @@ const callbacks = new Map();
  */
 function handler() {
     /**
-     * If - if there is no subscritor remove handler
+     * If - if there is no subscriber remove handler
      */
     if (callbacks.size === 0) {
         globalThis.removeEventListener('DOMContentLoaded', handler);
@@ -32,7 +32,7 @@ function handler() {
 }
 
 /**
- * Init - if listener is not inizializad add it
+ * Init - if listener is not initialized add it
  *
  * @returns {void}
  */
@@ -40,7 +40,7 @@ function init() {
     if (isInitialized) return;
     isInitialized = true;
 
-    // Add debunce function to detect scroll end
+    // Add debounce function to detect scroll end
     globalThis.addEventListener('DOMContentLoaded', handler, {
         passive: false,
     });

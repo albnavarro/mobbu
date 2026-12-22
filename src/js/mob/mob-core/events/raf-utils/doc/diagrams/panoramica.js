@@ -150,7 +150,7 @@ export const buildPanoramica = () => {
             ],
             badges: [
                 ['subscriberMap', 'transit'],
-                ['cacheCoutner', 'durable'],
+                ['cacheCounter', 'durable'],
             ],
         },
         {
@@ -183,7 +183,7 @@ export const buildPanoramica = () => {
             title: '`initFrame`',
             ref: '§3.1 · I1',
             lines: ['chiede un rAF, solo se nessun giro è in corso'],
-            badges: [['isFrameRuning', 'durable']],
+            badges: [['isFrameRunning', 'durable']],
         },
         {
             kind: 'step',
@@ -223,7 +223,7 @@ export const buildPanoramica = () => {
             lines: ['salta i subscriber congelati'],
             badges: [
                 ['subscriberMap', 'transit'],
-                ['cacheCoutner', 'durable'],
+                ['cacheCounter', 'durable'],
                 ['firedFrame', 'durable'],
             ],
         },
@@ -267,7 +267,7 @@ export const buildPanoramica = () => {
                 'cache in attesa · primi 2 secondi',
             ],
             badges: [
-                ['cacheCoutner > 0', 'durable'],
+                ['cacheCounter > 0', 'durable'],
                 ['firstRunDuration', 'event'],
             ],
         },
@@ -379,7 +379,7 @@ export const buildPanoramica = () => {
             title: 'Loop',
             ref: '§2.2',
             lines: [
-                '`isFrameRuning` giro in corso',
+                '`isFrameRunning` giro in corso',
                 '`isStopped` ripartenza',
                 '`loopTime`, `time`, `rawTime`',
                 '`fps`, `maxFps`, `realFps`',
@@ -488,7 +488,7 @@ export const buildPanoramica = () => {
             title: '`add` → `update` → `fire`',
             ref: '§6 · I8',
             lines: [
-                '`cacheCoutner`: valori in attesa di tutti i subscriber, tiene acceso il loop',
+                '`cacheCounter`: valori in attesa di tutti i subscriber, tiene acceso il loop',
                 'chiave già occupata: vince l’ultimo valore, il contatore non cambia',
                 '`fireObject`: chiama subito la funzione, senza passare dalle chiavi',
             ],

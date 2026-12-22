@@ -117,7 +117,7 @@ Classificazione per uso **diretto** di `window`, `document`, `getComputedStyle`,
 
 Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-velocity.js` (molti `let`),
 `page-scroller.js`, `body-scroll.js`. Più il loop rAF di MobCore (`handle-frame.js`: `callback`, `fps`,
-`isFrameRuning`, `isStopped`, `realFps`…, `handle-cache.js`, `handle-frame-index.js`, `load-fps.js`).
+`isFrameRunning`, `isStopped`, `realFps`…, `handle-cache.js`, `handle-frame-index.js`, `load-fps.js`).
 
 ## 4. Cosa asserire
 

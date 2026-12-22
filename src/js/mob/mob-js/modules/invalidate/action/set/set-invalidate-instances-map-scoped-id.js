@@ -15,7 +15,7 @@ import { invalidateInstancesMap } from '../../invalidate-id-instances-map';
  * @returns {void}
  */
 
-export const initializeInvalidateInstacesMap = ({
+export const initializeInvalidateInstancesMap = ({
     invalidateId,
     scopeId,
     observe,

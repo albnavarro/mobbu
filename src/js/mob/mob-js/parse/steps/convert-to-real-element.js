@@ -7,7 +7,7 @@ import {
 import { getDefaultComponent } from '../../component/create-component';
 import { queryComponentUseSlot } from '../../query/query-component-use-slot';
 import { queryGenericSlot } from '../../query/query-generic-slot';
-import { querySecificSlot } from '../../query/query-specific-slot';
+import { querySpecificSlot } from '../../query/query-specific-slot';
 import { queryUnNamedSlot } from '../../query/query-unnamed-slot';
 import { shouldUseSlotQuery, shouldUseNamedSlotQuery } from '../strategy';
 import { getAllUserComponentUseNamedSlot } from '../../modules/user-component';
@@ -15,7 +15,7 @@ import {
     getAllSlot,
     getSlotByName,
     getSlotPlaceholderSize,
-    getUnamedPlaceholderSlot,
+    getUnnamedPlaceholderSlot,
 } from '../../modules/slot';
 import { addMultipleDOMElement } from './utils';
 import { MobCore } from '@mobCore';
@@ -73,7 +73,7 @@ const getNewElement = ({ element, content }) => {
 };
 
 /**
- * Remove unused slot placehodler. ( no element have sustitute slot ) If slot is not used remove id reference orphans
+ * Remove unused slot placeholder. ( no element have substitute slot ) If slot is not used remove id reference orphans
  * from store.
  *
  * @param {object} obj
@@ -127,7 +127,7 @@ const addToNamedSlot = ({ element }) => {
          * Find slot used by component.
          */
         const slot = shouldUseSlotQuery
-            ? querySecificSlot(element, slotName)
+            ? querySpecificSlot(element, slotName)
             : getSlotByName({ name: slotName, element });
 
         /**
@@ -176,7 +176,7 @@ const executeConversion = ({ element, content }) => {
          */
         const unNamedSlot = shouldUseSlotQuery
             ? queryUnNamedSlot(newElement)
-            : getUnamedPlaceholderSlot({ element: newElement });
+            : getUnnamedPlaceholderSlot({ element: newElement });
 
         /**
          * - A) Unnamed slot is found.
@@ -190,7 +190,7 @@ const executeConversion = ({ element, content }) => {
          *
          * - <mobjs-slot> is inside result of render function.
          *
-         *   ```javascrit
+         *   ```javascript
          *   return html`
          *       <button type="button" class="c-btn-debug">
          *           <mobjs-slot></mobjs-slot>
@@ -199,7 +199,7 @@ const executeConversion = ({ element, content }) => {
          *   ```
          * - Content inside <debug-button> tag is moved in slot position
          *
-         *   ```javascrit
+         *   ```javascript
          *   return html`
          *       <debug-button>
          *           <div>my content</div>

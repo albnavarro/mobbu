@@ -91,7 +91,7 @@ Stato a livello di modulo in MobCore, condiviso da tutti gli store dello stesso 
 | File                        | Stato                               | Note per i test                                                                                                  |
 | --------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `store/store-map.js:6`      | `storeMap` (export)                 | Tutte le istanze per id. **Utile per i test di leak**: dopo `destroy()` la size deve tornare al valore iniziale. |
-| `store/fire-queque.js:6`    | `waitMap`                           | Watch con `wait` in attesa. Pulita in `removeIdFromWaitMap` al destroy.                                          |
+| `store/fire-queue.js:6`     | `waitMap`                           | Watch con `wait` in attesa. Pulita in `removeIdFromWaitMap` al destroy.                                          |
 | `store/current-key.js`      | `current_computed_keys`, `isActive` | Rilevamento automatico delle dipendenze via proxi.                                                               |
 | `utils/next-tick.js:4`      | coda `useNextLoop`                  |                                                                                                                  |
 | `utils/next-microtask.js:4` | coda `useMicrotask`                 |                                                                                                                  |

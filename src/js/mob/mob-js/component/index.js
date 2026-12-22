@@ -1,11 +1,11 @@
 import { MobCore, MobDetectBindKey } from '../../mob-core';
 import { DEFAULT_CURRENT_REPEATER_STATE } from '../constant';
 import { setRepeaterComponentChildren } from '../modules/repeater/action/set/set-repeat-component-children';
-import { addNonPersisitentComponent } from './action/remove-and-destroy/cancellable-component/add-persisitent-component';
+import { addNonPersistentComponent } from './action/remove-and-destroy/cancellable-component/add-persistent-component';
 import { getExportableState } from './action/state/check-if-state-is-exportable';
 import { componentMap } from './component-map';
 import { addIdToInstanceMap } from './instance-map';
-import { addPropsToState, propStrignWarining } from './utils';
+import { addPropsToState, propStringWarning } from './utils';
 
 /**
  * Add component to store.
@@ -43,7 +43,7 @@ export const addComponentToStore = ({
     }
 
     if (!persistent) {
-        addNonPersisitentComponent(id);
+        addNonPersistentComponent(id);
     }
 
     /**
@@ -103,7 +103,7 @@ export const addComponentToStore = ({
              */
             const isProp = exportableStateSet.has(propToString);
             if (isProp)
-                propStrignWarining({
+                propStringWarning({
                     prop: propToString,
                     componentName,
                     action: 'updateState',
@@ -132,7 +132,7 @@ export const addComponentToStore = ({
              */
             const isProp = exportableStateSet.has(propToString);
             if (isProp)
-                propStrignWarining({
+                propStringWarning({
                     prop: propToString,
                     componentName,
                     action: 'updateState',
@@ -162,7 +162,7 @@ export const addComponentToStore = ({
             const propToString = MobDetectBindKey.extractkeyFromProp(prop);
             const isProp = exportableStateSet.has(propToString);
             if (isProp) {
-                propStrignWarining({
+                propStringWarning({
                     prop: propToString,
                     componentName,
                     action: 'computed',

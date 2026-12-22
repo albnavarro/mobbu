@@ -74,7 +74,7 @@ Tutto lo stato è a livello di modulo, quindi unico per la pagina.
 
 | Variabile                                                | Significato                                                                                           |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `isFrameRuning`                                          | un giro è in corso: dal `requestAnimationFrame` fino alla fine di `nextTickFn`                        |
+| `isFrameRunning`                                         | un giro è in corso: dal `requestAnimationFrame` fino alla fine di `nextTickFn`                        |
 | `isStopped`                                              | il prossimo frame è una **ripartenza**. Vero all'inizio, a loop fermo, con la tab nascosta            |
 | `currentStep`                                            | prossima coda di `runFrame` da eseguire: diverso da 0 solo in un frame interrotto da un errore (§4.4) |
 | `rawTime`, `loopTime`, `time`                            | ultimo timestamp del browser; somma dei delta accettati; la stessa somma arrotondata                  |
@@ -90,7 +90,7 @@ Tutto lo stato è a livello di modulo, quindi unico per la pagina.
 | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `frame-state.js`                   | `currentFrame`. Modulo separato per evitare un import circolare                                     |
 | `firedFrame`, uno per modulo       | "segnalibro" di `handle-frame-index.js` e `handle-cache.js`: ultima chiave già eseguita (§9.2)      |
-| `cacheCoutner` (`handle-cache.js`) | quante voci restano da consegnare in tutta la cache: tiene acceso il loop                           |
+| `cacheCounter` (`handle-cache.js`) | quante voci restano da consegnare in tutta la cache: tiene acceso il loop                           |
 | `eventStore`                       | `instantFps` (misura), `deferredNextTick` (opzione), `requestFrame` (segnale per accendere il loop) |
 | `load-fps.js`                      | `isFpsReady`, `pendingPromise`: stato della misura                                                  |
 
@@ -100,7 +100,7 @@ Tutto lo stato è a livello di modulo, quindi unico per la pagina.
 
 ### 3.1 Chi lo accende
 
-`initFrame` chiede il rAF solo se `isFrameRuning` è falso. Non tutti gli ingressi la chiamano:
+`initFrame` chiede il rAF solo se `isFrameRunning` è falso. Non tutti gli ingressi la chiamano:
 
 | Ingresso                                         | Accende il loop | Come                                                                    |
 | ------------------------------------------------ | --------------- | ----------------------------------------------------------------------- |
@@ -117,7 +117,7 @@ Alla fine di `nextTickFn` il loop continua se almeno una condizione è vera:
 
 1. `callback` non è vuota (comprende le funzioni di `useNextFrame` appena spostate);
 2. `indexCallbackMap` non è vuota;
-3. `cacheCoutner > 0`;
+3. `cacheCounter > 0`;
 4. `time < 2000` (`firstRunDuration`): all'inizio il loop gira comunque due secondi, per avere fps stabili.
 
 Altrimenti si ferma: `isStopped = true`, `currentFrame` torna a 0 e i due segnalibri a -1. Si può azzerare senza
@@ -158,9 +158,9 @@ un elemento dello stagger) deve restare per il frame dopo.
 1. se il contatore ha raggiunto il limite, lo riporta a 0 (§9.3);
 2. `handleNextTick.fire`: ordina per priorità ed esegue;
 3. sposta le funzioni di `useNextFrame` in `callback`;
-4. `isFrameRuning = false`, poi decide se continuare (§3.2).
+4. `isFrameRunning = false`, poi decide se continuare (§3.2).
 
-`isFrameRuning` resta vero per **tutto** il giro. Una `useFrame` chiamata tra il rAF e il next tick si mette solo in
+`isFrameRunning` resta vero per **tutto** il giro. Una `useFrame` chiamata tra il rAF e il next tick si mette solo in
 coda: non parte un secondo rAF e il next tick di `N` precede sempre il frame `N + 1` (I1).
 
 ### 4.3 `deferredNextTick`
@@ -175,7 +175,7 @@ disegna su un canvas va quindi in `useFrame`: nel next tick arriverebbe fuori da
 
 ### 4.4 Errore in una funzione
 
-`isFrameRuning` si abbassa solo alla fine di `nextTickFn`: un giro lasciato a metà bloccherebbe il loop per tutta la
+`isFrameRunning` si abbassa solo alla fine di `nextTickFn`: un giro lasciato a metà bloccherebbe il loop per tutta la
 pagina. Quindi il giro va sempre finito. Lo schema è quello di `useNextLoop` (store, §2.4): `try/finally`, l'errore
 **non** è intercettato.
 
@@ -183,7 +183,7 @@ pagina. Quindi il giro va sempre finito. Lo schema è quello di `useNextLoop` (s
    chiamare la funzione.
 2. `runFrame` o `nextTickFn` si riprenota con `useNextLoop`. `runFrame` riparte dalla coda interrotta (`currentStep`), non
    dalla prima: una `useFrame` chiamata da `useFrameIndex` resta per il frame dopo.
-3. `isFrameRuning`, `currentFrame`, `time`, `fps` e `delta` non cambiano: per le funzioni è ancora lo stesso frame.
+3. `isFrameRunning`, `currentFrame`, `time`, `fps` e `delta` non cambiano: per le funzioni è ancora lo stesso frame.
 
 Conseguenze:
 
@@ -256,7 +256,7 @@ frame il tween calcola **un** valore e ogni elemento lo riceve con il suo ritard
 | `clean(id)`                             | toglie i valori in attesa, tiene il subscriber                                                |
 | `remove(id)`, `unsubscribe()`           | toglie il subscriber e i valori in attesa                                                     |
 
-`cacheCoutner` conta i valori in attesa di **tutti** i subscriber. Lo aumenta solo `update`; lo diminuiscono `fire`,
+`cacheCounter` conta i valori in attesa di **tutti** i subscriber. Lo aumenta solo `update`; lo diminuiscono `fire`,
 `clean`, `remove` e `unsubscribe`. `fire` toglie la voce prima di chiamare la funzione, che può quindi fermare il
 proprio subscriber. Deve sempre valere quanto la somma delle dimensioni di `data` (I8). Lo stesso conto è scritto in
 quattro punti: §12.
@@ -421,7 +421,7 @@ di `nextTickFn`, dopo `fire` e prima di qualunque funzione dell'utente (`frame-l
 - **I6 — Un solo `{ time, fps, delta }` per giro**, uguale in `render` e nel next tick.
 - **I7 — Il contatore torna a 0 solo a code vuote, o spostando tutte le chiavi.** Ogni punto che azzera `currentFrame`
   azzera anche i due segnalibri.
-- **I8 — `cacheCoutner` è la somma delle voci in attesa.** Mai negativo, anche se un subscriber si ferma dal
+- **I8 — `cacheCounter` è la somma delle voci in attesa.** Mai negativo, anche se un subscriber si ferma dal
   proprio callback (`raf-utils.test.js`, `loop-stop.shared.js`).
 - **I9 — Il tempo avanza e non rincorre.** `time` non diminuisce; un frame oltre 100ms vale un frame nominale;
   nessun recupero (`lag.shared.js`, `first-run.shared.js`).
@@ -441,7 +441,7 @@ La stessa operazione è scritta in più punti. Una correzione in uno va verifica
 | Operazione                                     | Dove                                                                               |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------- |
 | calcolare una chiave ancora da eseguire        | `add` (`handle-frame-index.js`), `update` e `unFreeze` (`handle-cache.js`)         |
-| diminuire `cacheCoutner`                       | `fire`, `clean`, `remove`, `unsubscribe`                                           |
+| diminuire `cacheCounter`                       | `fire`, `clean`, `remove`, `unsubscribe`                                           |
 | segnare la chiave eseguita                     | `fire` dei due moduli; `resetFiredFrame` dei due moduli                            |
 | riportare `currentFrame` a 0                   | `performFrameCounterReset`, ramo di arresto di `nextTickFn`                        |
 | spostare le chiavi al limite                   | `updateKeys`, `updateFrameId`                                                      |

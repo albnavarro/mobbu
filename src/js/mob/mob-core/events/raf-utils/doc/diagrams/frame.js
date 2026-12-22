@@ -428,7 +428,7 @@ export const buildFrame = () => {
         {
             title: 'Un solo giro alla volta',
             lines: [
-                '`isFrameRuning` è vero dal rAF fino alla fine',
+                '`isFrameRunning` è vero dal rAF fino alla fine',
                 'di ⑤: una `useFrame` nel mezzo si mette in',
                 'coda e non chiede un secondo rAF (I1).',
                 'Se una funzione lancia il giro riprende al loop',

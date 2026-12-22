@@ -38,7 +38,7 @@ export const removeUserPlaceholder = (element) => {
 };
 
 /**
- * UseComponent is inserted in orderf if dom insert ( naturally traversal ). Can't return array with all element because
+ * UseComponent is inserted in order of dom insert ( naturally traversal ). Can't return array with all element because
  * when in this map there element that change position. When paren element switch position in parse the new element is
  * different. Get only first real element.
  *

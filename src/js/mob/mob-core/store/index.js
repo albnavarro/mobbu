@@ -1,9 +1,9 @@
 import { getUnivoqueId } from '../utils';
 import { storeComputedEntryPoint, storeSetEntryPoint } from './store-set';
 import { updateMainMap } from './store-map';
-import { inizializeAllProps, inizializeValidation } from './initial-validation';
+import { initializeAllProps, initializeValidation } from './initial-validation';
 import { watchEntryPoint } from './store-watch';
-import { inizializeInstance } from './inizialize-instance';
+import { initializeInstance } from './initialize-instance';
 import { storeGetEntryPoint, storeGetPropEntryPoint } from './store-get';
 import { storeEmitAsyncEntryPoint, storeEmitEntryPoint } from './store-emit';
 import {
@@ -39,25 +39,25 @@ import {
  */
 export const mobStore = (data = {}) => {
     /**
-     * Get new uniquie id for new store.
+     * Get new unique id for new store.
      */
     const instanceId = getUnivoqueId();
 
     /**
      * Initialize
      */
-    const initialState = inizializeInstance(data);
+    const initialState = initializeInstance(data);
 
     /**
      * Create validation object
      */
-    const stateUpdated = inizializeValidation(initialState);
+    const stateUpdated = initializeValidation(initialState);
     updateMainMap(instanceId, stateUpdated);
 
     /**
      * Validate all props Perform a set() on all props, and update state First time strict has no effect
      */
-    inizializeAllProps(instanceId, initialState);
+    initializeAllProps(instanceId, initialState);
 
     /**
      * Methods
@@ -70,7 +70,7 @@ export const mobStore = (data = {}) => {
              *
              * - In a normal flow store the bind another Store ( this store ) must be destroyed before binded store.
              * - This store use component and potentially other methods that referee to binded store
-             * - So this stor emust be removed before binded store.
+             * - So this store must be removed before binded store.
              */
             bindStoreEntryPoint({ value, instanceId });
         },
@@ -95,7 +95,7 @@ export const mobStore = (data = {}) => {
                 : extractkeyFromProp(prop);
 
             /**
-             * StoreSetEntryPoint is called by compured, proxi etc..
+             * StoreSetEntryPoint is called by computed, proxi etc..
              *
              * - So isComputed check is isolated outSide entryPoint
              */
@@ -130,7 +130,7 @@ export const mobStore = (data = {}) => {
                 : extractkeyFromProp(prop);
 
             /**
-             * StoreSetEntryPoint is called by compured, proxi etc..
+             * StoreSetEntryPoint is called by computed, proxi etc..
              *
              * - So isComputed check is isolated outSide entryPoint
              */
@@ -206,7 +206,7 @@ export const mobStore = (data = {}) => {
             const keysParsed = extractKeysFromArray(keys);
 
             /**
-             * - Insiee entryPoint check is compured is duplicated.
+             * - Inside entryPoint check if computed is duplicated.
              */
             const { success } = storeComputedEntryPoint({
                 instanceId,

@@ -1,8 +1,8 @@
-import { runCallbackQueqe, runCallbackQueqeAsync } from './fire-queque';
+import { runCallbackQueue, runCallbackQueueAsync } from './fire-queue';
 import { getLogStyle } from './log-style';
 import { getStateFromMainMap, storeMap } from './store-map';
-import { addToComputedWaitLsit } from './store-set';
-import { storeEmitWarning } from './store-warining';
+import { addToComputedWaitList } from './store-set';
+import { storeEmitWarning } from './store-warning';
 
 /**
  * @param {Object} param
@@ -19,7 +19,7 @@ const storeEmit = ({ instanceId, prop }) => {
     if (!store) return;
 
     if (Object.hasOwn(store, prop)) {
-        runCallbackQueqe({
+        runCallbackQueue({
             watcherByProp,
             prop,
             newValue: store[prop],
@@ -31,9 +31,9 @@ const storeEmit = ({ instanceId, prop }) => {
         /**
          * AddToComputedWaitLsit get and update map.
          */
-        addToComputedWaitLsit({ instanceId, prop });
+        addToComputedWaitList({ instanceId, prop });
         for (const id of bindInstanceBy) {
-            addToComputedWaitLsit({ instanceId: id, prop });
+            addToComputedWaitList({ instanceId: id, prop });
         }
     } else {
         storeEmitWarning(prop, getLogStyle());
@@ -99,7 +99,7 @@ const storeEmitAsync = async ({ instanceId, prop }) => {
     if (!store) return new Promise((resolve) => resolve({ success: false }));
 
     if (Object.hasOwn(store, prop)) {
-        await runCallbackQueqeAsync({
+        await runCallbackQueueAsync({
             watcherByProp,
             prop,
             newValue: store[prop],
@@ -107,9 +107,9 @@ const storeEmitAsync = async ({ instanceId, prop }) => {
             validationValue: validationStatusObject[prop],
         });
 
-        addToComputedWaitLsit({ instanceId, prop });
+        addToComputedWaitList({ instanceId, prop });
         for (const id of bindInstanceBy) {
-            addToComputedWaitLsit({ instanceId: id, prop });
+            addToComputedWaitList({ instanceId: id, prop });
         }
 
         return { success: true };

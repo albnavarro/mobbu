@@ -1,8 +1,8 @@
 import { MobCore, MobDetectBindKey } from '../../../mob-core';
 import { watchById } from '../../component/action/watch';
 import { ATTR_BIND_EFFECT, ATTR_BIND_EFFECT_INSTANCE } from '../../constant';
-import { invalidateTick } from '../../queque/tick-invalidate';
-import { repeaterTick } from '../../queque/tick-repeater';
+import { invalidateTick } from '../../queue/tick-invalidate';
+import { repeaterTick } from '../../queue/tick-repeater';
 import { getInvalidateObservedByComponentid } from '../invalidate/action/get/get-invalidate-observed-by-component-id';
 import { getRepeaterObservedByComponentid } from '../repeater/action/get/get-repeater-observed-by-component-id';
 
@@ -229,9 +229,9 @@ const watchBindEffect = ({ data, element }) => {
             let isWatchRunning = false;
 
             /**
-             * Merge keys with repater/invalidate key if scope component use it.
+             * Merge keys with repeater/invalidate key if scope component use it.
              *
-             * - Need when dom element is inside repearter/invalidate
+             * - Need when dom element is inside repeater/invalidate
              * - Unsubscribe module when DOM element is removed
              * - Sure, track modulo outside repeater/invalidate too, but is a light overload.
              */
@@ -280,7 +280,7 @@ const watchBindEffect = ({ data, element }) => {
                     /**
                      * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
                      *
-                     * - TODO: ebnable only for modulo inside repeater or invalidate ?
+                     * - TODO: enable only for module inside repeater or invalidate ?
                      * - Pros & cons ?
                      */
                     await repeaterTick();

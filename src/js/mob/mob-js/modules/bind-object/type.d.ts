@@ -3,7 +3,7 @@ export interface BindObjectPlaceholder {
     bindObjectId: string;
 }
 
-export interface BindObectToInitialize {
+export interface BindObjectToInitialize {
     id: string;
     keys: string[];
     render: () => string;

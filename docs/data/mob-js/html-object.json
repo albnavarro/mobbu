@@ -94,7 +94,7 @@
                         "props": {
                             "tag": "h3"
                         },
-                        "content": "propierties list"
+                        "content": "properties list"
                     },
                     {
                         "component": "mob-list",

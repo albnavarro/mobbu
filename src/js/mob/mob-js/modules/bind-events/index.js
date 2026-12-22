@@ -1,7 +1,7 @@
 import { MobCore } from '../../../mob-core';
 import { setBindEventsById } from '../../component/action/bind-events';
 import { getRepeaterStateById } from '../../component/action/repeater';
-import { tick } from '../../queque/tick';
+import { tick } from '../../queue/tick';
 import {
     allowFireEvent,
     getFireEvent,
@@ -50,7 +50,7 @@ export const applyBindEvents = ({ element, componentId, bindEventsId }) => {
             /**
              * Fire one event at time on end of app tick.
              *
-             * - Set shouldFireEvent to true immediatyle after tick to restore event if callback fail.
+             * - Set shouldFireEvent to true immediately after tick to restore event if callback fail.
              * - If route is loading skip action
              */
             if (!getFireEvent()) return;
@@ -60,7 +60,7 @@ export const applyBindEvents = ({ element, componentId, bindEventsId }) => {
             allowFireEvent();
 
             /**
-             * Add current repeate list for dynamic list.
+             * Add current repeater list for dynamic list.
              */
             const currentRepeaterState = getRepeaterStateById({
                 id: componentId,

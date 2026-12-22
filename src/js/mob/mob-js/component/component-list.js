@@ -28,7 +28,7 @@ export const getComponentList = () => {
 const availableComponent = new Set();
 
 /**
- * Inizalize components from availableComponent data Set.
+ * Initialize components from availableComponent data Set.
  *
  * @returns {void}
  */

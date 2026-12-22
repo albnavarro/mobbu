@@ -2,7 +2,7 @@
 
 import { compareIdOrParentIdRecursive } from '../component/action/parent';
 import { invalidateInstancesMap } from './invalidate/invalidate-id-instances-map';
-import { repeatInstancesMap } from './repeater/repeat-id-intances-map';
+import { repeatInstancesMap } from './repeater/repeat-id-instances-map';
 
 export const MODULE_REPEATER = 'repeater';
 export const MODULE_INVALIDATE = 'invalidate';

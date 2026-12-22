@@ -4,7 +4,7 @@ import { removeOrphansPropsFromParent } from '../../../modules/static-props';
 import { removeOrphansRepeaterValue } from '../../../modules/repeater/repeater-value';
 
 /**
- * Remove orphan omponent from store. Secure check.
+ * Remove orphan component from store. Secure check.
  *
  * @returns {void}
  */

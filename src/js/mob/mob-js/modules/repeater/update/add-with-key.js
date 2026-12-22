@@ -15,7 +15,7 @@ import {
     getItemWithComponentsRoot,
 } from './item-with-components';
 import { destroyNativeItem } from './native-item';
-import { updateRepeaterWithtKey } from './utils';
+import { updateRepeaterWithKey } from './utils';
 
 /**
  * @param {object} params
@@ -115,7 +115,7 @@ export const addWithKey = ({
         key
     )) {
         if (isNewElement) {
-            const newElement = updateRepeaterWithtKey({
+            const newElement = updateRepeaterWithKey({
                 currentValue: currentUnique[index],
                 index,
                 state,

@@ -117,7 +117,7 @@ export const loadFps = ({ force = false, duration = 20 } = {}) => {
     /**
      * Concurrency.
      *
-     * - Return always first primise generated.
+     * - Return always first promise generated.
      */
     if (pendingPromise) {
         return pendingPromise;

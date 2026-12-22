@@ -12,7 +12,7 @@
  * nodi restano (sonda 2026-12-10). Il test forza il GC in due punti della finestra e verifica prima che i nodi siano
  * davvero stati raccolti (altrimenti il test non misurerebbe nulla).
  *
- * Spec: modules/{bind-effetc,bind-text,bind-object}/index.js; test/docs/INCOERENZE.md §28.
+ * Spec: modules/{bind-effect,bind-text,bind-object}/index.js; test/docs/INCOERENZE.md §28.
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import { storeMap } from '../../../src/js/mob/mob-core/store/store-map.js';

@@ -88,7 +88,7 @@ In ottica di **semplificazione** tutte le operazioni dinamiche che avvengono all
 
 ### Repeat/Invalidate.
 
-Questi sono i moduli piu complessi, in linea di massima funzionano come i precedenti ma con un numero maggiore di mappe di supporto ( due per modulo ) che a differenza delle altre saranno persisitenti per tutta la vita dello specifico modulo.
+Questi sono i moduli piu complessi, in linea di massima funzionano come i precedenti ma con un numero maggiore di mappe di supporto ( due per modulo ) che a differenza delle altre saranno persistenti per tutta la vita dello specifico modulo.
 
 ### Routing
 

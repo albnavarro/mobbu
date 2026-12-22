@@ -12,7 +12,7 @@ import {
     storeDepthWarning,
     storeInstanceAsGroupWarning,
     storeObjectValueNotAnyWarning,
-} from './store-warining.js';
+} from './store-warning.js';
 
 /**
  * Get depth of Object
@@ -62,7 +62,7 @@ const isObjectValueNotAny = (value) => {
  * Returns initial props value.
  *
  * @param {import('./type.js').MobStoreParams} data
- * @param {boolean} shouldRecursive - Max 1 level of recurisivity.
+ * @param {boolean} shouldRecursive - Max 1 level of recursivity.
  * @returns {Object<string, Object<string, any> | any>}
  */
 export const getDataRecursive = (data, shouldRecursive = true) => {
@@ -111,7 +111,7 @@ export const getDataRecursive = (data, shouldRecursive = true) => {
 };
 
 /**
- * Returns specific object by Prop ( validate, skipequel, etc.. )
+ * Returns specific object by Prop ( validate, skipEqual, etc.. )
  *
  * @param {import('./type.js').MobStoreParams} data
  * @param {string} prop
@@ -162,7 +162,7 @@ export const getPropRecursive = (
  * @param {import('./type.js').MobStoreParams} obj.data
  * @returns {Object<string, Object<string, any> | any>}
  */
-export const inizializeStoreData = ({ data }) => {
+export const initializeStoreData = ({ data }) => {
     return getDataRecursive(data);
 };
 
@@ -173,7 +173,7 @@ export const inizializeStoreData = ({ data }) => {
  * @param {any} obj.fallback
  * @returns {Object<string, Object<string, any> | any>}
  */
-export const inizializeSpecificProp = ({ data, prop, fallback }) => {
+export const initializeSpecificProp = ({ data, prop, fallback }) => {
     return getPropRecursive(data, prop, fallback);
 };
 

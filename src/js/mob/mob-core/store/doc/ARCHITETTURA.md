@@ -63,11 +63,11 @@ aggiornano lì e si rigenerano.
 | Struttura                           | File             | Contenuto                                                         | Pulizia                                                                                     |
 | ----------------------------------- | ---------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `storeMap`                          | `store-map.js`   | id → record dello store                                           | `destroyStoreEntryPoint`                                                                    |
-| `waitMap`                           | `fire-queque.js` | id → prop → `{ newValue, oldValue, validationValue, callbacks }`  | prima dell'esecuzione, una prop alla volta; `removeIdFromWaitMap` al destroy                |
+| `waitMap`                           | `fire-queue.js`  | id → prop → `{ newValue, oldValue, validationValue, callbacks }`  | prima dell'esecuzione, una prop alla volta; `removeIdFromWaitMap` al destroy                |
 | `current_computed_keys`, `isActive` | `current-key.js` | nomi letti dai proxi durante la rilevazione                       | azzerati all'inizio di ogni rilevazione                                                     |
 | coda di `useNextLoop`               | `next-tick.js`   | funzioni da eseguire al prossimo `setTimeout(0)`, per tutta l'app | copiata e svuotata **prima** di eseguirla; dopo un errore le rimaste tornano in coda (§2.4) |
 
-### 2.2 Il record (`StoreMapValue`, creato da `inizializeInstance`)
+### 2.2 Il record (`StoreMapValue`, creato da `initializeInstance`)
 
 | Campo                                                           | Contenuto                                                    | Come cambia                                 |
 | --------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
@@ -78,7 +78,7 @@ aggiornano lì e si rigenerano.
 | `watcherMetadata`                                               | unsubscribeId → prop, per togliere un watcher senza cercarlo | mutato                                      |
 | `callbackComputed`                                              | Set di `{ prop, keys, fn }`                                  | mutato                                      |
 | `computedByProp`                                                | dipendenza → target da ricalcolare                           | mutato                                      |
-| `computedPropsQueque`                                           | dipendenze cambiate dall'ultimo ricalcolo                    | mutato, poi sostituito da `fireComputed`    |
+| `computedPropsQueue`                                            | dipendenze cambiate dall'ultimo ricalcolo                    | mutato, poi sostituito da `fireComputed`    |
 | `computedSkippedByFreeze`                                       | target di computed non scritti perché congelati (§6.4)       | mutato                                      |
 | `computedRunning`                                               | un ricalcolo è già prenotato                                 | sostituito                                  |
 | `bindInstance`, `bindInstanceBy`                                | store che leggo, store che mi leggono                        | sostituiti                                  |
@@ -94,7 +94,7 @@ l'involucro è nuovo, le collezioni interne sono le stesse. Ne derivano due rego
 - un campo **mutato** è subito visibile a chiunque, anche senza `updateMainMap`;
 - un campo **sostituito** esiste solo dopo `updateMainMap`. Se tra la lettura e la scrittura gira codice che ne
   cambia uno, la copia vecchia lo sovrascrive. Chi sostituisce un campo dopo aver chiamato altro codice rilegge il
-  record (`watchEntryPoint`, `addToComputedWaitLsit`).
+  record (`watchEntryPoint`, `addToComputedWaitList`).
 
 Non c'è mai un `await` tra lettura e scrittura. Ci sono però callback **sincroni** dell'utente: `__transform` e
 `__validate` in `setProp`/`setObj`, la funzione del computed in `fireComputed`. Per questo devono essere funzioni senza
@@ -107,7 +107,7 @@ di store diversi. Ognuna di queste funzioni è l'unica che può sbloccare lo sta
 resta alzato finché `fireComputed` non gira, la voce di `waitMap` resta finché non gira il suo giro. Una funzione
 prenotata e mai eseguita lascia quello store bloccato per sempre. Due regole lo evitano:
 
-- `runQueque` (`next-tick.js`) usa `try/finally`: l'errore **non** è intercettato e resta un errore non gestito, ma le
+- `runQueue` (`next-tick.js`) usa `try/finally`: l'errore **non** è intercettato e resta un errore non gestito, ma le
   funzioni rimaste tornano in coda, davanti a quelle prenotate durante il giro, e girano al loop successivo. Un errore
   per loop: se anche una delle rimaste lancia, le altre passano al loop dopo ancora;
 - `fireComputed` svuota la coda e abbassa `computedRunning` **prima** di chiamare le funzioni dei computed, come il giro
@@ -122,16 +122,16 @@ stesso `fireComputed`. Non c'è nulla di bloccato: il cambio successivo li fa ri
 
 `mobStore(data)` (`index.js`):
 
-1. `inizializeInstance`: ricava i valori (`getDataRecursive`) e le tabelle delle opzioni (`getPropRecursive`). Un
+1. `initializeInstance`: ricava i valori (`getDataRecursive`) e le tabelle delle opzioni (`getPropRecursive`). Un
    oggetto con `__value` è una prop avanzata; ogni altro oggetto `[object Object]` (`storeType.isObject`) è un gruppo,
    letto per un solo livello. Vale anche per un'istanza di classe in forma breve (`{ p: new Foo() }`): restano solo le
    proprietà enumerabili, con un warning che indica `__value` e `'any'`. Warning anche per un oggetto oltre il secondo
    livello e per un `__value` oggetto senza `'any'`.
-2. `inizializeValidation`: prepara `{}` per ogni gruppo. `updateMainMap` registra il record.
-3. `inizializeAllProps`: ripassa ogni valore in `storeSetEntryPoint` con `initalizeStep: true`. Serve a controllare
+2. `initializeValidation`: prepara `{}` per ogni gruppo. `updateMainMap` registra il record.
+3. `initializeAllProps`: ripassa ogni valore in `storeSetEntryPoint` con `initializeStep: true`. Serve a controllare
    tipo e validazione.
 
-Con `initalizeStep` il dato è già nello store e **resta sempre**. Cambiano queste regole:
+Con `initializeStep` il dato è già nello store e **resta sempre**. Cambiano queste regole:
 
 - `__transform` non viene applicata;
 - `__strict` e `__skipEqual` non bloccano;
@@ -152,7 +152,7 @@ Diagramma: `architettura-scrittura.svg`.
 | `set`, `update` (`index.js`)                  | nome dalla stringa o dal proxi (`extractkeyFromProp`); target di un computed → warning, esce                            |
 | proxi, trap `set`                             | prop non propria, target di un computed, `proxiReadOnlyProp` → warning e `return false`, cioè `TypeError` nei moduli ES |
 | `fireComputed`, inizializzazione del computed | nessuno: è l'unica via che può scrivere il target                                                                       |
-| `inizializeAllProps`                          | nessuno, `initalizeStep: true`                                                                                          |
+| `initializeAllProps`                          | nessuno, `initializeStep: true`                                                                                         |
 
 Il controllo sul computed sta fuori da `storeSetEntryPoint` proprio perché anche il computed passa da lì.
 
@@ -213,9 +213,9 @@ Regola: gli errori di programmazione avvisano, i filtri dichiarati tacciono.
 
 ## 5. Reazioni dirette
 
-### 5.1 `watch` (`store-watch.js`, `runCallbackQueqe`)
+### 5.1 `watch` (`store-watch.js`, `runCallbackQueue`)
 
-`runCallbackQueqe` percorre `watcherByProp` due volte, dentro `set`: prima prenota i watcher `wait` (§5.2), poi chiama
+`runCallbackQueue` percorre `watcherByProp` due volte, dentro `set`: prima prenota i watcher `wait` (§5.2), poi chiama
 i sincroni nell'ordine di registrazione, con `(nuovo, vecchio, validation)` catturati all'inizio del giro. Conseguenze:
 
 - quando il watcher gira, lo store contiene già il valore nuovo, ma i `computed` collegati sono ancora quelli vecchi;
@@ -271,7 +271,7 @@ Se la prop non è propria, `emit` ed `emitAsync` lavorano sullo store collegato 
 2. dipendenze: quelle esplicite, oppure quelle rilevate eseguendo `callback({})` con la rilevazione attiva
    (`current-key.js`): ogni lettura da un proxi registra il nome della prop;
 3. dipendenze circolari (DFS su `callbackComputed`)? Warning, esce;
-4. `initializeCompuntedProp`: calcola il valore e lo scrive **subito**, senza emit;
+4. `initializeComputedProp`: calcola il valore e lo scrive **subito**, senza emit;
 5. `storeComputedAction`: registra in `callbackComputed` e `computedByProp`;
 6. `index.js` prenota un `emit` del target: i suoi watcher ricevono il valore iniziale al loop successivo.
 
@@ -283,11 +283,11 @@ prop lette solo in un ramo non percorso non diventano mai dipendenze (V3).
 
 ### 6.2 Ricalcolo
 
-`addToComputedWaitLsit({ instanceId, prop })` è chiamata dopo i watcher da `setProp`, `setObj`, `emit` ed
+`addToComputedWaitList({ instanceId, prop })` è chiamata dopo i watcher da `setProp`, `setObj`, `emit` ed
 `emitAsync`, per lo store della prop e per ogni store in `bindInstanceBy`:
 
 1. nessun computed dipende dalla prop (`computedByProp`)? Esce;
-2. aggiunge la prop a `computedPropsQueque`;
+2. aggiunge la prop a `computedPropsQueue`;
 3. se `computedRunning` è `false`, lo alza e prenota `fireComputed`.
 
 `fireComputed`, al loop successivo:
@@ -302,7 +302,7 @@ prop lette solo in un ramo non percorso non diventano mai dipendenze (V3).
 Il passo 2 precede il 4: così un target che è a sua volta una dipendenza prenota il giro successivo. Precede anche il
 3: se la funzione di un computed lancia, lo store non resta con un ricalcolo prenotato che non arriverà mai (§2.4).
 
-Una dipendenza scritta con `emit: false` non passa da `addToComputedWaitLsit`: il computed resta al valore precedente.
+Una dipendenza scritta con `emit: false` non passa da `addToComputedWaitList`: il computed resta al valore precedente.
 Si riallinea al cambio successivo della dipendenza o con un `emit` della prop, che legge i valori attuali
 (`write.test.js`).
 
@@ -456,10 +456,10 @@ La stessa operazione è scritta in più punti. Una correzione in uno va verifica
 | Operazione                                   | Dove                                                                                                                                              |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | controlli e scrittura di un valore           | `setProp`, `setObj`                                                                                                                               |
-| transform, tipo, validate alla dichiarazione | rami `initalizeStep` di `setProp` e `setObj`                                                                                                      |
+| transform, tipo, validate alla dichiarazione | rami `initializeStep` di `setProp` e `setObj`                                                                                                     |
 | trovare lo store che possiede una prop       | `storeGetPropEntryPoint`, `storeEmitEntryPoint`, `storeEmitAsyncEntryPoint`, `watchEntryPoint`, trap `get` e `has` del proxi (per ogni strategia) |
 | unire i valori degli store collegati         | `storeGetEntryPoint`, `mergeStoreFromBindInstance`                                                                                                |
-| chiamare i watcher                           | `runCallbackQueqe`, `runCallbackQueqeAsync`                                                                                                       |
+| chiamare i watcher                           | `runCallbackQueue`, `runCallbackQueueAsync`                                                                                                       |
 | accodare i computed, propri e dei parent     | `setProp`, `setObj`, `storeEmit`, `storeEmitAsync`                                                                                                |
 | prenotare un `emit` solo se registrato       | `computed` e `watch` con `immediate` in `index.js` (`success` di `storeComputedEntryPoint` e `watchEntryPoint`)                                   |
 | bloccare il target di un computed            | `set` e `update` in `index.js`, trap `set` del proxi, `storeComputedEntryPoint`                                                                   |
@@ -472,10 +472,10 @@ La stessa operazione è scritta in più punti. Una correzione in uno va verifica
 1. **Quale invariante è violata?** Se nessuna, prima va capito se il comportamento è voluto (§14).
 2. **Un valore sbagliato entra o un valore giusto è rifiutato?** → §4, nell'ordine dei controlli. Ripetere in
    `setProp` e `setObj`, e per entrambi alla dichiarazione.
-3. **Un watcher riceve dati sbagliati o non scatta?** → `fire-queque.js`. Controllare sincrono, `wait` e `emitAsync`.
+3. **Un watcher riceve dati sbagliati o non scatta?** → `fire-queue.js`. Controllare sincrono, `wait` e `emitAsync`.
    Se non scatta **più**, dopo un errore in console: una prenotazione rimasta alzata (I14).
 4. **Un computed non si aggiorna?** → nell'ordine: la dipendenza è in `computedByProp`? La prop passa da
-   `addToComputedWaitLsit`? Il target è scrivibile (§9)?
+   `addToComputedWaitList`? Il target è scrivibile (§9)?
 5. **Serve un nuovo blocco di scrittura?** → in `storeSetEntryPoint`, se deve valere per tutti; nell'ingresso, se il
    computed deve poter passare (§4.1).
 6. **Riguarda più store?** → le due liste del legame (I11) e l'ordine inverso di destroy.

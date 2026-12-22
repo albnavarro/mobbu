@@ -22,7 +22,7 @@
  * @param {number} [time]
  * @returns {T & { cancel: () => void }}
  */
-export const debounceFuncion = function debounce(fn, time = 200) {
+export const debounceFunction = function debounce(fn, time = 200) {
     /**
     @type {ReturnType<typeof setTimeout> | undefined}
     */

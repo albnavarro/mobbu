@@ -11,7 +11,7 @@ export const getInvalidateObservedByComponentid = ({ id }) => {
     if (!invalidateIdByComponent) return [];
 
     /**
-     * Use flatMap to filter observed propierties instead filter.
+     * Use flatMap to filter observed properties instead filter.
      *
      * - Perform only one operation
      * - Invalidate use an array of observed state.

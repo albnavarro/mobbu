@@ -56,7 +56,7 @@ export const storeSetWarning = (prop, style) => {
  */
 export const storeSetPropValWarning = (prop, val, style) => {
     console.warn(
-        `%c trying to execute setProp method on '${prop}' propierties: setProp methods doesn't allow objects as value, ${JSON.stringify(
+        `%c trying to execute setProp method on '${prop}' properties: setProp methods doesn't allow objects as value, ${JSON.stringify(
             val
         )} is an Object, use 'Any' type for custom object`,
         style
@@ -70,7 +70,7 @@ export const storeSetPropValWarning = (prop, val, style) => {
  */
 export const storeSetPropPropWarning = (prop, style) => {
     console.warn(
-        `%c trying to execute setProp method on '${prop}' propierties: '${JSON.stringify(
+        `%c trying to execute setProp method on '${prop}' properties: '${JSON.stringify(
             prop
         )}' is an objects`,
         style
@@ -86,7 +86,7 @@ export const storeSetPropPropWarning = (prop, style) => {
  */
 export const storeSetPropTypeWarning = (prop, val, type, style) => {
     console.warn(
-        `%c trying to execute setProp method on '${prop}' propierties: ${val} is not a ${getTypeName(
+        `%c trying to execute setProp method on '${prop}' properties: ${val} is not a ${getTypeName(
             type
         )}`,
         style
@@ -101,7 +101,7 @@ export const storeSetPropTypeWarning = (prop, val, type, style) => {
  */
 export const storeSetObjectValWarning = (prop, val, style) => {
     console.warn(
-        `%c trying to execute setObj method on '${prop}' propierties: setObj methods allow only objects as value, ${val} is not an Object`,
+        `%c trying to execute setObj method on '${prop}' properties: setObj methods allow only objects as value, ${val} is not an Object`,
         style
     );
 };
@@ -113,7 +113,7 @@ export const storeSetObjectValWarning = (prop, val, style) => {
  */
 export const storeSetObjectPropWarning = (prop, style) => {
     console.warn(
-        `%c trying to execute setObj data method on '${prop}' propierties: store propierties '${prop}' is not an object`,
+        `%c trying to execute setObj data method on '${prop}' properties: store properties '${prop}' is not an object`,
         style
     );
 };
@@ -139,7 +139,7 @@ export const storeSetObjKeysWarning = (key, prop, style) => {
  */
 export const storeSetObjDepthWarning = (prop, val, style) => {
     console.warn(
-        `%c trying to execute setObj data method on '${prop}' propierties: '${JSON.stringify(
+        `%c trying to execute setObj data method on '${prop}' properties: '${JSON.stringify(
             val
         )}' have a depth > 1, nested obj is not allowed, use 'any' type for deep nested object`,
         style
@@ -156,7 +156,7 @@ export const storeSetObjDepthWarning = (prop, val, style) => {
  */
 export const storeSetObjTypeWarning = (prop, subProp, subVal, type, style) => {
     console.warn(
-        `%c trying to execute setObj data method on ${prop}.${subProp} propierties: ${subVal} is not a ${getTypeName(
+        `%c trying to execute setObj data method on ${prop}.${subProp} properties: ${subVal} is not a ${getTypeName(
             type
         )}`,
         style

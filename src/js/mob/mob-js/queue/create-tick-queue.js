@@ -12,7 +12,7 @@ export const DEFAULT_MAX_QUEUE_SIZE = 100_000;
 /**
  * Crea una coda di aggiornamenti asincroni: chi aggiorna il DOM entra con `increment` e ne esce con la funzione
  * restituita; chi deve leggere un DOM stabile aspetta `tick`. Usata da `tick`, `repeaterTick` e `invalidateTick`
- * (`queque/readme.md`).
+ * (`queue/readme.md`).
  *
  * @template T
  * @param {object} params
@@ -89,7 +89,7 @@ export const createTickQueue = ({ name, maxSize = DEFAULT_MAX_QUEUE_SIZE }) => {
 
         return new Promise((resolve) => {
             /**
-             * First loop resolve here if there is no queque.
+             * First loop resolve here if there is no queue.
              *
              * - This check should be true only in first loop.
              * - The other loop is resolved inside previous conditional

@@ -2,7 +2,7 @@ import {
     removeSelfIdFromBindInstance,
     removeSelfIdToBindInstanceBy,
 } from './bind-store';
-import { removeIdFromWaitMap } from './fire-queque';
+import { removeIdFromWaitMap } from './fire-queue';
 import { removeStateFromMainMap, storeMap } from './store-map';
 
 /**
@@ -17,7 +17,7 @@ export const destroyStoreEntryPoint = (instanceId) => {
     if (!state) return;
 
     /**
-     * Warning: This store is referencied by another store, destroy the store may generate unespected behaviour.
+     * Warning: This store is referenced by another store, destroy the store may generate unexpected behaviour.
      */
     if (state.bindInstanceBy.length > 0)
         console.warn(
@@ -32,7 +32,7 @@ export const destroyStoreEntryPoint = (instanceId) => {
     }
 
     state.callbackComputed.clear();
-    state.computedPropsQueque.clear();
+    state.computedPropsQueue.clear();
     state.watcherByProp.clear();
     state.computedByProp.clear();
     state.computedSkippedByFreeze.clear();

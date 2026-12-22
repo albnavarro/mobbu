@@ -16,7 +16,7 @@ import { setDefaultComponent } from '../component/create-component';
 import { setPageName } from '../route/page-name';
 
 /**
- * Inizializa default route.
+ * Inizializza default route.
  *
  * @type {(arg0: import('../type').InizializeApp) => Promise<void>}
  */
@@ -74,12 +74,12 @@ export const inizializeApp = async ({
     setRouteList(routes);
 
     /**
-     * Set idnex route
+     * Set index route
      */
     setIndex({ hash: index });
 
     /**
-     * Set idnex route
+     * Set index route
      */
     setPageNotFound({ hash: pageNotFound });
 
@@ -90,7 +90,7 @@ export const inizializeApp = async ({
     setContentElement();
 
     /**
-     * Update routeName/templateName/params without load route. So wrapper had frash route data, route is load after
+     * Update routeName/templateName/params without load route. So wrapper had fresh route data, route is load after
      * wrapper
      */
     parseUrlHash({ shouldLoadRoute: false });
@@ -104,7 +104,7 @@ export const inizializeApp = async ({
     await parseComponents({ element: rootEl, persistent: true });
 
     /**
-     * First callback after parse index.html first time. Wait 5 frames, so browser can clear gargbage collector created
+     * First callback after parse index.html first time. Wait 5 frames, so browser can clear garbage collector created
      * in parse step.
      */
     MobCore.useFrameIndex(() => {

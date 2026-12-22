@@ -7,16 +7,16 @@
  * `src/js/mob/mob-js/modules/repeater/update/get-proxi.js` (comportamento non documentato, fissato dal codice):
  *
  * - **repeat distrutto** (istanza tolta da `repeatInstancesMap`: scope rimosso, item esterno rimosso, re-render
- *   dell'invalidate che lo contiene): `value` e `index` valgono `REPATE_PROXI_FAIL`. Proxi creato a repeat già
+ *   dell'invalidate che lo contiene): `value` e `index` valgono `REPEAT_PROXI_FAIL`. Proxi creato a repeat già
  *   distrutto: stessa risposta per ogni prop;
  * - **repeat vivo, item rimosso** (con o senza key): `value` è un valore qualsiasi della lista o l'ultimo letto,
  *   `index` è limitato a `[0, lunghezza - 1]`.
  *
  * È solo una misura di sicurezza contro i crash (decisione dell'utente, 2026-12-13): a repeat vivo il valore restituito
  * è indifferente, il test richiede solo che sia un oggetto (accesso di primo livello sicuro) e un indice nell'intervallo.
- * `REPATE_PROXI_FAIL` invece è fissato: la libreria lo usa per saltare il render di item di un repeat distrutto
+ * `REPEAT_PROXI_FAIL` invece è fissato: la libreria lo usa per saltare il render di item di un repeat distrutto
  * (`update/utils.js`). In tutti i casi `current.value.label` (accesso di primo livello) non lancia; un accesso più
- * profondo su `REPATE_PROXI_FAIL` lancerebbe, i moduli bind controllano `isConnected` prima di leggere il proxi. Le letture non lasciano effetti: dopo,
+ * profondo su `REPEAT_PROXI_FAIL` lancerebbe, i moduli bind controllano `isConnected` prima di leggere il proxi. Le letture non lasciano effetti: dopo,
  * lo stato interno resta coerente (`afterEach(assertModulesConsistent)`) e gli aggiornamenti successivi funzionano.
  *
  * Spec: comportamento interno; test/docs/MOB-JS.md §5.
@@ -32,7 +32,7 @@ import {
 } from '../../infra/browser-harness.js';
 import { mountApp, navigate } from '../../infra/mob-js-app.js';
 import { assertModulesConsistent } from '../../infra/mob-js-modules-check.js';
-import { REPATE_PROXI_FAIL } from '../../../src/js/mob/mob-js/modules/repeater/update/constant.js';
+import { REPEAT_PROXI_FAIL } from '../../../src/js/mob/mob-js/modules/repeater/update/constant.js';
 import { getRepeatProxi } from '../../../src/js/mob/mob-js/modules/repeater/update/get-proxi.js';
 
 /**
@@ -312,37 +312,37 @@ await test('dopo le letture dei proxi scollegati il repeat si ripopola normalmen
         eq(read(`${name}:E`).index, 1, name);
 });
 
-await test('repeat annidato distrutto con l’item esterno: value e index valgono REPATE_PROXI_FAIL', async () => {
+await test('repeat annidato distrutto con l’item esterno: value e index valgono REPEAT_PROXI_FAIL', async () => {
     eq(read('nested-g1:x').label, 'x', 'vivo prima della rimozione');
     await set('groups', [{ id: 'g2' }]);
     for (const label of ['x', 'y']) {
         const { value, index, label: text } = read(`nested-g1:${label}`);
-        eq(value, REPATE_PROXI_FAIL, `nested-g1:${label} value`);
-        eq(index, REPATE_PROXI_FAIL, `nested-g1:${label} index`);
-        eq(text, undefined, 'value.label su REPATE_PROXI_FAIL');
+        eq(value, REPEAT_PROXI_FAIL, `nested-g1:${label} value`);
+        eq(index, REPEAT_PROXI_FAIL, `nested-g1:${label} index`);
+        eq(text, undefined, 'value.label su REPEAT_PROXI_FAIL');
     }
     eq(read('nested-g2:y').label, 'y', 'il gruppo rimasto è vivo');
 });
 
-await test('repeat dentro invalidate distrutto dal re-render: i proxi del render precedente valgono REPATE_PROXI_FAIL', async () => {
+await test('repeat dentro invalidate distrutto dal re-render: i proxi del render precedente valgono REPEAT_PROXI_FAIL', async () => {
     eq(read('inside-t1:x').label, 'x', 'vivo prima del re-render');
     await set('title', 't2');
-    eq(read('inside-t1:x').value, REPATE_PROXI_FAIL);
-    eq(read('inside-t1:y').index, REPATE_PROXI_FAIL);
+    eq(read('inside-t1:x').value, REPEAT_PROXI_FAIL);
+    eq(read('inside-t1:y').index, REPEAT_PROXI_FAIL);
     eq(read('inside-t2:x').label, 'x', 'il repeat nuovo è vivo');
 });
 
-await test('componente scope rimosso (cambio rotta): tutti i proxi valgono REPATE_PROXI_FAIL', async () => {
+await test('componente scope rimosso (cambio rotta): tutti i proxi valgono REPEAT_PROXI_FAIL', async () => {
     await navigate('home');
     eq(document.querySelector('.host'), null);
     for (const key of proxies.keys()) {
         const { value, index } = read(key);
-        eq(value, REPATE_PROXI_FAIL, `${key} value`);
-        eq(index, REPATE_PROXI_FAIL, `${key} index`);
+        eq(value, REPEAT_PROXI_FAIL, `${key} value`);
+        eq(index, REPEAT_PROXI_FAIL, `${key} index`);
     }
 });
 
-await test('proxi creato con il repeat già distrutto: REPATE_PROXI_FAIL per ogni prop, scrittura rifiutata', () => {
+await test('proxi creato con il repeat già distrutto: REPEAT_PROXI_FAIL per ogni prop, scrittura rifiutata', () => {
     const proxi = getRepeatProxi({
         observe: 'items',
         hasKey: true,
@@ -351,9 +351,9 @@ await test('proxi creato con il repeat già distrutto: REPATE_PROXI_FAIL per ogn
         index: 0,
         repeatId: 'repeat-mai-esistito',
     });
-    eq(proxi.value, REPATE_PROXI_FAIL);
-    eq(proxi.index, REPATE_PROXI_FAIL);
-    eq(proxi.anything, REPATE_PROXI_FAIL);
+    eq(proxi.value, REPEAT_PROXI_FAIL);
+    eq(proxi.index, REPEAT_PROXI_FAIL);
+    eq(proxi.anything, REPEAT_PROXI_FAIL);
     eq(Reflect.set(proxi, 'value', 1), false, 'trap set');
 });
 

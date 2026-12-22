@@ -1,7 +1,7 @@
 import { MobCore } from '../../../mob-core';
 import { getRepeaterStateById } from '../../component/action/repeater';
 import { getIdByElement } from '../../component/action/element';
-import { tick } from '../../queque/tick';
+import { tick } from '../../queue/tick';
 import {
     ATTR_WEAK_BIND_EVENTS,
     DEFAULT_CURRENT_REPEATER_STATE,
@@ -37,7 +37,7 @@ export const eventDelegationMap = new WeakMap();
 export const eventTargetRefs = new Map();
 
 /**
- * Track all active hanndlers
+ * Track all active handlers
  *
  * @type {Map<string, (arg0: any) => void>}
  */
@@ -158,7 +158,7 @@ async function handleAction(eventKey, event) {
             : DEFAULT_CURRENT_REPEATER_STATE;
 
         /**
-         * Replace target with new target ( parent of original target if event.tatget is inside )
+         * Replace target with new target ( parent of original target if event.target is inside )
          */
         Object.defineProperties(event, {
             target: { value: target },
@@ -283,7 +283,7 @@ export const applyDelegationBindEvent = (root) => {
         eventRegistered.add(eventKey);
 
         /**
-         * Add one listener to rootElement fory type.
+         * Add one listener to rootElement for type.
          */
         const boundHandler = handleAction.bind(null, eventKey);
         rootElement.addEventListener(eventKey, boundHandler);

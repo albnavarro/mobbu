@@ -18,7 +18,7 @@ export type RepeaterRender = (arg0: {
 }) => HTMLElement;
 
 /**
- * Add new repeater id and props. Tehe repeater will execute after component render.
+ * Add new repeater id and props. The repeater will execute after component render.
  */
 export interface Repeater {
     beforeUpdate(): Promise<void> | void;

@@ -2,7 +2,7 @@
 
 import { MobCore } from '../../../../mob-core';
 import { DEFAULT_CURRENT_REPEATER_STATE } from '../../../constant';
-import { REPATE_PROXI_FAIL, REPEAT_PROXI_INDEX } from '../update/constant';
+import { REPEAT_PROXI_FAIL, REPEAT_PROXI_INDEX } from '../update/constant';
 
 /**
  * Item of a repeat for a component not yet created: the id is written in the placeholder attribute.
@@ -51,7 +51,7 @@ export const getComponentRepeaterState = (id = '') => {
      * - Repeat destroyed in the meantime: keep the rendered values, the component is going to be destroyed.
      */
     const freshValue = proxi?.['value'];
-    return !proxi || freshValue === REPATE_PROXI_FAIL
+    return !proxi || freshValue === REPEAT_PROXI_FAIL
         ? { current, index }
         : { current: freshValue, index: proxi[REPEAT_PROXI_INDEX] };
 };

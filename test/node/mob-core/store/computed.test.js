@@ -2,7 +2,7 @@
  * Computed: dipendenze esplicite, autodetect via proxi, cascata, blocco del target.
  *
  * Spec: src/js/mob/mob-core/store/readme.md (§Computed), docs/data/mob-core/store.json.
- * Codice: store/index.js (computed), store-set.js (storeComputedEntryPoint, addToComputedWaitLsit, fireComputed).
+ * Codice: store/index.js (computed), store-set.js (storeComputedEntryPoint, addToComputedWaitList, fireComputed).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

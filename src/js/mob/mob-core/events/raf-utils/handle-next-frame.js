@@ -1,5 +1,5 @@
 /**
- * @type {import('./type.js').HandleFrameCallbak[]}
+ * @type {import('./type.js').HandleFrameCallback[]}
  */
 const callbacks = [];
 
@@ -19,7 +19,7 @@ const callbacks = [];
  *
  *     ```;
  *
- * @param {import('./type.js').HandleFrameCallbak} callback - Callback function
+ * @param {import('./type.js').HandleFrameCallback} callback - Callback function
  */
 const add = (callback) => {
     callbacks.push(callback);

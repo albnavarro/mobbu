@@ -1,6 +1,6 @@
 // @ts-check
 
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * Store parent repeat block from repeat webComponent.

@@ -28,7 +28,7 @@ export { createComponent, getDebugMode } from './component/create-component';
 export { inizializeApp } from './initialize-app';
 export { mainStore } from './main-store/main-store';
 export { getPropsFromParent } from './modules/static-props';
-export { tick } from './queque/tick';
+export { tick } from './queue/tick';
 export { loadUrl } from './route/router';
 export { staticProps } from './utils';
 export { getRoot } from './route/dom-ref/root';

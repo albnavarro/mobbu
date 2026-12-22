@@ -17,9 +17,9 @@ export interface HandleFrame {
     delta: number;
 }
 
-export type HandleFrameCallbak = (arg0: HandleFrame) => void;
+export type HandleFrameCallback = (arg0: HandleFrame) => void;
 
-export type HandleFrameArray = HandleFrameCallbak[];
+export type HandleFrameArray = HandleFrameCallback[];
 
 export interface LoadFps {
     /**

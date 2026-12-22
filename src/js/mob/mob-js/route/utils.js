@@ -34,6 +34,6 @@ export const getTemplateName = ({ hash = '' }) => {
  * @param {string} obj.hash
  * @returns {boolean}
  */
-export const getRestoreScrollVale = ({ hash = '' }) => {
+export const getRestoreScrollValue = ({ hash = '' }) => {
     return getRouteByHash({ hash })?.restoreScroll ?? true;
 };

@@ -2,7 +2,7 @@
  * Reattività: watch (+ opzioni), emit, emitAsync.
  *
  * Spec: src/js/mob/mob-core/store/readme.md (§Watch, §Emit, §Emit async), docs/data/mob-core/store.json.
- * Codice: store/index.js, store-watch.js, fire-queque.js, store-emit.js.
+ * Codice: store/index.js, store-watch.js, fire-queue.js, store-emit.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

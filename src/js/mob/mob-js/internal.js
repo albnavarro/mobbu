@@ -1,6 +1,6 @@
 export { componentMap } from './component/component-map';
 export { instanceMap } from './component/instance-map';
-export { bindEffectMap } from './modules/bind-effetc';
+export { bindEffectMap } from './modules/bind-effect';
 export { bindEventMap } from './modules/bind-events';
 export {
     bindObjectPlaceholderMap,
@@ -28,12 +28,12 @@ export { invalidateIdsMap } from './modules/invalidate/invalidate-ids-map';
 export { onMountCallbackMap } from './modules/on-mount';
 export { getNumberOfActiveRepeater } from './modules/repeater/action/get/get-number-of-active-repeater';
 export { activeRepeatMap } from './modules/repeater/active-repeater';
-export { repeatInstancesMap } from './modules/repeater/repeat-id-intances-map';
+export { repeatInstancesMap } from './modules/repeater/repeat-id-instances-map';
 export { repeatIdsMap } from './modules/repeater/repeat-ids-map';
 export { currentRepeaterValueMap } from './modules/repeater/repeater-value';
 export { getSlotPlaceholderSize, slotPlaceholder } from './modules/slot';
 export { staticPropsMap } from './modules/static-props';
 export { userPlaceholder } from './modules/user-component';
-export { queque } from './queque/tick';
-export { invalidateQueque } from './queque/tick-invalidate';
-export { repeaterQueque } from './queque/tick-repeater';
+export { queque } from './queue/tick';
+export { invalidateQueque } from './queue/tick-invalidate';
+export { repeaterQueque } from './queue/tick-repeater';

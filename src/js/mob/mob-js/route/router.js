@@ -5,11 +5,15 @@ import {
     MAIN_STORE_ROUTE_IS_LOADING,
 } from '../main-store/constant';
 import { mainStore } from '../main-store/main-store';
-import { awaitNextLoop } from '../queque/utils';
+import { awaitNextLoop } from '../queue/utils';
 import { loadPage } from './load-page';
 import { tryRedirect } from './redirect';
 import { getIndex } from './route-list';
-import { getRestoreScrollVale, getRouteModule, getTemplateName } from './utils';
+import {
+    getRestoreScrollValue,
+    getRouteModule,
+    getTemplateName,
+} from './utils';
 
 /**
 @type {string}
@@ -125,10 +129,10 @@ export const parseUrlHash = async ({
     shouldLoadRoute = true,
     fromHistory = false,
 } = {}) => {
-    const fullHashWithParmas = globalThis.location.hash;
+    const fullHashWithParams = globalThis.location.hash;
 
-    const historyObejct = {
-        hash: fullHashWithParmas,
+    const historyObject = {
+        hash: fullHashWithParams,
     };
 
     /**
@@ -139,7 +143,7 @@ export const parseUrlHash = async ({
     const { routeIsLoading } = mainStore.get();
     if (routeIsLoading) {
         /**
-         * Forza visivamante l'hash nell' url a tornare allo stato precedente.
+         * Forza visivamente l'hash nell' url a tornare allo stato precedente.
          *
          * - Pro: semplice.
          * - Cons: i tentativi di load saranno cmq nella history.
@@ -152,20 +156,20 @@ export const parseUrlHash = async ({
      * Set history, to restore scroll value.
      */
     if (!fromHistory)
-        history.replaceState({ nextId: historyObejct }, '', fullHashWithParmas);
+        history.replaceState({ nextId: historyObject }, '', fullHashWithParams);
 
     /**
      * Get route after redirect.
      */
     const { route: currentRoute, isRedirect } = tryRedirect({
-        route: fullHashWithParmas,
+        route: fullHashWithParams,
     });
 
     /**
      * If redirect update hash url.
      */
     if (isRedirect) {
-        history.replaceState({ nextId: historyObejct }, '', `#${currentRoute}`);
+        history.replaceState({ nextId: historyObject }, '', `#${currentRoute}`);
     }
 
     const parts = currentRoute.split('?');
@@ -194,7 +198,7 @@ export const parseUrlHash = async ({
     /**
      * Reset last search value ( id come form loadUrl function ).
      *
-     * - So, next navigation search is comparlable.
+     * - So, next navigation search is comparable.
      */
     currentParamsFromLoadUrl = undefined;
 
@@ -210,7 +214,7 @@ export const parseUrlHash = async ({
      * Avoid to load same route twice. TODO make optional with a global props.
      *
      * - If params is used route is always reloaded, params may change.
-     * - First time this function launched twice for update current route on filrst load before wrapper is loaded.
+     * - First time this function launched twice for update current route on first load before wrapper is loaded.
      * - So firstAppLoad is used.
      */
     const isSamePreviousRoute =
@@ -236,7 +240,8 @@ export const parseUrlHash = async ({
             route: targetRoute,
             templateName: targetTemplate,
             isBrowserNavigation:
-                getRestoreScrollVale({ hash: currentCleanHash }) && fromHistory,
+                getRestoreScrollValue({ hash: currentCleanHash }) &&
+                fromHistory,
             params,
             skipTransition: fromHistory || currentSkipTransition ? true : false,
         });
@@ -327,7 +332,7 @@ export const loadUrl = ({ url, params, skipTransition }) => {
     const hash = sanitizeHash(parts?.[0] ?? '');
 
     /**
-     * Convert object params in string. Params will be stored as strign for history navigation
+     * Convert object params in string. Params will be stored as string for history navigation
      */
     const objectParams = convertObjectParamsToString(params);
     const stringParams = sanitizeParams(parts?.[1] ?? '');
@@ -354,7 +359,7 @@ export const loadUrl = ({ url, params, skipTransition }) => {
     hasPendingHistoryNavigation = false;
 
     /**
-     * Update hash and dispatch hashcange.
+     * Update hash and dispatch hashchange.
      */
     const previousHash = globalThis.location.hash;
     globalThis.location.hash =
@@ -376,7 +381,7 @@ export const loadUrl = ({ url, params, skipTransition }) => {
     /**
      * OLD - TO REMOVE.
      *
-     * - GlobalThis.location.hash -> browser dispatch hashcange here.
+     * - GlobalThis.location.hash -> browser dispatch hashchange here.
      * - Trigger hashchange. This step is need to reload route with params.
      * - If not previous hash is always different from current.
      */

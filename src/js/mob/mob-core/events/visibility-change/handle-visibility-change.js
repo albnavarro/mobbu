@@ -12,7 +12,7 @@ const callbacks = new Map();
 
 function handler() {
     /**
-     * If - if there is no subscritor remove handler
+     * If - if there is no subscriber remove handler
      */
     if (callbacks.size === 0) {
         globalThis.removeEventListener('visibilitychange', handler);
@@ -32,7 +32,7 @@ function handler() {
 }
 
 /**
- * Init - if listener is not inizializad remove it
+ * Init - if listener is not initialized remove it
  *
  * @returns {void}
  */
@@ -61,7 +61,7 @@ function init() {
  * @param {import('./type').VisibilityChangeCallback} cb - Callback function fired on tab change.
  * @returns {() => void}
  */
-const addCallabck = (cb) => {
+const addCallback = (cb) => {
     const id = getUnivoqueId();
     callbacks.set(id, cb);
 
@@ -72,4 +72,4 @@ const addCallabck = (cb) => {
     return () => callbacks.delete(id);
 };
 
-export const handleVisibilityChange = addCallabck;
+export const handleVisibilityChange = addCallback;

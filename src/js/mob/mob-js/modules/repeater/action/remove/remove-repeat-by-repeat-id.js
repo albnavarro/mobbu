@@ -1,10 +1,10 @@
 // @ts-check
 
 import { repeatIdsMap } from '../../repeat-ids-map';
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
- * Remove repeat by id filtered by repeatId Remove only current repeater, each component use many repater.
+ * Remove repeat by id filtered by repeatId Remove only current repeater, each component use many repeater.
  *
  * @param {object} params
  * @param {string} params.id - Component id

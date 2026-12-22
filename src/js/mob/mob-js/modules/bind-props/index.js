@@ -4,11 +4,11 @@ import { setDynamicPropsWatch } from '../../component/action/props';
 import { setStateById } from '../../component/action/state/set-state-by-id';
 import { getStateById } from '../../component/action/state/get-state-by-id';
 import { watchById } from '../../component/action/watch';
-import { incrementTickQueuque } from '../../queque/tick';
+import { incrementTickQueue } from '../../queue/tick';
 import { componentMap } from '../../component/component-map';
-import { QUEQUE_TYPE_BINDPROPS } from '../../constant';
-import { repeaterTick } from '../../queque/tick-repeater';
-import { invalidateTick } from '../../queque/tick-invalidate';
+import { QUEUE_TYPE_BINDPROPS } from '../../constant';
+import { repeaterTick } from '../../queue/tick-repeater';
+import { invalidateTick } from '../../queue/tick-invalidate';
 import { bindComponentTobindId, bindPropsMap } from './bind-props-map';
 
 /**
@@ -178,32 +178,32 @@ export const addCurrentIdToBindProps = ({
     applyBindProps({
         componentId,
         repeatPropBind,
-        inizilizeWatcher: false,
+        initializeWatcher: false,
     });
 };
 
 /**
- * Update component state, if inizilizeWatcher === true add watcher to parent ( or specific component ) state.
+ * Update component state, if initializeWatcher === true add watcher to parent ( or specific component ) state.
  *
  * @param {object} obj
  * @param {string} obj.componentId
  * @param {string | undefined} [obj.repeatPropBind]
- * @param {boolean} obj.inizilizeWatcher
+ * @param {boolean} obj.initializeWatcher
  * @returns {Promise<void>}
  */
 export const applyBindProps = async ({
     componentId,
     repeatPropBind,
-    inizilizeWatcher,
+    initializeWatcher,
 }) => {
-    // Se inizilizeWatcher delete bindComponentTobindId
+    // Se initializeWatcher delete bindComponentTobindId
     const moduleId = bindComponentTobindId.get(componentId);
     if (!moduleId) return;
 
     /**
      * Last applyBindProps call delete support map
      */
-    if (inizilizeWatcher) bindComponentTobindId.delete(componentId);
+    if (initializeWatcher) bindComponentTobindId.delete(componentId);
 
     /**
      * Get all dynamic prop by component id.
@@ -233,7 +233,7 @@ export const applyBindProps = async ({
     /**
      * Update component props with parent values before onMounted() callback
      */
-    if (!inizilizeWatcher) {
+    if (!initializeWatcher) {
         const parentState = getStateById(parentId ?? '');
         bindPropsMap.set(moduleId, {
             ...dynamicProps,
@@ -261,18 +261,18 @@ export const applyBindProps = async ({
      */
     const onUpdate = (state) => async () => {
         /**
-         * Add watcher to active queuqe operation.
+         * Add watcher to active queue operation.
          *
          * - Registered before waiting repeater/invalidate: while this watcher waits, the main queue must not look
          *   empty, otherwise `tick()` resolves with the bindProps cascade still pending ( child repeat/invalidate
          *   and nested bindProps ).
          * - RepeaterTick/invalidateTick use their own queue, so there is no deadlock with the main queue.
          */
-        const decrementQueue = incrementTickQueuque({
+        const decrementQueue = incrementTickQueue({
             state,
             componentId,
             moduleId: '',
-            type: QUEQUE_TYPE_BINDPROPS,
+            type: QUEUE_TYPE_BINDPROPS,
         });
 
         /**
@@ -305,7 +305,7 @@ export const applyBindProps = async ({
             isWatchRunning = false;
 
             /**
-             * Remove watcher to active queuqe operation.
+             * Remove watcher to active queue operation.
              */
             decrementQueue();
         });
@@ -330,7 +330,7 @@ export const applyBindProps = async ({
     if (missedState) onUpdate(missedState)();
 
     /**
-     * Add unwatch function to store. So we lounch them on destroy.
+     * Add unwatch function to store. So we launch them on destroy.
      */
     setDynamicPropsWatch({
         id: componentId,
@@ -344,7 +344,7 @@ export const applyBindProps = async ({
     /**
      * If all watcher ( from component or from slot ) is initialized deleter all reference from store
      */
-    if (!inizilizeWatcher) return;
+    if (!initializeWatcher) return;
 
     /**
      * Collect keys to delete

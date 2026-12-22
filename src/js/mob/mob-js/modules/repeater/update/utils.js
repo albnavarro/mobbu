@@ -1,7 +1,7 @@
 import { setRepeatAttribute } from '../../../parse/steps/utils';
 import { setInvalidateRepeatContext } from '../../invalidate/action/set/set-invalidate-repeat-context';
 import { queryAllFutureComponent } from '../../../query/query-all-future-component';
-import { REPATE_PROXI_FAIL } from './constant';
+import { REPEAT_PROXI_FAIL } from './constant';
 import { getRepeatProxi } from './get-proxi';
 
 /**
@@ -10,28 +10,28 @@ import { getRepeatProxi } from './get-proxi';
  * @param {object} params
  * @param {number} params.diff
  * @param {any} params.current
- * @param {number} params.previousLenght
+ * @param {number} params.previousLength
  * @param {string} params.state
  * @param {string} params.repeatId
  * @param {import('../type').RepeaterRender} params.render
  * @returns {HTMLElement[]}
  */
-export const updateRepeaterWitoutKey = ({
+export const updateRepeaterWithoutKey = ({
     diff,
     current,
-    previousLenght,
+    previousLength,
     render,
     state,
     repeatId,
 }) => {
     /**
-     * Create palcehodler component
+     * Create placeholder component
      */
     const renderedDOM = Array.from({ length: diff })
         .keys()
         .map((_item, index) => {
-            const initialValue = current?.[index + previousLenght];
-            const initialIndex = index + previousLenght;
+            const initialValue = current?.[index + previousLength];
+            const initialIndex = index + previousLength;
 
             const proxiObject = getRepeatProxi({
                 observe: state,
@@ -45,7 +45,7 @@ export const updateRepeaterWitoutKey = ({
              *
              * - Should skip item render
              */
-            if (proxiObject?.['value'] === REPATE_PROXI_FAIL) return;
+            if (proxiObject?.['value'] === REPEAT_PROXI_FAIL) return;
 
             const rawRender = render({
                 initialIndex,
@@ -114,7 +114,7 @@ export const updateRepeaterWitoutKey = ({
  * @param {import('../type').RepeaterRender} params.render
  * @returns {HTMLElement | undefined}
  */
-export const updateRepeaterWithtKey = ({
+export const updateRepeaterWithKey = ({
     currentValue,
     index,
     state,
@@ -137,13 +137,13 @@ export const updateRepeaterWithtKey = ({
      *
      * - Should skip item render
      */
-    if (proxiObject?.['value'] === REPATE_PROXI_FAIL) return;
+    if (proxiObject?.['value'] === REPEAT_PROXI_FAIL) return;
 
     /**
      * Here each userComponent:
      *
      * - Fire his constructor
-     * - This step is fundamantal to add repeater attribute to custom component.
+     * - This step is fundamental to add repeater attribute to custom component.
      */
     const fragment = render({
         initialIndex: index,
@@ -205,7 +205,7 @@ export const updateRepeaterWithtKey = ({
  * @param {boolean} params.hasKey
  * @returns {HTMLElement[]}
  */
-export const getRepeatIntialRender = ({
+export const getRepeatInitialRender = ({
     currentUnique,
     render,
     observe,
@@ -231,7 +231,7 @@ export const getRepeatIntialRender = ({
          *
          * - Should skip item render
          */
-        if (proxiObject?.['value'] === REPATE_PROXI_FAIL) return;
+        if (proxiObject?.['value'] === REPEAT_PROXI_FAIL) return;
 
         const fragment = render({
             initialIndex: index,

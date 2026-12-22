@@ -1,4 +1,4 @@
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * Add new repeat initialized in map. key is component id associated to these function.

@@ -1,5 +1,5 @@
 export { throttle } from './events/throttle.js';
-export { debounceFuncion as debounce } from './events/debounce.js';
+export { debounceFunction as debounce } from './events/debounce.js';
 import { eventStore } from './events/event-store.js';
 import { handleLoad } from './events/load-utils/handle-load.js';
 import {
@@ -184,7 +184,7 @@ function shouldMakeSomething() {
  *
  *     ```;
  *
- * @param {import('./events/raf-utils/type.js').HandleFrameCallbak} callback - Callback function
+ * @param {import('./events/raf-utils/type.js').HandleFrameCallback} callback - Callback function
  * @returns {void}
  */
 function useFrame(callback = () => {}) {
@@ -223,7 +223,7 @@ function useFrame(callback = () => {}) {
  *
  *     ```;
  *
- * @param {import('./events/raf-utils/type.js').HandleFrameCallbak} callback - Callback function
+ * @param {import('./events/raf-utils/type.js').HandleFrameCallback} callback - Callback function
  * @returns {void}
  */
 function useNextTick(callback = () => {}) {
@@ -246,7 +246,7 @@ function useNextTick(callback = () => {}) {
  *
  *     ```;
  *
- * @param {import('./events/raf-utils/type.js').HandleFrameCallbak} callback - Callback function
+ * @param {import('./events/raf-utils/type.js').HandleFrameCallback} callback - Callback function
  * @returns {void}
  */
 function useNextFrame(callback = () => {}) {
@@ -264,7 +264,7 @@ function useNextFrame(callback = () => {}) {
  *
  *     ```;
  *
- * @param {import('./events/raf-utils/type.js').HandleFrameCallbak} callback - Callback function
+ * @param {import('./events/raf-utils/type.js').HandleFrameCallback} callback - Callback function
  * @param {number} frame - Frames to wait. Decimals are rounded, `NaN` and `Infinity` count as 0 with a warning.
  * @returns {void}
  */
@@ -909,11 +909,11 @@ export {
     useLinkedList,
 };
 
-export { normalizeWheel } from './events/mouse-utils/normalize-whell';
+export { normalizeWheel } from './events/mouse-utils/normalize-wheel';
 export { ANIMATION_STOP_REJECT } from './events/error-handler/catch-animation-reject.js';
 export { useNextLoop } from './utils/next-tick.js';
 export { useMicrotask } from './utils/next-microtask.js';
 export { getTime } from './events/raf-utils/time.js';
 export { checkType, getTypeName } from './store/store-type.js';
 export { getUnivoqueId } from './utils/index.js';
-export { debounceFuncion as useDebounce } from './events/debounce.js';
+export { debounceFunction as useDebounce } from './events/debounce.js';

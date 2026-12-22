@@ -87,7 +87,7 @@ export function position(element) {
 }
 
 /**
- * Return sinblings of element by className
+ * Return siblings of element by className
  *
  * @param {HTMLElement} element
  * @param {string} selector
@@ -237,7 +237,7 @@ export function isElement(element) {
 }
 
 /**
- * Generate univoque string id
+ * Generate unique string id
  *
  * @returns {string}
  */

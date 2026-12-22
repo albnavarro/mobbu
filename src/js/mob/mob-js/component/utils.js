@@ -70,7 +70,7 @@ export const addPropsToState = ({ props, store }) => {
  * @param {string} params.action
  * @returns {void}
  */
-export const propStrignWarining = ({ prop, componentName, action }) => {
+export const propStringWarning = ({ prop, componentName, action }) => {
     console.warn(
         `Props: ${prop}, component: ${componentName}, action: ${action}: Props can only be modified from outside the component."`
     );

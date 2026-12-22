@@ -1,4 +1,4 @@
-import { repeatInstancesMap } from '../repeat-id-intances-map';
+import { repeatInstancesMap } from '../repeat-id-instances-map';
 
 /**
  * Check if repeater exist or is deleted.

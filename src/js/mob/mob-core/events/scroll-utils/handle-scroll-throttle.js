@@ -30,7 +30,7 @@ let unsubscribe = () => {};
  */
 function handler(scrollData) {
     /**
-     * If - if there is no subscritor remove handler
+     * If - if there is no subscriber remove handler
      */
     if (callbacks.size === 0) {
         unsubscribe();
@@ -49,7 +49,7 @@ function handler(scrollData) {
 }
 
 /**
- * Init - if listener is not inizializad remove it
+ * Init - if listener is not initialized remove it
  *
  * @returns {void}
  */

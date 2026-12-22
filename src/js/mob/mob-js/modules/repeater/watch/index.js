@@ -15,21 +15,21 @@ import {
 } from '../../../component/action/freeze';
 import { removeAndDestroyById } from '../../../component/action/remove-and-destroy/remove-and-destroy-by-id';
 import { clearNodeById } from '../../../component/action/remove-and-destroy/clear-node-by-id';
-import { incrementTickQueuque } from '../../../queque/tick';
-import { incrementRepeaterTickQueuque } from '../../../queque/tick-repeater';
-import { QUEQUE_TYPE_REPEATER } from '../../../constant';
+import { incrementTickQueue } from '../../../queue/tick';
+import { incrementRepeaterTickQueue } from '../../../queue/tick-repeater';
+import { QUEUE_TYPE_REPEATER } from '../../../constant';
 import {
     addActiveRepeat,
     getActiveRepeater,
     removeActiveRepeat,
 } from '../active-repeater';
 import { updateRepeater } from '../update';
-import { inizializeNestedInvalidate } from '../../invalidate/action/initialize/inizialize-nested-invalidate';
+import { initializeNestedInvalidate } from '../../invalidate/action/initialize/initialize-nested-invalidate';
 import {
     getRepeatParent,
     removeRepeaterWebComponent,
 } from '../action/get/get-repeater-parent';
-import { inizializeNestedRepeat } from '../action/initialize/inizialize-nested-repeat';
+import { initializeNestedRepeat } from '../action/initialize/initialize-nested-repeat';
 import { setRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
 import { getRepeaterComponentChildren } from '../action/set/set-repeat-component-children';
 import { checkRepeaterExistence } from '../action/check-repeater-existence';
@@ -73,7 +73,7 @@ export const watchRepeat = ({
     afterUpdate();
 
     /**
-     * Watcher is destroyed with the component tahu implement list repeater. repater works if data is an array ( is a
+     * Watcher is destroyed with the component that implement list repeater. repeater works if data is an array ( is a
      * list so data must be an array )
      */
     /**
@@ -113,20 +113,20 @@ export const watchRepeat = ({
             });
 
         /**
-         * Add watcher to active queuqe operation.
+         * Add watcher to active queue operation.
          */
-        const descrementQueue = incrementTickQueuque({
+        const decrementQueue = incrementTickQueue({
             state,
             componentId: id,
             moduleId: repeatId,
-            type: QUEQUE_TYPE_REPEATER,
+            type: QUEUE_TYPE_REPEATER,
         });
 
-        const descrementRepeaterQueue = incrementRepeaterTickQueuque({
+        const decrementRepeaterQueue = incrementRepeaterTickQueue({
             state,
             componentId: id,
             repeatId,
-            type: QUEQUE_TYPE_REPEATER,
+            type: QUEUE_TYPE_REPEATER,
         });
 
         /**
@@ -222,8 +222,8 @@ export const watchRepeat = ({
                 container: repeaterParentElement,
             });
             unFreezePropById({ id, prop: state });
-            descrementQueue();
-            descrementRepeaterQueue();
+            decrementQueue();
+            decrementRepeaterQueue();
         };
 
         /**
@@ -330,12 +330,12 @@ export const watchRepeat = ({
             /**
              * Initialize nested repeater/invalidate.
              */
-            inizializeNestedInvalidate({
+            initializeNestedInvalidate({
                 invalidateParent: repeaterParentElement,
                 id,
             });
 
-            inizializeNestedRepeat({
+            initializeNestedRepeat({
                 repeatParent: repeaterParentElement,
                 id,
             });

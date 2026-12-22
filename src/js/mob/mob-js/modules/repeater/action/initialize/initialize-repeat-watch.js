@@ -1,13 +1,13 @@
 // @ts-check
 
-import { addRepeatUnsubcribe } from '../set/set-repeat-unsubcribe';
+import { addRepeatUnsubscribe } from '../set/set-repeat-unsubscribe';
 import { watchRepeat } from '../../watch';
 
 /**
  * @param {import('../../type').WatchList} param
  * @returns {void}
  */
-export const inizializeRepeatWatch = ({
+export const initializeRepeatWatch = ({
     repeatId,
     persistent,
     state,
@@ -39,7 +39,7 @@ export const inizializeRepeatWatch = ({
         missedUpdate,
     });
 
-    addRepeatUnsubcribe({
+    addRepeatUnsubscribe({
         repeatId,
         unsubscribe,
     });

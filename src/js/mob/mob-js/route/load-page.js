@@ -12,14 +12,14 @@ import { mainStore } from '../main-store/main-store';
 import { getBeforePageTransition, getPageTransition } from './page-transition';
 import { parseComponents } from '../parse';
 import { getRestoreScroll } from './scroll-store';
-import { tick } from '../queque/tick';
-import { removeCancellableComponent } from '../component/action/remove-and-destroy/cancellable-component/destroy-all-non-persisitent-component';
+import { tick } from '../queue/tick';
+import { removeCancellableComponent } from '../component/action/remove-and-destroy/cancellable-component/destroy-all-non-persistent-component';
 import { getPageName } from './page-name';
 
 /**
  * @type {Map<string, number>}
  */
-const scrolMap = new Map();
+const scrollMap = new Map();
 
 /**
  * Create a identifier string for route with name and params
@@ -77,7 +77,7 @@ export const loadPage = async ({
     });
 
     /**
-     * Previous route: Create unique UID to store scrollY value before loeave route.
+     * Previous route: Create unique UID to store scrollY value before leave route.
      */
     const fromRouteUID = createRouteString({
         route: fromRoute.route,
@@ -88,12 +88,12 @@ export const loadPage = async ({
      * Store current scrollPotion and store in from route.
      */
     const newScrollY = window.scrollY;
-    scrolMap.set(fromRouteUID, newScrollY);
+    scrollMap.set(fromRouteUID, newScrollY);
 
     /**
      * Get previous route scroll position.
      */
-    const scrollY = scrolMap.get(toRouteUID) ?? 0;
+    const scrollY = scrollMap.get(toRouteUID) ?? 0;
 
     /**
      * Set before Change props
@@ -132,32 +132,32 @@ export const loadPage = async ({
     /**
      * Get route.
      */
-    const routeObejct = getRouteByHash({ hash: route });
+    const routeObject = getRouteByHash({ hash: route });
 
     /**
      * Skip transition by loadUrl params or route definition.
      */
-    const skipTransitionParsed = skipTransition || routeObejct?.skipTransition;
+    const skipTransitionParsed = skipTransition || routeObject?.skipTransition;
 
     /**
      * Get route props,
      */
-    const props = routeObejct?.props ?? {};
+    const props = routeObject?.props ?? {};
 
     /**
      * Get route data,
      */
     const routeData = {
-        hash: routeObejct?.hash ?? '',
-        pageName: routeObejct?.pageName ?? '',
-        templateName: routeObejct?.templateName ?? '',
+        hash: routeObject?.hash ?? '',
+        pageName: routeObject?.pageName ?? '',
+        templateName: routeObject?.templateName ?? '',
     };
 
     /**
      * Get route DOM,
      */
     const content =
-        (await routeObejct?.layout?.({ data: routeData, params, props })) ?? '';
+        (await routeObject?.layout?.({ data: routeData, params, props })) ?? '';
 
     /**
      * Clone old route. Execute function to manipulate old Node.
@@ -207,7 +207,7 @@ export const loadPage = async ({
 
     /**
      * - With browser navigation restore stored scroll position.
-     * - In direct navigaione scroll is always 0 ( news page )
+     * - In direct navigation scroll is always 0 ( new page )
      */
     scrollTo(0, isBrowserNavigation && getRestoreScroll() ? scrollY : 0);
 
@@ -218,7 +218,7 @@ export const loadPage = async ({
     document.body.dataset['template'] = templateName;
 
     /**
-     * Animate pgae teansition. Remove old route.
+     * Animate page transition. Remove old route.
      */
     const pageTransition = getPageTransition();
     if (pageTransition && !skipTransitionParsed) {
@@ -236,10 +236,10 @@ export const loadPage = async ({
     }
 
     /**
-     * Add page title if exist whdn page transition is finsiched/
+     * Add page title if exist when page transition is finished.
      */
-    document.title = routeObejct?.pageName
-        ? `${getPageName()} - ${routeObejct.pageName}`
+    document.title = routeObject?.pageName
+        ? `${getPageName()} - ${routeObject.pageName}`
         : getPageName();
 
     /**

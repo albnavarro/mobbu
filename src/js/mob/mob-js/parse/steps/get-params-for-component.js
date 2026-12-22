@@ -21,9 +21,9 @@ import {
     ATTR_MOBJS_REPEAT,
     ATTR_PROPS,
     ATTR_WEAK_BIND_EVENTS,
-    QUEQUE_TYPE_RENDER_COMPONENT,
+    QUEUE_TYPE_RENDER_COMPONENT,
 } from '../../constant';
-import { incrementTickQueuque } from '../../queque/tick';
+import { incrementTickQueue } from '../../queue/tick';
 import {
     MAIN_STORE_PARSER_ASYNC,
     PARSER_ASYNC_RENDER_COMPONENT,
@@ -32,31 +32,31 @@ import {
     mainStore,
     resetMainStoreAsyncParser,
 } from '../../main-store/main-store';
-import { setBindEffect } from '../../modules/bind-effetc';
+import { setBindEffect } from '../../modules/bind-effect';
 import { setBindEvents } from '../../modules/bind-events';
 import {
-    addBindObjectToInitialzie,
+    addBindObjectToInitialize,
     getBindObjectKeys,
     renderBindObject,
 } from '../../modules/bind-object';
 import { setBindProps } from '../../modules/bind-props';
 import { getBindRefById, getBindRefsById } from '../../modules/bind-refs';
 import {
-    addBindTextToInitialzie,
+    addBindTextToInitialize,
     renderBindText,
 } from '../../modules/bind-text';
 import { setDelegateBindEvent } from '../../modules/delegate-events';
-import { inizializeInvalidateWatch } from '../../modules/invalidate/action/initialize/inizialize-invalidate-watch';
+import { initializeInvalidateWatch } from '../../modules/invalidate/action/initialize/initialize-invalidate-watch';
 import { parseObserveInvalidate } from '../../modules/invalidate/action/parse-bindprop-invalidate';
 import { setInvalidateInitializeFunction } from '../../modules/invalidate/action/set/set-invalidate-function';
 import { setInvalidateInstancesMapInitialized } from '../../modules/invalidate/action/set/set-invalidate-instances-map-initialized';
-import { initializeInvalidateInstacesMap } from '../../modules/invalidate/action/set/set-invalidate-instances-map-scoped-id';
-import { addOnMoutCallback } from '../../modules/on-mount';
-import { inizializeRepeatWatch } from '../../modules/repeater/action/initialize/inizialize-repeat-watch';
+import { initializeInvalidateInstancesMap } from '../../modules/invalidate/action/set/set-invalidate-instances-map-scoped-id';
+import { addOnMountCallback } from '../../modules/on-mount';
+import { initializeRepeatWatch } from '../../modules/repeater/action/initialize/initialize-repeat-watch';
 import { setRepeaterNativeDOMChildren } from '../../modules/repeater/action/set/set-repeat-native-dom-children';
 import { setRepeatFunction } from '../../modules/repeater/action/set/set-repeat-function';
 import { setRepeaterInstancesMapInitialized } from '../../modules/repeater/action/set/set-repeater-instances-map-initialized';
-import { getRepeatIntialRender } from '../../modules/repeater/update/utils';
+import { getRepeatInitialRender } from '../../modules/repeater/update/utils';
 import { getUnivoqueByKey } from '../../modules/repeater/utils';
 import { setStaticProps } from '../../modules/static-props';
 import { initializeRepeaterInstancesMap } from '../../modules/repeater/action/initialize/initialize-repeater-instances-map';
@@ -66,7 +66,7 @@ import { initializeInvalidateIdsMap } from '../../modules/invalidate/action/init
 import { componentMap } from '../../component/component-map';
 
 /**
- * Create component Reuturn all prosps/method for user function.
+ * Create component Return all props/method for user function.
  *
  * @param {import('./type').GetParamsForComponent} obj.state
  * @returns {import('../../type').ComponentPropsType<
@@ -123,11 +123,11 @@ export const getParamsForComponentFunction = ({
              * Track runtime render in main queue: `tick()` awaits it like repeater/invalidate, even if the returned
              * Promise is not awaited.
              */
-            const decrementQueue = incrementTickQueuque({
+            const decrementQueue = incrementTickQueue({
                 state: '',
                 componentId: id,
                 moduleId: '',
-                type: QUEQUE_TYPE_RENDER_COMPONENT,
+                type: QUEUE_TYPE_RENDER_COMPONENT,
             });
 
             try {
@@ -183,7 +183,7 @@ export const getParamsForComponentFunction = ({
             return getChildrenIdByName({ id, componentName });
         },
         /**
-         * Ts issue, prop coem as string\number\symbol, convert in string.
+         * Ts issue, prop come as string\number\symbol, convert in string.
          */
         freezeProp: (/** @type{string | (() => any)} */ prop) => {
             const bindParsed = MobDetectBindKey.extractkeyFromProp(prop);
@@ -218,7 +218,7 @@ export const getParamsForComponentFunction = ({
             if (unsubscribeParent)
                 setDynamicPropsWatch({ id, unWatchArray: [unsubscribeParent] });
         },
-        onMount: (cb) => addOnMoutCallback({ id, cb }),
+        onMount: (cb) => addOnMountCallback({ id, cb }),
         addMethod: (name, fn) => {
             addMethodById({ id, name, fn });
         },
@@ -281,7 +281,7 @@ export const getParamsForComponentFunction = ({
             const bindTextId = MobCore.getUnivoqueId();
             const render = () => renderBindText(id, strings, ...values);
             const initialRender = render();
-            addBindTextToInitialzie(bindTextId, {
+            addBindTextToInitialize(bindTextId, {
                 id,
                 render,
                 props: values,
@@ -298,7 +298,7 @@ export const getParamsForComponentFunction = ({
             const bindObjectId = MobCore.getUnivoqueId();
             const render = () => renderBindObject(strings, ...values);
             const initialRender = render();
-            addBindObjectToInitialzie(bindObjectId, {
+            addBindObjectToInitialize(bindObjectId, {
                 id,
                 keys,
                 render,
@@ -354,7 +354,7 @@ export const getParamsForComponentFunction = ({
              * - Initialized is set to false.
              * - Other value is default value.
              */
-            initializeInvalidateInstacesMap({
+            initializeInvalidateInstancesMap({
                 invalidateId,
                 scopeId: id,
                 observe: observeParsed,
@@ -380,7 +380,7 @@ export const getParamsForComponentFunction = ({
                             getState()?.[prop] !== renderedState[index]
                     );
 
-                    inizializeInvalidateWatch({
+                    initializeInvalidateWatch({
                         missedProps,
                         observe: /** @type {string[]} */ (observeParsed),
                         watch,
@@ -469,7 +469,7 @@ export const getParamsForComponentFunction = ({
             /**
              * Add first dataset in repeatInstancesMap.
              *
-             * - Key is filtered by univique key
+             * - Key is filtered by unique key
              */
             setRepeaterInstancesCurrentData({
                 repeatId,
@@ -483,7 +483,7 @@ export const getParamsForComponentFunction = ({
              * - Sync utils contains repeater attribute .
              * - Get first render in real DOM format
              */
-            const initialDOMRender = getRepeatIntialRender({
+            const initialDOMRender = getRepeatInitialRender({
                 currentUnique,
                 render,
                 observe: observeParsed,
@@ -508,7 +508,7 @@ export const getParamsForComponentFunction = ({
                      */
                     const stateAtInit = getState()?.[observeParsed];
 
-                    inizializeRepeatWatch({
+                    initializeRepeatWatch({
                         missedUpdate:
                             stateAtInit === initialState
                                 ? undefined

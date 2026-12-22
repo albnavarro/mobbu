@@ -1,7 +1,7 @@
 import { MobCore, MobDetectBindKey } from '../../../mob-core';
 import { watchById } from '../../component/action/watch';
-import { invalidateTick } from '../../queque/tick-invalidate';
-import { repeaterTick } from '../../queque/tick-repeater';
+import { invalidateTick } from '../../queue/tick-invalidate';
+import { repeaterTick } from '../../queue/tick-repeater';
 import { getInvalidateObservedByComponentid } from '../invalidate/action/get/get-invalidate-observed-by-component-id';
 import { getRepeaterObservedByComponentid } from '../repeater/action/get/get-repeater-observed-by-component-id';
 
@@ -10,7 +10,7 @@ import { getRepeaterObservedByComponentid } from '../repeater/action/get/get-rep
  *
  * - Modules will initialize in switchBindObjectMap
  *
- * @type {Map<string, import('./type').BindObectToInitialize>}
+ * @type {Map<string, import('./type').BindObjectToInitialize>}
  */
 export const bindObjectToInitializeMap = new Map();
 
@@ -18,9 +18,9 @@ export const bindObjectToInitializeMap = new Map();
  * Add all future module to initialize at the end of parse.
  *
  * @param {String} bindObjectId
- * @param {import('./type').BindObectToInitialize} params
+ * @param {import('./type').BindObjectToInitialize} params
  */
-export const addBindObjectToInitialzie = (bindObjectId, params) => {
+export const addBindObjectToInitialize = (bindObjectId, params) => {
     bindObjectToInitializeMap.set(bindObjectId, params);
 };
 
@@ -110,7 +110,7 @@ export const renderBindObject = (strings, ...values) => {
  * At the end of parse delete web component and add data to real map
  *
  * - Is called from parseComponentsWhile.
- * - Event there is no component ( es repeater without camponent ) parse function is called by eg: repeater or invalidate.
+ * - Event there is no component ( es repeater without component ) parse function is called by eg: repeater or invalidate.
  * - New map has componentId as key, so easy to destroy, one map for every bindText in component.
  * - We need end of parse to get real parent element ( slot/repeater/invalidate issue ).
  *
@@ -168,9 +168,9 @@ const createBindObjectWatcher = ({
     let ref = new WeakRef(element);
 
     /**
-     * Merge keys with repater/invalidate key if scope component use it.
+     * Merge keys with repeater/invalidate key if scope component use it.
      *
-     * - Need when dom element is inside repearter/invalidate
+     * - Need when dom element is inside repeater/invalidate
      * - Unsubscribe module when DOM element is removed
      * - Sure, track modulo outside repeater/invalidate too, but is a light overload.
      */
@@ -185,7 +185,7 @@ const createBindObjectWatcher = ({
         /**
          * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
          *
-         * - TODO: ebnable only for modulo inside repeater or invalidate ?
+         * - TODO: enable only for module inside repeater or invalidate ?
          * - Pros & cons ?
          */
         await repeaterTick();

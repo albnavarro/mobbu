@@ -28,7 +28,7 @@ import { switchBindObjectMap } from '../modules/bind-object';
 import {
     applyBindEffect,
     applyBindEffectFromComponent,
-} from '../modules/bind-effetc';
+} from '../modules/bind-effect';
 import { getComponentList } from '../component/component-list';
 import { PARSER_ASYNC_DEFAULT } from '../main-store/constant';
 import { getFirstUserChildPlaceholder } from '../modules/user-component';
@@ -291,7 +291,7 @@ export const parseComponentsWhile = async ({
         transferAllAttributes({ source: componentToParse, target: newElement });
 
         /**
-         * Controlliamo che il DOM riestituito dalla funzione-componente sia un customComponent
+         * Controlliamo che il DOM restituito dalla funzione-componente sia un customComponent
          *
          * - Servirá per applicare i moduli special ( come bindEffect ) se applicati al componente
          */
@@ -303,9 +303,9 @@ export const parseComponentsWhile = async ({
          * - GetParamsFromPlaceHolder() é giá stata eseguita.
          * - Moduli come bindEffect se applicati a un customComponent ( non placeHolder ) non vengono intercettati.
          * - ApplyBindEffect(element) con i customComponent non funziona perché:
-         * - Si apsetta l'attributo ATTR_BIND_EFFECT
+         * - Si aspetta l'attributo ATTR_BIND_EFFECT
          * - Ma un componente usa ATTR_BIND_EFFECT_INSTANCE a prescindere che sia un placeHolder o no.
-         * - Qui intercettiamo i customComponent retituiti dall funzione-componente che usano ATTR_BIND_EFFECT_INSTANCE.
+         * - Qui intercettiamo i customComponent restituiti dalla funzione-componente che usano ATTR_BIND_EFFECT_INSTANCE.
          */
         const { bindEffectInstanceId: bindEffectInstanceIdCC } =
             getParamsFromCustomComponent({
@@ -317,7 +317,7 @@ export const parseComponentsWhile = async ({
             });
 
         /**
-         * Applichiamo bindEffect al nuovo nodo nativo resituito dalla funzione
+         * Applichiamo bindEffect al nuovo nodo nativo restituito dalla funzione
          *
          * - Nodo standard
          * - L'id é tracciato in getParamsFromPlaceHolder()
@@ -330,7 +330,7 @@ export const parseComponentsWhile = async ({
         }
 
         /**
-         * Applichiamo bindEffect al nuovo customComponent resituito dalla funzione
+         * Applichiamo bindEffect al nuovo customComponent restituito dalla funzione
          *
          * - Web component
          * - L'id é tracciato in getParamsFromCustomComponent()
@@ -358,8 +358,8 @@ export const parseComponentsWhile = async ({
         /**
          * Fire immediately onMount callback, scoped to current component DOM. Child is ignored.
          */
-        const shoulBeScoped = scoped ?? getDefaultComponent().scoped;
-        if (shoulBeScoped) {
+        const shouldBeScoped = scoped ?? getDefaultComponent().scoped;
+        if (shouldBeScoped) {
             /**
              * B) Possible reflow if user use a asynchronous call inside onMount.
              *
@@ -378,15 +378,15 @@ export const parseComponentsWhile = async ({
          */
 
         // @ts-ignore
-        newElement?.inizializeCustomComponent?.(objectFromComponentFunction);
+        newElement?.initializeCustomComponent?.(objectFromComponentFunction);
 
         /**
-         * Store onMount callback. Fire : 1 - onMount callback. 2 - Dynamic props. 3 - First repat from current state.
+         * Store onMount callback. Fire : 1 - onMount callback. 2 - Dynamic props. 3 - First repeat from current state.
          */
         functionToFireAtTheEnd.push({
             id,
             onMount: async () => {
-                if (shoulBeScoped) return;
+                if (shouldBeScoped) return;
 
                 /**
                  * Fire onMount callback at the end of current parse.
@@ -400,7 +400,7 @@ export const parseComponentsWhile = async ({
                 applyBindProps({
                     componentId: id,
                     repeatPropBind,
-                    inizilizeWatcher: true,
+                    initializeWatcher: true,
                 });
             },
         });
@@ -420,7 +420,7 @@ export const parseComponentsWhile = async ({
     /**
      * Fire onMount queue. Wait parse is ended to fire onMount callback.
      *
-     * Launch from the end so childn can initialize watch before parent. In case a watcher is watching a props
+     * Launch from the end so children can initialize watch before parent. In case a watcher is watching a props
      * initialized inside onMount state of parent.
      */
     for (const item of functionToFireAtTheEnd.toReversed()) {
@@ -453,7 +453,7 @@ export const parseComponentsWhile = async ({
 
     /**
      * Apply delegate event at the ends of all repeater parse. Important! do not use await here. We are inside a
-     * repeater queque ! We can not await end of itself ! This should be the last command.
+     * repeater queue ! We can not await end of itself ! This should be the last command.
      */
     applyDelegationBindEvent(element);
     applyBindEffect(element);

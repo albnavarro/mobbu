@@ -1,4 +1,4 @@
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * Save the root node of every item, also the ones with components: an item can lose them before the next update.

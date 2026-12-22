@@ -6,7 +6,7 @@
  * infinite watch loop" e la coda veniva svuotata (attese risolte in anticipo). Le tre code ora condividono
  * un'implementazione e il limite di `tick` (100.000), alzato in passato per lo stesso motivo (INCOERENZA 71).
  *
- * Spec: src/js/mob/mob-js/queque/readme.md; ARCHITETTURA.md §7.1.
+ * Spec: src/js/mob/mob-js/queue/readme.md; ARCHITETTURA.md §7.1.
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import {

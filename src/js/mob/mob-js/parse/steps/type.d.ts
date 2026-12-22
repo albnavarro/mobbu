@@ -67,9 +67,9 @@ export type NodeOrTextMix = (
 export type FromObjectNodeContentItem =
     | string
     /**
-     * Generiamo un tipo vuoto privo di propietá propie mantendo la compatibilitá strutturale con HTMLElement
+     * Generiamo un tipo vuoto privo di proprietá proprie mantenendo la compatibilitá strutturale con HTMLElement
      *
-     * - Questo per avere un autocmpletamanto pius tretto senza usare i metodo di HTMLElement che sono troppi.
+     * - Questo per avere un autocompletamento piú stretto senza usare i metodi di HTMLElement che sono troppi.
      */
     | Pick<HTMLElement, never>
     | FromObjectNodeDescriptor;

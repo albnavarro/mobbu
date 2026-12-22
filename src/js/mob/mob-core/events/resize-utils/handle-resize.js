@@ -1,5 +1,5 @@
 import { getUnivoqueId } from '../../utils/index.js';
-import { debounceFuncion } from '../debounce.js';
+import { debounceFunction } from '../debounce.js';
 
 /**
  * @type {boolean}
@@ -14,7 +14,7 @@ const callbacks = new Map();
 /**
  * @type {(() => void) & { cancel?: () => void }}
  */
-let debouceFunctionReference = () => {};
+let debounceFunctionReference = () => {};
 
 /**
  * @type {number}
@@ -31,16 +31,16 @@ let previousWindowWidth = 0;
  */
 function handler() {
     /**
-     * If there is no subscritor remove handler.
+     * If there is no subscriber remove handler.
      */
     if (callbacks.size === 0) {
-        globalThis.removeEventListener('resize', debouceFunctionReference);
+        globalThis.removeEventListener('resize', debounceFunctionReference);
 
         /**
          * Drop the pending debounce: it would fire on the callbacks of the next session (INCOERENZA 20,
          * test/docs/INCOERENZE.md).
          */
-        debouceFunctionReference.cancel?.();
+        debounceFunctionReference.cancel?.();
 
         isInitialized = false;
         return;
@@ -95,7 +95,7 @@ function handler() {
 }
 
 /**
- * Init - if listener is not inizializad add it
+ * Init - if listener is not initialized add it
  *
  * @returns {void}
  */
@@ -106,11 +106,11 @@ function init() {
     previousWindowHeight = globalThis.window.innerHeight;
     previousWindowWidth = globalThis.window.innerWidth;
 
-    // Add debunce function to detect scroll end
+    // Add debounce function to detect scroll end
     // @ts-ignore
-    debouceFunctionReference = debounceFuncion(() => handler());
+    debounceFunctionReference = debounceFunction(() => handler());
 
-    globalThis.addEventListener('resize', debouceFunctionReference, {
+    globalThis.addEventListener('resize', debounceFunctionReference, {
         passive: false,
     });
 }
@@ -154,13 +154,13 @@ const addCallback = (cb) => {
             return;
         }
 
-        globalThis.removeEventListener('resize', debouceFunctionReference);
+        globalThis.removeEventListener('resize', debounceFunctionReference);
 
         /**
          * Drop the pending debounce: it would fire on the callbacks of the next session (INCOERENZA 20,
          * test/docs/INCOERENZE.md).
          */
-        debouceFunctionReference.cancel?.();
+        debounceFunctionReference.cancel?.();
         isInitialized = false;
     };
 };

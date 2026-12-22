@@ -54,12 +54,12 @@ Ogni modulo usa un meccanismo diverso; un test deve attendere quello giusto. Map
 
 | Cosa                                                           | Meccanismo                                                                                                                                                                | Dove                                                                      |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queque` è vuota, ciclando con `awaitNextLoop`; copre la cascata bindProps → repeat/invalidate del figlio → nipoti (INCOERENZA 30) | `queque/tick.js`, `queque/readme.md`                                      |
+| Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queque` è vuota, ciclando con `awaitNextLoop`; copre la cascata bindProps → repeat/invalidate del figlio → nipoti (INCOERENZA 30) | `queue/tick.js`, `queue/readme.md`                                        |
 | `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                                                                                                                | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
-| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                                                                                                       | `modules/bind-effetc/index.js:256-331`                                    |
+| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                                                                                                       | `modules/bind-effect/index.js:256-331`                                    |
 | `bindProps`                                                    | `useNextLoop`                                                                                                                                                             | `modules/bind-props/index.js:288`                                         |
 | `repeat` (watch)                                               | `useNextLoop(async …)`                                                                                                                                                    | `modules/repeater/watch/index.js:319`                                     |
-| `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                                                                                                    | `modules/invalidate/action/initialize/inizialize-invalidate-watch.js:106` |
+| `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                                                                                                    | `modules/invalidate/action/initialize/initialize-invalidate-watch.js:106` |
 | eventi delegati                                                | `await tick()` prima del callback                                                                                                                                         | `modules/delegate-events/index.js`                                        |
 
 Helper `settle()` (nel POC): `await MobJs.tick()` + 2 `requestAnimationFrame`. Verificato per `bindText`. Se un
@@ -84,7 +84,7 @@ documentato** (es. `tick` → frame → `tick`), mai con un `setTimeout` a milli
 
 Stato a livello di modulo (grep 2026-12-09), tutto vivo per la durata della pagina:
 
-- componenti: `componentMap`, `instanceMap`, `nonPersisitentComponentSet`, `availableComponentTag`,
+- componenti: `componentMap`, `instanceMap`, `nonPersistentComponentSet`, `availableComponentTag`,
   `availableComponent`, `weakElementMap`, `componentListMap`, `defaultComponent`;
 - moduli: `tempDelegateEventMap`, `eventDelegationMap`, `eventTargetRefs`, `activeHandlers`, `eventToAdd`,
   `eventRegistered`, `bindPropsMap`, `bindComponentTobindId`, `staticPropsMap`, `bindEffectMap`,
@@ -97,7 +97,7 @@ Stato a livello di modulo (grep 2026-12-09), tutto vivo per la durata della pagi
 - senza size (WeakMap/WeakSet, fuori dai test di memoria): `freezeHolders` (chi tiene congelata una prop, INCOERENZA
   70), `consumedPlaceholder` (segnaposto presi dal parse, INCOERENZA 63);
 - router: `routeList`, `indexPage`, `pageNotFound`, hash correnti/precedenti, `isFirstAppLoad`, `root`,
-  `DOMContentElement`, `scrolMap`, page transition, redirect, `basePageName`.
+  `DOMContentElement`, `scrollMap`, page transition, redirect, `basePageName`.
 
 **`MobJsInternal`** (`mob-js/internal.js`, esportato da `@mobJs`) espone gran parte di queste strutture: è la base
 dei **test di memoria**. Schema: misurare le size → montare/smontare (cambio rotta, `remove`, repeat che svuota) →
@@ -115,7 +115,7 @@ la pagina montata. Il controllo è assoluto (size 0), non relativo come nei test
   `slotPlaceholder`, `userPlaceholder`, `currentRepeaterValueMap` (letta e cancellata in creazione), `activeRepeatMap` (repeat in aggiornamento),
   `queque`, `repeaterQueque`, `invalidateQueque`;
 - **legate alla vita del componente**: `componentMap`, `instanceMap`, `repeatIdsMap`, `repeatInstancesMap`,
-  `invalidateIdsMap`, `invalidateInstancesMap`, `nonPersisitentComponentSet`;
+  `invalidateIdsMap`, `invalidateInstancesMap`, `nonPersistentComponentSet`;
 - **registri degli eventi delegati** (una voce per tipo di evento): `eventTargetRefs`, `activeHandlers`,
   `eventRegistered` (`delegate-registry.test.js`). La potatura (`cleanDelegateEvent`) è **pigra**: gira solo alla
   fine di un parse, quindi dopo un `remove` senza parse i registri restano pieni fino al parse successivo; per questo
@@ -240,15 +240,15 @@ invalidate o di un repeat interno: nessun modulo su un contenitore staccato, nie
 volta, callback differite, cleanup) e non deve lanciare:
 
 - repeat distrutto (scope rimosso, item esterno rimosso, re-render dell'invalidate che lo contiene) o proxi creato a
-  repeat già distrutto: `value` e `index` valgono `REPATE_PROXI_FAIL` (`'__repeater_proxi_fail'`), `value.label` è
+  repeat già distrutto: `value` e `index` valgono `REPEAT_PROXI_FAIL` (`'__repeater_proxi_fail'`), `value.label` è
   `undefined`; la trap `set` rifiuta la scrittura;
 - repeat vivo, item rimosso (con o senza key): `value` è un oggetto qualsiasi (oggi: con key l'ultimo valore
   dell'item, senza key la voce nella posizione limitata), `index` è limitato a `[0, lunghezza - 1]`.
 
 È solo una misura di sicurezza contro i crash (decisione dell'utente, 2026-12-13): a repeat vivo il valore restituito è
-indifferente e il test richiede solo un oggetto e un indice nell'intervallo; `REPATE_PROXI_FAIL` invece è fissato
+indifferente e il test richiede solo un oggetto e un indice nell'intervallo; `REPEAT_PROXI_FAIL` invece è fissato
 perché la libreria lo usa per saltare il render di item di un repeat distrutto (`update/utils.js`). La protezione copre
-l'accesso di primo livello (`current.value.label`); uno più profondo su `REPATE_PROXI_FAIL` lancerebbe, ma i moduli
+l'accesso di primo livello (`current.value.label`); uno più profondo su `REPEAT_PROXI_FAIL` lancerebbe, ma i moduli
 bind (`bindEffect`, `bindText`, `bindObject`) controllano `isConnected` prima di leggere il proxi: scollegano i
 watcher e non eseguono il render sul nodo staccato, quindi la protezione del proxi è la seconda rete. Dopo le letture
 lo stato interno resta coerente e il repeat si aggiorna normalmente. Verificato togliendo una alla volta le tre
@@ -278,7 +278,7 @@ Fonti: `docs/data/mob-js/*.json` (una per argomento: `component`, `initializatio
 `on-mount`, `remove`, `remove-dom`, `get-children`, `get-parent-id`, `instance-name`, `methods`,
 `use-method-by-name`, `use-method-array-by-name`, `set-state*`, `update-state*`, `get-state`, `get-proxi`,
 `unbind`, `web-component`, `attributes`, `data-attribute`, `runtime`, `debug`…),
-`mob-js/doc/README.md`, `mob-js/queque/readme.md`.
+`mob-js/doc/README.md`, `mob-js/queue/readme.md`.
 
 I componenti `benchmark` e `matrioska` del sito (`src/js/component/pages/`) sono già scenari complessi di
 repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione.
@@ -332,7 +332,7 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
       Repeat nativo con key e key duplicate: INCOERENZA 62 (corretta).
 - [x] proxi `current` del render coerente con posizione nel DOM, `currentData` e `currentRepeaterState` dopo ogni
       aggiornamento (`repeat-proxi.test.js`, §5).
-- [x] proxi letto dopo la rimozione dell'item o del repeat: nessun errore, `REPATE_PROXI_FAIL` a repeat distrutto,
+- [x] proxi letto dopo la rimozione dell'item o del repeat: nessun errore, `REPEAT_PROXI_FAIL` a repeat distrutto,
       un oggetto e un indice nell'intervallo a repeat vivo (`repeat-proxi-detached.test.js`, §5).
 - [x] watcher di `bindEffect`/`bindText`/`bindObject` su nodi nativi dentro repeat/invalidate
       (`bind-cleanup.test.js`). Caso non esplicitato nella doc: il watcher vive nello store del componente che dichiara

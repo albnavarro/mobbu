@@ -99,7 +99,7 @@ export const deepClone = (obj, hash = new WeakMap()) => {
     hash.set(obj, clonedObj);
 
     /**
-     * Normal propierties
+     * Normal properties
      */
     for (const key of Object.getOwnPropertyNames(obj)) {
         const descriptor = Object.getOwnPropertyDescriptor(obj, key);

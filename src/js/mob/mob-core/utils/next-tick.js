@@ -1,7 +1,7 @@
 /**
 @type{Set<() => any>}
 */
-const settimeOutQueque = new Set();
+const setTimeoutQueue = new Set();
 
 /**
  * Esegue le funzioni prenotate.
@@ -15,9 +15,9 @@ const settimeOutQueque = new Set();
  *
  * @returns {void}
  */
-const runQueque = () => {
-    const current = [...settimeOutQueque];
-    settimeOutQueque.clear();
+const runQueue = () => {
+    const current = [...setTimeoutQueue];
+    setTimeoutQueue.clear();
 
     let fired = 0;
 
@@ -33,17 +33,17 @@ const runQueque = () => {
         const remaining = current.slice(fired);
 
         if (remaining.length > 0) {
-            const added = [...settimeOutQueque];
-            settimeOutQueque.clear();
+            const added = [...setTimeoutQueue];
+            setTimeoutQueue.clear();
 
             for (const fn of [...remaining, ...added]) {
-                settimeOutQueque.add(fn);
+                setTimeoutQueue.add(fn);
             }
 
             /**
              * Se durante il giro è stata prenotata una funzione il timeout esiste già.
              */
-            if (added.length === 0) setTimeout(runQueque, 0);
+            if (added.length === 0) setTimeout(runQueue, 0);
         }
     }
 };
@@ -53,9 +53,9 @@ const runQueque = () => {
  * @returns {void}
  */
 export const useNextLoop = (fn) => {
-    settimeOutQueque.add(fn);
+    setTimeoutQueue.add(fn);
 
-    if (settimeOutQueque.size === 1) {
-        setTimeout(runQueque, 0);
+    if (setTimeoutQueue.size === 1) {
+        setTimeout(runQueue, 0);
     }
 };

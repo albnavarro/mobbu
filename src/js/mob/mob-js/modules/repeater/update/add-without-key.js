@@ -6,7 +6,7 @@ import { addMultipleDOMElement } from '../../../parse/steps/utils';
 import { getRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
 import { destroyItemWithComponents } from './item-with-components';
 import { destroyNativeItem } from './native-item';
-import { updateRepeaterWitoutKey } from './utils';
+import { updateRepeaterWithoutKey } from './utils';
 
 /**
  * @param {HTMLElement} container - Repeater parent element.
@@ -55,26 +55,26 @@ export const addWithoutKey = ({
     /**
      * @type {number}
      */
-    const currentLenght = current.length;
+    const currentLength = current.length;
 
     /**
      * @type {number}
      */
-    const previousLenght = previous.length;
+    const previousLength = previous.length;
 
     /**
      * @type {number}
      */
-    const diff = currentLenght - previousLenght;
+    const diff = currentLength - previousLength;
 
     /**
      * Add
      */
     if (diff > 0) {
-        const currentRender = updateRepeaterWitoutKey({
+        const currentRender = updateRepeaterWithoutKey({
             diff,
             current,
-            previousLenght,
+            previousLength,
             render,
             state,
             repeatId,
@@ -99,7 +99,7 @@ export const addWithoutKey = ({
             )
         );
 
-        for (let index = currentLenght; index < previousLenght; index++) {
+        for (let index = currentLength; index < previousLength; index++) {
             const components = getComponents(index);
 
             if (components.length > 0) {

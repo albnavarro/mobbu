@@ -1,4 +1,4 @@
-import { nonPersisitentComponentSet } from '../../../non-persisitent-set';
+import { nonPersistentComponentSet } from '../../../non-persistent-set';
 import { removeAndDestroyById } from '../remove-and-destroy-by-id';
 
 /**
@@ -7,7 +7,7 @@ import { removeAndDestroyById } from '../remove-and-destroy-by-id';
  * @returns {void}
  */
 export const removeCancellableComponent = () => {
-    for (const id of nonPersisitentComponentSet) {
+    for (const id of nonPersistentComponentSet) {
         removeAndDestroyById({ id });
     }
 };

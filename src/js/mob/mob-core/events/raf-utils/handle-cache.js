@@ -3,11 +3,11 @@ import { getCurrentFrame, sanitizeFrame } from './frame-state.js';
 
 /**
  * Increment and decrement when we add or fire a item. hadleFrame use that to check if the requestAnimationFrame have to
- * go on. Indeicate fi there is frame to render.
+ * go on. Indicate if there is frame to render.
  *
  * @type {number}
  */
-let cacheCoutner = 0;
+let cacheCounter = 0;
 
 /**
  * Segnalibro: ultimo frame già eseguito da `fire`, -1 quando il contatore dei frame riparte da 0.
@@ -18,7 +18,7 @@ let cacheCoutner = 0;
  * - Ordine di `render` (frame N): loop useFrame → handleFrameIndex.fire(N) → handleCache.fire(N) → currentFrame++.
  * - Durante `fire(N)` `currentFrame` vale ancora N: un `update({ frame: 0 })` chiamato da un callback eseguito qui
  *   calcolerebbe la chiave N, già eseguita. Nessuno la raggiungerebbe più (`currentFrame` va solo avanti),
- *   `cacheCoutner` non tornerebbe mai a 0 e `nextTickFn` richiederebbe un rAF dopo l'altro, all'infinito.
+ *   `cacheCounter` non tornerebbe mai a 0 e `nextTickFn` richiederebbe un rAF dopo l'altro, all'infinito.
  *
  * Come funziona:
  *
@@ -38,7 +38,7 @@ let cacheCoutner = 0;
  *               └─ un callback chiama update({ frame: 0 })
  *                  currentFrame 41 === 41 → chiave 42 (prima: 41, mai più raggiunta)
  *               currentFrame++ → 42
- *     frame 42  handleCache.fire(42)   → eseguito, cacheCoutner a 0, il loop si può fermare
+ *     frame 42  handleCache.fire(42)   → eseguito, cacheCounter a 0, il loop si può fermare
  *
  * Costo: un confronto tra due numeri per ogni `update`, nessuna allocazione.
  *
@@ -98,11 +98,11 @@ const add = (fn = () => {}) => {
             const item = subscriberMap.get(id);
             if (!item) return;
 
-            const frameToSubstract = item.data.size;
+            const frameToSubtract = item.data.size;
             subscriberMap.delete(id);
-            if (!frameToSubstract) return;
+            if (!frameToSubtract) return;
 
-            cacheCoutner -= frameToSubstract;
+            cacheCounter -= frameToSubtract;
         },
     };
 };
@@ -147,7 +147,7 @@ const update = ({ id, callbackObject, frame }) => {
      * Frame già occupato: vince l'ultimo valore, come per le funzioni di `useFrameIndex`, che girano tutte in ordine
      * (INCOERENZA 106). L'entry resta una sola, quindi il contatore non cambia.
      */
-    if (!data.has(key)) cacheCoutner++;
+    if (!data.has(key)) cacheCounter++;
 
     data.set(key, callbackObject);
 };
@@ -166,7 +166,7 @@ const remove = (id) => {
     /**
      * Same of unsubscribe: frames not fired yet must leave the counter, or handleFrame never stops.
      */
-    cacheCoutner -= item.data.size;
+    cacheCounter -= item.data.size;
     subscriberMap.delete(id);
 };
 
@@ -261,8 +261,8 @@ const clean = (id) => {
      * When we remove some items before fired we have to update the
      * cachecounter so handleFrame can stop
      */
-    const frameToSubstract = item.data.size;
-    cacheCoutner -= frameToSubstract;
+    const frameToSubtract = item.data.size;
+    cacheCounter -= frameToSubtract;
     item.data.clear();
 };
 
@@ -307,7 +307,7 @@ const fire = (frameCounter) => {
          * - Se la funzione lancia, la ripresa del frame (`runFrame` in handle-frame.js) non la chiama di nuovo.
          */
         data.delete(frameCounter);
-        cacheCoutner--;
+        cacheCounter--;
 
         fn(callbackObject);
     }
@@ -338,7 +338,7 @@ const fireObject = ({ id, obj = {} }) => {
  *
  * @returns {number}
  */
-const getCacheCounter = () => cacheCoutner;
+const getCacheCounter = () => cacheCounter;
 
 /**
  * When frameCounter become too big reset and recalculate all the frame values.

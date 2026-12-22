@@ -5,13 +5,13 @@ import { createTickQueue } from './create-tick-queue';
  * l'utente (`MobJs.tick()`).
  */
 const tickQueue =
-    /** @type {ReturnType<typeof createTickQueue<import('./type').TickQuequeData>>} */ (
+    /** @type {ReturnType<typeof createTickQueue<import('./type').TickQueueData>>} */ (
         createTickQueue({ name: 'Tick' })
     );
 
 export const queque = tickQueue.queue;
-export const isTickQuequeEmpty = tickQueue.isEmpty;
-export const incrementTickQueuque = tickQueue.increment;
+export const isTickQueueEmpty = tickQueue.isEmpty;
+export const incrementTickQueue = tickQueue.increment;
 
 /**
  * Await that all bind props is completed

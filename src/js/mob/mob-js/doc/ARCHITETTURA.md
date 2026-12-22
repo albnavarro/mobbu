@@ -15,7 +15,7 @@ Se documento e codice non coincidono vale il codice: si aggiorna il documento. I
 Documenti collegati:
 
 - `doc/README.md`: filosofia (Map/Set, accesso 1:1, custom element che si registrano da soli);
-- `queque/readme.md`: chi scrive e chi legge le code;
+- `queue/readme.md`: chi scrive e chi legge le code;
 - `test/docs/MOB-JS.md` §5: elenco completo dello stato globale, mappe di passaggio, controllo di coerenza;
 - `test/infra/mob-js-modules-check.js`: le invarianti di repeat/invalidate in forma eseguibile;
 - `test/docs/INCOERENZE.md`: incoerenze ancora aperte.
@@ -40,7 +40,7 @@ Diagrammi (rimandano alle sezioni con § e alle invarianti con I). Sono generati
    (`web-component/user-component.js`). Il `connectedCallback` legge gli attributi e lo mette in coda
    (`userPlaceholder`). La libreria non cerca i componenti: sono loro a mettersi in coda. Un segnaposto non mostra il
    suo contenuto light: il `<slot>` del suo shadow root è nascosto finché l'elemento non diventa il componente reale
-   (`disablePlaceHolderState`/`inizializeCustomComponent`).
+   (`disablePlaceHolderState`/`initializeCustomComponent`).
 2. **Parse.** `parseComponentsWhile` prende il primo segnaposto in coda dentro un contenitore, crea il record del
    componente, esegue la funzione-componente, sostituisce il segnaposto con il DOM restituito e ripete. Il DOM
    restituito può contenere altri segnaposto: entrano in coda e li prendono le iterazioni successive (ordine
@@ -75,7 +75,7 @@ Tutto lo stato è a livello di modulo e vive per tutta la durata della pagina. L
 | `componentMap`                                  | id → record del componente        | `addComponentToStore` (parse), poi le funzioni in `component/action/`         | `removeAndDestroyById`                                                                                          |
 | `weakElementMap`                                | elemento reale → id               | `setElementById` (parse)                                                      | GC                                                                                                              |
 | `instanceMap`                                   | instanceName → id[]               | `addComponentToStore`                                                         | `removeAndDestroyById`                                                                                          |
-| `nonPersisitentComponentSet`                    | id dei componenti non persistenti | `addComponentToStore`                                                         | `removeAndDestroyById`; `removeCancellableComponent` li distrugge tutti al cambio rotta                         |
+| `nonPersistentComponentSet`                     | id dei componenti non persistenti | `addComponentToStore`                                                         | `removeAndDestroyById`; `removeCancellableComponent` li distrugge tutti al cambio rotta                         |
 | `repeatIdsMap` / `invalidateIdsMap`             | scopeId → `[{ repeatId }]`        | `repeat()` / `invalidate()` in `parse/steps/get-params-for-component.js`      | `removeRepeatByRepeatId` filtra (l'array vuoto resta, voluto); `removeRepeaterId` toglie la chiave con lo scope |
 | `repeatInstancesMap` / `invalidateInstancesMap` | moduleId → istanza del modulo     | creazione, `setParentRepeater`/`setParentInvalidate`, `set*` in `action/set/` | `destroyNestedRepeat`/`destroyNestedInvalidate`, `removeRepeaterId`/`removeInvalidateId`                        |
 
@@ -161,7 +161,7 @@ via `slotPlaceholder`).
 | `inizializeApp`                                  | root con il wrapper         | `true`                                          |
 | `loadPage`                                       | contenuto della rotta       | `false`                                         |
 | `updateRepeater` (via `MAIN_STORE_PARSER_ASYNC`) | contenitore del repeat      | ereditato dallo scope (`componentIsPersistent`) |
-| `inizializeInvalidateWatch` (idem)               | contenitore dell'invalidate | ereditato dallo scope                           |
+| `initializeInvalidateWatch` (idem)               | contenitore dell'invalidate | ereditato dallo scope                           |
 | `renderComponent` (idem)                         | `attachTo`                  | ereditato dal componente                        |
 
 ### 3.2 Un'iterazione (`parse/parse-function-while.js`)
@@ -176,7 +176,7 @@ via `slotPlaceholder`).
     - gli id dei moduli: `bindProps`, `bindEvents`, `bindEffect`;
     - il contesto del repeat: `componentRepeatId`, `key`, `repeatPropBind`, valore da `currentRepeaterValueMap`.
 3. `addComponentToStore`: crea lo store e registra il componente in `componentMap`, `instanceMap`,
-   `nonPersisitentComponentSet` e nei `componentChildren` del repeat. `element` è ancora il segnaposto.
+   `nonPersistentComponentSet` e nei `componentChildren` del repeat. `element` è ancora il segnaposto.
 4. `addSelfIdToParentComponent`: aggiunge l'id alla mappa `child` del padre.
 5. Dentro un repeat: `setRepeaterStateById` e `setRepeaterInnerWrap` (radice dell'item).
 6. `addCurrentIdToBindProps`: collega il `bindProps` al componente e applica i props iniziali, senza emit e senza
@@ -204,7 +204,7 @@ return an element`;
 9. `transferAllAttributes`, `applyBindEffectFromComponent`, `setElementById` (elemento reale + `weakElementMap`).
 10. `applyBindEvents`.
 11. Con `scoped`: `await fireOnMountCallback` subito. **Punto di await B.**
-12. `inizializeCustomComponent` (callback del custom element).
+12. `initializeCustomComponent` (callback del custom element).
 13. Nella lista `functionToFireAtTheEnd`: id del componente, onMount e watcher di `bindProps`. I moduli non si
     raccolgono qui: si leggono dalle istanze nella fase finale.
 
@@ -253,7 +253,7 @@ quindi ricevere il watcher prima della fine del suo parse. È innocuo: lo store 
        dichiarati dal componente;
     7. `removeInvalidateId`/`removeRepeaterId`: le istanze dei moduli di cui è scope (l'host non ancora consumato
        sparisce con l'istanza);
-    8. `componentChildren` del suo repeat, `instanceMap`, `nonPersisitentComponentSet`, residui di `bindPropsMap`, la
+    8. `componentChildren` del suo repeat, `instanceMap`, `nonPersistentComponentSet`, residui di `bindPropsMap`, la
        callback di `onMount` se non è mai stata chiamata;
     9. DOM, azzeramento dei riferimenti, `componentMap.delete`.
 - **Cambio rotta**: `removeCancellableComponent` distrugge in blocco tutti i componenti non persistenti.
@@ -269,7 +269,7 @@ quindi ricevere il watcher prima della fine del suo parse. È innocuo: lo store 
 1. genera il `repeatId`;
 2. lo registra in `repeatIdsMap[scope]` e crea l'istanza con `initialized: false`;
 3. `currentData` = stato iniziale (deduplicato per key);
-4. `getRepeatIntialRender`, per ogni item:
+4. `getRepeatInitialRender`, per ogni item:
     - crea il proxi `current`;
     - chiama `render`;
     - `setRepeatAttribute` sui segnaposto del render;
@@ -295,7 +295,7 @@ fino all'inizializzazione perché, se viene spostato (slot), il nuovo `connected
 rimosso, dal DOM e dall'istanza, al **primo accesso al contenitore**: `getRepeatParent` e `getInvalidateParent` hanno
 questo effetto collaterale. Per il repeat anche
 `removeRepeaterWebComponent` all'inizio di `watchRepeat`; per l'invalidate una chiamata esplicita a
-`getInvalidateParent` all'inizio di `inizializeInvalidateWatch`.
+`getInvalidateParent` all'inizio di `initializeInvalidateWatch`.
 
 ### 5.3 Inizializzazione (fase B)
 
@@ -305,7 +305,7 @@ Due percorsi, a seconda di chi ha creato il modulo.
   lui (`initializeRepeatByScopeId`/`initializeInvalidateByScopeId`), compresi quelli creati nel render degli item. Sono
   nell'ordine di registrazione, quindi l'esterno prima dell'interno.
 - **Da un repeat o invalidate dopo il proprio parse.** Lo scope non viene ri-parsato, quindi i moduli creati dal nuovo
-  render vanno inizializzati a parte: `inizializeNestedRepeat` e `inizializeNestedInvalidate` con (scope, contenitore).
+  render vanno inizializzati a parte: `initializeNestedRepeat` e `initializeNestedInvalidate` con (scope, contenitore).
 
 In entrambi i percorsi si inizializza **per id** (`initializeRepeatById`/`initializeInvalidateById`): l'istanza si
 legge al momento della chiamata, e non succede nulla se non esiste più (modulo distrutto) o se è già `initialized`.
@@ -314,7 +314,7 @@ Nessuno conserva la funzione `initializeModule` per chiamarla dopo.
 `initializeModule` fa sempre gli stessi passi:
 
 1. calcola l'aggiornamento perso (§5.7);
-2. attacca il watch (`watchRepeat`/`inizializeInvalidateWatch`);
+2. attacca il watch (`watchRepeat`/`initializeInvalidateWatch`);
 3. `initialized = true`;
 4. solo per il repeat: `setRepeaterNativeDOMChildren` (radice di ogni item).
 
@@ -352,10 +352,10 @@ Nessuno conserva la funzione `initializeModule` per chiamarla dopo.
     - `afterUpdate`, solo se il repeat esiste ancora;
     - `releaseUpdate`;
     - se il repeat non esiste più (distrutto durante il parse) esce qui (I15);
-    - `inizializeNestedInvalidate`/`inizializeNestedRepeat` sul contenitore;
+    - `initializeNestedInvalidate`/`initializeNestedRepeat` sul contenitore;
     - `setRepeaterNativeDOMChildren`, sempre: la lista può essere mista.
 
-### 5.5 Aggiornamento dell'invalidate (`inizialize-invalidate-watch.js`, `onUpdate`)
+### 5.5 Aggiornamento dell'invalidate (`initialize-invalidate-watch.js`, `onUpdate`)
 
 1. Se è già in corso esce (`isWatchRunning`). Altrimenti congela la prop ed entra nelle code `tick` e
    `invalidateTick`.
@@ -381,7 +381,7 @@ Per lo stesso item esistono due fonti, che devono coincidere sempre per gli item
 code ferme: entrambe seguono lo store dall'inizio dell'aggiornamento):
 
 - **proxi `current`** (`getRepeatProxi`): closure passata al `render` dell'item. Legge `currentData` del repeat a ogni
-  accesso (con key cerca `item[key] === keyValue`). Restituisce `REPATE_PROXI_FAIL` se il repeat è distrutto. Lo
+  accesso (con key cerca `item[key] === keyValue`). Restituisce `REPEAT_PROXI_FAIL` se il repeat è distrutto. Lo
   leggono `bindProps`, `bindText`, `bindObject`, `bindEffect` e i render;
 - **`currentRepeaterState`** nel record del componente. Alla creazione si legge dal proxi dell'item: l'attributo del
   segnaposto porta a `currentRepeaterValueMap`, che conserva il proxi (`getComponentRepeaterState`). Un segnaposto può
@@ -464,7 +464,7 @@ la pulizia.
 
 `tick()` si risolve quando la coda resta vuota alla fine di un `useNextLoop`.
 
-Le tre code sono istanze di `createTickQueue` (`queque/create-tick-queue.js`): stessa logica, stesso limite (100.000
+Le tre code sono istanze di `createTickQueue` (`queue/create-tick-queue.js`): stessa logica, stesso limite (100.000
 voci, oltre si assume un loop infinito: warning e coda svuotata). I file `tick.js`, `tick-repeater.js` e
 `tick-invalidate.js` esportano solo i nomi di ciascuna. Una correzione alla logica delle code va fatta una volta sola,
 lì.
@@ -483,7 +483,7 @@ Regole:
 
 - **Si entra in coda prima di qualunque `await`** e si esce in **ogni** percorso: uscite anticipate e `finally` (vedi
   `renderComponent`). `bindProps` entra in `tick` prima di attendere le altre code, altrimenti `tick()` vedrebbe una
-  coda vuota con la cascata ancora in corso (`queque/readme.md`).
+  coda vuota con la cascata ancora in corso (`queue/readme.md`).
 - **Mai attendere una coda che contiene se stessi**: una funzione-componente renderizzata da repeat, invalidate o
   `renderComponent` non deve fare `await tick()` (deadlock). Si usa `onMount`.
 - Una nuova attesa va aggiunta solo verso il basso della gerarchia. La coda dei repeat non attende mai quella degli
@@ -583,7 +583,7 @@ Ogni invariante indica dove è garantita e, se c'è, il test che la controlla.
   moduli annidati). Lo stato cambiato nel mezzo si riconcilia alla nascita del watcher, mai ritardando il render (§5.7).
 - **I6 — Chi inizializza.** Un modulo si inizializza una sola volta e mai dopo la sua distruzione: si inizializza solo
   per id, leggendo l'istanza (`initialized`; nessuna istanza se distrutto), dal parse dello scope se nasce nel render
-  dello scope, da `inizializeNested*` sul contenitore se nasce in un re-render di repeat o invalidate.
+  dello scope, da `initializeNested*` sul contenitore se nasce in un re-render di repeat o invalidate.
 - **I7 — Contesto dell'item.** Il contesto del repeat entra nel DOM non parsato solo prima dell'inserimento, con
   attributi o `repeatContext`; vince il primo assegnato. Chi ricostruisce contenuto dentro un item lo riapplica. Proxi
   `current` e `currentRepeaterState` coincidono per ogni item che resta nella lista, anche durante un aggiornamento:
@@ -609,7 +609,7 @@ Ogni invariante indica dove è garantita e, se c'è, il test che la controlla.
 - **I14 — Bind senza registro.** I watcher dei bind vivono nello store dello scope e si scollegano in modo pigro con
   `!ref.deref()?.isConnected`: staccato **o** raccolto. Osservano anche le prop dei moduli dello scope.
 - **I15 — Esistenza dopo un `await`.** Dopo ogni `await` (`beforeUpdate`, parse, tick) si ricontrolla che il modulo o il
-  nodo esista ancora prima di toccarlo (`check*Existence`, `isConnected`, `REPATE_PROXI_FAIL`). Vale anche per la
+  nodo esista ancora prima di toccarlo (`check*Existence`, `isConnected`, `REPEAT_PROXI_FAIL`). Vale anche per la
   funzione-componente async (await A): dopo l'await `repeat()`/`invalidate()` di un componente distrutto non si
   registrano, il parse salta il componente e la fase finale salta i componenti distrutti. Vale anche dopo il parse di un
   aggiornamento: un repeat o invalidate distrutto in quell'attesa non chiama `afterUpdate` e non inizializza moduli
@@ -655,13 +655,13 @@ bindProps, bindText, bindObject, bindEffect, invalidate dentro un item (§7.2). 
 
 ### 11.4 Contesto dell'item
 
-I tre render di `repeater/update/utils.js` (`getRepeatIntialRender`, `updateRepeaterWitoutKey`,
-`updateRepeaterWithtKey`) e il rebuild dell'invalidate: tutti chiamano `setRepeatAttribute` e
+I tre render di `repeater/update/utils.js` (`getRepeatInitialRender`, `updateRepeaterWithoutKey`,
+`updateRepeaterWithKey`) e il rebuild dell'invalidate: tutti chiamano `setRepeatAttribute` e
 `setInvalidateRepeatContext`.
 
 ### 11.5 Inizializzazione dei moduli annidati
 
-Dopo il parse di `watchRepeat` e dopo quello di `inizializeInvalidateWatch`. `renderComponent` non la fa: il
+Dopo il parse di `watchRepeat` e dopo quello di `initializeInvalidateWatch`. `renderComponent` non la fa: il
 componente renderizzato è parsato e inizializza da solo i propri moduli.
 
 ---

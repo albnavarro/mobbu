@@ -1,5 +1,5 @@
 import { handleScrollImmediate } from './handle-scroll-immediate.js';
-import { debounceFuncion } from '../debounce.js';
+import { debounceFunction } from '../debounce.js';
 import { handleFrame } from '../raf-utils/handle-frame.js';
 import { handleNextTick } from '../raf-utils/handle-next-tick.js';
 import { getUnivoqueId } from '../../utils/index.js';
@@ -24,7 +24,7 @@ function handleScrollUtils(type) {
      * @type {any}
      */
     // eslint-disable-next-line unicorn/consistent-function-scoping
-    let debouceFunctionReference = () => {};
+    let debounceFunctionReference = () => {};
 
     /**
      * @type {boolean}
@@ -56,7 +56,7 @@ function handleScrollUtils(type) {
         isScrolling = false;
 
         /**
-         * If - if there is no subscritor remove handler
+         * If - if there is no subscriber remove handler
          */
         if (callbacks.size === 0) {
             unsubscribeScrollEnd();
@@ -65,7 +65,7 @@ function handleScrollUtils(type) {
              * Drop the pending debounce: it would fire on the callbacks of the next session (INCOERENZA 20,
              * test/docs/INCOERENZE.md).
              */
-            debouceFunctionReference.cancel?.();
+            debounceFunctionReference.cancel?.();
 
             /**
              * Unsubscribe from scroll callback
@@ -104,7 +104,7 @@ function handleScrollUtils(type) {
     }
 
     /**
-     * Init - if listener is not inizializad remove it
+     * Init - if listener is not initialized remove it
      *
      * @returns {void}
      */
@@ -114,15 +114,15 @@ function handleScrollUtils(type) {
         session++;
 
         /**
-         * Add debunce function to detect scroll end
+         * Add debounce function to detect scroll end
          *
          * - Necessary in scrollStart to update isScrolling value.
          */
-        debouceFunctionReference = debounceFuncion(() => handler());
-        unsubscribeScrollEnd = handleScrollImmediate(debouceFunctionReference);
+        debounceFunctionReference = debounceFunction(() => handler());
+        unsubscribeScrollEnd = handleScrollImmediate(debounceFunctionReference);
 
         /**
-         * Use normal scroll event ( no debuonce ) to detect if page is scrolling
+         * Use normal scroll event ( no debounce ) to detect if page is scrolling
          */
         if (type === 'START') {
             unsubscribeScrollStart = handleScrollImmediate(({ scrollY }) => {

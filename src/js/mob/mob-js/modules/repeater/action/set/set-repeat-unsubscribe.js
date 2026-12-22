@@ -1,6 +1,6 @@
 // @ts-check
 
-import { repeatInstancesMap } from '../../repeat-id-intances-map';
+import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
  * Add new repeat unsubScribe function in map. key is component id associated to these function.
@@ -11,7 +11,7 @@ import { repeatInstancesMap } from '../../repeat-id-intances-map';
  * @returns {void}
  */
 
-export const addRepeatUnsubcribe = ({ repeatId, unsubscribe }) => {
+export const addRepeatUnsubscribe = ({ repeatId, unsubscribe }) => {
     const item = repeatInstancesMap.get(repeatId);
     if (!item) return;
 

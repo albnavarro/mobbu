@@ -14,7 +14,7 @@ import { initializeRepeatById } from './initialize-repeat-by-id';
  * @param {string} params.id - Component id witch contain moduleParent is defined.
  * @returns {void}
  */
-export const inizializeNestedRepeat = ({ repeatParent, id }) => {
+export const initializeNestedRepeat = ({ repeatParent, id }) => {
     if (!repeatParent) return;
 
     /**

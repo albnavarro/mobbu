@@ -40,7 +40,7 @@ test('__type in un gruppo: tipo giusto accettato, tipo sbagliato rifiutato con w
     assert.deepEqual(store.getProp('g'), { x: 3, y: 0 });
     assert.equal(calls.length, 1);
     assert.ok(
-        warnings.some((w) => w.includes('g.x propierties: a is not a Number'))
+        warnings.some((w) => w.includes('g.x properties: a is not a Number'))
     );
     store.destroy();
 });

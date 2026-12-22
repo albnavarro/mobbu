@@ -5,7 +5,7 @@ import { componentMap } from '../../component-map';
 import { removeItselfFromParent } from './remove-itself-from-parent';
 import { removeRepeaterComponentChildren } from '../../../modules/repeater/action/set/set-repeat-component-children';
 import { removeIdFromInstanceMap } from '../../instance-map';
-import { removeNonPersisitentComponent } from './cancellable-component/remove-persisitent-component';
+import { removeNonPersistentComponent } from './cancellable-component/remove-persistent-component';
 import { removeOnMountCallbackReference } from '../../../modules/on-mount';
 
 /**
@@ -111,14 +111,14 @@ export const removeAndDestroyById = ({ id = '' }) => {
     }
 
     /**
-     * Remove id from nonPersisitentComponentSet
+     * Remove id from nonPersistentComponentSet
      */
     if (!persistent) {
-        removeNonPersisitentComponent(id);
+        removeNonPersistentComponent(id);
     }
 
     /**
-     * Secure check: remove orphas reference from mainStore
+     * Secure check: remove orphan reference from mainStore
      */
     removeCurrentIdToBindProps({ componentId: id });
 

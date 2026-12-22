@@ -26,7 +26,7 @@ const callbacks = new Map();
  */
 function handler() {
     /**
-     * If - if there is no subscritor remove handler
+     * If - if there is no subscriber remove handler
      */
     if (callbacks.size === 0) {
         globalThis.removeEventListener('scrollend', handler);
@@ -48,7 +48,7 @@ function handler() {
 }
 
 /**
- * Init - if listener is not inizializad add it
+ * Init - if listener is not initialized add it
  *
  * @returns {void}
  */

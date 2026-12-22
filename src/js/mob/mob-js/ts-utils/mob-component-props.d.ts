@@ -1,5 +1,5 @@
 import { MobStoreValidateState } from '../../mob-core/store/type';
-import { BindEffectObject } from '../modules/bind-effetc/type';
+import { BindEffectObject } from '../modules/bind-effect/type';
 import { BindEventsObject } from '../modules/bind-events/type';
 import { DelegateEventObject } from '../modules/delegate-events/type';
 import { ArrayElement, NotValue, OnlyStringKey } from './utils';
@@ -196,7 +196,7 @@ interface PartialEmitAsync<T> {
 /**
  * Computed
  */
-export interface PartialCompunted<T> {
+export interface PartialComputed<T> {
     <K extends keyof ExtractState<T>>(
         prop: K,
         callback: (arg0: ExtractPropsAndState<T>) => ExtractState<T>[K],
@@ -511,7 +511,7 @@ export type PartialMethods<T> = <
 export type PartialUseMethodByName<T> = ExtractMethods<T>;
 
 /**
- * Mapped type: Transform each propierties in array.
+ * Mapped type: Transform each properties in array.
  */
 type RefToArray<Type> = {
     [Property in keyof Type]: Type[Property][];

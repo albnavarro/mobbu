@@ -57,7 +57,7 @@ export const eventStore = mobStore(
         },
 
         /**
-         * Mouse wheell spinY max value ( 2.5 | -2.5 )
+         * Mouse wheel spinY max value ( 2.5 | -2.5 )
          */
         spinYMaxValue: {
             __value: 2.5,
@@ -65,7 +65,7 @@ export const eventStore = mobStore(
         },
 
         /**
-         * Mouse wheell spinX max value ( 2.5 | -2.5 )
+         * Mouse wheel spinX max value ( 2.5 | -2.5 )
          */
         spinXMaxValue: {
             __value: 2.5,

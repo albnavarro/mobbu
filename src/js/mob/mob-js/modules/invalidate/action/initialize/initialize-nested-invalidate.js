@@ -17,7 +17,7 @@ import { initializeInvalidateById } from './initialize-invalidate-by-id';
  * @returns {void}
  */
 
-export const inizializeNestedInvalidate = ({ invalidateParent, id }) => {
+export const initializeNestedInvalidate = ({ invalidateParent, id }) => {
     if (!invalidateParent) return;
 
     /**

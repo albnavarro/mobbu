@@ -1594,7 +1594,7 @@
     ANIMATION_STOP_REJECT: () => ANIMATION_STOP_REJECT,
     checkType: () => checkType,
     createStore: () => createStore,
-    debounce: () => debounceFuncion,
+    debounce: () => debounceFunction,
     getFps: () => getFps,
     getInstantFps: () => getInstantFps,
     getTime: () => getTime,
@@ -1606,7 +1606,7 @@
     store: () => store,
     throttle: () => throttle,
     useCache: () => useCache,
-    useDebounce: () => debounceFuncion,
+    useDebounce: () => debounceFunction,
     useEscHandler: () => useEscHandler,
     useFps: () => useFps,
     useFrame: () => useFrame,
@@ -1672,7 +1672,7 @@
   };
 
   // src/js/mob/mob-core/events/debounce.js
-  var debounceFuncion = function debounce(fn, time2 = 200) {
+  var debounceFunction = function debounce(fn, time2 = 200) {
     let timeout;
     const debounced = function() {
       const functionCall = () => Reflect.apply(fn, this, arguments);
@@ -1782,10 +1782,10 @@
   };
 
   // src/js/mob/mob-core/utils/next-tick.js
-  var settimeOutQueque = /* @__PURE__ */ new Set();
-  var runQueque = () => {
-    const current = [...settimeOutQueque];
-    settimeOutQueque.clear();
+  var setTimeoutQueue = /* @__PURE__ */ new Set();
+  var runQueue = () => {
+    const current = [...setTimeoutQueue];
+    setTimeoutQueue.clear();
     let fired = 0;
     try {
       for (const fn of current) {
@@ -1795,19 +1795,19 @@
     } finally {
       const remaining = current.slice(fired);
       if (remaining.length > 0) {
-        const added = [...settimeOutQueque];
-        settimeOutQueque.clear();
+        const added = [...setTimeoutQueue];
+        setTimeoutQueue.clear();
         for (const fn of [...remaining, ...added]) {
-          settimeOutQueque.add(fn);
+          setTimeoutQueue.add(fn);
         }
-        if (added.length === 0) setTimeout(runQueque, 0);
+        if (added.length === 0) setTimeout(runQueue, 0);
       }
     }
   };
   var useNextLoop = (fn) => {
-    settimeOutQueque.add(fn);
-    if (settimeOutQueque.size === 1) {
-      setTimeout(runQueque, 0);
+    setTimeoutQueue.add(fn);
+    if (setTimeoutQueue.size === 1) {
+      setTimeout(runQueue, 0);
     }
   };
 
@@ -2114,7 +2114,7 @@
     });
   };
 
-  // src/js/mob/mob-core/store/fire-queque.js
+  // src/js/mob/mob-core/store/fire-queue.js
   var waitMap = /* @__PURE__ */ new Map();
   var WAIT_PROP_MISSED = "__MOB_CORE_WAIT_PROP_MISSED";
   var removeIdFromWaitMap = (id) => {
@@ -2127,7 +2127,7 @@
       (callback2) => callback2 !== fn
     );
   };
-  var runCallbackQueqe = ({
+  var runCallbackQueue = ({
     watcherByProp,
     prop,
     newValue,
@@ -2154,7 +2154,7 @@
         oldValue: existing ? existing.oldValue : oldValue,
         validationValue,
         /**
-         * NOTE: for more efficence consider to push `fn` instead use spread.
+         * NOTE: for more efficiency consider to push `fn` instead use spread.
          */
         callbacks: [.../* @__PURE__ */ new Set([...callbacksAccumulated, fn])]
       });
@@ -2183,7 +2183,7 @@
       if (!wait) fn(newValue, oldValue, validationValue);
     }
   };
-  var runCallbackQueqeAsync = async ({
+  var runCallbackQueueAsync = async ({
     watcherByProp,
     prop,
     newValue,
@@ -2222,7 +2222,7 @@
     storeMap.delete(id);
   };
 
-  // src/js/mob/mob-core/store/store-warining.js
+  // src/js/mob/mob-core/store/store-warning.js
   var storeObjectValueNotAnyWarning = (prop, style) => {
     console.warn(
       `%c MobStore error: the property ${prop} has an object as __value without __type 'any': use __type 'any' to store an object, or declare a controlled object (keys without __). As it is, the property behaves like a controlled object and its __type, __transform, __validate, __strict and __skipEqual are ignored.`,
@@ -2249,7 +2249,7 @@
   };
   var storeSetPropValWarning = (prop, val, style) => {
     console.warn(
-      `%c trying to execute setProp method on '${prop}' propierties: setProp methods doesn't allow objects as value, ${JSON.stringify(
+      `%c trying to execute setProp method on '${prop}' properties: setProp methods doesn't allow objects as value, ${JSON.stringify(
         val
       )} is an Object, use 'Any' type for custom object`,
       style
@@ -2257,7 +2257,7 @@
   };
   var storeSetPropPropWarning = (prop, style) => {
     console.warn(
-      `%c trying to execute setProp method on '${prop}' propierties: '${JSON.stringify(
+      `%c trying to execute setProp method on '${prop}' properties: '${JSON.stringify(
         prop
       )}' is an objects`,
       style
@@ -2265,7 +2265,7 @@
   };
   var storeSetPropTypeWarning = (prop, val, type, style) => {
     console.warn(
-      `%c trying to execute setProp method on '${prop}' propierties: ${val} is not a ${getTypeName(
+      `%c trying to execute setProp method on '${prop}' properties: ${val} is not a ${getTypeName(
         type
       )}`,
       style
@@ -2273,13 +2273,13 @@
   };
   var storeSetObjectValWarning = (prop, val, style) => {
     console.warn(
-      `%c trying to execute setObj method on '${prop}' propierties: setObj methods allow only objects as value, ${val} is not an Object`,
+      `%c trying to execute setObj method on '${prop}' properties: setObj methods allow only objects as value, ${val} is not an Object`,
       style
     );
   };
   var storeSetObjectPropWarning = (prop, style) => {
     console.warn(
-      `%c trying to execute setObj data method on '${prop}' propierties: store propierties '${prop}' is not an object`,
+      `%c trying to execute setObj data method on '${prop}' properties: store properties '${prop}' is not an object`,
       style
     );
   };
@@ -2291,7 +2291,7 @@
   };
   var storeSetObjDepthWarning = (prop, val, style) => {
     console.warn(
-      `%c trying to execute setObj data method on '${prop}' propierties: '${JSON.stringify(
+      `%c trying to execute setObj data method on '${prop}' properties: '${JSON.stringify(
         val
       )}' have a depth > 1, nested obj is not allowed, use 'any' type for deep nested object`,
       style
@@ -2299,7 +2299,7 @@
   };
   var storeSetObjTypeWarning = (prop, subProp, subVal, type, style) => {
     console.warn(
-      `%c trying to execute setObj data method on ${prop}.${subProp} propierties: ${subVal} is not a ${getTypeName(
+      `%c trying to execute setObj data method on ${prop}.${subProp} properties: ${subVal} is not a ${getTypeName(
         type
       )}`,
       style
@@ -2412,10 +2412,10 @@
       })
     );
   };
-  var inizializeStoreData = ({ data }) => {
+  var initializeStoreData = ({ data }) => {
     return getDataRecursive(data);
   };
-  var inizializeSpecificProp = ({ data, prop, fallback }) => {
+  var initializeSpecificProp = ({ data, prop, fallback }) => {
     return getPropRecursive(data, prop, fallback);
   };
   var cloneValueOrGet = ({ value }) => {
@@ -2461,7 +2461,7 @@
     val,
     fireCallback: fireCallback2 = true,
     useStrict = true,
-    initalizeStep = false
+    initializeStep = false
   }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
@@ -2487,14 +2487,14 @@
       return;
     }
     const oldVal = store2[prop];
-    const valueTransformed = initalizeStep ? val : (
+    const valueTransformed = initializeStep ? val : (
       /** @type{{[key:string]: ((current: any, previous: any) => any)}} */
       fnTransformation[prop]?.(val, oldVal) ?? val
     );
     const isValidType = checkType(type[prop], valueTransformed);
     if (!isValidType) {
       storeSetPropTypeWarning(prop, valueTransformed, type[prop], logStyle2);
-      if (initalizeStep) {
+      if (initializeStep) {
         validationStatusObject[prop] = false;
         updateMainMap(instanceId, { ...state, validationStatusObject });
       }
@@ -2506,21 +2506,21 @@
       oldVal,
       prop
     );
-    if (!isValidated && initalizeStep) {
+    if (!isValidated && initializeStep) {
       storeValidationFailInCreation(prop, logStyle2);
     }
     if (!isValidated && useStrict && strict[prop] === true) return;
     const isEqual2 = Boolean(
       skipEqual[prop] === true && checkEquality(type[prop], oldVal, valueTransformed)
     );
-    if (isEqual2 && !initalizeStep) return;
+    if (isEqual2 && !initializeStep) return;
     validationStatusObject[prop] = isValidated;
     store2[prop] = valueTransformed;
     updateMainMap(instanceId, { ...state, store: store2, validationStatusObject });
-    if (!fireCallback2 || initalizeStep) {
+    if (!fireCallback2 || initializeStep) {
       return;
     }
-    runCallbackQueqe({
+    runCallbackQueue({
       watcherByProp,
       prop,
       newValue: valueTransformed,
@@ -2528,9 +2528,9 @@
       validationValue: validationStatusObject[prop],
       instanceId
     });
-    addToComputedWaitLsit({ instanceId, prop });
+    addToComputedWaitList({ instanceId, prop });
     for (const id of bindInstanceBy) {
-      addToComputedWaitLsit({ instanceId: id, prop });
+      addToComputedWaitList({ instanceId: id, prop });
     }
   };
   var setObj = ({
@@ -2539,7 +2539,7 @@
     val,
     fireCallback: fireCallback2 = true,
     useStrict = true,
-    initalizeStep = false
+    initializeStep = false
   }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
@@ -2570,7 +2570,7 @@
       storeSetObjKeysWarning(valKeys, prop, logStyle2);
       return;
     }
-    const valueTransformed = initalizeStep ? val : Object.fromEntries(
+    const valueTransformed = initializeStep ? val : Object.fromEntries(
       Object.entries(val).map((item) => {
         const [subProp, subVal] = item;
         const subValOld = store2[prop][subProp];
@@ -2598,15 +2598,15 @@
         return [];
       }
     );
-    if (!initalizeStep && wrongTypeKeys.length > 0) return;
+    if (!initializeStep && wrongTypeKeys.length > 0) return;
     const deepKeys = Object.entries(valueTransformed).flatMap(
       ([key, value]) => type[prop][key] === TYPE_IS_ANY || maxDepth(value) === 0 ? [] : [key]
     );
     if (deepKeys.length > 0) {
       storeSetObjDepthWarning(prop, valueTransformed, logStyle2);
     }
-    if (!initalizeStep && deepKeys.length > 0) return;
-    if (initalizeStep && (wrongTypeKeys.length > 0 || deepKeys.length > 0)) {
+    if (!initializeStep && deepKeys.length > 0) return;
+    if (initializeStep && (wrongTypeKeys.length > 0 || deepKeys.length > 0)) {
       const invalidKeys = /* @__PURE__ */ new Set([...wrongTypeKeys, ...deepKeys]);
       validationStatusObject[prop] = { ...validationStatusObject[prop] };
       for (const [subProp, subVal] of Object.entries(valueTransformed)) {
@@ -2658,21 +2658,21 @@
     const isPrevValueEqualNew = shouldSkipEqual && Object.entries(newObjectValues).every(([key, value]) => {
       return checkEquality(type[prop][key], oldObjectValues[key], value);
     });
-    if (isPrevValueEqualNew && !initalizeStep) return;
+    if (isPrevValueEqualNew && !initializeStep) return;
     validationStatusObject[prop] = { ...validationStatusObject[prop] };
     for (const { item, isValid: validateResult } of strictObjectResult) {
       const [subProp] = item;
-      if (!validateResult && initalizeStep) {
+      if (!validateResult && initializeStep) {
         storeValidationFailInCreation(prop, logStyle2);
       }
       validationStatusObject[prop][subProp] = validateResult;
     }
     store2[prop] = newObjectValues;
     updateMainMap(instanceId, { ...state, store: store2, validationStatusObject });
-    if (!fireCallback2 || initalizeStep) {
+    if (!fireCallback2 || initializeStep) {
       return;
     }
-    runCallbackQueqe({
+    runCallbackQueue({
       watcherByProp,
       prop,
       newValue: store2[prop],
@@ -2680,9 +2680,9 @@
       validationValue: validationStatusObject[prop],
       instanceId
     });
-    addToComputedWaitLsit({ instanceId, prop });
+    addToComputedWaitList({ instanceId, prop });
     for (const id of bindInstanceBy) {
-      addToComputedWaitLsit({ instanceId: id, prop });
+      addToComputedWaitList({ instanceId: id, prop });
     }
   };
   var storeSetEntryPoint = ({
@@ -2693,7 +2693,7 @@
     clone = false,
     useStrict = true,
     action: action2,
-    initalizeStep = false
+    initializeStep = false
   }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
@@ -2715,7 +2715,7 @@
         val: valueParsed,
         fireCallback: fireCallback2,
         useStrict,
-        initalizeStep
+        initializeStep
       });
       return;
     }
@@ -2725,7 +2725,7 @@
       val: valueParsed,
       fireCallback: fireCallback2,
       useStrict,
-      initalizeStep
+      initializeStep
     });
   };
   var mergeStoreFromBindInstance = ({ store: store2, bindInstance }) => {
@@ -2740,7 +2740,7 @@
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
     const {
-      computedPropsQueque,
+      computedPropsQueue,
       computedByProp,
       computedSkippedByFreeze,
       callbackComputed,
@@ -2749,7 +2749,7 @@
     } = state;
     const computedToRun = /* @__PURE__ */ new Set([
       ...computedSkippedByFreeze,
-      ...[...computedPropsQueque].flatMap((prop) => [
+      ...[...computedPropsQueue].flatMap((prop) => [
         ...computedByProp.get(prop) ?? []
       ])
     ]);
@@ -2764,7 +2764,7 @@
     const storeMerged = mergeStoreFromBindInstance({ store: store2, bindInstance });
     updateMainMap(instanceId, {
       ...state,
-      computedPropsQueque: /* @__PURE__ */ new Set(),
+      computedPropsQueue: /* @__PURE__ */ new Set(),
       computedRunning: false
     });
     const computedValues = computedFiltered.map(({ prop, keys, fn }) => {
@@ -2801,15 +2801,15 @@
     if (!state?.computedSkippedByFreeze.has(prop)) return;
     scheduleComputed(instanceId);
   };
-  var addToComputedWaitLsit = ({ instanceId, prop }) => {
+  var addToComputedWaitList = ({ instanceId, prop }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
-    const { computedPropsQueque, computedByProp } = state;
+    const { computedPropsQueue, computedByProp } = state;
     if (!computedByProp.has(prop)) return;
-    computedPropsQueque.add(prop);
+    computedPropsQueue.add(prop);
     updateMainMap(instanceId, {
       ...state,
-      computedPropsQueque
+      computedPropsQueue
     });
     scheduleComputed(instanceId);
   };
@@ -2862,7 +2862,7 @@
       computedByProp
     });
   };
-  var initializeCompuntedProp = ({ instanceId, prop, keys, callback: callback2 }) => {
+  var initializeComputedProp = ({ instanceId, prop, keys, callback: callback2 }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
     const { store: store2, bindInstance, frozenProp, computedSkippedByFreeze } = state;
@@ -2911,7 +2911,7 @@
       storeComputedKeyUsedWarning(keysDetected, getLogStyle());
       return { success: false };
     }
-    initializeCompuntedProp({
+    initializeComputedProp({
       instanceId,
       prop,
       keys: keysDetected,
@@ -2927,7 +2927,7 @@
   };
 
   // src/js/mob/mob-core/store/initial-validation.js
-  var inizializeValidation = (initialState) => {
+  var initializeValidation = (initialState) => {
     const { store: store2 } = initialState;
     const validationStatusObject = Object.entries(store2).reduce(
       (previous, current) => {
@@ -2938,7 +2938,7 @@
     );
     return { ...initialState, validationStatusObject };
   };
-  var inizializeAllProps = (instanceId, initialState) => {
+  var initializeAllProps = (instanceId, initialState) => {
     const { store: store2 } = initialState;
     for (const item of Object.entries(store2)) {
       const [prop, value] = item;
@@ -2949,7 +2949,7 @@
         fireCallback: false,
         useStrict: false,
         action: STORE_SET,
-        initalizeStep: true
+        initializeStep: true
       });
     }
   };
@@ -3060,41 +3060,41 @@
     return { unwatch, success: true };
   };
 
-  // src/js/mob/mob-core/store/inizialize-instance.js
-  var inizializeInstance = (data) => {
+  // src/js/mob/mob-core/store/initialize-instance.js
+  var initializeInstance = (data) => {
     return {
       watcherByProp: /* @__PURE__ */ new Map(),
       watcherMetadata: /* @__PURE__ */ new Map(),
       callbackComputed: /* @__PURE__ */ new Set(),
-      computedPropsQueque: /* @__PURE__ */ new Set(),
+      computedPropsQueue: /* @__PURE__ */ new Set(),
       computedByProp: /* @__PURE__ */ new Map(),
       computedSkippedByFreeze: /* @__PURE__ */ new Set(),
       validationStatusObject: {},
       computedRunning: false,
-      store: inizializeStoreData({
+      store: initializeStoreData({
         data
       }),
-      type: inizializeSpecificProp({
+      type: initializeSpecificProp({
         data,
         prop: STORE_TYPE_KEY,
         fallback: UNTYPED
       }),
-      fnTransformation: inizializeSpecificProp({
+      fnTransformation: initializeSpecificProp({
         data,
         prop: STORE_TRANSFORM_KEY,
         fallback: (value) => value
       }),
-      fnValidate: inizializeSpecificProp({
+      fnValidate: initializeSpecificProp({
         data,
         prop: STORE_VALIDATE_KEY,
         fallback: () => true
       }),
-      strict: inizializeSpecificProp({
+      strict: initializeSpecificProp({
         data,
         prop: STORE_STRICT_KEY,
         fallback: false
       }),
-      skipEqual: inizializeSpecificProp({
+      skipEqual: initializeSpecificProp({
         data,
         prop: STORE_SKIP_EQUAL_KEY,
         fallback: true
@@ -3162,7 +3162,7 @@
     const { store: store2, watcherByProp, validationStatusObject, bindInstanceBy } = state;
     if (!store2) return;
     if (Object.hasOwn(store2, prop)) {
-      runCallbackQueqe({
+      runCallbackQueue({
         watcherByProp,
         prop,
         newValue: store2[prop],
@@ -3170,9 +3170,9 @@
         validationValue: validationStatusObject[prop],
         instanceId
       });
-      addToComputedWaitLsit({ instanceId, prop });
+      addToComputedWaitList({ instanceId, prop });
       for (const id of bindInstanceBy) {
-        addToComputedWaitLsit({ instanceId: id, prop });
+        addToComputedWaitList({ instanceId: id, prop });
       }
     } else {
       storeEmitWarning(prop, getLogStyle());
@@ -3202,16 +3202,16 @@
     const { store: store2, watcherByProp, validationStatusObject, bindInstanceBy } = state;
     if (!store2) return new Promise((resolve) => resolve({ success: false }));
     if (Object.hasOwn(store2, prop)) {
-      await runCallbackQueqeAsync({
+      await runCallbackQueueAsync({
         watcherByProp,
         prop,
         newValue: store2[prop],
         oldValue: store2[prop],
         validationValue: validationStatusObject[prop]
       });
-      addToComputedWaitLsit({ instanceId, prop });
+      addToComputedWaitList({ instanceId, prop });
       for (const id of bindInstanceBy) {
-        addToComputedWaitLsit({ instanceId: id, prop });
+        addToComputedWaitList({ instanceId: id, prop });
       }
       return { success: true };
     }
@@ -3422,7 +3422,7 @@
     const duplicated = keys.filter((key, index) => keys.indexOf(key) !== index);
     if (duplicated.length === 0) return false;
     console.warn(
-      `bindStore: prop conflict on following prop: '${[...new Set(duplicated)]}', bind store key must be univoque'`
+      `bindStore: prop conflict on following prop: '${[...new Set(duplicated)]}', bind store key must be unique'`
     );
     return true;
   };
@@ -3490,7 +3490,7 @@
       removeSelfIdFromBindInstance({ selfId: instanceId, bindById: id });
     }
     state.callbackComputed.clear();
-    state.computedPropsQueque.clear();
+    state.computedPropsQueue.clear();
     state.watcherByProp.clear();
     state.computedByProp.clear();
     state.computedSkippedByFreeze.clear();
@@ -3542,10 +3542,10 @@
   // src/js/mob/mob-core/store/index.js
   var mobStore = (data = {}) => {
     const instanceId = getUnivoqueId();
-    const initialState = inizializeInstance(data);
-    const stateUpdated = inizializeValidation(initialState);
+    const initialState = initializeInstance(data);
+    const stateUpdated = initializeValidation(initialState);
     updateMainMap(instanceId, stateUpdated);
-    inizializeAllProps(instanceId, initialState);
+    initializeAllProps(instanceId, initialState);
     return {
       getId: () => instanceId,
       bindStore: (value) => {
@@ -3731,14 +3731,14 @@
         __type: Number
       },
       /**
-       * Mouse wheell spinY max value ( 2.5 | -2.5 )
+       * Mouse wheel spinY max value ( 2.5 | -2.5 )
        */
       spinYMaxValue: {
         __value: 2.5,
         __type: Number
       },
       /**
-       * Mouse wheell spinX max value ( 2.5 | -2.5 )
+       * Mouse wheel spinX max value ( 2.5 | -2.5 )
        */
       spinXMaxValue: {
         __value: 2.5,
@@ -3778,7 +3778,7 @@
   };
   var handleLoad = addCallback;
 
-  // src/js/mob/mob-core/events/mouse-utils/normalize-whell/legacy.js
+  // src/js/mob/mob-core/events/mouse-utils/normalize-wheel/legacy.js
   var PIXEL_STEP = 10;
   var LINE_HEIGHT = 40;
   var PAGE_HEIGHT = 800;
@@ -3909,7 +3909,7 @@
         passive: usePassive
       });
     }
-    const addCallback10 = (cb) => {
+    const addCallback11 = (cb) => {
       if (globalThis.window === void 0) {
         return () => {
         };
@@ -3926,7 +3926,7 @@
         isInitialized11 = false;
       };
     };
-    return addCallback10;
+    return addCallback11;
   }
   var handleMouseClick = handleMouse("click");
   var handleMouseDown = handleMouse("mousedown");
@@ -3953,7 +3953,7 @@
   };
 
   // src/js/mob/mob-core/events/raf-utils/handle-cache.js
-  var cacheCoutner = 0;
+  var cacheCounter = 0;
   var firedFrame = -1;
   var resetFiredFrame = () => {
     firedFrame = -1;
@@ -3978,10 +3978,10 @@
         }
         const item = subscriberMap.get(id);
         if (!item) return;
-        const frameToSubstract = item.data.size;
+        const frameToSubtract = item.data.size;
         subscriberMap.delete(id);
-        if (!frameToSubstract) return;
-        cacheCoutner -= frameToSubstract;
+        if (!frameToSubtract) return;
+        cacheCounter -= frameToSubtract;
       }
     };
   };
@@ -3992,13 +3992,13 @@
     if (!item?.data) return;
     const { data, freeze: freeze2 } = item;
     const key = freeze2.active ? freeze2.atFrame + sanitizeFrame(frame, 0) : currentFrame3 + sanitizeFrame(frame, currentFrame3 === firedFrame ? 1 : 0);
-    if (!data.has(key)) cacheCoutner++;
+    if (!data.has(key)) cacheCounter++;
     data.set(key, callbackObject);
   };
   var remove = (id) => {
     const item = subscriberMap.get(id);
     if (!item) return;
-    cacheCoutner -= item.data.size;
+    cacheCounter -= item.data.size;
     subscriberMap.delete(id);
   };
   var freeze = (id) => {
@@ -4034,8 +4034,8 @@
   var clean = (id) => {
     const item = subscriberMap.get(id);
     if (!item) return;
-    const frameToSubstract = item.data.size;
-    cacheCoutner -= frameToSubstract;
+    const frameToSubtract = item.data.size;
+    cacheCounter -= frameToSubtract;
     item.data.clear();
   };
   var get = (id) => {
@@ -4050,7 +4050,7 @@
         continue;
       }
       data.delete(frameCounter);
-      cacheCoutner--;
+      cacheCounter--;
       fn(callbackObject);
     }
   };
@@ -4062,7 +4062,7 @@
     if (freeze2.active) return;
     fn(obj);
   };
-  var getCacheCounter = () => cacheCoutner;
+  var getCacheCounter = () => cacheCounter;
   var updateFrameId = (maxFramecounter) => {
     for (const [key, value] of subscriberMap) {
       const { data, fn, freeze: freeze2 } = value;
@@ -4119,7 +4119,7 @@
       passive: false
     });
   }
-  var addCallabck = (cb) => {
+  var addCallback2 = (cb) => {
     const id = getUnivoqueId();
     callbacks2.set(id, cb);
     if (typeof globalThis !== "undefined") {
@@ -4127,7 +4127,7 @@
     }
     return () => callbacks2.delete(id);
   };
-  var handleVisibilityChange = addCallabck;
+  var handleVisibilityChange = addCallback2;
 
   // src/js/mob/mob-core/events/raf-utils/handle-next-tick.js
   var callbacks3 = [];
@@ -4182,16 +4182,16 @@
   };
   var fire3 = ({ currentFrame: currentFrame3, time: time2, fps: fps2, delta }) => {
     firedFrame2 = currentFrame3;
-    const callabacks = indexCallbackMap.get(currentFrame3) ?? [];
-    if (!callabacks || callabacks.length === 0) return;
+    const callbacks13 = indexCallbackMap.get(currentFrame3) ?? [];
+    if (!callbacks13 || callbacks13.length === 0) return;
     let fired = 0;
     try {
-      for (const item of callabacks) {
+      for (const item of callbacks13) {
         fired++;
         item({ time: time2, fps: fps2, delta });
       }
     } finally {
-      const remaining = callabacks.slice(fired);
+      const remaining = callbacks13.slice(fired);
       if (remaining.length > 0) {
         indexCallbackMap.set(currentFrame3, remaining);
       } else {
@@ -4204,8 +4204,8 @@
     const minIndex = currentFrame3 === firedFrame2 ? 1 : 0;
     const indexSanitize = sanitizeFrame(index, minIndex);
     const frameIndex = indexSanitize + currentFrame3;
-    const callabacks = indexCallbackMap.get(frameIndex) ?? [];
-    indexCallbackMap.set(frameIndex, [...callabacks, callback2]);
+    const callbacks13 = indexCallbackMap.get(frameIndex) ?? [];
+    indexCallbackMap.set(frameIndex, [...callbacks13, callback2]);
     eventStore.emit("requestFrame");
   };
   var getAmountOfFrameToFire = () => {
@@ -4311,7 +4311,7 @@
   // src/js/mob/mob-core/events/raf-utils/handle-frame.js
   var currentFrameLimit = 1e7;
   var firstRunDuration = 2e3;
-  var isFrameRuning = false;
+  var isFrameRunning = false;
   var callback = [];
   var time = getTime();
   var loopTime = 0;
@@ -4385,7 +4385,7 @@
     for (const nextFrame of nextFrames) {
       callback.push(nextFrame);
     }
-    isFrameRuning = false;
+    isFrameRunning = false;
     if (callback.length > 0 || handleFrameIndex.getAmountOfFrameToFire() > 0 || handleCache.getCacheCounter() > 0 || time < firstRunDuration) {
       initFrame();
     } else {
@@ -4472,9 +4472,9 @@
     runFrame();
   };
   var initFrame = () => {
-    if (isFrameRuning) return;
+    if (isFrameRunning) return;
     requestAnimationFrame(render);
-    isFrameRuning = true;
+    isFrameRunning = true;
   };
   var handleFrame = (() => {
     loadFps();
@@ -4503,14 +4503,14 @@
   // src/js/mob/mob-core/events/resize-utils/handle-resize.js
   var isInitialized3 = false;
   var callbacks5 = /* @__PURE__ */ new Map();
-  var debouceFunctionReference = () => {
+  var debounceFunctionReference = () => {
   };
   var previousWindowHeight = 0;
   var previousWindowWidth = 0;
   function handler3() {
     if (callbacks5.size === 0) {
-      globalThis.removeEventListener("resize", debouceFunctionReference);
-      debouceFunctionReference.cancel?.();
+      globalThis.removeEventListener("resize", debounceFunctionReference);
+      debounceFunctionReference.cancel?.();
       isInitialized3 = false;
       return;
     }
@@ -4537,12 +4537,12 @@
     isInitialized3 = true;
     previousWindowHeight = globalThis.window.innerHeight;
     previousWindowWidth = globalThis.window.innerWidth;
-    debouceFunctionReference = debounceFuncion(() => handler3());
-    globalThis.addEventListener("resize", debouceFunctionReference, {
+    debounceFunctionReference = debounceFunction(() => handler3());
+    globalThis.addEventListener("resize", debounceFunctionReference, {
       passive: false
     });
   }
-  var addCallback2 = (cb) => {
+  var addCallback3 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -4555,12 +4555,12 @@
       if (!(isInitialized3 && callbacks5.size === 0)) {
         return;
       }
-      globalThis.removeEventListener("resize", debouceFunctionReference);
-      debouceFunctionReference.cancel?.();
+      globalThis.removeEventListener("resize", debounceFunctionReference);
+      debounceFunctionReference.cancel?.();
       isInitialized3 = false;
     };
   };
-  var handleResize = addCallback2;
+  var handleResize = addCallback3;
 
   // src/js/mob/mob-core/events/scroll-utils/handle-scroll-immediate.js
   var isInitialized4 = false;
@@ -4600,7 +4600,7 @@
       passive: true
     });
   }
-  var addCallback3 = (cb) => {
+  var addCallback4 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -4618,7 +4618,7 @@
     };
   };
   var handleScrollImmediate = /* @__PURE__ */ (() => {
-    return addCallback3;
+    return addCallback4;
   })();
 
   // src/js/mob/mob-core/events/scroll-utils/handle-scroll.js
@@ -4645,7 +4645,7 @@
     isInitialized5 = true;
     unsubscribe = handleScrollImmediate(handler5);
   }
-  var addCallback4 = (cb) => {
+  var addCallback5 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -4662,7 +4662,7 @@
       isInitialized5 = false;
     };
   };
-  var handleScroll = addCallback4;
+  var handleScroll = addCallback5;
 
   // src/js/mob/mob-core/events/scroll-utils/handle-scroll-throttle.js
   var isInitialized6 = false;
@@ -4694,7 +4694,7 @@
     );
     unsubscribe2 = handleScrollImmediate(throttleFunctionReference);
   }
-  var addCallback5 = (cb) => {
+  var addCallback6 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -4711,7 +4711,7 @@
       isInitialized6 = false;
     };
   };
-  var handleScrollThrottle = addCallback5;
+  var handleScrollThrottle = addCallback6;
 
   // src/js/mob/mob-core/events/scroll-utils/handle-scroll-utils.js
   function handleScrollUtils(type) {
@@ -4719,7 +4719,7 @@
     };
     let unsubscribeScrollEnd = () => {
     };
-    let debouceFunctionReference2 = () => {
+    let debounceFunctionReference2 = () => {
     };
     let isInitialized11 = false;
     const callbacks13 = /* @__PURE__ */ new Map();
@@ -4729,7 +4729,7 @@
       isScrolling = false;
       if (callbacks13.size === 0) {
         unsubscribeScrollEnd();
-        debouceFunctionReference2.cancel?.();
+        debounceFunctionReference2.cancel?.();
         if (type === "START") {
           unsubscribeScrollStart();
         }
@@ -4755,8 +4755,8 @@
       if (isInitialized11) return;
       isInitialized11 = true;
       session++;
-      debouceFunctionReference2 = debounceFuncion(() => handler10());
-      unsubscribeScrollEnd = handleScrollImmediate(debouceFunctionReference2);
+      debounceFunctionReference2 = debounceFunction(() => handler10());
+      unsubscribeScrollEnd = handleScrollImmediate(debounceFunctionReference2);
       if (type === "START") {
         unsubscribeScrollStart = handleScrollImmediate(({ scrollY }) => {
           if (isScrolling) {
@@ -4772,7 +4772,7 @@
         });
       }
     }
-    const addCallback10 = (cb) => {
+    const addCallback11 = (cb) => {
       if (globalThis.window === void 0) {
         return () => {
         };
@@ -4787,7 +4787,7 @@
         }
       };
     };
-    return addCallback10;
+    return addCallback11;
   }
   var handleScrollStart = handleScrollUtils("START");
   var handleScrollEnd = handleScrollUtils("END");
@@ -4811,7 +4811,7 @@
       isInitialized11 = true;
       globalThis.addEventListener(eventType, handler10);
     }
-    const addCallback10 = (cb) => {
+    const addCallback11 = (cb) => {
       if (globalThis.window === void 0) {
         return () => {
         };
@@ -4828,7 +4828,7 @@
         isInitialized11 = false;
       };
     };
-    return addCallback10;
+    return addCallback11;
   }
   var handlePointerOver = handlePointer("pointerover");
   var handlePointerDown = handlePointer("pointerdown");
@@ -5415,7 +5415,7 @@
     isInitialized7 = true;
     globalThis.addEventListener("keydown", handler7);
   }
-  var addCallback6 = (cb) => {
+  var addCallback7 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -5433,7 +5433,7 @@
     };
   };
   var handleEscHandler = /* @__PURE__ */ (() => {
-    return addCallback6;
+    return addCallback7;
   })();
 
   // src/js/mob/mob-core/events/tab-handler/handle-tab.js
@@ -5459,7 +5459,7 @@
     isInitialized8 = true;
     globalThis.addEventListener("keydown", handler8);
   }
-  var addCallback7 = (cb) => {
+  var addCallback8 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -5477,7 +5477,7 @@
     };
   };
   var handleTabHandler = /* @__PURE__ */ (() => {
-    return addCallback7;
+    return addCallback8;
   })();
 
   // src/js/mob/mob-core/events/scroll-utils/handle-scroll-native-end.js
@@ -5503,7 +5503,7 @@
       passive: true
     });
   }
-  var addCallback8 = (cb) => {
+  var addCallback9 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -5520,20 +5520,20 @@
       isInitialized9 = false;
     };
   };
-  var handleNativeScrollEnd = addCallback8;
+  var handleNativeScrollEnd = addCallback9;
 
   // src/js/mob/mob-core/utils/next-microtask.js
-  var microtaskQueque = /* @__PURE__ */ new Set();
+  var microtaskQueue = /* @__PURE__ */ new Set();
   var flush = () => {
-    const current = [...microtaskQueque];
-    microtaskQueque.clear();
+    const current = [...microtaskQueue];
+    microtaskQueue.clear();
     for (const fn of current) {
       fn();
     }
   };
   var useMicrotask = (fn) => {
-    microtaskQueque.add(fn);
-    if (microtaskQueque.size === 1) {
+    microtaskQueue.add(fn);
+    if (microtaskQueue.size === 1) {
       queueMicrotask(flush);
     }
   };
@@ -6041,7 +6041,7 @@
       store2.set(key, value);
     }
   };
-  var propStrignWarining = ({ prop, componentName, action: action2 }) => {
+  var propStringWarning = ({ prop, componentName, action: action2 }) => {
     console.warn(
       `Props: ${prop}, component: ${componentName}, action: ${action2}: Props can only be modified from outside the component."`
     );
@@ -6146,7 +6146,7 @@
   // src/js/mob/mob-js/modules/repeater/repeat-ids-map.js
   var repeatIdsMap = /* @__PURE__ */ new Map();
 
-  // src/js/mob/mob-js/modules/repeater/repeat-id-intances-map.js
+  // src/js/mob/mob-js/modules/repeater/repeat-id-instances-map.js
   var repeatInstancesMap = /* @__PURE__ */ new Map();
 
   // src/js/mob/mob-js/modules/repeater/action/remove/remove-repeater-id.js
@@ -6205,12 +6205,12 @@
     return componentChildren;
   };
 
-  // src/js/mob/mob-js/component/non-persisitent-set.js
-  var nonPersisitentComponentSet = /* @__PURE__ */ new Set();
+  // src/js/mob/mob-js/component/non-persistent-set.js
+  var nonPersistentComponentSet = /* @__PURE__ */ new Set();
 
-  // src/js/mob/mob-js/component/action/remove-and-destroy/cancellable-component/remove-persisitent-component.js
-  var removeNonPersisitentComponent = (id) => {
-    nonPersisitentComponentSet.delete(id);
+  // src/js/mob/mob-js/component/action/remove-and-destroy/cancellable-component/remove-persistent-component.js
+  var removeNonPersistentComponent = (id) => {
+    nonPersistentComponentSet.delete(id);
   };
 
   // src/js/mob/mob-js/component/action/remove-and-destroy/set-destroy-callback.js
@@ -6224,7 +6224,7 @@
 
   // src/js/mob/mob-js/modules/on-mount/index.js
   var onMountCallbackMap = /* @__PURE__ */ new Map();
-  var addOnMoutCallback = ({ id, cb = () => {
+  var addOnMountCallback = ({ id, cb = () => {
   } }) => {
     onMountCallbackMap.set(id, cb);
   };
@@ -6295,7 +6295,7 @@
       removeIdFromInstanceMap({ instanceName, id });
     }
     if (!persistent) {
-      removeNonPersisitentComponent(id);
+      removeNonPersistentComponent(id);
     }
     removeCurrentIdToBindProps({ componentId: id });
     removeOnMountCallbackReference({ id });
@@ -6365,10 +6365,10 @@
   var ATTR_INVALIDATE = "__invalidate_id";
   var ATTR_MOBJS_REPEAT = "__mobjs_repeat";
   var DEFAULT_CURRENT_REPEATER_STATE = { current: {}, index: -1 };
-  var QUEQUE_TYPE_BINDPROPS = "__QUEQUE_BINDPROPS";
-  var QUEQUE_TYPE_REPEATER = "__QUEQUE_REPEATER";
-  var QUEQUE_TYPE_RENDER_COMPONENT = "__QUEQUE_RENDER_COMPONENT";
-  var QUEQUE_TYPE_INVALIDATE = "__QUEQUE_INVALIDATE";
+  var QUEUE_TYPE_BINDPROPS = "__QUEUE_BINDPROPS";
+  var QUEUE_TYPE_REPEATER = "__QUEUE_REPEATER";
+  var QUEUE_TYPE_RENDER_COMPONENT = "__QUEUE_RENDER_COMPONENT";
+  var QUEUE_TYPE_INVALIDATE = "__QUEUE_INVALIDATE";
 
   // src/js/mob/mob-js/web-component/repeat.js
   var defineRepeatComponent = () => {
@@ -6449,7 +6449,7 @@
   var clearSlotPlaceholder = () => {
     slotPlaceholder.clear();
   };
-  var getUnamedPlaceholderSlot = ({ element }) => {
+  var getUnnamedPlaceholderSlot = ({ element }) => {
     return [...slotPlaceholder].find((slot) => {
       const hasSlot = !slot?.getSlotName?.() && element.contains(slot);
       if (hasSlot) slotPlaceholder.delete(slot);
@@ -6773,7 +6773,7 @@
            *     import('../type').MobComponentMap
            * >} data
            */
-          inizializeCustomComponent(data) {
+          initializeCustomComponent(data) {
             if (this.active) return;
             this.active = true;
             this.#componentId = data.id;
@@ -6886,12 +6886,12 @@
     });
   };
 
-  // src/js/mob/mob-js/queque/utils.js
+  // src/js/mob/mob-js/queue/utils.js
   function awaitNextLoop() {
     return new Promise((resolve) => modules_exports.useNextLoop(() => resolve()));
   }
 
-  // src/js/mob/mob-js/queque/create-tick-queue.js
+  // src/js/mob/mob-js/queue/create-tick-queue.js
   var DEFAULT_MAX_QUEUE_SIZE = 1e5;
   var createTickQueue = ({ name, maxSize = DEFAULT_MAX_QUEUE_SIZE }) => {
     const queue = /* @__PURE__ */ new Map();
@@ -6931,24 +6931,24 @@
     return { queue, isEmpty, increment, tick: tick2 };
   };
 
-  // src/js/mob/mob-js/queque/tick-invalidate.js
+  // src/js/mob/mob-js/queue/tick-invalidate.js
   var invalidateTickQueue = (
-    /** @type {ReturnType<typeof createTickQueue<import('./type').InvalidateTickQuequeData>>} */
+    /** @type {ReturnType<typeof createTickQueue<import('./type').InvalidateTickQueueData>>} */
     createTickQueue({ name: "InvalidateTick" })
   );
   var invalidateQueque = invalidateTickQueue.queue;
-  var isInvalidateQuequeEmpty = invalidateTickQueue.isEmpty;
-  var incrementInvalidateTickQueuque = invalidateTickQueue.increment;
+  var isInvalidateQueueEmpty = invalidateTickQueue.isEmpty;
+  var incrementInvalidateTickQueue = invalidateTickQueue.increment;
   var invalidateTick = invalidateTickQueue.tick;
 
-  // src/js/mob/mob-js/queque/tick-repeater.js
+  // src/js/mob/mob-js/queue/tick-repeater.js
   var repeaterTickQueue = (
-    /** @type {ReturnType<typeof createTickQueue<import('./type').RepeaterTickQuequeData>>} */
+    /** @type {ReturnType<typeof createTickQueue<import('./type').RepeaterTickQueueData>>} */
     createTickQueue({ name: "RepeaterTick" })
   );
   var repeaterQueque = repeaterTickQueue.queue;
-  var isRepeaterQuequeEmpty = repeaterTickQueue.isEmpty;
-  var incrementRepeaterTickQueuque = repeaterTickQueue.increment;
+  var isRepeaterQueueEmpty = repeaterTickQueue.isEmpty;
+  var incrementRepeaterTickQueue = repeaterTickQueue.increment;
   var repeaterTick = repeaterTickQueue.tick;
 
   // src/js/mob/mob-js/modules/invalidate/action/get/get-invalidate-observed-by-component-id.js
@@ -6973,7 +6973,7 @@
 
   // src/js/mob/mob-js/modules/bind-text/index.js
   var bindTextToInitializeMap = /* @__PURE__ */ new Map();
-  var addBindTextToInitialzie = (bindTextId, params3) => {
+  var addBindTextToInitialize = (bindTextId, params3) => {
     bindTextToInitializeMap.set(bindTextId, params3);
   };
   var bindTextPlaceholderMap = /* @__PURE__ */ new Map();
@@ -7112,7 +7112,7 @@
 
   // src/js/mob/mob-js/modules/bind-object/index.js
   var bindObjectToInitializeMap = /* @__PURE__ */ new Map();
-  var addBindObjectToInitialzie = (bindObjectId, params3) => {
+  var addBindObjectToInitialize = (bindObjectId, params3) => {
     bindObjectToInitializeMap.set(bindObjectId, params3);
   };
   var bindObjectPlaceholderMap = /* @__PURE__ */ new Map();
@@ -7572,12 +7572,12 @@
     }
     return result;
   }
-  var queryAllFutureComponent = (node, isFirstOccurence = true) => {
+  var queryAllFutureComponent = (node, isFirstOccurrence = true) => {
     const root2 = node || document.body;
     return selectAll(
       /** @type {Element} */
       root2,
-      isFirstOccurence
+      isFirstOccurrence
     );
   };
 
@@ -7637,7 +7637,7 @@
     }
     return null;
   }
-  var querySecificSlot = (node, slotName) => {
+  var querySpecificSlot = (node, slotName) => {
     const root2 = node || document.body;
     for (const child of root2.children) {
       const result = selectAll4(child, slotName);
@@ -7669,7 +7669,7 @@
 
   // src/js/mob/mob-js/modules/repeater/update/constant.js
   var REPEAT_PROXI_INDEX = "index";
-  var REPATE_PROXI_FAIL = "__repeater_proxi_fail";
+  var REPEAT_PROXI_FAIL = "__repeater_proxi_fail";
 
   // src/js/mob/mob-js/modules/repeater/repeater-value/index.js
   var currentRepeaterValueMap = /* @__PURE__ */ new Map();
@@ -7685,7 +7685,7 @@
     if (!value) return DEFAULT_CURRENT_REPEATER_STATE;
     const { current, index, proxi } = value;
     const freshValue = proxi?.["value"];
-    return !proxi || freshValue === REPATE_PROXI_FAIL ? { current, index } : { current: freshValue, index: proxi[REPEAT_PROXI_INDEX] };
+    return !proxi || freshValue === REPEAT_PROXI_FAIL ? { current, index } : { current: freshValue, index: proxi[REPEAT_PROXI_INDEX] };
   };
   var removeOrphansRepeaterValue = () => {
     currentRepeaterValueMap.clear();
@@ -7788,7 +7788,7 @@
     if (componentWithSlot.length === 0) return;
     for (const component of componentWithSlot) {
       const slotName = component?.getSlotPosition();
-      const slot = shouldUseSlotQuery ? querySecificSlot(element, slotName) : getSlotByName({ name: slotName, element });
+      const slot = shouldUseSlotQuery ? querySpecificSlot(element, slotName) : getSlotByName({ name: slotName, element });
       if (!slot) {
         continue;
       }
@@ -7804,7 +7804,7 @@
       const delegateEventId = element?.getDelegateEventId();
       const bindRefId = element?.getBindRefId();
       const bindRefName = element?.getBindRefName();
-      const unNamedSlot = shouldUseSlotQuery ? queryUnNamedSlot(newElement) : getUnamedPlaceholderSlot({ element: newElement });
+      const unNamedSlot = shouldUseSlotQuery ? queryUnNamedSlot(newElement) : getUnnamedPlaceholderSlot({ element: newElement });
       if (unNamedSlot) {
         addMultipleDOMElement({
           parent: unNamedSlot,
@@ -7954,14 +7954,14 @@
     return repeaterInnerWrap;
   };
 
-  // src/js/mob/mob-js/queque/tick.js
+  // src/js/mob/mob-js/queue/tick.js
   var tickQueue = (
-    /** @type {ReturnType<typeof createTickQueue<import('./type').TickQuequeData>>} */
+    /** @type {ReturnType<typeof createTickQueue<import('./type').TickQueueData>>} */
     createTickQueue({ name: "Tick" })
   );
   var queque = tickQueue.queue;
-  var isTickQuequeEmpty = tickQueue.isEmpty;
-  var incrementTickQueuque = tickQueue.increment;
+  var isTickQueueEmpty = tickQueue.isEmpty;
+  var incrementTickQueue = tickQueue.increment;
   var tick = tickQueue.tick;
 
   // src/js/mob/mob-js/modules/common-event.js
@@ -8126,22 +8126,22 @@
     applyBindProps({
       componentId,
       repeatPropBind,
-      inizilizeWatcher: false
+      initializeWatcher: false
     });
   };
   var applyBindProps = async ({
     componentId,
     repeatPropBind,
-    inizilizeWatcher
+    initializeWatcher
   }) => {
     const moduleId = bindComponentTobindId.get(componentId);
     if (!moduleId) return;
-    if (inizilizeWatcher) bindComponentTobindId.delete(componentId);
+    if (initializeWatcher) bindComponentTobindId.delete(componentId);
     const dynamicProps = bindPropsMap.get(moduleId);
     if (!dynamicProps) return;
     const { observe, props, parentId } = dynamicProps;
     const observeParsed = repeatPropBind && repeatPropBind?.length > 0 && !observe.includes(repeatPropBind) ? [...observe, repeatPropBind] : [...observe];
-    if (!inizilizeWatcher) {
+    if (!initializeWatcher) {
       const parentState2 = getStateById(parentId ?? "");
       bindPropsMap.set(moduleId, {
         ...dynamicProps,
@@ -8158,11 +8158,11 @@
     }
     let isWatchRunning = false;
     const onUpdate = (state) => async () => {
-      const decrementQueue = incrementTickQueuque({
+      const decrementQueue = incrementTickQueue({
         state,
         componentId,
         moduleId: "",
-        type: QUEQUE_TYPE_BINDPROPS
+        type: QUEUE_TYPE_BINDPROPS
       });
       await repeaterTick();
       await invalidateTick();
@@ -8196,7 +8196,7 @@
       id: componentId,
       unWatchArray: unWatchArray.filter((item) => item !== void 0)
     });
-    if (!inizilizeWatcher) return;
+    if (!initializeWatcher) return;
     const keysToDelete = [];
     for (const [key, value] of bindPropsMap) {
       const { componentId: currentComponentId } = value;
@@ -8323,13 +8323,13 @@
     invalidateParent,
     includeParentElement = false
   }) => {
-    const invalidatToDelete = getRepeatOrInvalidateInsideElement({
+    const invalidateToDelete = getRepeatOrInvalidateInsideElement({
       moduleParentElement: invalidateParent,
       componentId: id,
       module: MODULE_INVALIDATE,
       includeParentElement
     });
-    for (const { unsubscribe: unsubscribe3, moduleId } of invalidatToDelete) {
+    for (const { unsubscribe: unsubscribe3, moduleId } of invalidateToDelete) {
       for (const fn of unsubscribe3) {
         fn();
       }
@@ -8404,7 +8404,7 @@
     container.textContent = "";
   };
 
-  // src/js/mob/mob-js/modules/bind-effetc/index.js
+  // src/js/mob/mob-js/modules/bind-effect/index.js
   var bindEffectMap = /* @__PURE__ */ new Map();
   var getExplicitBind = (observe) => {
     const observeArray = modules_exports.checkType(Array, observe) ? observe : [observe];
@@ -8789,8 +8789,8 @@
     }
   };
 
-  // src/js/mob/mob-js/modules/repeater/action/initialize/inizialize-nested-repeat.js
-  var inizializeNestedRepeat = ({ repeatParent, id }) => {
+  // src/js/mob/mob-js/modules/repeater/action/initialize/initialize-nested-repeat.js
+  var initializeNestedRepeat = ({ repeatParent, id }) => {
     if (!repeatParent) return;
     const repeaterToInitialize = getRepeatOrInvalidateInsideElement({
       moduleParentElement: repeatParent,
@@ -8803,8 +8803,8 @@
     }
   };
 
-  // src/js/mob/mob-js/modules/invalidate/action/set/set-invalidate-unsubcribe.js
-  var addInvalidateUnsubcribe = ({ invalidateId, unsubscribe: unsubscribe3 }) => {
+  // src/js/mob/mob-js/modules/invalidate/action/set/set-invalidate-unsubscribe.js
+  var addInvalidateUnsubscribe = ({ invalidateId, unsubscribe: unsubscribe3 }) => {
     const item = invalidateInstancesMap.get(invalidateId);
     if (!item) return;
     invalidateInstancesMap.set(invalidateId, { ...item, unsubscribe: unsubscribe3 });
@@ -8840,8 +8840,8 @@
     }
   };
 
-  // src/js/mob/mob-js/modules/invalidate/action/initialize/inizialize-nested-invalidate.js
-  var inizializeNestedInvalidate = ({ invalidateParent, id }) => {
+  // src/js/mob/mob-js/modules/invalidate/action/initialize/initialize-nested-invalidate.js
+  var initializeNestedInvalidate = ({ invalidateParent, id }) => {
     if (!invalidateParent) return;
     const invalidateToInitialize = getRepeatOrInvalidateInsideElement({
       moduleParentElement: invalidateParent,
@@ -8854,8 +8854,8 @@
     }
   };
 
-  // src/js/mob/mob-js/modules/invalidate/action/initialize/inizialize-invalidate-watch.js
-  var inizializeInvalidateWatch = async ({
+  // src/js/mob/mob-js/modules/invalidate/action/initialize/initialize-invalidate-watch.js
+  var initializeInvalidateWatch = async ({
     observe = [],
     beforeUpdate = () => Promise.resolve(),
     afterUpdate = () => {
@@ -8876,23 +8876,23 @@
       const invalidateParent = getInvalidateParent({
         id: invalidateId
       });
-      const descrementQueue = incrementTickQueuque({
+      const decrementQueue = incrementTickQueue({
         state,
         componentId: id,
         moduleId: invalidateId,
-        type: QUEQUE_TYPE_INVALIDATE
+        type: QUEUE_TYPE_INVALIDATE
       });
-      const decrementInvalidateQueque = incrementInvalidateTickQueuque({
+      const decrementInvalidateQueue = incrementInvalidateTickQueue({
         state,
         componentId: id,
         invalidateId,
-        type: QUEQUE_TYPE_INVALIDATE
+        type: QUEUE_TYPE_INVALIDATE
       });
       const releaseUpdate = () => {
         isWatchRunning = false;
         unFreezePropById({ id, prop: state });
-        descrementQueue();
-        decrementInvalidateQueque();
+        decrementQueue();
+        decrementInvalidateQueue();
       };
       isWatchRunning = true;
       modules_exports.useNextLoop(async () => {
@@ -8922,7 +8922,7 @@
           invalidateId
         });
         const repeatValue = repeatContext?.current?.["value"];
-        if (repeatContext && repeatValue !== REPATE_PROXI_FAIL) {
+        if (repeatContext && repeatValue !== REPEAT_PROXI_FAIL) {
           const { repeatId, observe: observe2, key, current } = repeatContext;
           setRepeatAttribute({
             components: elements.flatMap(
@@ -8961,8 +8961,8 @@
           releaseUpdate();
           return;
         }
-        inizializeNestedInvalidate({ invalidateParent, id });
-        inizializeNestedRepeat({ repeatParent: invalidateParent, id });
+        initializeNestedInvalidate({ invalidateParent, id });
+        initializeNestedRepeat({ repeatParent: invalidateParent, id });
         releaseUpdate();
         afterUpdate();
       });
@@ -8970,7 +8970,7 @@
     const unsubScribeArray = observe.map(
       (state) => watch(state, onUpdate(state))
     );
-    addInvalidateUnsubcribe({
+    addInvalidateUnsubscribe({
       invalidateId,
       unsubscribe: unsubScribeArray
     });
@@ -9013,7 +9013,7 @@
   };
 
   // src/js/mob/mob-js/modules/invalidate/action/set/set-invalidate-instances-map-scoped-id.js
-  var initializeInvalidateInstacesMap = ({
+  var initializeInvalidateInstancesMap = ({
     invalidateId,
     scopeId,
     observe
@@ -9032,8 +9032,8 @@
     });
   };
 
-  // src/js/mob/mob-js/modules/repeater/action/set/set-repeat-unsubcribe.js
-  var addRepeatUnsubcribe = ({ repeatId, unsubscribe: unsubscribe3 }) => {
+  // src/js/mob/mob-js/modules/repeater/action/set/set-repeat-unsubscribe.js
+  var addRepeatUnsubscribe = ({ repeatId, unsubscribe: unsubscribe3 }) => {
     const item = repeatInstancesMap.get(repeatId);
     if (!item) return;
     repeatInstancesMap.set(repeatId, { ...item, unsubscribe: unsubscribe3 });
@@ -9201,7 +9201,7 @@
     index,
     repeatId
   }) => {
-    const { alive, value: inistalState } = getRepeaterInstancesCurrentData({
+    const { alive, value: initialState } = getRepeaterInstancesCurrentData({
       repeatId
     });
     if (!alive) {
@@ -9209,7 +9209,7 @@
         {},
         {
           get() {
-            return REPATE_PROXI_FAIL;
+            return REPEAT_PROXI_FAIL;
           },
           set() {
             return false;
@@ -9217,9 +9217,9 @@
         }
       );
     }
-    const startValue = hasKey ? inistalState?.find(
+    const startValue = hasKey ? initialState?.find(
       (item) => item[key] === keyValue
-    ) : inistalState?.[index];
+    ) : initialState?.[index];
     let currentValue = startValue;
     let lastValue = startValue;
     return new Proxy(
@@ -9232,7 +9232,7 @@
               repeatId
             }
           );
-          if (!alive2) return REPATE_PROXI_FAIL;
+          if (!alive2) return REPEAT_PROXI_FAIL;
           const maxValue = Math.max(state?.length - 1, 0);
           if (prop === REPEAT_PROXI_INDEX) {
             if (hasKey) {
@@ -9262,24 +9262,24 @@
   };
 
   // src/js/mob/mob-js/modules/repeater/update/utils.js
-  var updateRepeaterWitoutKey = ({
+  var updateRepeaterWithoutKey = ({
     diff,
     current,
-    previousLenght,
+    previousLength,
     render: render2,
     state,
     repeatId
   }) => {
     const renderedDOM = Array.from({ length: diff }).keys().map((_item, index) => {
-      const initialValue = current?.[index + previousLenght];
-      const initialIndex = index + previousLenght;
+      const initialValue = current?.[index + previousLength];
+      const initialIndex = index + previousLength;
       const proxiObject = getRepeatProxi({
         observe: state,
         hasKey: false,
         index: initialIndex,
         repeatId
       });
-      if (proxiObject?.["value"] === REPATE_PROXI_FAIL) return;
+      if (proxiObject?.["value"] === REPEAT_PROXI_FAIL) return;
       const rawRender = render2({
         initialIndex,
         initialValue,
@@ -9314,7 +9314,7 @@
       (element) => element !== null && element !== void 0
     );
   };
-  var updateRepeaterWithtKey = ({
+  var updateRepeaterWithKey = ({
     currentValue,
     index,
     state,
@@ -9331,7 +9331,7 @@
       index,
       repeatId
     });
-    if (proxiObject?.["value"] === REPATE_PROXI_FAIL) return;
+    if (proxiObject?.["value"] === REPEAT_PROXI_FAIL) return;
     const fragment = render2({
       initialIndex: index,
       initialValue: currentValue,
@@ -9362,7 +9362,7 @@
     });
     return fragment;
   };
-  var getRepeatIntialRender = ({
+  var getRepeatInitialRender = ({
     currentUnique,
     render: render2,
     observe,
@@ -9379,7 +9379,7 @@
         index,
         repeatId
       });
-      if (proxiObject?.["value"] === REPATE_PROXI_FAIL) return;
+      if (proxiObject?.["value"] === REPEAT_PROXI_FAIL) return;
       const fragment = render2({
         initialIndex: index,
         initialValue: item,
@@ -9458,7 +9458,7 @@
       key
     )) {
       if (isNewElement) {
-        const newElement = updateRepeaterWithtKey({
+        const newElement = updateRepeaterWithKey({
           currentValue: currentUnique[index],
           index,
           state,
@@ -9511,14 +9511,14 @@
     repeatId,
     id
   }) => {
-    const currentLenght = current.length;
-    const previousLenght = previous.length;
-    const diff = currentLenght - previousLenght;
+    const currentLength = current.length;
+    const previousLength = previous.length;
+    const diff = currentLength - previousLength;
     if (diff > 0) {
-      const currentRender = updateRepeaterWitoutKey({
+      const currentRender = updateRepeaterWithoutKey({
         diff,
         current,
-        previousLenght,
+        previousLength,
         render: render2,
         state,
         repeatId
@@ -9539,7 +9539,7 @@
           ({ index, element }) => [index, element]
         )
       );
-      for (let index = currentLenght; index < previousLenght; index++) {
+      for (let index = currentLength; index < previousLength; index++) {
         const components = getComponents2(index);
         if (components.length > 0) {
           destroyItemWithComponents({ id, components });
@@ -9641,17 +9641,17 @@
           state,
           container: repeaterParentElement
         });
-      const descrementQueue = incrementTickQueuque({
+      const decrementQueue = incrementTickQueue({
         state,
         componentId: id,
         moduleId: repeatId,
-        type: QUEQUE_TYPE_REPEATER
+        type: QUEUE_TYPE_REPEATER
       });
-      const descrementRepeaterQueue = incrementRepeaterTickQueuque({
+      const decrementRepeaterQueue = incrementRepeaterTickQueue({
         state,
         componentId: id,
         repeatId,
-        type: QUEQUE_TYPE_REPEATER
+        type: QUEUE_TYPE_REPEATER
       });
       freezePropById({ id, prop: state });
       const previousData = shouldRebuild ? [] : previous;
@@ -9688,8 +9688,8 @@
           container: repeaterParentElement
         });
         unFreezePropById({ id, prop: state });
-        descrementQueue();
-        descrementRepeaterQueue();
+        decrementQueue();
+        decrementRepeaterQueue();
       };
       const childrenBeforeUdateByRepeatId = getRepeaterComponentChildren({
         repeatId
@@ -9731,11 +9731,11 @@
         }
         releaseUpdate();
         if (!repeatExists) return;
-        inizializeNestedInvalidate({
+        initializeNestedInvalidate({
           invalidateParent: repeaterParentElement,
           id
         });
-        inizializeNestedRepeat({
+        initializeNestedRepeat({
           repeatParent: repeaterParentElement,
           id
         });
@@ -9751,8 +9751,8 @@
     return unsubscribe3;
   };
 
-  // src/js/mob/mob-js/modules/repeater/action/initialize/inizialize-repeat-watch.js
-  var inizializeRepeatWatch = ({
+  // src/js/mob/mob-js/modules/repeater/action/initialize/initialize-repeat-watch.js
+  var initializeRepeatWatch = ({
     repeatId,
     persistent,
     state,
@@ -9780,7 +9780,7 @@
       render: render2,
       missedUpdate
     });
-    addRepeatUnsubcribe({
+    addRepeatUnsubscribe({
       repeatId,
       unsubscribe: unsubscribe3
     });
@@ -9884,11 +9884,11 @@
         position: position2 = "afterbegin",
         clean: clean2 = true
       }) => {
-        const decrementQueue = incrementTickQueuque({
+        const decrementQueue = incrementTickQueue({
           state: "",
           componentId: id,
           moduleId: "",
-          type: QUEQUE_TYPE_RENDER_COMPONENT
+          type: QUEUE_TYPE_RENDER_COMPONENT
         });
         try {
           if (clean2) {
@@ -9926,7 +9926,7 @@
         return getChildrenIdByName({ id, componentName });
       },
       /**
-       * Ts issue, prop coem as string\number\symbol, convert in string.
+       * Ts issue, prop come as string\number\symbol, convert in string.
        */
       freezeProp: (prop) => {
         const bindParsed = current_key_exports.extractkeyFromProp(prop);
@@ -9957,7 +9957,7 @@
         if (unsubscribeParent)
           setDynamicPropsWatch({ id, unWatchArray: [unsubscribeParent] });
       },
-      onMount: (cb) => addOnMoutCallback({ id, cb }),
+      onMount: (cb) => addOnMountCallback({ id, cb }),
       addMethod: (name, fn) => {
         addMethodById({ id, name, fn });
       },
@@ -10012,7 +10012,7 @@
         const bindTextId = modules_exports.getUnivoqueId();
         const render2 = () => renderBindText(id, strings, ...values);
         const initialRender = render2();
-        addBindTextToInitialzie(bindTextId, {
+        addBindTextToInitialize(bindTextId, {
           id,
           render: render2,
           props: values,
@@ -10028,7 +10028,7 @@
         const bindObjectId = modules_exports.getUnivoqueId();
         const render2 = () => renderBindObject(strings, ...values);
         const initialRender = render2();
-        addBindObjectToInitialzie(bindObjectId, {
+        addBindObjectToInitialize(bindObjectId, {
           id,
           keys,
           render: render2,
@@ -10054,7 +10054,7 @@
         );
         const invalidateRender = () => render2();
         initializeInvalidateIdsMap({ invalidateId, scopeId: id });
-        initializeInvalidateInstacesMap({
+        initializeInvalidateInstancesMap({
           invalidateId,
           scopeId: id,
           observe: observeParsed
@@ -10065,7 +10065,7 @@
             const missedProps = observeParsed.filter(
               (prop, index) => getState()?.[prop] !== renderedState[index]
             );
-            inizializeInvalidateWatch({
+            initializeInvalidateWatch({
               missedProps,
               observe: (
                 /** @type {string[]} */
@@ -10118,7 +10118,7 @@
           repeatId,
           currentData: currentUnique
         });
-        const initialDOMRender = getRepeatIntialRender({
+        const initialDOMRender = getRepeatInitialRender({
           currentUnique,
           render: render2,
           observe: observeParsed,
@@ -10130,7 +10130,7 @@
           repeatId,
           initializeModule: () => {
             const stateAtInit = getState()?.[observeParsed];
-            inizializeRepeatWatch({
+            initializeRepeatWatch({
               missedUpdate: stateAtInit === initialState ? void 0 : {
                 current: stateAtInit,
                 previous: initialState
@@ -10220,9 +10220,9 @@
     };
   };
 
-  // src/js/mob/mob-js/component/action/remove-and-destroy/cancellable-component/add-persisitent-component.js
-  var addNonPersisitentComponent = (id) => {
-    nonPersisitentComponentSet.add(id);
+  // src/js/mob/mob-js/component/action/remove-and-destroy/cancellable-component/add-persistent-component.js
+  var addNonPersistentComponent = (id) => {
+    nonPersistentComponentSet.add(id);
   };
 
   // src/js/mob/mob-js/component/index.js
@@ -10256,7 +10256,7 @@
       store2.bindStore(bindStore);
     }
     if (!persistent) {
-      addNonPersisitentComponent(id);
+      addNonPersistentComponent(id);
     }
     if (componentRepeatId && componentRepeatId.length > 0) {
       setRepeaterComponentChildren({
@@ -10296,7 +10296,7 @@
         const propToString = current_key_exports.extractkeyFromProp(prop);
         const isProp = exportableStateSet.has(propToString);
         if (isProp)
-          propStrignWarining({
+          propStringWarning({
             prop: propToString,
             componentName,
             action: "updateState"
@@ -10311,7 +10311,7 @@
         const propToString = current_key_exports.extractkeyFromProp(prop);
         const isProp = exportableStateSet.has(propToString);
         if (isProp)
-          propStrignWarining({
+          propStringWarning({
             prop: propToString,
             componentName,
             action: "updateState"
@@ -10333,7 +10333,7 @@
         const propToString = current_key_exports.extractkeyFromProp(prop);
         const isProp = exportableStateSet.has(propToString);
         if (isProp) {
-          propStrignWarining({
+          propStringWarning({
             prop: propToString,
             componentName,
             action: "computed"
@@ -10514,18 +10514,18 @@
           bindEventsId
         });
       }
-      const shoulBeScoped = scoped ?? getDefaultComponent().scoped;
-      if (shoulBeScoped) {
+      const shouldBeScoped = scoped ?? getDefaultComponent().scoped;
+      if (shouldBeScoped) {
         await fireOnMountCallback({
           id,
           element: newElement
         });
       }
-      newElement?.inizializeCustomComponent?.(objectFromComponentFunction);
+      newElement?.initializeCustomComponent?.(objectFromComponentFunction);
       functionToFireAtTheEnd.push({
         id,
         onMount: async () => {
-          if (shoulBeScoped) return;
+          if (shouldBeScoped) return;
           await fireOnMountCallback({
             id,
             element: newElement
@@ -10535,7 +10535,7 @@
           applyBindProps({
             componentId: id,
             repeatPropBind,
-            inizilizeWatcher: true
+            initializeWatcher: true
           });
         }
       });
@@ -10619,9 +10619,9 @@
   };
   var getRestoreScroll = () => shouldRestoreScroll;
 
-  // src/js/mob/mob-js/component/action/remove-and-destroy/cancellable-component/destroy-all-non-persisitent-component.js
+  // src/js/mob/mob-js/component/action/remove-and-destroy/cancellable-component/destroy-all-non-persistent-component.js
   var removeCancellableComponent = () => {
-    for (const id of nonPersisitentComponentSet) {
+    for (const id of nonPersistentComponentSet) {
       removeAndDestroyById({ id });
     }
   };
@@ -10634,7 +10634,7 @@
   var getPageName = () => basePageName;
 
   // src/js/mob/mob-js/route/load-page.js
-  var scrolMap = /* @__PURE__ */ new Map();
+  var scrollMap = /* @__PURE__ */ new Map();
   var createRouteString = ({ route, params: params3 }) => {
     return Object.entries(params3).reduce((previous, [key, value]) => {
       return `${previous}-${key}-${value}`;
@@ -10661,8 +10661,8 @@
       params: activeParamsFromRoute
     });
     const newScrollY = window.scrollY;
-    scrolMap.set(fromRouteUID, newScrollY);
-    const scrollY = scrolMap.get(toRouteUID) ?? 0;
+    scrollMap.set(fromRouteUID, newScrollY);
+    const scrollY = scrollMap.get(toRouteUID) ?? 0;
     mainStore.set(MAIN_STORE_BEFORE_ROUTE_CHANGE, {
       currentRoute: fromRoute.route,
       currentTemplate: fromRoute.templateName,
@@ -10679,15 +10679,15 @@
     removeOrphanTempIds();
     mainStore.set(MAIN_STORE_ACTIVE_ROUTE, { route, templateName });
     mainStore.set(MAIN_STORE_ACTIVE_PARAMS, params3);
-    const routeObejct = getRouteByHash({ hash: route });
-    const skipTransitionParsed = skipTransition || routeObejct?.skipTransition;
-    const props = routeObejct?.props ?? {};
+    const routeObject = getRouteByHash({ hash: route });
+    const skipTransitionParsed = skipTransition || routeObject?.skipTransition;
+    const props = routeObject?.props ?? {};
     const routeData = {
-      hash: routeObejct?.hash ?? "",
-      pageName: routeObejct?.pageName ?? "",
-      templateName: routeObejct?.templateName ?? ""
+      hash: routeObject?.hash ?? "",
+      pageName: routeObject?.pageName ?? "",
+      templateName: routeObject?.templateName ?? ""
     };
-    const content = await routeObejct?.layout?.({ data: routeData, params: params3, props }) ?? "";
+    const content = await routeObject?.layout?.({ data: routeData, params: params3, props }) ?? "";
     const beforePageTransition3 = getBeforePageTransition();
     let clone = contentElement.cloneNode(true);
     if (beforePageTransition3 && clone && !skipTransitionParsed) {
@@ -10728,7 +10728,7 @@
       });
       clone.remove();
     }
-    document.title = routeObejct?.pageName ? `${getPageName()} - ${routeObejct.pageName}` : getPageName();
+    document.title = routeObject?.pageName ? `${getPageName()} - ${routeObject.pageName}` : getPageName();
     clone = null;
     unWatchRouteChange?.();
     mainStore.set(MAIN_STORE_ROUTE_IS_LOADING, false);
@@ -10757,7 +10757,7 @@
   var getTemplateName = ({ hash = "" }) => {
     return getRouteByHash({ hash })?.templateName ?? "";
   };
-  var getRestoreScrollVale = ({ hash = "" }) => {
+  var getRestoreScrollValue = ({ hash = "" }) => {
     return getRouteByHash({ hash })?.restoreScroll ?? true;
   };
 
@@ -10793,9 +10793,9 @@
     shouldLoadRoute = true,
     fromHistory = false
   } = {}) => {
-    const fullHashWithParmas = globalThis.location.hash;
-    const historyObejct = {
-      hash: fullHashWithParmas
+    const fullHashWithParams = globalThis.location.hash;
+    const historyObject = {
+      hash: fullHashWithParams
     };
     const { routeIsLoading } = mainStore.get();
     if (routeIsLoading) {
@@ -10803,12 +10803,12 @@
       return;
     }
     if (!fromHistory)
-      history.replaceState({ nextId: historyObejct }, "", fullHashWithParmas);
+      history.replaceState({ nextId: historyObject }, "", fullHashWithParams);
     const { route: currentRoute, isRedirect } = tryRedirect({
-      route: fullHashWithParmas
+      route: fullHashWithParams
     });
     if (isRedirect) {
-      history.replaceState({ nextId: historyObejct }, "", `#${currentRoute}`);
+      history.replaceState({ nextId: historyObject }, "", `#${currentRoute}`);
     }
     const parts = currentRoute.split("?");
     const search = sanitizeParams(parts?.[1] ?? "");
@@ -10827,7 +10827,7 @@
       await loadPage({
         route: targetRoute,
         templateName: targetTemplate,
-        isBrowserNavigation: getRestoreScrollVale({ hash: currentCleanHash }) && fromHistory,
+        isBrowserNavigation: getRestoreScrollValue({ hash: currentCleanHash }) && fromHistory,
         params: params3,
         skipTransition: fromHistory || currentSkipTransition ? true : false
       });
@@ -10972,7 +10972,7 @@
   };
 
   // src/js/mob/mob-js/parse/steps/from-object.js
-  var attributesComponentExeptions = /* @__PURE__ */ new Map([
+  var attributesComponentExceptions = /* @__PURE__ */ new Map([
     [ATTR_BIND_EFFECT, ATTR_BIND_EFFECT_INSTANCE]
   ]);
   var guardAnchorWhileRouteLoading = (anchor) => {
@@ -11041,7 +11041,7 @@
         modulesArray
       ) {
         for (const [key, value] of Object.entries(item)) {
-          const keyParsed = attributesComponentExeptions?.get(key) ?? key;
+          const keyParsed = attributesComponentExceptions?.get(key) ?? key;
           rootElement.setAttribute(
             keyParsed,
             /** @type {any} */
@@ -14961,14 +14961,14 @@
   };
   var initPointerEnd = () => {
     clearPendingDebounce();
-    const debouceFunctionReference2 = () => {
+    const debouceFunctionReference = () => {
       clearPendingDebounce();
       debounceTimeoutId = setTimeout(() => {
         debounceTimeoutId = null;
         onPointerEnd();
       }, DEBOUNCE_DELAY);
     };
-    unsubscribeDetectEnd = modules_exports.usePointerMove(debouceFunctionReference2);
+    unsubscribeDetectEnd = modules_exports.usePointerMove(debouceFunctionReference);
   };
   var init10 = () => {
     if (isInitialized10) return;
@@ -15029,7 +15029,7 @@
       });
     });
   };
-  var addCallback9 = (cb) => {
+  var addCallback10 = (cb) => {
     if (globalThis.window === void 0) {
       return () => {
       };
@@ -15069,7 +15069,7 @@
       rawSpeedY = 1;
     };
   };
-  var handleVelocity = addCallback9;
+  var handleVelocity = addCallback10;
 
   // src/js/mob/mob-motion/core.js
   function setDefault(props) {

@@ -5,14 +5,14 @@
  * (`watchById(parentId, …)`). Un nodo nativo rimosso da un repeat/invalidate non distrugge nessuno store: il watcher
  * si scollega solo quando scatta e trova il nodo staccato (`!isConnected`). Per questo ogni modulo osserva a forza
  * anche le prop del repeat/invalidate del componente (`getRepeaterObservedByComponentid`,
- * `getInvalidateObservedByComponentid` in `modules/{bind-effetc,bind-text,bind-object}/index.js`): la rimozione
+ * `getInvalidateObservedByComponentid` in `modules/{bind-effect,bind-text,bind-object}/index.js`): la rimozione
  * stessa fa scattare il watcher. Senza, un bind che osserva solo `flag` resta vivo finché `flag` non cambia.
  *
  * Il test conta i watcher in `watcherByProp` dello store del componente host (non visibile da `MobJsInternal`, quindi
  * fuori da `memory.test.js`) e non tocca mai `flag`/`label`: le size devono tornare quelle di riferimento solo per
  * effetto della rimozione dei nodi.
  *
- * Spec: modules/bind-effetc/index.js:238, modules/bind-text/index.js:196, modules/bind-object/index.js:171;
+ * Spec: modules/bind-effect/index.js:238, modules/bind-text/index.js:196, modules/bind-object/index.js:171;
  * test/docs/MOB-JS.md §7 "Ciclo di vita e memoria".
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';

@@ -23,15 +23,15 @@ function createStore(data) {
 
 ```javascript
 /** @type{Set<() => any>} */
-const setTimeOutQueque = new Set();
+const setTimeoutQueue = new Set();
 
-const runQueque = () => {
+const runQueue = () => {
     /**
      * Work on a copy of the queue, cleared before running it:
      * a useNextLoop called inside a callback goes to the next loop.
      */
-    const current = [...setTimeOutQueque];
-    setTimeOutQueque.clear();
+    const current = [...setTimeoutQueue];
+    setTimeoutQueue.clear();
 
     let index = 0;
 
@@ -47,14 +47,14 @@ const runQueque = () => {
         const remaining = current.slice(index + 1);
 
         if (remaining.length > 0) {
-            const added = [...setTimeOutQueque];
-            setTimeOutQueque.clear();
+            const added = [...setTimeoutQueue];
+            setTimeoutQueue.clear();
 
             for (const fn of [...remaining, ...added]) {
-                setTimeOutQueque.add(fn);
+                setTimeoutQueue.add(fn);
             }
 
-            if (added.length === 0) setTimeout(runQueque, 0);
+            if (added.length === 0) setTimeout(runQueue, 0);
         }
     }
 };
@@ -64,10 +64,10 @@ const runQueque = () => {
  * @returns {void}
  */
 export const useNextLoop = (fn) => {
-    setTimeOutQueque.add(fn);
+    setTimeoutQueue.add(fn);
 
-    if (setTimeOutQueque.size === 1) {
-        setTimeout(runQueque, 0);
+    if (setTimeoutQueue.size === 1) {
+        setTimeout(runQueue, 0);
     }
 };
 ```
@@ -405,7 +405,7 @@ myStore.watch('myProp', (value) => {
 });
 
 /**
- * Simple propierties
+ * Simple properties
  */
 proxi.myProp = 'test value';
 proxi.myProp = 'test value 2';
@@ -1074,15 +1074,15 @@ updateMainMap(instanceId, state); // Aggiornamento
 **Punti dove il Pattern è applicato**
 
 - `store-set.js` -> `setProp()`, `setObj()` -> `store`, `validationStatusObject`
-- `store-set.js` -> `addToComputedWaitLsit()` -> `computedPropsQueque` ( Set )
+- `store-set.js` -> `addToComputedWaitList()` -> `computedPropsQueue` ( Set )
 - `store-set.js` -> `storeComputedAction()` -> `callbackComputed`, `computedByProp`
 - `store-watch.js` -> `subscribeWatch()`, `unsubScribeWatch()` -> `watcherByProp`, `watcherMetadata`
-- `store-set.js` -> `fireComputed()`, `initializeCompuntedProp()` -> `computedSkippedByFreeze` ( Set )
+- `store-set.js` -> `fireComputed()`, `initializeComputedProp()` -> `computedSkippedByFreeze` ( Set )
 - `frozen-prop.js` -> `frozenProp` ( Set ), `proxi-read-only.js` -> `proxiReadOnlyProp` ( Set )
 
 Altri campi sono invece **sostituiti** con un valore nuovo, visibile solo dopo `updateMainMap`: `bindInstance`,
-`bindInstanceBy`, `unsubscribeBindInstance`, `computedRunning`, i proxi, e `computedPropsQueque` quando `fireComputed()`
-lo svuota. `waitMap` ( `fire-queque.js` ) è una Map globale, fuori dal record dello store.
+`bindInstanceBy`, `unsubscribeBindInstance`, `computedRunning`, i proxi, e `computedPropsQueue` quando `fireComputed()`
+lo svuota. `waitMap` ( `fire-queue.js` ) è una Map globale, fuori dal record dello store.
 
 **Perché è Sicuro**
 
@@ -1091,7 +1091,7 @@ lo svuota. `waitMap` ( `fire-queque.js` ) è una Map globale, fuori dal record d
 ```javascript
 // Tutte le operazioni tra get e update sono atomiche
 const state = getStateFromMainMap(instanceId); // Tick 1 - Inizio
-state.computedPropsQueque.add(prop); // Tick 1 - Esecuzione
+state.computedPropsQueue.add(prop); // Tick 1 - Esecuzione
 updateMainMap(instanceId, state); // Tick 1 - Fine
 // Non esiste interleaving possibile
 ```
@@ -1110,7 +1110,7 @@ updateMainMap(instanceId, state); // Tick 1 - Fine
 - Isolamento dei Callback
 
 ```javascript
-// In fire-queque.js
+// In fire-queue.js
 if (isFirstCycle) {
     useNextLoop(() => {
         // Qui lo stato è garantito stabile

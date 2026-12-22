@@ -239,7 +239,7 @@ export const buildPanoramica = () => {
         badges: [
             ['componentMap', 'durable'],
             ['instanceMap', 'durable'],
-            ['nonPersisitentComponentSet', 'durable'],
+            ['nonPersistentComponentSet', 'durable'],
             ['componentChildren', 'durable'],
             ['bindPropsMap', 'transit'],
         ],
@@ -408,7 +408,7 @@ export const buildPanoramica = () => {
             '`addWithKey`/`addWithoutKey` (sync, per item): toglie, riusa, crea',
             `${BR} parse del contenitore: i nuovi leggono il proxi dell'item`,
             `${BR} \`useNextLoop\`: esiste ancora? (I15) \`afterUpdate\`, \`releaseUpdate\``,
-            '(guardia, freeze, code), `inizializeNestedRepeat/Invalidate` (I6)',
+            '(guardia, freeze, code), `initializeNestedRepeat/Invalidate` (I6)',
         ],
         badges: [
             ['queque', 'queue'],
@@ -430,7 +430,7 @@ export const buildPanoramica = () => {
             'distrugge moduli annidati e componenti, `render()`,',
             'dentro un item riapplica il contesto (I7)',
             `${BR} parse del contenitore → esiste ancora? (I15) →`,
-            '`inizializeNested*` → `releaseUpdate` → `afterUpdate`',
+            '`initializeNested*` → `releaseUpdate` → `afterUpdate`',
         ],
         badges: [
             ['queque', 'queue'],
@@ -529,7 +529,7 @@ export const buildPanoramica = () => {
                 '   contesto repeat, refs, …)',
                 '`weakElementMap` elemento → id',
                 '`freezeHolders` store → chi tiene la prop (§7.3)',
-                '`instanceMap` · `nonPersisitentComponentSet`',
+                '`instanceMap` · `nonPersistentComponentSet`',
                 '`repeatIdsMap`/`invalidateIdsMap` scope → id',
                 '`*InstancesMap` id → contenitore, host, scope,',
                 '   `initialized`, `currentData`, figli, contesto',
@@ -694,7 +694,7 @@ export const buildPanoramica = () => {
                 '`removeCancellableComponent` distrugge',
                 'tutti i componenti non persistenti',
             ],
-            badges: [['nonPersisitentComponentSet', 'durable']],
+            badges: [['nonPersistentComponentSet', 'durable']],
         },
     ];
     const xh = Math.max(...destroySpecs.map((spec) => box(spec).h));

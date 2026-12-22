@@ -2,7 +2,7 @@
  * Ciclo di vita e memoria: destroy, storeMap, getId, errori nei callback, debug.
  *
  * Spec: src/js/mob/mob-core/store/readme.md (§Destroy, §getId, "architectural note"),
- * docs/data/mob-core/store.json. Codice: store/destroy.js, store-map.js, fire-queque.js, store-debug.js.
+ * docs/data/mob-core/store.json. Codice: store/destroy.js, store-map.js, fire-queue.js, store-debug.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

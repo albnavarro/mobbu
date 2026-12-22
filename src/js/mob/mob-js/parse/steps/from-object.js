@@ -12,7 +12,7 @@ import { MAIN_STORE_ROUTE_IS_LOADING } from '../../main-store/constant';
 /**
  * Attributi da cambiare per i componenti.
  */
-const attributesComponentExeptions = new Map([
+const attributesComponentExceptions = new Map([
     [ATTR_BIND_EFFECT, ATTR_BIND_EFFECT_INSTANCE],
 ]);
 
@@ -45,7 +45,7 @@ const getClassList = (value) => {
 
     /**
      * - Usiamo filter(Boolean) per saltare stringhe vuote es spazi bianchi
-     * - /\s+/ divisiamo per spazi anche miltipli
+     * - /\s+/ divisiamo per spazi anche multipli
      */
     return valueToArray.flatMap((item) =>
         item.trim().split(/\s+/).filter(Boolean)
@@ -143,14 +143,15 @@ export const htmlObject = (data) => {
      */
     if (shouldBeComponent) {
         /**
-         * - Moduli come bindEffect efftuano una querySelectorAll su tutto i nodi figli.
-         * - I nodi componente sono placeholder o customComponent resituiti dalla funzione-componente.
+         * - Moduli come bindEffect effettuano una querySelectorAll su tutto i nodi figli.
+         * - I nodi componente sono placeholder o customComponent restituiti dalla funzione-componente.
          * - Per questi nodi usiamo un alias diverso per inizializzare il modulo a livello parente.
-         * - In parse-function-while tracciremo questi moduli separatamante.
+         * - In parse-function-while tracciremo questi moduli separatamente.
          */
         for (const item of /** @type{Record<string, any>[]} */ (modulesArray)) {
             for (const [key, value] of Object.entries(item)) {
-                const keyParsed = attributesComponentExeptions?.get(key) ?? key;
+                const keyParsed =
+                    attributesComponentExceptions?.get(key) ?? key;
                 rootElement.setAttribute(keyParsed, /** @type {any} */ (value));
             }
         }
@@ -202,7 +203,7 @@ const addContentChild = (rootElement, children) => {
          *
          * - Nested array should is flatted in main array.
          * - Repeat/Invalidate/BindObject/BindText return an array of element.
-         * - So flat all element in main conente array.
+         * - So flat all element in main content array.
          */
         if (MobCore.checkType(Array, child)) {
             addContentChild(rootElement, child);

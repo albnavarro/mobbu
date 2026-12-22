@@ -20,7 +20,7 @@ function handlePointer(eventType) {
      */
     function handler(event) {
         /**
-         * If - if there is no subscritor remove handler
+         * If - if there is no subscriber remove handler
          */
         if (callbacks.size === 0) {
             globalThis.removeEventListener(eventType, handler);
@@ -35,7 +35,7 @@ function handlePointer(eventType) {
     }
 
     /**
-     * Init - if listener is not inizializad remove it
+     * Init - if listener is not initialized remove it
      *
      * @returns {void}
      */

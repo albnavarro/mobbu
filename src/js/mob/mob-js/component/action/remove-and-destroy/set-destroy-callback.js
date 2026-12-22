@@ -1,7 +1,7 @@
 import { componentMap } from '../../component-map';
 
 /**
- * Update deestroy call back by id.
+ * Update destroy callback by id.
  *
  * @param {object} obj
  * @param {() => void} [obj.cb] Destroy callback function

@@ -121,29 +121,29 @@ export const DEFAULT_CURRENT_REPEATER_STATE = { current: {}, index: -1 };
 /**
  * @type {string} ;
  */
-export const QUEQUE_TYPE_BINDPROPS = '__QUEQUE_BINDPROPS';
+export const QUEUE_TYPE_BINDPROPS = '__QUEUE_BINDPROPS';
 
 /**
  * @type {string} ;
  */
-export const QUEQUE_TYPE_REPEATER = '__QUEQUE_REPEATER';
+export const QUEUE_TYPE_REPEATER = '__QUEUE_REPEATER';
 
 /**
  * @type {string} ;
  */
-export const QUEQUE_TYPE_RENDER_COMPONENT = '__QUEQUE_RENDER_COMPONENT';
+export const QUEUE_TYPE_RENDER_COMPONENT = '__QUEUE_RENDER_COMPONENT';
 
 /**
  * @type {string} ;
  */
-export const QUEQUE_TYPE_INVALIDATE = '__QUEQUE_INVALIDATE';
+export const QUEUE_TYPE_INVALIDATE = '__QUEUE_INVALIDATE';
 
 /**
  * @type {string} ;
  */
-export const QUEQUE_TYPE_PARSE_WATCH_ASYNC = '__PARSE_WATCH_ASYNC';
+export const QUEUE_TYPE_PARSE_WATCH_ASYNC = '__PARSE_WATCH_ASYNC';
 
 /**
  * @type {string} ;
  */
-export const QUEQUE_TYPE_PARSE_COMPONENT = '__PARSE_COMPONENT';
+export const QUEUE_TYPE_PARSE_COMPONENT = '__PARSE_COMPONENT';

@@ -26,7 +26,7 @@ export interface StoreMapValue {
     /**
      * Support map, for fast unsubscribe.
      *
-     * Get prop for unsubscribeId so we havbe direct access to watcherByProp.
+     * Get prop for unsubscribeId so we have direct access to watcherByProp.
      *
      * - Key: unsubscribeId;
      * - Value: prop
@@ -37,7 +37,7 @@ export interface StoreMapValue {
         fn: (arg0: Record<string, any>) => void;
         keys: string[];
     }>;
-    computedPropsQueque: Set<string>;
+    computedPropsQueue: Set<string>;
     computedByProp: Map<string, Set<string>>;
 
     /**
@@ -243,7 +243,7 @@ export interface storeSetAction {
     instanceId: string;
     useStrict?: boolean;
     action: 'SET' | 'UPDATE';
-    initalizeStep?: boolean;
+    initializeStep?: boolean;
 }
 
 export interface MobStoreWatchAction {
@@ -327,4 +327,4 @@ type MobStoreState<T> = {
 
 export type MobStoreParams<T = any> = Partial<MobStoreState<T>>;
 
-export type MobStoreWatchWaintList = Map<string, Map<string, any>>;
+export type MobStoreWatchWaitList = Map<string, Map<string, any>>;

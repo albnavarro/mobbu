@@ -1,7 +1,7 @@
 /**
  * Un errore in una funzione del loop non ferma il loop (INCOERENZA 100, test/docs/INCOERENZE.md).
  *
- * Prima il resto del giro andava perso e `isFrameRuning` restava `true`: nessun frame veniva più chiesto, per tutta la
+ * Prima il resto del giro andava perso e `isFrameRunning` restava `true`: nessun frame veniva più chiesto, per tutta la
  * pagina. Ora il giro interrotto riprende al `useNextLoop` successivo dal punto in cui si era fermato, con lo stesso
  * frame e lo stesso `time`. L'errore non è intercettato: resta un errore non gestito.
  *

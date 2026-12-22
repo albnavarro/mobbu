@@ -272,7 +272,7 @@ export const buildScrittura = () => {
             ],
         },
         {
-            title: 'dichiarazione (`initalizeStep`)',
+            title: 'dichiarazione (`initializeStep`)',
             ref: '§3',
             lines: [
                 'il dato resta sempre: niente ②, ⑤ e ⑥ non',
@@ -434,7 +434,7 @@ export const buildScrittura = () => {
         ],
         badges: [
             ['watcherByProp', 'durable'],
-            ['computedPropsQueque', 'transit'],
+            ['computedPropsQueue', 'transit'],
             ['waitMap', 'transit'],
             ['useNextLoop', 'queue'],
         ],

@@ -190,7 +190,7 @@ export const defineUserComponent = (componentList) => {
                      * - Si nasconde il `<slot>` interno, non l'host: nessun attributo cambia, quindi niente passa al
                      *   componente reale con `transferAllAttributes`.
                      * - Ogni elemento nasce segnaposto; il contenuto torna visibile quando l'elemento diventa il
-                     *   componente reale (`disablePlaceHolderState`, `inizializeCustomComponent`).
+                     *   componente reale (`disablePlaceHolderState`, `initializeCustomComponent`).
                      */
                     slot.style.display = 'none';
                     this.#contentSlot = slot;
@@ -338,7 +338,7 @@ export const defineUserComponent = (componentList) => {
                  *     import('../type').MobComponentMap
                  * >} data
                  */
-                inizializeCustomComponent(data) {
+                initializeCustomComponent(data) {
                     if (this.active) return;
 
                     this.active = true;
@@ -347,7 +347,7 @@ export const defineUserComponent = (componentList) => {
                     this.#isPlaceholder = false;
                     this.#showContent();
 
-                    // First connected callback when web-compoennt is initialzied
+                    // First connected callback when web-component is initialized
                     _connectedCallback?.({
                         context: this,
                         params: this.#params,

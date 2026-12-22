@@ -27,7 +27,7 @@ export const clearSlotPlaceholder = () => {
  * @param {HTMLElement | import('../../web-component/type').UserComponent} params.element
  * @returns {import('../../web-component/type').SlotComponent | undefined}
  */
-export const getUnamedPlaceholderSlot = ({ element }) => {
+export const getUnnamedPlaceholderSlot = ({ element }) => {
     return [...slotPlaceholder].find((slot) => {
         const hasSlot = !slot?.getSlotName?.() && element.contains(slot);
         if (hasSlot) slotPlaceholder.delete(slot);

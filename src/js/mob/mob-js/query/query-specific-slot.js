@@ -24,7 +24,7 @@ function selectAll(root, slotName) {
  * @param {string | undefined} slotName
  * @returns {SlotComponent | null}
  */
-export const querySecificSlot = (node, slotName) => {
+export const querySpecificSlot = (node, slotName) => {
     const root = node || document.body;
 
     for (const child of root.children) {

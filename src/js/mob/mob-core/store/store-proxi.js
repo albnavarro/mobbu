@@ -16,7 +16,7 @@ import { checkIfPropIsComputed } from './store-utils';
 import {
     storePropInProxiWarning,
     storeProxiReadOnlyWarning,
-} from './store-warining';
+} from './store-warning';
 
 /**
  * Controlla se il valore è un oggetto che dovrebbe essere congelato (non primitivi, non Map/Set che devono rimanere
@@ -31,7 +31,7 @@ const shouldFreeze = (value) => {
      *
      * - Non congelare null/undefined
      * - Non congelare primitivi
-     * - NON congelare Map e Set e funzionr. L'utente deve poterli usare con .set/.get e poi chiamare emit manualmente
+     * - NON congelare Map e Set e funzioni. L'utente deve poterli usare con .set/.get e poi chiamare emit manualmente
      */
     return (
         value != null &&
@@ -179,7 +179,7 @@ const createDynamicProxy = (instanceId, strategy) => {
                  * Es:
                  *
                  * - Proxi.myObj.prop = 2;
-                 * - `proxi.myObj`, qui il getter del proxi viene invocato resituendo un aversione congelata
+                 * - `proxi.myObj`, qui il getter del proxi viene invocato restituendo una versione congelata
                  * - `.prop = 2`, qui viene invocato il setter ma il valore é congelato.
                  */
                 if (shouldFreeze(value)) {

@@ -18,7 +18,7 @@ export const getParamsFromPlaceholder = ({ element }) => {
      * First choice is parentId passed directly in webComponent Second choice is parentId passed to initParseWatcher (
      * renderComponent: render component runtime ).
      *
-     * After first level of Node will render, all childrn has the right parentID: `addParentIdToFutureComponent({
+     * After first level of Node will render, all children has the right parentID: `addParentIdToFutureComponent({
      * element: newElement, id });`
      *
      * So after first level of node tree parentIdFromWebComponent always win.

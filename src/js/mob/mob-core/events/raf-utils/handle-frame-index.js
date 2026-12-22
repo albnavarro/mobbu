@@ -2,7 +2,7 @@ import { eventStore } from '../event-store.js';
 import { getCurrentFrame, sanitizeFrame } from './frame-state.js';
 
 /**
- * @type {Map<number, import('./type.js').HandleFrameCallbak[]>}
+ * @type {Map<number, import('./type.js').HandleFrameCallback[]>}
  */
 const indexCallbackMap = new Map();
 
@@ -66,18 +66,18 @@ const fire = ({ currentFrame, time, fps, delta }) => {
      * Get arrays of callback related to the current currentFrame indexCb is a 'global' variables instead constant to
      * reduce garbage collector
      */
-    const callabacks = indexCallbackMap.get(currentFrame) ?? [];
-    if (!callabacks || callabacks.length === 0) return;
+    const callbacks = indexCallbackMap.get(currentFrame) ?? [];
+    if (!callbacks || callbacks.length === 0) return;
 
     let fired = 0;
 
     try {
-        for (const item of callabacks) {
+        for (const item of callbacks) {
             fired++;
             item({ time, fps, delta });
         }
     } finally {
-        const remaining = callabacks.slice(fired);
+        const remaining = callbacks.slice(fired);
 
         if (remaining.length > 0) {
             indexCallbackMap.set(currentFrame, remaining);
@@ -99,7 +99,7 @@ const fire = ({ currentFrame, time, fps, delta }) => {
  *
  *     ```;
  *
- * @param {import('./type.js').HandleFrameCallbak} callback - Callback function
+ * @param {import('./type.js').HandleFrameCallback} callback - Callback function
  * @param {number} index - Decimali arrotondati, `NaN` e `Infinity` valgono 0 con un warning (`sanitizeFrame`).
  */
 const add = (callback, index) => {
@@ -117,10 +117,10 @@ const add = (callback, index) => {
     const frameIndex = indexSanitize + currentFrame;
 
     /**
-     * Add callback to array related to specific index idf exxist or create in a bigger set of callaback
+     * Add callback to array related to specific index if exist or create in a bigger set of callback
      */
-    const callabacks = indexCallbackMap.get(frameIndex) ?? [];
-    indexCallbackMap.set(frameIndex, [...callabacks, callback]);
+    const callbacks = indexCallbackMap.get(frameIndex) ?? [];
+    indexCallbackMap.set(frameIndex, [...callbacks, callback]);
     eventStore.emit('requestFrame');
 };
 

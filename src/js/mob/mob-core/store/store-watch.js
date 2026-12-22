@@ -1,8 +1,8 @@
 import { getUnivoqueId } from '../utils';
-import { removeCallbackFromWaitMap } from './fire-queque';
+import { removeCallbackFromWaitMap } from './fire-queue';
 import { getLogStyle } from './log-style';
 import { getStateFromMainMap, updateMainMap } from './store-map';
-import { storeWatchWarning } from './store-warining';
+import { storeWatchWarning } from './store-warning';
 
 /**
  * @param {import('./type').MobStoreWatchAction} param
@@ -34,7 +34,7 @@ const subscribeWatch = ({ state, prop, callback, wait }) => {
     if (!watcherByProp.has(prop)) watcherByProp.set(prop, new Map());
 
     /**
-     * Add data ( callback && wait value ) to current callbacks quque by prop.
+     * Add data ( callback && wait value ) to current callbacks queue by prop.
      */
     watcherByProp.get(prop)?.set(id, { fn: callback, wait });
 
@@ -141,7 +141,7 @@ export const watchEntryPoint = ({ instanceId, prop, callback, wait }) => {
     if (!state) return { unwatch: () => {}, success: false };
 
     /**
-     * Prioritá agli store propi ( itself )
+     * Prioritá agli store propri ( itself )
      */
     if (Object.hasOwn(state.store, prop)) {
         return watchMobStore({ instanceId, prop, callback, wait });
