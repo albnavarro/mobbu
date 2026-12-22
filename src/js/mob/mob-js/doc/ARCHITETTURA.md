@@ -708,3 +708,12 @@ Scelte confermate dall'utente e limiti noti: non vanno riproposti come difetti.
 - **V6 — Utility senza chiamanti.** `getAllUserChildPlaceholder`, `clearUserPlaceholder`, `getUserChildPlaceholderSize`
   (`modules/user-component/`), `queryFirstDepthFutureComponent` (`query/`) e `addDOMfromString` (`parse/steps/utils.js`)
   sono tenute per usi futuri: non sono residui da togliere.
+- **V7 — `onMount` parte quando tutto il parse è finito** (§3.3). Il parse aspetta anche le funzioni-componente
+  asincrone: in `onMount` il DOM è definitivo e i figli sono già montati (`lifecycle.test.js`). Il router ci si appoggia
+  per ripristinare lo scroll e avviare la transizione (`route/load-page.js`). I parse concorrenti (§3.4) e I15 sono il
+  prezzo di questa garanzia. Eccezione: `scoped` chiama `onMount` prima di creare i figli.
+    - Costo: un componente asincrono lento trattiene `onMount`, watcher ed eventi delegati di tutto il suo parse. Se lo
+      renderizza un repeat, un invalidate o `renderComponent`, anche `tick()` aspetta (§7.1), e con lui i callback degli
+      eventi e il cambio rotta di tutta l'app.
+    - Per non aspettare: funzione-componente sincrona, caricamento avviato in `onMount` senza `await`, risultato nello
+      stato.
