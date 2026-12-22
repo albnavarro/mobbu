@@ -1,6 +1,6 @@
 /**
  * `doc/architettura-frame.svg`: due frame nel tempo (rAF, next tick, rAF successivo) e la tabella "da dove chiamo,
- * quando gira". Riferimenti § / I / O a `doc/ARCHITETTURA.md`.
+ * quando gira". Riferimenti § / I / V a `doc/ARCHITETTURA.md`.
  */
 
 import {
@@ -210,7 +210,7 @@ export const buildFrame = () => {
     add(
         `<text class="title" x="30" y="44">Raf-utils — un frame nel tempo</text>`,
         `<text class="sub" x="30" y="66">Il frame N, il suo next tick e il frame N + 1, con deferredNextTick attivo (default).</text>`,
-        `<text class="sub" x="30" y="84">Le larghezze non sono tempi reali: mostrano l'ordine. § = raf-utils/doc/ARCHITETTURA.md · I = invariante · O = osservazione</text>`
+        `<text class="sub" x="30" y="84">Le larghezze non sono tempi reali: mostrano l'ordine. § = raf-utils/doc/ARCHITETTURA.md · I = invariante · V = comportamento voluto</text>`
     );
 
     // Legenda
@@ -404,7 +404,7 @@ export const buildFrame = () => {
                 'dentro `useNextTick`: girano in fondo alla',
                 'lista in corso. Chi si richiama così blocca la',
                 'pagina: per un ciclo serve `useNextFrame`',
-                '(O11)',
+                '(V3)',
             ],
         },
         {

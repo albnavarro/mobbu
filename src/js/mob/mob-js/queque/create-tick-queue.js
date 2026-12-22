@@ -5,7 +5,7 @@ import { awaitNextLoop } from './utils';
  * Limite di default di una coda. Oltre questa dimensione si assume un loop infinito di watch.
  *
  * - Una lista con un repeat/invalidate per riga mette in coda un aggiornamento per riga con un solo `setState`: il
- *   limite deve stare ben sopra il numero di moduli aggiornati insieme (1000 dava falsi allarmi, ARCHITETTURA §14 O7).
+ *   limite deve stare ben sopra il numero di moduli aggiornati insieme (1000 dava falsi allarmi, INCOERENZA 71).
  */
 export const DEFAULT_MAX_QUEUE_SIZE = 100_000;
 

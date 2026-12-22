@@ -22,7 +22,7 @@ Gli SVG sono generati: si modifica lo script e si rigenera, mai l'SVG a mano.
 
 ## Convenzioni
 
-- Ogni box rimanda a `ARCHITETTURA.md`: § = sezione, I = invariante (§11), O = osservazione (§14). Se una sezione
+- Ogni box rimanda a `ARCHITETTURA.md`: § = sezione, I = invariante (§11), V = comportamento voluto (§14). Se una sezione
   cambia numero, si aggiornano i riferimenti qui.
 - La tabella di `frame.js` (`MATRIX`) ripete quella di `ARCHITETTURA.md` §5.2: si aggiornano insieme.
 - I badge usano i colori di `lib.js` con un significato proprio di questo modulo: code (arancio), stato del loop (blu),

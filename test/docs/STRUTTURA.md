@@ -8,14 +8,14 @@ Come organizzare e scrivere i test. Layout di §1 deciso il 2026-12-09 (`README.
 
 ```
 test/
-├── docs/                    # documentazione dei test: PIANO, STRATEGIA, STRUTTURA, MOB-*, INCOERENZE
+├── docs/                    # documentazione dei test: README, STRATEGIA, STRUTTURA, MOB-*, INCOERENZE, archivio/
 ├── infra/
-│   ├── node-setup.js        # resolve hook + shim tipi DOM          (da poc/node-setup.mjs)
-│   ├── fake-browser.js      # rAF/performance.now finti, advance, warmup (da poc/fake-browser.mjs)
-│   ├── browser-harness.js   # test/eq/close/settle/frames → __TEST_RESULTS__ (estratto da poc/browser/counter.test.mjs)
+│   ├── node-setup.js        # resolve hook + shim tipi DOM
+│   ├── fake-browser.js      # rAF/performance.now finti, advance, warmup
+│   ├── browser-harness.js   # test/eq/close/settle/frames → __TEST_RESULTS__
 │   ├── mob-js-app.js        # mountApp(), navigate(), routeLoaded(): app MobJs e navigazione nei test
 │   ├── mob-motion-dom.js    # stage(), frames(), scrollToY(), scrollGradually(), waitFor(): scroll reale per MobMotion
-│   └── browser-runner.js    # esbuild + server + Chrome + CDP, più file  (da poc/browser/run.mjs)
+│   └── browser-runner.js    # esbuild + server + Chrome + CDP, più file
 ├── node/                    # gira in Node
 │   ├── mob-core/
 │   │   ├── store/<feature>.test.js
@@ -24,7 +24,7 @@ test/
 │   └── mob-motion/
 │       ├── pure/<feature>.test.js      # calcolo puro: easing, stagger, config
 │       └── clock/                      # animazioni con clock finto, una frequenza per processo:
-│           ├── helpers.js              #   setupClock, track, flush
+│           ├── helpers.js              #   setupClock, guardLoopStop, track, flush
 │           ├── <feature>.shared.js     #   test parametrizzati su hz
 │           └── <feature>-{60,120}hz.test.js  # <feature>(60) / <feature>(120)
 └── browser/                 # gira in Chrome headless
@@ -37,8 +37,8 @@ test/
 - **Niente lint né typecheck** (decisione 2026-12-09):
     - `tsconfig.json` non include `test/` e **non va aggiunto**: il language server non carica i test nel
       programma del progetto. I JSDoc nei test servono solo come aiuto nell'editor.
-    - ESLint copre `**/*.js`: aggiungere `'test/**'` agli `ignores` di `eslint.config.js` allo step 1, altrimenti
-      `npx eslint .` e l'estensione dell'editor li linterebbero (con errori sui globals di Node).
+    - ESLint copre `**/*.js`: `'test/**'` è tra i `globalIgnores` di `eslint.config.js`, altrimenti `npx eslint .` e
+      l'estensione dell'editor li linterebbero (con errori sui globals di Node).
     - Prettier sì (formattazione al salvataggio). Lo script `npm run format` copre solo `./src/**/*`: per `test/`
       lanciare `npx prettier --write test/` o estendere lo script.
     - Se un'API delle librerie cambia nome, nessun typecheck lo segnala nei test: se ne accorge `npm test`, che è la
@@ -92,7 +92,7 @@ Riferimento eseguibile: `test/infra/node-setup.js`.
       `index.js`). Node ESM li rifiuta: l'hook prova `p`, `p.js`, `p/index.js`.
 2. **Shim dei tipi DOM**: `Element`, `HTMLElement`, `NodeList` come classi vuote. Servono perché
    `store-type.js:197` li usa come etichette `case` nello switch dei tipi: senza, lo store esplode al primo `set`.
-   `Document` (aggiunto allo step 4) serve a `isElement` (`instanceof Document`), usato da `MobTween.createStaggers`.
+   `Document` serve a `isElement` (`instanceof Document`), usato da `MobTween.createStaggers`.
 
 Il setup si carica con `--import`, quindi prima di qualunque modulo della libreria.
 
@@ -214,11 +214,11 @@ Tre casi, da distinguere **prima** di toccare qualcosa:
    titolo esplicito. Nel POC: `delegateEvents` esegue un solo evento per tick (`MOB-JS.md` §4).
 3. **Bug o incoerenza della libreria**: non si corregge la libreria e non si scrive un test che "accetta" il bug.
    Si scrive il test con il comportamento atteso marcato `{ todo: 'INCOERENZA <n> (test/docs/INCOERENZE.md): …' }`
-   e si aggiunge la voce `<n>` in `INCOERENZE.md`. Le voci si verificano con l'utente a lavoro finito (step 9 del
-   piano), non durante gli step.
+   e si aggiunge la voce `<n>` in `INCOERENZE.md`, che contiene solo le voci aperte. Si decide con l'utente a lavoro
+   finito, non mentre si scrivono i test; chiusa la voce, si sposta in `archivio/INCOERENZE.md`.
 
 Se codice e documentazione divergono **fa testo il codice** (decisione 2026-12-09): il test fissa il comportamento
-del codice e nello stesso step si **aggiorna la documentazione** (`readme.md` della libreria, `docs/data/**/*.json`,
+del codice e insieme si **aggiorna la documentazione** (`readme.md` della libreria, `docs/data/**/*.json`,
 `docs/snippets/**`). Termini come "immediately" nella doc sono approssimazioni: vanno resi precisi, non presi alla
 lettera. Se il comportamento del codice sembra un bug, vale il caso 3. Esempi già sistemati:
 `watch({ immediate })`, snippet di `useNextLoop`, refuso `myProp` di `emitAsync` (`MOB-CORE.md` §1).

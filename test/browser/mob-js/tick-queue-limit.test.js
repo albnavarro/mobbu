@@ -4,7 +4,7 @@
  * Una lista con più di 1000 righe, ognuna con un invalidate e un repeat sulla stessa prop: un solo `setState` mette in
  * coda un aggiornamento per riga. Con il limite di 1000 delle code di repeat e invalidate scattava il warning "Likely an
  * infinite watch loop" e la coda veniva svuotata (attese risolte in anticipo). Le tre code ora condividono
- * un'implementazione e il limite di `tick` (100.000), alzato in passato per lo stesso motivo (ARCHITETTURA §14 O7).
+ * un'implementazione e il limite di `tick` (100.000), alzato in passato per lo stesso motivo (INCOERENZA 71).
  *
  * Spec: src/js/mob/mob-js/queque/readme.md; ARCHITETTURA.md §7.1.
  */

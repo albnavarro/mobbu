@@ -6,7 +6,7 @@
  * (ARCHITETTURA.md di MobJs §7.3). Il computed ricalcola, ma la scrittura sul target congelato è saltata: a fine
  * aggiornamento `visible` e il DOM devono comunque corrispondere all'ultimo `filter`.
  *
- * Spec: src/js/mob/mob-core/store/doc/ARCHITETTURA.md §9, §14 O2.
+ * Spec: src/js/mob/mob-core/store/doc/ARCHITETTURA.md §6.4, §9.
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import { done, test, eq, settle } from '../../infra/browser-harness.js';

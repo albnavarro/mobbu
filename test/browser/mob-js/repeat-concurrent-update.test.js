@@ -11,7 +11,7 @@
  *   cancellava anche un `freezeProp` dell'utente. Ora MobJs conta i moduli che tengono la prop e tiene a parte il
  *   blocco dell'utente: la prop si scongela quando nessuno la tiene più.
  *
- * Spec: docs/data/mob-js/{repeat,freeze-prop,unfreeze-prop}.json; ARCHITETTURA.md §7.3, I10, §14 O6.
+ * Spec: docs/data/mob-js/{repeat,freeze-prop,unfreeze-prop}.json; ARCHITETTURA.md §7.3, I10.
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import { done, test, eq, ok, settle } from '../../infra/browser-harness.js';

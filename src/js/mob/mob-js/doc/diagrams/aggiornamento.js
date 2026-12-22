@@ -263,7 +263,7 @@ export const buildAggiornamento = () => {
             526,
             R - 10,
             [
-                `${BR} \`await repeaterTick()\`: solo dentro un item (I7, INCOERENZA 66)`,
+                `${BR} \`await repeaterTick()\`: solo dentro un item (I7, §7.2)`,
                 'il proxi `current` legge `currentData`, aggiornato dal repeat',
             ],
             'wait'

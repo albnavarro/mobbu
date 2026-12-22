@@ -4,21 +4,22 @@ Documento interno. Descrive la logica dello store: dove vive lo stato, in che or
 scrittura, quali regole devono valere sempre. Serve a due cose:
 
 - decidere **dove** va una correzione, usando i meccanismi che esistono già (§13);
-- rileggere il codice per trovare comportamenti incoerenti (§14).
+- rileggere il codice per trovare comportamenti incoerenti.
+
+Descrive solo il presente: come si è arrivati qui, e le alternative scartate, sono in `test/docs/archivio/`.
 
 Se documento e codice non coincidono vale il codice: si aggiorna il documento. I riferimenti sono a funzioni e file
-(percorsi relativi a `src/js/mob/mob-core/store/`), non a numeri di riga. Stato del codice: 2026-12-20 (dopo
-`728841899`).
+(percorsi relativi a `src/js/mob/mob-core/store/`), non a numeri di riga. Stato del codice: 2026-12-20 (`23f838acf`).
 
 Documenti collegati:
 
 - `readme.md`: uso, metodo per metodo;
 - `test/docs/MOB-CORE.md`: checklist dei test e semantica temporale (§4);
 - `test/node/mob-core/store/`: i test che fissano i comportamenti descritti qui;
-- `test/docs/INCOERENZE.md`, sezione "MobCore — store": storico delle decisioni;
+- `test/docs/INCOERENZE.md`: incoerenze ancora aperte;
 - `src/js/mob/mob-js/doc/ARCHITETTURA.md` §7.3: come MobJs usa il freeze.
 
-Diagrammi (rimandano alle sezioni con §, alle invarianti con I, alle osservazioni con O). Sono generati da
+Diagrammi (rimandano alle sezioni con §, alle invarianti con I, ai comportamenti voluti con V). Sono generati da
 `doc/diagrams/` con `node src/js/mob/mob-core/store/doc/diagrams/build.js`: quando questo documento cambia, si
 aggiornano lì e si rigenerano.
 
@@ -96,15 +97,15 @@ l'involucro è nuovo, le collezioni interne sono le stesse. Ne derivano due rego
   record (`watchEntryPoint`, `addToComputedWaitLsit`).
 
 Non c'è mai un `await` tra lettura e scrittura. Ci sono però callback **sincroni** dell'utente: `__transform` e
-`__validate` in `setProp`/`setObj`, la funzione del computed in `fireComputed`. Per questo devono essere funzioni
-senza effetti sullo store (I9, O13).
+`__validate` in `setProp`/`setObj`, la funzione del computed in `fireComputed`. Per questo devono essere funzioni senza
+effetti sullo store (I9, V4).
 
 ### 2.4 Errori nel loop successivo
 
-La coda di `useNextLoop` è una sola per tutta l'app: nello stesso giro ci sono `fireComputed`, giri dei `wait` ed
-`emit` di store diversi. Ognuna di queste funzioni è l'unica che può sbloccare lo stato che l'ha prenotata:
-`computedRunning` resta alzato finché `fireComputed` non gira, la voce di `waitMap` resta finché non gira il suo giro.
-Una funzione prenotata e mai eseguita lascia quello store bloccato per sempre. Due regole lo evitano (INCOERENZA 93):
+La coda di `useNextLoop` è una sola per tutta l'app: nello stesso giro ci sono `fireComputed`, giri dei `wait` ed `emit`
+di store diversi. Ognuna di queste funzioni è l'unica che può sbloccare lo stato che l'ha prenotata: `computedRunning`
+resta alzato finché `fireComputed` non gira, la voce di `waitMap` resta finché non gira il suo giro. Una funzione
+prenotata e mai eseguita lascia quello store bloccato per sempre. Due regole lo evitano:
 
 - `runQueque` (`next-tick.js`) usa `try/finally`: l'errore **non** è intercettato e resta un errore non gestito, ma le
   funzioni rimaste tornano in coda, davanti a quelle prenotate durante il giro, e girano al loop successivo. Un errore
@@ -124,8 +125,8 @@ stesso `fireComputed`. Non c'è nulla di bloccato: il cambio successivo li fa ri
 1. `inizializeInstance`: ricava i valori (`getDataRecursive`) e le tabelle delle opzioni (`getPropRecursive`). Un
    oggetto con `__value` è una prop avanzata; ogni altro oggetto `[object Object]` (`storeType.isObject`) è un gruppo,
    letto per un solo livello. Vale anche per un'istanza di classe in forma breve (`{ p: new Foo() }`): restano solo le
-   proprietà enumerabili, con un warning che indica `__value` e `'any'` (INCOERENZA 98). Warning anche per un oggetto
-   oltre il secondo livello e per un `__value` oggetto senza `'any'`.
+   proprietà enumerabili, con un warning che indica `__value` e `'any'`. Warning anche per un oggetto oltre il secondo
+   livello e per un `__value` oggetto senza `'any'`.
 2. `inizializeValidation`: prepara `{}` per ogni gruppo. `updateMainMap` registra il record.
 3. `inizializeAllProps`: ripassa ogni valore in `storeSetEntryPoint` con `initalizeStep: true`. Serve a controllare
    tipo e validazione.
@@ -134,7 +135,7 @@ Con `initalizeStep` il dato è già nello store e **resta sempre**. Cambiano que
 
 - `__transform` non viene applicata;
 - `__strict` e `__skipEqual` non bloccano;
-- tipo sbagliato o profondità eccessiva: warning e validation `false`, senza chiamare la validate (INCOERENZE 3, 55);
+- tipo sbagliato o profondità eccessiva: warning e validation `false`, senza chiamare la validate;
 - validate fallita: warning e validation `false`;
 - nessun watcher, nessun computed.
 
@@ -168,30 +169,30 @@ Il controllo sul computed sta fuori da `storeSetEntryPoint` proprio perché anch
 ### 4.3 `setProp`, nell'ordine
 
 1. **forma**: un oggetto semplice è accettato solo con `'any'`;
-2. **transform** `(nuovo, vecchio)`. Se restituisce `null` o `undefined` si usa il valore grezzo (`??`, O10);
+2. **transform** `(nuovo, vecchio)`. Se restituisce `null` o `undefined` si usa il valore grezzo (`??`, V2);
 3. **tipo**, sul valore trasformato;
-4. **validate**: deve restituire un booleano, ogni altro valore dà warning e vale `false` (INCOERENZA 52);
+4. **validate**: deve restituire un booleano, ogni altro valore dà warning e vale `false`;
 5. **strict**: validate fallita → esce in silenzio;
-6. **skipEqual**: valore uguale al precedente → esce. La validation non si tocca (INCOERENZA 60). Con `Array`, `Map` e
-   `Set`, se uno dei due valori non è del tipo dichiarato sono diversi (INCOERENZA 86). Il confronto profondo entra
-   solo in oggetti semplici (`isPlainObject`), array, `Map`, `Set`, `Date` e `RegExp`: istanze e oggetti nativi sono
-   uguali solo se sono lo stesso riferimento (INCOERENZA 89);
+6. **skipEqual**: valore uguale al precedente → esce. La validation non si tocca. Con `Array`, `Map` e `Set`, se uno dei
+   due valori non è del tipo dichiarato sono diversi. Il confronto profondo entra solo in oggetti semplici
+   (`isPlainObject`), array, `Map`, `Set`, `Date` e `RegExp`: istanze e oggetti nativi sono uguali solo se sono lo
+   stesso riferimento;
 7. **scrittura**: `validationStatusObject`, `store`, `updateMainMap`;
 8. **reazioni** (§5, §6), se `emit` non è `false`.
 
 ### 4.4 `setObj`, cosa cambia per un gruppo
 
 1. **forma**: il payload è un oggetto e contiene solo chiavi dichiarate;
-2. **transform** solo sulle chiavi diverse dal valore corrente: l'`update` con spread ripassa tutte le chiavi e non
-   deve trasformarle due volte (INCOERENZA 48);
-3. **tipo** e **profondità**: una chiave sbagliata rifiuta tutto il payload, prima delle validate (INCOERENZE 49, 54);
+2. **transform** solo sulle chiavi diverse dal valore corrente: l'`update` con spread ripassa tutte le chiavi e non deve
+   trasformarle due volte;
+3. **tipo** e **profondità**: una chiave sbagliata rifiuta tutto il payload, prima delle validate;
 4. **validate** per ogni chiave passata, una volta sola;
 5. **strict**: scarta solo la chiave non valida. Se non ne resta nessuna, esce;
 6. **merge** con il valore corrente;
 7. **skipEqual** sull'intero `set`: si salta solo se tutte le chiavi scritte hanno `skipEqual` e tutto il gruppo è
-   uguale (INCOERENZA 61);
-8. **scrittura**: valore e validation del gruppo sono **oggetti nuovi** (INCOERENZA 53), quindi un watcher può
-   conservare quello che riceve.
+   uguale;
+8. **scrittura**: valore e validation del gruppo sono **oggetti nuovi**, quindi un watcher può conservare quello che
+   riceve.
 
 ### 4.5 Uscite
 
@@ -218,9 +219,8 @@ Regola: gli errori di programmazione avvisano, i filtri dichiarati tacciono.
 i sincroni nell'ordine di registrazione, con `(nuovo, vecchio, validation)` catturati all'inizio del giro. Conseguenze:
 
 - quando il watcher gira, lo store contiene già il valore nuovo, ma i `computed` collegati sono ancora quelli vecchi;
-- se un watcher fa un `set` sulla stessa prop, i watcher dopo di lui vedono prima il secondo valore e poi il primo
-  (O9);
-- togliere un watcher durante il giro è sicuro. Aggiungerne uno da dentro un watcher non è un uso previsto (O9): un
+- se un watcher fa un `set` sulla stessa prop, i watcher dopo di lui vedono prima il secondo valore e poi il primo (V1);
+- togliere un watcher durante il giro è sicuro. Aggiungerne uno da dentro un watcher non è un uso previsto (V1): un
   sincrono aggiunto durante il giro viene chiamato nello stesso giro, un `wait` no, parte dal cambio successivo (i
   `wait` sono già stati prenotati).
 
@@ -234,12 +234,12 @@ loop aggiornano `newValue` e `validationValue`, conservano il primo `oldValue` e
 loop successivo ogni callback gira una volta sola, con l'ultimo valore.
 
 - I callback sono in un `Set`: la stessa funzione registrata due volte con `wait` gira una volta sola.
-- Un `unsubscribe` fatto prima del loop **non** ferma un callback già in coda (`watch.test.js`). Il `destroy` sì:
-  per le prop proprie toglie tutta la voce (`removeIdFromWaitMap`); per i watcher messi su uno store collegato, dove la
-  voce è sotto l'id di quello store, toglie il solo callback (`removeCallbackFromWaitMap`, INCOERENZA 94).
+- Un `unsubscribe` fatto prima del loop **non** ferma un callback già in coda (`watch.test.js`). Il `destroy` sì: per le
+  prop proprie toglie tutta la voce (`removeIdFromWaitMap`); per i watcher messi su uno store collegato, dove la voce è
+  sotto l'id di quello store, toglie il solo callback (`removeCallbackFromWaitMap`).
 - `emitAsync` non chiama i watcher con `wait`.
 
-Il watcher riceve sempre l'ultimo valore, anche quando è un altro watcher a riscrivere la prop (INCOERENZA 84):
+Il watcher riceve sempre l'ultimo valore, anche quando è un altro watcher a riscrivere la prop:
 
 - la voce esce da `waitMap` **prima** di eseguire i callback: un `set` o un `emit` della stessa prop dentro un callback
   `wait` prenota un nuovo giro. Se il valore cambia ogni volta il giro non finisce mai, un loop alla volta: è
@@ -247,7 +247,7 @@ Il watcher riceve sempre l'ultimo valore, anche quando è un altro watcher a ris
 - i `wait` si prenotano **prima** di chiamare i sincroni: il `set` annidato di un watcher sincrono aggiorna la voce già
   in coda e non viene sovrascritto dal valore del giro esterno.
 
-`oldValue` è il valore prima del primo `set` del loop, anche se è `null` o `undefined` (INCOERENZA 87).
+`oldValue` è il valore prima del primo `set` del loop, anche se è `null` o `undefined`.
 
 ### 5.3 `emit`, `emitAsync`, `immediate`
 
@@ -255,9 +255,9 @@ Il watcher riceve sempre l'ultimo valore, anche quando è un altro watcher a ris
   prop. Non controlla freeze, `skipEqual` o computed: non scrive nulla.
 - `emitAsync(prop)`: come `emit`, ma attende i watcher **uno dopo l'altro**. I computed si mettono in coda dopo
   l'ultimo. Restituisce `{ success }`.
-- `watch(..., { immediate: true })`: registra il watcher e prenota un `emit` al loop successivo. Scattano quindi
-  tutti i watcher della prop. `watchEntryPoint` restituisce `{ unwatch, success }`: se il watcher non è registrato
-  (prop inesistente) l'`emit` non parte, come per un computed rifiutato (§6.1, INCOERENZA 96).
+- `watch(..., { immediate: true })`: registra il watcher e prenota un `emit` al loop successivo. Scattano quindi tutti i
+  watcher della prop. `watchEntryPoint` restituisce `{ unwatch, success }`: se il watcher non è registrato (prop
+  inesistente) l'`emit` non parte, come per un computed rifiutato (§6.1).
 
 Se la prop non è propria, `emit` ed `emitAsync` lavorano sullo store collegato che la possiede.
 
@@ -267,7 +267,7 @@ Se la prop non è propria, `emit` ed `emitAsync` lavorano sullo store collegato 
 
 ### 6.1 Dichiarazione (`storeComputedEntryPoint`)
 
-1. il target ha già un computed, o non è una prop propria? Warning, esce (uno solo per prop, INCOERENZA 92);
+1. il target ha già un computed, o non è una prop propria? Warning, esce (uno solo per prop);
 2. dipendenze: quelle esplicite, oppure quelle rilevate eseguendo `callback({})` con la rilevazione attiva
    (`current-key.js`): ogni lettura da un proxi registra il nome della prop;
 3. dipendenze circolari (DFS su `callbackComputed`)? Warning, esce;
@@ -275,11 +275,11 @@ Se la prop non è propria, `emit` ed `emitAsync` lavorano sullo store collegato 
 5. `storeComputedAction`: registra in `callbackComputed` e `computedByProp`;
 6. `index.js` prenota un `emit` del target: i suoi watcher ricevono il valore iniziale al loop successivo.
 
-Ai punti 1 e 3 `storeComputedEntryPoint` restituisce `{ success: false }`: un computed rifiutato non scrive e non prenota l'`emit`
-(INCOERENZA 88).
+Ai punti 1 e 3 `storeComputedEntryPoint` restituisce `{ success: false }`: un computed rifiutato non scrive e non
+prenota l'`emit`.
 
 La rilevazione avviene **una volta sola**, alla dichiarazione: il callback gira due volte (rilevazione e calcolo) e le
-prop lette solo in un ramo non percorso non diventano mai dipendenze (O11).
+prop lette solo in un ramo non percorso non diventano mai dipendenze (V3).
 
 ### 6.2 Ricalcolo
 
@@ -315,13 +315,13 @@ livelli: il valore finale è sempre giusto.
 
 ### 6.4 Target congelato
 
-Il freeze ferma anche la scrittura di un computed, ma il ricalcolo non va perso (INCOERENZA 85):
+Il freeze ferma anche la scrittura di un computed, ma il ricalcolo non va perso:
 
 1. `fireComputed` trova il target congelato e lo aggiunge a `computedSkippedByFreeze`. Il controllo è in due punti:
-   prima del calcolo, per non eseguire una funzione il cui risultato sarebbe scartato (finché la prop resta
-   congelata la funzione non gira, nemmeno quando cambiano altre prop dello store; INCOERENZA 99); alla scrittura,
-   perché il watcher di un target scritto prima può congelarne uno dello stesso giro. Lo stesso segno lo mette la
-   dichiarazione di un computed su una prop già congelata;
+   prima del calcolo, per non eseguire una funzione il cui risultato sarebbe scartato (finché la prop resta congelata la
+   funzione non gira, nemmeno quando cambiano altre prop dello store); alla scrittura, perché il watcher di un target
+   scritto prima può congelarne uno dello stesso giro. Lo stesso segno lo mette la dichiarazione di un computed su una
+   prop già congelata;
 2. `unFreezeProp` (`recoverComputedSkippedByFreeze`) prenota un `fireComputed` se la prop è fra quelle segnate;
 3. al loop successivo il computed gira con i valori **attuali** delle dipendenze: più cambi durante il freeze danno una
    sola scrittura, e un risultato uguale a quello già presente non propaga.
@@ -335,7 +335,7 @@ su una prop congelata restano invece scartate: un `set` è un evento, un compute
 ## 7. Proxi (`store-proxi.js`)
 
 Tre proxi per store, creati alla prima richiesta e poi sempre gli stessi (unica eccezione: la prima richiesta fatta
-dentro `__validate` o `__transform`, O13):
+dentro `__validate` o `__transform`, V4):
 
 | Metodo            | Legge                                          | Scrive       |
 | ----------------- | ---------------------------------------------- | ------------ |
@@ -344,11 +344,11 @@ dentro `__validate` o `__transform`, O13):
 | `getBoundedProxi` | solo degli store collegati                     | solo proprie |
 
 - Il proxi non contiene dati: a ogni accesso rilegge `storeMap`. Vede quindi anche uno store collegato dopo la sua
-  creazione. Dopo il `destroy` non trova il record: la lettura dà `undefined`, la scrittura è ignorata in silenzio
-  (la trap `set` restituisce `true`, nessun `TypeError`: INCOERENZA 95). Il `TypeError` resta per gli errori di
-  programmazione, che hanno il loro warning (§9).
+  creazione. Dopo il `destroy` non trova il record: la lettura dà `undefined`, la scrittura è ignorata in silenzio (la
+  trap `set` restituisce `true`, nessun `TypeError`). Il `TypeError` resta per gli errori di programmazione, che hanno
+  il loro warning (§9).
 - Oggetti semplici e array sono restituiti come copie superficiali congelate: obbliga a riassegnare. `Map`, `Set`,
-  istanze di classe, nodi e funzioni sono restituiti come sono (INCOERENZA 89).
+  istanze di classe, nodi e funzioni sono restituiti come sono.
 - Ogni lettura passa da `setCurrentDependencies`, che registra il nome solo durante una rilevazione. È il meccanismo
   che permette di usare `() => proxi.prop` al posto di `'prop'` in ogni metodo.
 - Il bersaglio del `Proxy` è un oggetto vuoto: `Object.keys(proxi)` e `{ ...proxi }` sono vuoti. Per l'intero stato si
@@ -371,10 +371,10 @@ dentro `__validate` o `__transform`, O13):
 
 - Il legame vale per **un solo livello**: con `top → middle → leaf`, `top` non vede le prop di `leaf`. Per farle
   risalire serve un computed in `middle`, oppure un bind diretto.
-- `bindStore` rifiuta, con warning e nell'ordine: uno store già distrutto (resterebbe un id senza record, INCOERENZA
-  97), sé stesso o un ciclo di qualunque lunghezza (con computed incrociati i
-  ricalcoli non finirebbero mai), uno store già collegato, nomi in conflitto. I nomi si confrontano tra le prop
-  **proprie** di self, degli store già collegati e dei nuovi: quelle dei nipoti non sono visibili (INCOERENZA 91).
+- `bindStore` rifiuta, con warning e nell'ordine: uno store già distrutto (resterebbe un id senza record), sé stesso o
+  un ciclo di qualunque lunghezza (con computed incrociati i ricalcoli non finirebbero mai), uno store già collegato,
+  nomi in conflitto. I nomi si confrontano tra le prop **proprie** di self, degli store già collegati e dei nuovi:
+  quelle dei nipoti non sono visibili.
 - Ordine di destroy: prima il parent, poi il child. Nell'ordine inverso c'è un warning e il parent perde le prop del
   child; un suo computed che le usa riceve `undefined`.
 
@@ -416,12 +416,12 @@ giro vengono comunque chiamati.
 - **I1 — Una sola porta.** Ogni valore entra nello store da `storeSetEntryPoint`. Unica eccezione voluta: la mutazione
   diretta di `Map`, `Set` e contenuti letti con `get`/`getProp`, o ricevuti da `update` senza `clone`; serve `emit`
   per notificarla (`write.test.js`).
-- **I2 — La validation descrive il valore salvato.** Una scrittura rifiutata o saltata non la tocca (INCOERENZE 58,
-  60; `group-options.test.js`).
+- **I2 — La validation descrive il valore salvato.** Una scrittura rifiutata o saltata non la tocca
+  (`group-options.test.js`).
 - **I3 — Forma stabile.** Prop e chiavi di un gruppo sono quelle della dichiarazione. Non se ne aggiungono e una prop
   non passa da singola a gruppo.
 - **I4 — Errori strutturali tutto o niente.** Forma, chiavi, tipo e profondità rifiutano l'intero `set` con un warning,
-  prima di ogni validate. Solo `__strict` scarta per chiave, in silenzio (INCOERENZA 49).
+  prima di ogni validate. Solo `__strict` scarta per chiave, in silenzio.
 - **I5 — Prima scrivere, poi reagire.** `updateMainMap` precede watcher e computed: un callback legge sempre lo stato
   già aggiornato (`lifecycle.test.js`: se un watcher lancia, il valore è già scritto).
 - **I6 — Reazioni in ordine.** Per ogni `set`: prenotazione dei `wait`, chiamata dei sincroni, prenotazione dei
@@ -433,8 +433,8 @@ giro vengono comunque chiamati.
   scrittura sia rifiutata da tipo o `__strict`, o che una dipendenza sia stata scritta con `emit: false` (§6.2): chi
   salta le reazioni rinuncia anche al ricalcolo, fino al cambio successivo o a un `emit`.
 - **I9 — Callback puri.** `__transform`, `__validate` e la funzione di un computed leggono e basta: girano tra la
-  lettura e la scrittura del record (§2.3). Dentro `__transform` e `__validate` anche la **prima** richiesta di un
-  proxi è una scrittura del record: il campo del proxi è sostituito, la copia letta prima lo perde (O13).
+  lettura e la scrittura del record (§2.3). Dentro `__transform` e `__validate` anche la **prima** richiesta di un proxi
+  è una scrittura del record: il campo del proxi è sostituito, la copia letta prima lo perde (V4).
 - **I10 — Nomi univoci.** Una prop ha lo stesso nome in un solo store tra quelli collegati. Dipendenze, proxi e `get`
   cercano per nome.
 - **I11 — Legami simmetrici.** `a` è in `b.bindInstanceBy` se e solo se `b` è in `a.bindInstance`, anche dopo un
@@ -469,8 +469,7 @@ La stessa operazione è scritta in più punti. Una correzione in uno va verifica
 
 ## 13. Dove va una correzione — checklist
 
-1. **Quale invariante è violata?** Se nessuna, prima va capito se il comportamento è voluto: lo storico è in
-   `INCOERENZE.md`.
+1. **Quale invariante è violata?** Se nessuna, prima va capito se il comportamento è voluto (§14).
 2. **Un valore sbagliato entra o un valore giusto è rifiutato?** → §4, nell'ordine dei controlli. Ripetere in
    `setProp` e `setObj`, e per entrambi alla dichiarazione.
 3. **Un watcher riceve dati sbagliati o non scatta?** → `fire-queque.js`. Controllare sincrono, `wait` e `emitAsync`.
@@ -487,94 +486,23 @@ La stessa operazione è scritta in più punti. Una correzione in uno va verifica
 
 ---
 
-## 14. Osservazioni dalla lettura
+## 14. Comportamenti voluti
 
-Emerse scrivendo questo documento e verificate eseguendo il codice (2026-12-19), più una rilettura a freddo del
-2026-12-20 (O14). **Nessuna è aperta**: i difetti sono corretti e restano come storico, gli altri comportamenti sono
-voluti.
+Confermati dall'utente: non vanno riproposti come difetti.
 
-### Difetti
-
-- **O1 — `wait`: un watcher poteva restare con un valore vecchio. Risolto (2026-12-19, INCOERENZA 84).** Due cause: la
-  voce usciva da `waitMap` dopo i callback, quindi un `set` della stessa prop al loro interno andava perso; i `wait` si
-  prenotavano nello stesso giro dei sincroni, quindi il valore esterno sovrascriveva quello di un `set` annidato. Ora la
-  voce esce prima dei callback e i `wait` si prenotano prima dei sincroni (§5.2).
-- **O2 — Un computed con il target congelato perdeva l'aggiornamento. Risolto (2026-12-19, INCOERENZA 85).** La
-  scrittura era saltata in silenzio e la dipendenza risultava già elaborata: dopo `unFreezeProp` il target restava
-  vecchio. Riprodotto in MobJs con una lista filtrata da un computed e il filtro cambiato durante l'aggiornamento di
-  `repeat` o `invalidate`. Ora il target saltato è segnato e ricalcolato allo scongelamento (§6.4).
-- **O3 — `TypeError` al posto del warning di tipo, con `Array`, `Map` e `Set`. Risolto (2026-12-19, INCOERENZA 86).**
-  `checkEquality` presumeva valori del tipo dichiarato, ma il valore iniziale può essere sbagliato e nei gruppi il
-  confronto precede il controllo del tipo. Ora valori non entrambi del tipo dichiarato sono diversi. Corretto insieme:
-  due `Map` con chiavi diverse e valori `undefined` risultavano uguali.
-- **O4 — `wait`: `oldValue` sbagliato se il valore iniziale è `null` o `undefined`. Risolto (2026-12-19, INCOERENZA
-  87).** `existing?.oldValue ?? oldValue` scambiava un `null` salvato per un valore mancante. Ora si controlla la voce,
-  non il suo valore (§5.2).
-- **O5 — Un computed rifiutato lasciava tracce. Risolto (2026-12-19, INCOERENZA 88).** Il controllo delle dipendenze
-  circolari arrivava dopo la scrittura del valore e `index.js` prenotava l'`emit` in ogni caso. Ora il controllo
-  precede il calcolo e l'`emit` parte solo se il computed è registrato (§6.1).
-- **O6 — Le istanze di classe in una prop `any` perdevano il prototipo. Risolto (2026-12-19, INCOERENZA 89).** Proxi e
-  `clone` copiavano ogni `[object Object]`, istanze comprese. Ora copiano solo gli oggetti semplici. Corretto insieme:
-  `skipEqual` confrontava istanze e nodi per proprietà enumerabili, e due elementi DOM diversi risultavano uguali.
-- **O7 — `__type: Function` rifiutava le funzioni `async` e i generatori. Risolto (2026-12-19, INCOERENZA 90).**
-  `isFunction` accettava solo `[object Function]`; ora `typeof value === 'function'`. Vale anche per MobMotion e MobJs,
-  che usano `MobCore.checkType`.
-- **O8 — Controlli di `bindStore` incompleti. Risolto (2026-12-20, INCOERENZA 91).** Due chiamate separate non
-  confrontavano i nomi dei due store, il confronto contava anche le prop dei nipoti, un ciclo di tre store era
-  accettato (§8).
-
-- **O12 — Dettagli. Risolto (2026-12-20, INCOERENZA 92).** Una scrittura via proxi sul target di un computed stampava due
-  warning; il commento di `getProxi` diceva che un `bindStore` successivo non si vede; un computed con un target
-  inesistente o di uno store collegato era registrato; `emitAsync` su uno store distrutto restituiva `''`.
-- **O14 — Un errore nel loop successivo bloccava per sempre altri store. Risolto (2026-12-20, INCOERENZA 93).** Prima
-  classificata come voluta ("un errore ferma le altre funzioni dello stesso loop"): la rilettura ha mostrato che non
-  erano solo saltate. Il `fireComputed` scartato lasciava `computedRunning` alzato, il giro dei `wait` scartato lasciava
-  la voce in `waitMap`: computed e `wait` di quegli store non ripartivano più, senza altri errori. Lo stesso per lo
-  store il cui computed lanciava. Ora le funzioni rimaste girano al loop successivo e `fireComputed` abbassa
-  `computedRunning` prima di calcolare (§2.4, I14). L'errore resta non intercettato.
-- **O15 — Dopo il destroy scattava ancora un `wait` messo su uno store collegato. Risolto (2026-12-20, INCOERENZA
-  94).** La voce in coda è sotto l'id dello store che possiede la prop: il destroy del parent ripuliva `waitMap` solo
-  per il proprio id e l'unsubscribe, per regola, non ferma ciò che è in coda. Ora il destroy toglie anche il callback
-  dalla voce dello store collegato (§5.2, §10, I12). L'unsubscribe normale non cambia.
-- **O16 — La scrittura via proxi dopo il destroy lanciava `TypeError`. Risolto (2026-12-20, INCOERENZA 95).** Senza
-  record la trap `set` restituiva `false`: nessun warning, ma un `TypeError` nei moduli ES. `set`, `update` e la
-  lettura dal proxi uscivano invece in silenzio. Ora la trap restituisce `true` e la scrittura è ignorata (§7, §9).
-- **O17 — `watch` con `immediate` su una prop inesistente: due warning. Risolto (2026-12-20, INCOERENZA 96).**
-  `index.js` prenotava l'`emit` anche senza watcher registrato. Era lo schema di O5, non allineato su `watch`. Ora
-  l'`emit` parte solo se il watcher è registrato (§5.3).
-- **O18 — `bindStore` accettava uno store distrutto. Risolto (2026-12-20, INCOERENZA 97).** Nessun warning e un id
-  senza record in `bindInstance`: un secondo bind rispondeva "già collegato", I11 non valeva per quell'id. Ora è
-  rifiutato con un warning, prima degli altri controlli; come gli altri rifiuti vale per tutta la chiamata (§8).
-- **O19 — Un'istanza di classe in forma breve diventava un gruppo senza warning. Risolto (2026-12-20, INCOERENZA
-  98).** `{ p: new Foo() }` perdeva prototipo e campi privati in silenzio; con `__value` senza `'any'` e con `set` il
-  warning c'era già. Il dato è gestito come prima, ora la dichiarazione avvisa (§3).
-- **O20 — Un computed con il target congelato girava a vuoto. Risolto (2026-12-20, INCOERENZA 99).** Non un errore di
-  valore: la funzione era eseguita a ogni `fireComputed` dello store, anche per cambi di prop non collegate, e il
-  risultato scartato. Ora il target congelato è escluso prima del calcolo (§6.2, §6.4).
-
-### Voluti
-
-Confermati dall'utente il 2026-12-20: non vanno corretti.
-
-- **O9 — `set` e `watch` dentro un watcher sincrono.** Con un `set` annidato sulla stessa prop, l'ultima chiamata
+- **V1 — `set` e `watch` dentro un watcher sincrono** (§5.1). Con un `set` annidato sulla stessa prop, l'ultima chiamata
   ricevuta dai watcher successivi porta il valore **vecchio**: con `set('a', 5)` corretto a 3 dal primo watcher, il
-  secondo riceve `(3, 5)` e poi `(5, 0)`. È il comportamento normale di un pub/sub sincrono; chi ha bisogno del
-  valore attuale lo legge dallo store. Registrare un watcher da dentro un altro watcher è un pattern da evitare
-  (utente, 2026-12-20): non è previsto e non ha garanzie. Oggi un sincrono aggiunto durante il giro viene chiamato
-  subito, per come si itera la `Map`; un `wait` no, parte dal cambio successivo. Fino alla voce 84 anche il `wait`
-  riceveva il valore del giro: la differenza viene dalla prenotazione dei `wait` prima dei sincroni (§5.2) ed è
-  fissata da un test (`watch.test.js`), non corretta.
-- **O10 — `__transform` che restituisce `null` o `undefined`**: si usa il valore grezzo. Documentato nel readme.
-- **O11 — Dipendenze rilevate una volta sola**: `() => proxi.flag ? proxi.a : proxi.b` con `flag` falso non dipenderà
-  mai da `a`. Documentato nel readme: con rami condizionali servono le dipendenze esplicite. La rilevazione registra
-  inoltre i nomi letti da **qualunque** proxi, anche di uno store non collegato, che però non farà ripartire il
+  secondo riceve `(3, 5)` e poi `(5, 0)`. È il comportamento normale di un pub/sub sincrono; chi ha bisogno del valore
+  attuale lo legge dallo store. Registrare un watcher da dentro un altro watcher è un pattern da evitare, senza
+  garanzie: il comportamento attuale è solo fissato da un test (`watch.test.js`).
+- **V2 — `__transform` che restituisce `null` o `undefined`** (§4.3): si usa il valore grezzo. Documentato nel readme.
+- **V3 — Dipendenze rilevate una volta sola** (§6.1): `() => proxi.flag ? proxi.a : proxi.b` con `flag` falso non
+  dipenderà mai da `a`. Documentato nel readme: con rami condizionali servono le dipendenze esplicite. La rilevazione
+  registra inoltre i nomi letti da **qualunque** proxi, anche di uno store non collegato, che però non farà ripartire il
   calcolo.
-- **O13 — Effetti in callback che devono essere puri (I9).** Un `destroy` dentro `__validate` viene annullato:
-  `updateMainMap` rimette il record in `storeMap`. Un `set` dentro la funzione di un computed è vietato dal readme.
-  Fino alla correzione di O14 perdeva anche il ricalcolo dei computed che dipendono dalla prop scritta; ora
-  `fireComputed` non riscrive più il record dopo aver chiamato le funzioni e il ricalcolo parte. Resta un uso vietato.
-  Caso innocuo dello stesso meccanismo: un primo `getProxi()` (o `getSelfProxi`, `getBoundedProxi`) dentro
-  `__validate` o `__transform` crea un proxi che `setProp`/`setObj` perdono riscrivendo il record; la richiesta
-  successiva ne crea un altro. Cambia solo l'identità: il proxi non contiene dati, entrambi leggono e scrivono lo
-  store. Dentro un computed o la funzione di `update` non succede. Lasciato così (utente, 2026-12-20), fissato in
-  `proxi.test.js`.
+- **V4 — Effetti in callback che devono essere puri** (I9). Un `destroy` dentro `__validate` viene annullato:
+  `updateMainMap` rimette il record in `storeMap`. Un `set` dentro la funzione di un computed è vietato dal readme. Caso
+  innocuo dello stesso meccanismo: un primo `getProxi()` (o `getSelfProxi`, `getBoundedProxi`) dentro `__validate` o
+  `__transform` crea un proxi che `setProp`/`setObj` perdono riscrivendo il record; la richiesta successiva ne crea un
+  altro. Cambia solo l'identità: il proxi non contiene dati, entrambi leggono e scrivono lo store (`proxi.test.js`).
+  Dentro un computed o la funzione di `update` non succede.

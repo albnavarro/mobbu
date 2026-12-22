@@ -17,7 +17,7 @@ Gli SVG sono generati: si modifica lo script e si rigenera, mai l'SVG a mano.
 
 ## Convenzioni
 
-- Ogni box rimanda a `ARCHITETTURA.md`: § = sezione, I = invariante (§10), O = osservazione (§14). Se una sezione
+- Ogni box rimanda a `ARCHITETTURA.md`: § = sezione, I = invariante (§10). Se una sezione
   cambia numero, si aggiornano i riferimenti qui.
 - Il testo tra backtick (`` `codice` ``) va in monospace (`rich` in `lib.js`).
 - `⇢` (`BRANCH`) = qui si stacca un ramo asincrono (`await`, `useNextLoop`, frame).

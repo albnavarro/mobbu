@@ -1,6 +1,6 @@
 /**
  * `doc/architettura-scrittura.svg`: percorso di un valore dentro `storeSetEntryPoint`. `setProp` e `setObj` affiancati,
- * un controllo per riga, con le uscite. Riferimenti § / I / O a `doc/ARCHITETTURA.md`.
+ * un controllo per riga, con le uscite. Riferimenti § / I / V a `doc/ARCHITETTURA.md`.
  */
 
 import {
@@ -94,7 +94,7 @@ const STEPS = [
     {
         prop: {
             title: '② `__transform(nuovo, vecchio)`',
-            ref: 'O10',
+            ref: 'V2',
             lines: [
                 'sempre chiamata; `null`/`undefined` → resta il valore grezzo',
             ],
@@ -102,7 +102,7 @@ const STEPS = [
         },
         obj: {
             title: '② `__transform` per chiave',
-            ref: 'O10',
+            ref: 'V2',
             lines: [
                 'solo sulle chiavi diverse dal valore corrente: lo spread di `update`',
                 'ripassa tutte le chiavi e non deve trasformarle due volte',
@@ -214,7 +214,7 @@ export const buildScrittura = () => {
     add(
         `<text class="title" x="30" y="44">MobStore — il percorso di una scrittura</text>`,
         `<text class="sub" x="30" y="66">${rich('Ogni valore entra da `storeSetEntryPoint` (I1). I controlli sono gli stessi per una prop singola e per un gruppo, ma un gruppo li applica chiave per chiave.')}</text>`,
-        `<text class="sub" x="30" y="84">§ = sezione di src/js/mob/mob-core/store/doc/ARCHITETTURA.md · I = invariante (§11) · O = osservazione (§14)</text>`
+        `<text class="sub" x="30" y="84">§ = sezione di src/js/mob/mob-core/store/doc/ARCHITETTURA.md · I = invariante (§11) · V = comportamento voluto (§14)</text>`
     );
 
     // Legenda

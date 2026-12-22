@@ -66,11 +66,14 @@ solo per `test/node/mob-motion/**`.
   entrambe le frequenze deve farlo in **processi diversi** (due file, o un file parametrizzato via variabile
   d'ambiente), perché la misura resta quella del primo warm-up.
 
-**Regole emerse allo step 5**
+**Regole per i test con il clock**
 
 - `setupClock(hz)` nel `before`: warmup degli fps e loop tenuto acceso oltre i 2000ms del primo avvio
   (`firstRunDuration`, in cui `fps` vale `instantFps`). Il primo avvio in sé è testato in `test/node/mob-core/raf/`
   (INCOERENZE §8, corretta).
+- `guardLoopStop(hz)` accanto al `before`: dopo ogni test richiede loop fermo e cache vuota. Un'animazione va quindi
+  fatta finire, fermata o distrutta. In pausa il loop resta acceso per il time tween e per lo stagger in cache; per
+  spring e lerp senza stagger in cache si ferma (`loop-stop.shared.js`).
 - Ogni Promise che può essere rifiutata va passata a `track()`: in Node una rejection `animationStop` non gestita fa
   fallire il test in corso. L'async timeline ne produce una interna a ogni `play()` (§12): vedi `createTimeline` in
   `async-timeline.shared.js`.

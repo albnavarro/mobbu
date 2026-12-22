@@ -1,6 +1,6 @@
 /**
  * `doc/architettura-tempo.svg`: come il timestamp del browser diventa `time`, `fps` e segnali di calo. Riferimenti § /
- * I / O a `doc/ARCHITETTURA.md`.
+ * I / V a `doc/ARCHITETTURA.md`.
  */
 
 import {
@@ -59,7 +59,7 @@ export const buildTempo = () => {
     add(
         `<text class="title" x="30" y="44">Raf-utils — tempo, fps, segnali di calo</text>`,
         `<text class="sub" x="30" y="66">Cosa succede all'inizio di ogni render, prima delle code.</text>`,
-        `<text class="sub" x="30" y="84">§ = raf-utils/doc/ARCHITETTURA.md · I = invariante (§11) · O = osservazione (§14)</text>`
+        `<text class="sub" x="30" y="84">§ = raf-utils/doc/ARCHITETTURA.md · I = invariante (§11) · V = comportamento voluto (§14)</text>`
     );
 
     // 1. Casi
@@ -102,7 +102,7 @@ export const buildTempo = () => {
         {
             kind: 'destroy',
             title: 'Interruzione: oltre 100ms',
-            ref: 'INCOERENZA 8, 103',
+            ref: 'I9 · §8.3',
             lines: [
                 'main thread bloccato, cambio di workspace, ritorno alla tab',
                 '`time` e `delta`: un frame nominale, `round(1000 / fps)`; il resto è perso',
@@ -231,7 +231,7 @@ export const buildTempo = () => {
         {
             kind: 'durable',
             title: '`maxFps`',
-            ref: '§8.3 · O5',
+            ref: '§8.3 · V1',
             lines: [
                 'riferimento: il valore più alto',
                 'raggiunto da `fps`, mai sotto 60;',

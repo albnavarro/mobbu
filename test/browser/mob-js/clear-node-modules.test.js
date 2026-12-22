@@ -5,7 +5,7 @@
  * Distruggevano solo i componenti nel nodo, poi svuotavano il DOM: i moduli dichiarati dal componente restavano vivi
  * (INCOERENZA 75). Un invalidate riscriveva nel nodo svuotato, un repeat con key credeva ancora esistenti gli item
  * distrutti e staccava il contenuto messo da `renderComponent`. Ora tutti i percorsi che svuotano un nodo passano da
- * `clearNodeById`: moduli, componenti, DOM (I8; ARCHITETTURA §11.1, §14 O9).
+ * `clearNodeById`: moduli, componenti, DOM (I8; ARCHITETTURA §11.1).
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';
 import { done, test, eq, ok } from '../../infra/browser-harness.js';

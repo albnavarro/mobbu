@@ -1,6 +1,6 @@
 /**
  * `doc/architettura-panoramica.svg`: ingressi, passi del parse (fase A / fase B), aggiornamenti, stato globale,
- * distruzione. Riferimenti § / I / O a `doc/ARCHITETTURA.md`.
+ * distruzione. Riferimenti § / I a `doc/ARCHITETTURA.md`.
  */
 
 import {
@@ -68,7 +68,7 @@ export const buildPanoramica = () => {
     add(
         `<text class="title" x="30" y="44">MobJs — panoramica dell'architettura</text>`,
         `<text class="sub" x="30" y="66">Dal segnaposto al watcher, aggiornamenti, stato globale, distruzione.</text>`,
-        `<text class="sub" x="30" y="84">§ = sezione di src/js/mob/mob-js/doc/ARCHITETTURA.md · I = invariante (§10) · O = osservazione (§14)</text>`
+        `<text class="sub" x="30" y="84">§ = sezione di src/js/mob/mob-js/doc/ARCHITETTURA.md · I = invariante (§10)</text>`
     );
     {
         const lx = 1010;
@@ -271,7 +271,7 @@ export const buildPanoramica = () => {
         ref: '§3.2',
         lines: [
             'DOM dopo il segnaposto · contenuto negli slot · rimuove il segnaposto',
-            "nessun elemento (`''`, o segnaposto uscito dal DOM durante l'await) → salta solo il componente (O8)",
+            "nessun elemento (`''`, o segnaposto uscito dal DOM durante l'await) → salta solo il componente",
         ],
         badges: [['slotPlaceholder', 'transit']],
     });
@@ -352,7 +352,7 @@ export const buildPanoramica = () => {
     add(
         pill(B.x + B.w - 170, p4.y - 11, `${BR} await A`, 'async'),
         pill(B.x + B.w - 170, p6.y - 11, `${BR} await B (scoped)`, 'async'),
-        pill(B.x + B.w - 170, p5.y - 11, 'salta (O8)', 'exit')
+        pill(B.x + B.w - 170, p5.y - 11, 'salta', 'exit')
     );
 
     // ingressi → parse

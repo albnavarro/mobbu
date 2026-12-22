@@ -529,7 +529,7 @@ for (const initial of [null, undefined, 0, '', false]) {
 }
 
 /**
- * Registrare un watcher da dentro un altro watcher non è un uso previsto (ARCHITETTURA §5.1, O9; nota alla voce 84 di
+ * Registrare un watcher da dentro un altro watcher non è un uso previsto (ARCHITETTURA §5.1, V1; nota alla voce 84 di
  * test/docs/INCOERENZE.md). Il test fissa il comportamento attuale, non una garanzia.
  */
 test('watcher aggiunti da un watcher sincrono durante il giro: il sincrono è chiamato subito, il wait dal cambio successivo', async () => {

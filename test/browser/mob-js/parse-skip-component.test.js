@@ -2,7 +2,7 @@
  * Parse: un componente che non produce un elemento viene saltato, il parse continua. Gira NEL BROWSER.
  *
  * `parseComponentsWhile` faceva `return` se `convertToRealElement` non restituiva un nodo, saltando la fase finale
- * (§3.3) per tutti i componenti già creati e lasciando segnaposto i successivi (ARCHITETTURA §14 O8):
+ * (§3.3) per tutti i componenti già creati e lasciando segnaposto i successivi:
  *
  * - INCOERENZA 72: funzione-componente che restituisce `''` o solo testo. Ora warning e componente saltato.
  * - INCOERENZA 73: segnaposto uscito dal DOM durante l'await di una funzione-componente async (rimosso dal codice

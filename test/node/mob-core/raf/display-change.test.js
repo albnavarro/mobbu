@@ -3,7 +3,7 @@
  * mai. Dai frame un passaggio da 120 a 60Hz non si distingue da un carico regolare, e il calo ha la precedenza: a 60Hz i
  * segnali restano alzati. Limite voluto (INCOERENZA 103, test/docs/INCOERENZE.md).
  *
- * Spec: src/js/mob/mob-core/events/raf-utils/doc/ARCHITETTURA.md §8.3, §14 O5.
+ * Spec: src/js/mob/mob-core/events/raf-utils/doc/ARCHITETTURA.md §8.3, §14 V1.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

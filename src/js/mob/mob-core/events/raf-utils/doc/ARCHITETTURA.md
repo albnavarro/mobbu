@@ -4,23 +4,23 @@ Documento interno. Descrive il loop di `requestAnimationFrame` di MobCore: chi l
 girano le code dentro un frame, come si calcolano tempo e fps, quali regole devono valere sempre. Serve a due cose:
 
 - decidere **dove** va una correzione, usando i meccanismi che esistono già (§13);
-- rileggere il codice per trovare comportamenti incoerenti (§14).
+- rileggere il codice per trovare comportamenti incoerenti.
+
+Descrive solo il presente: come si è arrivati qui, e le alternative scartate, sono in `test/docs/archivio/`.
 
 Se documento e codice non coincidono vale il codice: si aggiorna il documento. I riferimenti sono a funzioni e file
-(percorsi relativi a `src/js/mob/mob-core/events/raf-utils/`), non a numeri di riga. Stato del codice: 2026-12-22 (dopo
-`23f838acf`, con le correzioni 100–106 di `INCOERENZE.md`).
+(percorsi relativi a `src/js/mob/mob-core/events/raf-utils/`), non a numeri di riga. Stato del codice: 2026-12-22
+(`dfc0dfc73`).
 
 Documenti collegati:
 
 - `docs/data/mob-core/events.json`: uso, metodo per metodo (sito);
 - `test/docs/MOB-MOTION.md` §2: il clock finto con cui si testa il loop in Node;
 - `test/node/mob-core/raf/`: i test che fissano i comportamenti descritti qui;
-- `test/docs/INCOERENZE.md`, voci 8 (tempo e lag), 22 (`unFreeze`), 57 (`currentFrame` fuori dallo store), 100 (errori nelle
-  funzioni), 101 (contatore della cache), 102 (`delta`), 103 (segnali di calo), 104 (chiavi dopo una pausa),
-  105 (distanze non intere), 106 (due valori sullo stesso frame);
+- `test/docs/INCOERENZE.md`: incoerenze ancora aperte;
 - `src/js/mob/mob-core/store/doc/ARCHITETTURA.md` §2.4: la coda di `useNextLoop`, usata anche dal next tick.
 
-Diagrammi (rimandano alle sezioni con §, alle invarianti con I, alle osservazioni con O). Sono generati da
+Diagrammi (rimandano alle sezioni con §, alle invarianti con I, ai comportamenti voluti con V). Sono generati da
 `doc/diagrams/` con `node src/js/mob/mob-core/events/raf-utils/doc/diagrams/build.js`: quando questo documento cambia,
 si aggiornano lì e si rigenerano.
 
@@ -50,7 +50,7 @@ si aggiornano lì e si rigenerano.
 5. **Il futuro si indirizza con un numero.** `useFrameIndex` e `useCache` non usano timer: calcolano la chiave
    `frame corrente + n` e aspettano che il contatore ci arrivi.
 6. **Il tempo è quello del loop, non dell'orologio.** `time` avanza solo mentre il loop gira. Il tempo perso in pause e
-   blocchi non si recupera (INCOERENZA 8).
+   blocchi non si recupera.
 7. **Nessun try/catch**, come nel resto di MobCore. Un errore resta non gestito, ma il giro interrotto riprende e il
    loop continua (§4.4).
 
@@ -88,7 +88,7 @@ Tutto lo stato è a livello di modulo, quindi unico per la pagina.
 
 | Dove                               | Cosa                                                                                                |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `frame-state.js`                   | `currentFrame`. Modulo separato per evitare un import circolare (INCOERENZA 57)                     |
+| `frame-state.js`                   | `currentFrame`. Modulo separato per evitare un import circolare                                     |
 | `firedFrame`, uno per modulo       | "segnalibro" di `handle-frame-index.js` e `handle-cache.js`: ultima chiave già eseguita (§9.2)      |
 | `cacheCoutner` (`handle-cache.js`) | quante voci restano da consegnare in tutta la cache: tiene acceso il loop                           |
 | `eventStore`                       | `instantFps` (misura), `deferredNextTick` (opzione), `requestFrame` (segnale per accendere il loop) |
@@ -102,11 +102,11 @@ Tutto lo stato è a livello di modulo, quindi unico per la pagina.
 
 `initFrame` chiede il rAF solo se `isFrameRuning` è falso. Non tutti gli ingressi la chiamano:
 
-| Ingresso                                         | Accende il loop | Come                                                                     |
-| ------------------------------------------------ | --------------- | ------------------------------------------------------------------------ |
-| `useFrame`                                       | sì              | `initFrame`                                                              |
-| `useFrameIndex`                                  | sì              | `eventStore.emit('requestFrame')`: l'evento evita un import circolare    |
-| `useNextTick`, `useNextFrame`, `useCache.update` | **no**          | la funzione resta in coda finché qualcun altro non accende il loop (O10) |
+| Ingresso                                         | Accende il loop | Come                                                                    |
+| ------------------------------------------------ | --------------- | ----------------------------------------------------------------------- |
+| `useFrame`                                       | sì              | `initFrame`                                                             |
+| `useFrameIndex`                                  | sì              | `eventStore.emit('requestFrame')`: l'evento evita un import circolare   |
+| `useNextTick`, `useNextFrame`, `useCache.update` | **no**          | la funzione resta in coda finché qualcun altro non accende il loop (V2) |
 
 L'uso previsto dei tre che non lo accendono è **dentro** un giro: `useFrame(() => useNextTick(...))`. Lì il loop è già
 acceso e `nextTickFn` vede il lavoro in coda.
@@ -124,7 +124,8 @@ Altrimenti si ferma: `isStopped = true`, `currentFrame` torna a 0 e i due segnal
 spostare chiavi proprio perché le code sono vuote (I7).
 
 Le condizioni 2 e 3 sono conteggi, non verifiche: una voce che nessuno raggiungerà mai tiene acceso il loop per sempre,
-un conteggio troppo basso lo ferma troppo presto. Quasi tutti i difetti di §14 sono di questo tipo.
+un conteggio troppo basso lo ferma troppo presto. Se il loop non si ferma, o si ferma presto, la causa è quasi sempre
+qui.
 
 ### 3.3 Tab nascosta
 
@@ -175,8 +176,8 @@ disegna su un canvas va quindi in `useFrame`: nel next tick arriverebbe fuori da
 ### 4.4 Errore in una funzione
 
 `isFrameRuning` si abbassa solo alla fine di `nextTickFn`: un giro lasciato a metà bloccherebbe il loop per tutta la
-pagina. Quindi il giro va sempre finito (INCOERENZA 100). Lo schema è quello di `useNextLoop` (store, §2.4):
-`try/finally`, l'errore **non** è intercettato.
+pagina. Quindi il giro va sempre finito. Lo schema è quello di `useNextLoop` (store, §2.4): `try/finally`, l'errore
+**non** è intercettato.
 
 1. La coda toglie la funzione che ha lanciato e conserva quelle dopo di lei. La cache toglie la voce **prima** di
    chiamare la funzione.
@@ -208,7 +209,7 @@ Conseguenze:
 
 La distanza `n` di `useFrameIndex` e `frame` di `useCache.update` passano da `sanitizeFrame` (`frame-state.js`): le code
 cercano la chiave esatta, quindi serve un intero. I decimali sono arrotondati, i negativi valgono 0, `NaN` e `Infinity`
-valgono 0 con un `console.warn` (INCOERENZA 105).
+valgono 0 con un `console.warn`.
 
 ### 5.2 Da dove chiamo, quando gira
 
@@ -228,7 +229,7 @@ Come leggerla:
 
 - dentro un ciclo in corso la lista cresce mentre viene percorsa. Una `useFrame` in `useFrame` e un `useNextTick` in
   `useNextTick` girano **subito**, in fondo alla stessa lista: chi si richiama da solo così blocca la pagina. Per un
-  ciclo servono `useNextFrame`, oppure `useFrame` e `useNextTick` alternati (O11);
+  ciclo servono `useNextFrame`, oppure `useFrame` e `useNextTick` alternati (V3);
 - con `n > 0` la chiave è `currentFrame + n`. `currentFrame` cambia alla fine di `render`: `useFrameIndex(fn, 2)` arriva
   a `N + 2` se chiamata durante `render`, a `N + 3` se chiamata nel next tick;
 - `useNextFrame` da fuori arriva un frame più tardi, perché entra in `callback` solo alla fine del prossimo next tick.
@@ -256,19 +257,19 @@ frame il tween calcola **un** valore e ogni elemento lo riceve con il suo ritard
 | `remove(id)`, `unsubscribe()`           | toglie il subscriber e i valori in attesa                                                     |
 
 `cacheCoutner` conta i valori in attesa di **tutti** i subscriber. Lo aumenta solo `update`; lo diminuiscono `fire`,
-`clean`, `remove` e `unsubscribe`. `fire` toglie la voce prima di chiamare la funzione, che può quindi fermare il proprio
-subscriber (INCOERENZA 101). Deve sempre valere quanto la somma delle dimensioni di `data` (I8). Lo stesso conto
-è scritto in quattro punti: §12.
+`clean`, `remove` e `unsubscribe`. `fire` toglie la voce prima di chiamare la funzione, che può quindi fermare il
+proprio subscriber. Deve sempre valere quanto la somma delle dimensioni di `data` (I8). Lo stesso conto è scritto in
+quattro punti: §12.
 
 ### 6.1 Pausa
 
 - `freeze` segna il frame corrente in `atFrame`. Le voci restano dove sono, `fire` le salta e il contatore non cambia:
   il loop resta acceso per tutta la pausa.
 - `unFreeze` sposta **tutte** le voci in avanti dei frame trascorsi (`chiave + corrente - atFrame`): ognuna conserva la
-  distanza che aveva (INCOERENZA 22).
+  distanza che aveva.
 - `unFreeze` chiamato da una funzione eseguita da `handleCache.fire(N)`, per esempio `tween.resume()` nel
   `subscribeCache` di un altro tween: il frame `N` è già eseguito (§9.2), quindi **tutte** le voci avanzano di un frame
-  in più. Spostare solo quella a distanza 0 cambierebbe le distanze tra gli elementi dello stagger (INCOERENZA 104).
+  in più. Spostare solo quella a distanza 0 cambierebbe le distanze tra gli elementi dello stagger.
 - `update` su un subscriber in pausa conta da `atFrame`, come le voci già in attesa: il valore arriva `frame` frame dopo
   la ripresa, anche se nel frattempo il loop si è fermato e il contatore è ripartito da 0. In pausa il tempo è fermo:
   due `update` con lo stesso `frame` hanno la stessa chiave, vince l'ultimo.
@@ -289,8 +290,8 @@ e decide quanto far avanzare `loopTime`:
 - Un frame oltre 100ms è un'**interruzione**, non un frame lento. La regola non dipende dalla causa né da un evento:
   copre il blocco del main thread, il cambio di workspace del sistema operativo (nessun `visibilitychange`) e il
   ritorno alla tab. Vale anche per i segnali di calo (§8.3).
-- Il tempo perso non si recupera, né subito né gradualmente. È una decisione (INCOERENZA 8): non va reintrodotta una
-  rincorsa verso l'orologio.
+- Il tempo perso non si recupera, né subito né gradualmente. È una decisione: non va reintrodotta una rincorsa verso
+  l'orologio.
 - `time` è un intero e parte da 0. Serve per le **differenze** tra frame; per un tempo assoluto si usa
   `MobCore.getTime()`.
 - Il primo frame di ogni accensione vale 0. Sei `useFrame` isolate, con il loop che si ferma tra una e l'altra,
@@ -304,8 +305,8 @@ qui sopra, tranne alla ripartenza: `time` non avanza, `delta` vale un frame nomi
 non muoverebbe nulla.
 
 - Non serve nessuna misura: il valore è giusto dal secondo frame, a qualunque frequenza.
-- `1000 / fps` non è un sostituto: `fps` è una media dell'ultimo secondo (§8.2). Dopo un calo di prestazioni resta basso,
-  e il passo troppo lungo faceva correre le animazioni (INCOERENZA 102).
+- `1000 / fps` non è un sostituto: `fps` è una media dell'ultimo secondo (§8.2). Dopo un calo di prestazioni resta
+  basso, e un passo troppo lungo farebbe correre le animazioni.
 - **Spring**: un frame lungo è diviso in passi da circa 16ms, altrimenti con molla o attrito alti il calcolo diverge.
 - **Lerp**: `velocity` è la quota di distanza percorsa in un frame a 60fps; per un'altra durata si usa l'esponente
   (`1 - (1 - velocity) ** (delta / 16.67)`).
@@ -323,7 +324,7 @@ Ci sono quattro valori diversi, ognuno con un compito.
 | `instantFps` | `loadFps`, con una catena di rAF propria                             | una volta; di nuovo con `force` | stagger (`each`), valore iniziale di `fps`                  |
 | `fps`        | frame contati in un secondo di `time`                                | ogni secondo; a ogni ripartenza | frame nominale, mezzo frame della sync timeline, `getFps()` |
 | `realFps`    | media delle durate reali degli ultimi 10 frame, interruzioni escluse | ogni frame, a finestra piena    | solo i segnali di calo                                      |
-| `maxFps`     | riferimento: il valore più alto raggiunto da `fps`, mai sotto 60     | sale soltanto (O5)              | soglie dei segnali di calo                                  |
+| `maxFps`     | riferimento: il valore più alto raggiunto da `fps`, mai sotto 60     | sale soltanto (V1)              | soglie dei segnali di calo                                  |
 
 ### 8.1 `loadFps`
 
@@ -349,19 +350,19 @@ risultato non scende mai sotto 60. Chiamate contemporanee ricevono la stessa Pro
 Il segnale resta alzato 4 secondi, poi si rialza al primo frame se il calo continua. La finestra di `realFps` si svuota
 a ogni ripartenza e nei primi 2 secondi: finché non ha 10 campioni non c'è nessun calo.
 
-Un segnale deve indicare un calo vero (INCOERENZA 103). Quindi:
+Un segnale deve indicare un calo vero. Quindi:
 
 - **le interruzioni non contano**: un frame oltre 100ms non entra nella finestra, per la stessa regola di `time` (§7);
 - **un frame lungo isolato non basta**: il più lungo della finestra conta quanto il secondo. Due frame lunghi vicini
   contano interi;
 - **il riferimento non scende**: `maxFps` è il valore più alto raggiunto da `fps`. Un calo resta segnalato finché dura,
-  anche se è regolare (O5).
+  anche se è regolare (V1).
 
 Limiti accettati:
 
 - sotto i 10fps fissi (tutti i frame oltre 100ms) nessun segnale: per il loop sono tutte interruzioni;
 - passando a uno schermo più lento, per esempio da 120 a 60Hz, i segnali restano alzati fino al ricaricamento della
-  pagina (O5);
+  pagina (V1);
 - con i rAF a 30 al secondo i segnali restano alzati, perché il riferimento non scende sotto 60.
 
 ---
@@ -399,7 +400,7 @@ di `nextTickFn`, dopo `fire` e prima di qualunque funzione dell'utente (`frame-l
 | stagger con `subscribe`                   | `useFrameIndex`: `stop` e pausa non fermano i valori già prenotati                       |
 | stagger con `subscribeCache`              | `useCache.update`: `stop` li toglie (`clean`), la pausa li congela                       |
 | sync timeline, async timeline             | `useNextFrame` per ripetizioni e fine corsa                                              |
-| sequencer (`draw`), scroller, `MobSlide`  | `useNextTick`, dando per scontato un loop acceso (O10)                                   |
+| sequencer (`draw`), scroller, `MobSlide`  | `useNextTick`, dando per scontato un loop acceso (V2)                                    |
 | eventi di scroll                          | `useFrame` → next tick con priorità 0                                                    |
 | MobJs (`bindText`, `bindObject`, effetti) | `useFrame` per scrivere nel DOM                                                          |
 
@@ -453,8 +454,7 @@ La stessa operazione è scritta in più punti. Una correzione in uno va verifica
 
 ## 13. Dove va una correzione — checklist
 
-1. **Quale invariante è violata?** Se nessuna, prima va capito se il comportamento è voluto: lo storico è in
-   `INCOERENZE.md`.
+1. **Quale invariante è violata?** Se nessuna, prima va capito se il comportamento è voluto (§14).
 2. **Il loop non si ferma mai?** → una voce che nessuno raggiungerà. Guardare `getAmountOfFrameToFire()` e
    `getCacheCounter()`, poi le chiavi rispetto a `getCurrentFrame()` (I5).
 3. **Il loop si ferma troppo presto, o non parte?** → `getCacheCounter()` è negativo (I8)? L'ingresso accende il loop
@@ -471,67 +471,22 @@ La stessa operazione è scritta in più punti. Una correzione in uno va verifica
 
 ---
 
-## 14. Osservazioni dalla lettura
+## 14. Comportamenti voluti
 
-Emerse scrivendo questo documento e **riprodotte eseguendo il codice** con il clock finto (2026-12-22). O1–O4,
-O6–O9 e O12 sono corrette e restano come storico; O5, O10, O11 e O13 sono comportamenti voluti. Nessuna osservazione aperta.
+Confermati dall'utente: non vanno riproposti come difetti.
 
-### Difetti
-
-- **O1 — Un errore in una funzione fermava il loop per sempre. Risolto (2026-12-22, INCOERENZA 100).** Il resto del giro
-  non girava e `isFrameRuning` restava vero: con un `throw` nel `subscribe` di un tween nessuna animazione della pagina
-  ripartiva più. Ora il giro interrotto riprende al loop successivo (§4.4, I11). L'errore resta non intercettato.
-- **O2 — Un subscriber della cache che si fermava da solo falsava il contatore. Risolto (2026-12-22, INCOERENZA 101).**
-  `handleCache.fire` toglieva la voce dopo aver chiamato la funzione: con `tween.stop()` nel proprio `subscribeCache` era
-  scalata due volte. Con il contatore negativo il loop si fermava prima delle ultime consegne, anche di animazioni non
-  collegate (ultimo elemento di uno stagger a 93,4 invece di 100). Ora la voce esce prima (§6, I8).
-- **O3 — Il ritorno alla tab poteva sembrare un calo di prestazioni. Risolto (2026-12-22, INCOERENZA 103).** Con
-  `visible` prima del primo frame, la durata dell'assenza entrava nella finestra di `realFps` come 100ms e i segnali si
-  alzavano per 4 secondi. Lo stesso dopo un cambio di workspace, che non manda nessun evento. Ora un'interruzione non
-  entra nella finestra (§8.3).
-- **O4 — Un solo frame lungo bastava ad alzare i segnali. Risolto (2026-12-22, INCOERENZA 103).** Nove frame regolari
-  più uno da 100ms davano 40 a 60Hz (soglia 48) e 57 a 120Hz (soglie 96 e 72). Ora il frame più lungo conta quanto il
-  secondo.
-- **O6 — Spring e lerp correvano alla velocità sbagliata quando `fps` non era quello vero. Risolto (2026-12-22,
-  INCOERENZA 102).** Avanzavano di `1 / fps` a ogni frame. Succedeva prima della misura iniziale (a 120Hz metà corsa in
-  167ms invece di 308), con un refresh diverso da quello misurato (617 invece di 333) e, a qualunque frequenza, per un
-  secondo dopo un calo di prestazioni (183 invece di 333). Ora avanzano di `delta` (§7.1). Lo stagger usa ancora
-  `instantFps`: gli serve la frequenza, e il tween attende `useFps()`.
-- **O7 — Cache: `unFreeze` poteva creare una chiave nel passato. Risolto (2026-12-22, INCOERENZA 104).** Valore mai
-  consegnato e loop acceso per sempre. Con le API pubbliche bastava `resume()` di un tween, o di una sync timeline, dal
-  `subscribeCache` di un altro tween registrato dopo. Riguardava anche `update` su un subscriber in pausa: in ritardo
-  dei frame già passati in pausa, oppure mai consegnato se il loop si era fermato nel frattempo. Ora vedi §6.1.
-- **O8 — Una distanza decimale, `NaN` o `Infinity` non coincideva mai con il contatore. Risolto (2026-12-22, INCOERENZA
-  105).** La funzione non girava e il loop restava acceso, senza warning. Valeva per `useFrameIndex` e per
-  `useCache.update`. Lo stagger arrotonda, quindi riguardava solo chi li chiama con un valore calcolato. Ora vedi §5.1.
-- **O9 — Codice morto e commenti sbagliati. Risolto (2026-12-22).** Nessun cambio di comportamento.
-    - tolti `handleFrame.addMultiple`, mai usata, i rami `typeof globalThis === 'undefined'` (`time.js`, `initFrame`),
-      mai veri, e `defaultTimestep`;
-    - `modules.js` descriveva i segnali come "sotto i 2/5" e "sotto 1/5" del massimo: sono 3/5 e 4/5 (§8.3), cioè un calo
-      **di** 2/5 e **di** 1/5;
-    - `events.json`, `type.d.ts` e `getInstantFps` parlavano di una misura di 30 frame: è il minimo (10 scartati più 20
-      misurati), con la soglia dei 400ms sono circa 35 a 60Hz e 60 a 120Hz (§8.1);
-    - il commento di `currentFrameLimit` diceva 10000, il valore è 10 milioni (§9.3).
-- **O12 — `useCache.update` su una chiave occupata ignorava il valore nuovo. Risolto (2026-12-22, INCOERENZA 106).** Con
-  due `draw` di un sequencer nello stesso frame `subscribe` finiva sull'ultimo valore, `subscribeCache` restava sul
-  primo. Ora vince l'ultimo e il contatore non cambia (§6, I8).
-
-### Comportamenti voluti
-
-Confermati dall'utente (2026-12-22): non vanno riproposti come difetti.
-
-- **O5 — `maxFps` non scende mai. Voluto.** Passando da 120 a 60Hz i segnali restano alzati, anche se tutto è fluido.
-  Per un breve periodo il riferimento scendeva dopo un secondo di frame regolari (INCOERENZA 103), poi è stato tolto: a
-  120Hz un carico che fa perdere un frame su due dà 60fps regolari, uguali a uno schermo a 60Hz, e il segnale si spegneva
-  dopo 4 secondi con il calo ancora in corso. **Il calo ha la precedenza sul cambio di monitor.**
-- **O10 — `useNextTick`, `useNextFrame` e `useCache.update` non accendono il loop. Voluto.** Il loop non è continuo:
-  gira solo quando serve e si ferma quando tutte le code sono vuote (I4), come controllano i test su `pendingFrames()`.
-  A loop fermo la funzione aspetta che qualcun altro lo accenda: con l'API pubblica `sequencer.draw({ partial })`
-  chiamato a loop fermo non aggiorna nulla fino al frame successivo di qualcun altro.
-- **O11 — `useFrame` dentro `useFrame` gira nello stesso frame**, e `useNextTick` dentro `useNextTick` nello stesso tick.
-  **Non è un pattern valido**: una funzione che si richiama così blocca la pagina. Per un ciclo vedi §5.2. Il primo è
-  fissato da un test.
-- **O13 — `instantFps` si misura solo al caricamento. Voluto.** Se poi cambia la frequenza dello schermo lo stagger usa
+- **V1 — `maxFps` non scende mai** (§8.3). Passando da 120 a 60Hz i segnali restano alzati, anche se tutto è fluido. Dai
+  frame i due casi non si distinguono: a 120Hz un carico che fa perdere un frame su due dà 60fps regolari, uguali a uno
+  schermo a 60Hz. Se il riferimento scendesse, il segnale si spegnerebbe con il calo ancora in corso. **Il calo ha la
+  precedenza sul cambio di monitor.**
+- **V2 — `useNextTick`, `useNextFrame` e `useCache.update` non accendono il loop** (§3.1). Il loop non è continuo: gira
+  solo quando serve e si ferma quando tutte le code sono vuote (I4). A loop fermo la funzione aspetta che qualcun altro
+  lo accenda: con l'API pubblica `sequencer.draw({ partial })` chiamato a loop fermo non aggiorna nulla fino al frame
+  successivo di qualcun altro.
+- **V3 — `useFrame` dentro `useFrame` gira nello stesso frame**, e `useNextTick` dentro `useNextTick` nello stesso tick
+  (§5.2). **Non è un pattern valido**: una funzione che si richiama così blocca la pagina. Il primo è fissato da un
+  test.
+- **V4 — `instantFps` si misura solo al caricamento** (§8.1). Se poi cambia la frequenza dello schermo lo stagger usa
   ancora quella vecchia: con `each: 5` il ritardo tra due elementi passa da 83 a 167ms (da 120 a 60Hz) o a 42ms (da 60 a
-  120Hz), fino al ricaricamento della pagina. I valori finali sono giusti. Aggiornarlo dai frame del loop ha lo stesso
-  difetto di O5: un calo regolare sarebbe preso per un cambio di monitor.
+  120Hz), fino al ricaricamento della pagina. I valori finali sono giusti. Aggiornarlo dai frame del loop avrebbe lo
+  stesso difetto di V1: un calo regolare sarebbe preso per un cambio di monitor.

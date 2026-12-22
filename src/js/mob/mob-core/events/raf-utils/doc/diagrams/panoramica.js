@@ -1,6 +1,6 @@
 /**
  * `doc/architettura-panoramica.svg`: ingressi, giro del loop (`render` e `nextTickFn`), condizione di arresto, stato,
- * cache. Riferimenti § / I / O a `doc/ARCHITETTURA.md`.
+ * cache. Riferimenti § / I / V a `doc/ARCHITETTURA.md`.
  */
 
 import {
@@ -56,7 +56,7 @@ export const buildPanoramica = () => {
     add(
         `<text class="title" x="30" y="44">Raf-utils — panoramica dell'architettura</text>`,
         `<text class="sub" x="30" y="66">Un solo loop di requestAnimationFrame per tutta la pagina: chi lo accende, cosa esegue, quando si ferma.</text>`,
-        `<text class="sub" x="30" y="84">§ = sezione di raf-utils/doc/ARCHITETTURA.md · I = invariante (§11) · O = osservazione (§14)</text>`
+        `<text class="sub" x="30" y="84">§ = sezione di raf-utils/doc/ARCHITETTURA.md · I = invariante (§11) · V = comportamento voluto (§14)</text>`
     );
     {
         const lx = 960;
@@ -146,7 +146,7 @@ export const buildPanoramica = () => {
             ref: '§6',
             lines: [
                 'un valore futuro per un subscriber',
-                'non accende il loop (O10)',
+                'non accende il loop (V2)',
             ],
             badges: [
                 ['subscriberMap', 'transit'],
@@ -159,7 +159,7 @@ export const buildPanoramica = () => {
             ref: '§5.3',
             lines: [
                 'dopo il frame: leggere e calcolare',
-                'non accende il loop (O10)',
+                'non accende il loop (V2)',
             ],
             badges: [['callbacks (next tick)', 'transit']],
         },
@@ -169,7 +169,7 @@ export const buildPanoramica = () => {
             ref: '§5.1',
             lines: [
                 'sempre il frame dopo: per i cicli',
-                'non accende il loop (O10)',
+                'non accende il loop (V2)',
             ],
             badges: [['callbacks (next frame)', 'transit']],
         },

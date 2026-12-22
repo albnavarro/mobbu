@@ -1,6 +1,6 @@
 /**
  * `doc/architettura-panoramica.svg`: creazione, ingressi, scrittura, reazioni, stato, store collegati, distruzione.
- * Riferimenti § / I / O a `doc/ARCHITETTURA.md`.
+ * Riferimenti § / I / V a `doc/ARCHITETTURA.md`.
  */
 
 import {
@@ -57,7 +57,7 @@ export const buildPanoramica = () => {
     add(
         `<text class="title" x="30" y="44">MobStore — panoramica dell'architettura</text>`,
         `<text class="sub" x="30" y="66">Creazione, ingressi, scrittura, reazioni, stato, store collegati, distruzione.</text>`,
-        `<text class="sub" x="30" y="84">§ = sezione di src/js/mob/mob-core/store/doc/ARCHITETTURA.md · I = invariante (§11) · O = osservazione (§14)</text>`
+        `<text class="sub" x="30" y="84">§ = sezione di src/js/mob/mob-core/store/doc/ARCHITETTURA.md · I = invariante (§11) · V = comportamento voluto (§14)</text>`
     );
     {
         const lx = 1000;
@@ -162,7 +162,7 @@ export const buildPanoramica = () => {
             lines: [
                 'registrano una reazione',
                 'computed: dipendenze esplicite o rilevate una',
-                'volta leggendo i proxi (O11), valore subito',
+                'volta leggendo i proxi (V3), valore subito',
             ],
             badges: [
                 ['watcherByProp', 'durable'],

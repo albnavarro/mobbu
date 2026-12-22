@@ -1,11 +1,10 @@
-# Test delle librerie Mob — concept
+# Test delle librerie Mob
 
-Concept per introdurre i test su `src/js/mob/` (MobCore, MobMotion, MobJs) **senza dipendenze esterne**.
-Questi documenti raccolgono l'analisi della codebase già fatta, per procedere step by step senza rianalizzare tutto
-ogni volta.
+Test di `src/js/mob/` (MobCore, MobMotion, MobJs) **senza dipendenze esterne**. Questi documenti raccolgono l'analisi
+delle librerie dal punto di vista dei test, per scriverne di nuovi senza rianalizzare tutto ogni volta. **Si parte da
+qui.**
 
-Stato: **concept + proof of concept verificato** (2026-12-09, Node 24.13.1, Chrome locale): 9/9 test verdi
-(store 4, tween 2, MobJs in Chrome headless 3). Step 1 fatto: infrastruttura in `test/`, `npm test` verde (vedi `PIANO.md`).
+Stato: suite completa per le tre librerie, in Node e in Chrome headless.
 
 ---
 
@@ -24,8 +23,8 @@ Stato: **concept + proof of concept verificato** (2026-12-09, Node 24.13.1, Chro
   (`STRUTTURA.md` §1). Decisa il 2026-12-09.
 - **Doc vs codice: fa testo il codice.** Se la documentazione diverge dal codice si aggiorna la documentazione
   (`readme.md` delle librerie, `docs/data/**`, `docs/snippets/**`), non si scrive un test contro la doc. Eccezione:
-  se il codice sembra un bug o un'incoerenza, si annota in `INCOERENZE.md` con un test `todo` e si verifica a lavoro
-  finito (`STRUTTURA.md` §8).
+  se il codice sembra un bug o un'incoerenza, si annota in `INCOERENZE.md` con un test `todo` e si decide con
+  l'utente (`STRUTTURA.md` §8).
 
 ## 2. Decisioni aperte
 
@@ -34,21 +33,21 @@ Stato: **concept + proof of concept verificato** (2026-12-09, Node 24.13.1, Chro
 
 ## 3. Documenti
 
-Ordine di lettura consigliato per riprendere il lavoro:
+Per scrivere un test: `STRUTTURA.md`, poi il documento della libreria.
 
 | File            | Contenuto                                                                                 |
 | --------------- | ----------------------------------------------------------------------------------------- |
-| `PIANO.md`      | Step numerati con criterio di "fatto" e log di avanzamento. **Partire da qui.**           |
-| `STRATEGIA.md`  | Perché vanilla, stack scelto, alternative scartate, limiti accettati.                     |
 | `STRUTTURA.md`  | Layout delle cartelle, script npm, setup Node, isolamento, convenzioni, template.         |
+| `STRATEGIA.md`  | Perché vanilla, stack scelto, alternative scartate, limiti accettati.                     |
 | `MOB-CORE.md`   | Store: come caricarlo in Node, semantica temporale, stato globale, checklist.             |
 | `MOB-MOTION.md` | Clock finto (rAF + `performance.now`), file puri vs DOM, checklist.                       |
 | `MOB-JS.md`     | Runner CDP, tempi di aggiornamento del DOM, trappole trovate, test di memoria, checklist. |
-| `INCOERENZE.md` | Possibili bug trovati dai test, da verificare uno per uno a lavoro finito.                |
+| `INCOERENZE.md` | Incoerenze aperte (oggi nessuna) e come annotarne una.                                    |
+| `archivio/`     | Storico chiuso: incoerenze 1–106, osservazioni dei tre `ARCHITETTURA.md`, piano a step.   |
 
 ## 4. Infrastruttura
 
-Il POC (`poc/`) è stato portato in `test/` allo step 1 e poi rimosso. Dalla radice del repo:
+Dalla radice del repo:
 
 ```bash
 npm test               # Node + browser

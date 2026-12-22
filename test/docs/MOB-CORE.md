@@ -103,7 +103,7 @@ chiamare `destroy()` sugli store creati.
 
 ## 6. Checklist test store
 
-Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
+Ogni voce = un file o un gruppo di test.
 
 **Dichiarazione e lettura**
 
@@ -177,7 +177,7 @@ Ogni voce = un file o un gruppo di test. Spuntare in `PIANO.md`.
       corretto).
 - [x] `watch` con proxi `() => proxi.prop`.
 - [x] primo `getProxi` dentro `__validate`/`__transform`: la richiesta successiva crea un altro proxi (eccezione nota,
-      ARCHITETTURA O13); dentro un computed o `update` resta lo stesso.
+      ARCHITETTURA §14 V4); dentro un computed o `update` resta lo stesso.
 - [x] `emit`, `emitAsync` (attende i watcher async).
 - [x] `computed`: dipendenze esplicite (stringhe), via proxi (autodetect), proxi con dipendenze esplicite.
 - [x] `computed` a cascata.

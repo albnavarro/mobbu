@@ -1,4 +1,14 @@
-# Piano a step
+# Archivio — piano dei test a step
+
+Storico chiuso (2026-12-09 – 2026-12-13): come è stata costruita la suite, step per step, con il log delle scoperte e
+delle decisioni. Tutti gli step sono conclusi. Non si aggiorna: per scrivere test oggi si parte da
+`test/docs/README.md`.
+
+- "`INCOERENZE.md` §n" e "INCOERENZA n" sono le voci di `INCOERENZE.md` in questa cartella.
+- `STRUTTURA.md`, `STRATEGIA.md` e `MOB-*.md` sono in `test/docs/`. File, conteggi e tempi sono quelli della data.
+- Lo step 10 (opzionali) resta aperto in `test/docs/README.md` §2 e `STRATEGIA.md` §5.
+
+---
 
 Ogni step è autosufficiente: si legge lo step, i documenti che cita, e si lavora senza rianalizzare la codebase.
 A fine step si aggiorna il **log** in fondo (data, cosa è stato fatto, cosa è stato scoperto, decisioni prese).
@@ -977,8 +987,8 @@ velocità, primo intervallo casuale perché il primo evento sintetico parte fuor
 - Catena: un subscriber in cache che disegna un sequencer staggerato con `draw({ useFrame: true })`, l'unico percorso
   di MobMotion che chiama `useCache.update({ frame: 0 })` dentro `handleCache.fire` (segnalibro `firedFrame`). Un
   `goTo`/`set` chiamato dallo stesso callback disegna in un `useFrame` e non passa da lì.
-- Pausa, comportamento fissato: lo stagger in pausa NON ferma il loop (`freeze` lascia le entry nella cache, contatore
-  > 0); senza entry in cache spring e lerp in pausa lasciano fermare il loop, il time tween no (disegna in pausa per
+- Pausa, comportamento fissato: lo stagger in pausa NON ferma il loop (`freeze` lascia le entry nella cache,
+  contatore > 0); senza entry in cache spring e lerp in pausa lasciano fermare il loop, il time tween no (disegna in pausa per
   accumulare `#pauseTime`).
 - Verifica con mutazioni su `handle-cache.js` (backup in scratchpad): `clean` o `unsubscribe` senza scalare il
   contatore, `unFreeze` senza spostare le chiavi, senza `firedFrame`. Tutte e quattro fanno fallire `loop-stop`.

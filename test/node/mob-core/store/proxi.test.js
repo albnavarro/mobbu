@@ -191,7 +191,7 @@ test('riassegnare un oggetto via proxi con spread: merge e watch', () => {
 });
 
 /**
- * Eccezione nota (ARCHITETTURA §7, I9, O13): `setProp`/`setObj` riscrivono il record con la copia letta prima del
+ * Eccezione nota (ARCHITETTURA §7, I9, V4): `setProp`/`setObj` riscrivono il record con la copia letta prima del
  * callback, che non ha il proxi appena creato. Il test fissa il comportamento, non una garanzia.
  */
 for (const option of ['__validate', '__transform']) {

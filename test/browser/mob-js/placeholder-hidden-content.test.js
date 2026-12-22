@@ -4,7 +4,7 @@
  * Lo shadow root dei componenti ha un `<slot>`: anche un segnaposto mostrava il suo contenuto light, destinato allo slot
  * del componente reale. Durante un await del parse (funzione-componente async) restava visibile un frame non
  * stilizzato: grezzo nella posizione finale, o dentro lo slot con nome del padre (INCOERENZA 76). Il ramo
- * `visibility: hidden` del costruttore, pensato per gli slot con nome, non scattava mai (ARCHITETTURA §14 O10).
+ * `visibility: hidden` del costruttore, pensato per gli slot con nome, non scattava mai.
  *
  * Ora il `<slot>` interno è nascosto finché l'elemento è segnaposto e torna visibile quando l'elemento diventa il
  * componente reale. L'host non cambia: lo `style` utente passa al componente reale come prima.

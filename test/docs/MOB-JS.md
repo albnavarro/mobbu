@@ -35,13 +35,17 @@ Riferimento eseguibile: `test/infra/browser-runner.js`. Flusso:
 
 Tempo del POC: ~1s in totale, avvio di Chrome compreso.
 
-**Da aggiungere per la versione definitiva** (step 1 del piano):
+Con più file:
 
-- più file: un solo Chrome, **una pagina (target) nuova per file**, file in sequenza, poi `Target.closeTarget`;
-- bundle di tutti i file in una sola chiamata esbuild (`entryPoints` multipli, `outdir`);
-- errore non gestito nella pagina = file fallito (oggi viene solo stampato);
+- un solo Chrome, **una pagina (target) nuova per file**, file in sequenza, poi `Target.closeTarget`;
+- bundle di tutti i file in una sola chiamata esbuild (`entryPoints` multipli, `outdir`), una pagina
+  `/<file>.html` per ognuno;
+- errore non gestito nella pagina = test fallito;
 - viewport fissa (`Emulation.setDeviceMetricsOverride`) per i test di layout/scroll;
 - filtro da riga di comando (file o pattern).
+
+Limite: gli stack trace nel browser puntano al bundle, non al sorgente (la sourcemap inline non vale per
+`error.stack`).
 
 ## 3. Quando il DOM è aggiornato
 

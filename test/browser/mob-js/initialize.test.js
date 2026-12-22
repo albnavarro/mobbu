@@ -2,7 +2,7 @@
  * inizializeApp: wrapper con componenti (staticProps), rotta index nel contentId, afterInit una sola volta,
  * componentDefaultProps.scoped globale con override per componente. Gira NEL BROWSER.
  *
- * Il router (pageNotFound, loadUrl, redirect, transizioni) è nello step 7.
+ * Il router (pageNotFound, loadUrl, redirect, transizioni) è in `router.test.js`.
  *
  * Spec: docs/data/mob-js/{initialization,component,on-mount}.json,
  * docs/snippets/mob-js/{initialization,defaults,wrapper,definition}.js; test/docs/MOB-JS.md §4, §7.

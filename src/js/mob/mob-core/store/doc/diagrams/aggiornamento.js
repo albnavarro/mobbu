@@ -1,6 +1,6 @@
 /**
  * `doc/architettura-aggiornamento.svg`: un `set` nel tempo. Parte sincrona e loop successivi per watcher, `wait`,
- * computed, cascata e store collegati. Riferimenti § / I / O a `doc/ARCHITETTURA.md`.
+ * computed, cascata e store collegati. Riferimenti § / I / V a `doc/ARCHITETTURA.md`.
  */
 
 import {
@@ -139,7 +139,7 @@ export const buildAggiornamento = () => {
     add(
         `<text class="title" x="30" y="44">MobStore — un aggiornamento nel tempo</text>`,
         `<text class="sub" x="30" y="66">${rich("Esempio: `set('a', 1)` su uno store con due watcher di `a`, un computed `d`, un computed `e` che dipende da `d`, e uno store che lo collega con `bindStore`.")}</text>`,
-        `<text class="sub" x="30" y="84">Le larghezze non sono tempi reali: mostrano l'ordine. § = src/js/mob/mob-core/store/doc/ARCHITETTURA.md · I = invariante · O = osservazione</text>`
+        `<text class="sub" x="30" y="84">Le larghezze non sono tempi reali: mostrano l'ordine. § = src/js/mob/mob-core/store/doc/ARCHITETTURA.md · I = invariante · V = comportamento voluto</text>`
     );
 
     // Legenda
@@ -319,7 +319,7 @@ export const buildAggiornamento = () => {
                 'no: arrivano al loop dopo.',
                 'Un `set` della stessa prop fa arrivare ai',
                 'watcher successivi prima il secondo valore,',
-                'poi il primo (O9)',
+                'poi il primo (V1)',
             ],
         },
         {

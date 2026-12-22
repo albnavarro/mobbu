@@ -2,7 +2,7 @@
  * Calcolo dello stagger: frame di ritardo per ogni subscriber, senza clock.
  *
  * Si usa la stessa catena di tween/spring/sequencer: `getStaggerFromProps` (validazione e default) → `setStagger`. Il
- * calcolo vero e proprio è interno (`setStagger`); l'API pubblica lo applica solo con il clock (step 5).
+ * calcolo vero e proprio è interno (`setStagger`); l'API pubblica lo applica solo con il clock (`clock/`).
  *
  * `each` è scalato sugli fps (`getEachByFps`: `each * instantFps / 60`): senza warm-up `instantFps` vale 60, quindi i
  * frame sono multipli esatti di `each`.

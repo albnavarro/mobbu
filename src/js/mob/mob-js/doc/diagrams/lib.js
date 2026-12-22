@@ -48,7 +48,7 @@ export const BRANCH = '⇢';
  * @property {number} y
  * @property {number} w
  * @property {string} [title] - Testo con `codice` tra backtick.
- * @property {string} [ref] - Riferimento (§, I, O) allineato a destra.
+ * @property {string} [ref] - Riferimento (§, I, V) allineato a destra.
  * @property {string[]} [lines] - Righe già spezzate.
  * @property {[string, BadgeKind][]} [badges] - Strutture globali lette o scritte.
  * @property {BoxKind} [kind]

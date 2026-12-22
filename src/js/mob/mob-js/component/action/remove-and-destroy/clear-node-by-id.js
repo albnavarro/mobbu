@@ -10,7 +10,7 @@ import { destroyComponentInsideNodeById } from './destroy-component-inside-node-
  * - Componenti: discendenti di `id` con l'elemento nel nodo.
  * - DOM: `textContent = ''`.
  *
- * Unica sequenza per tutti i percorsi che svuotano un nodo (ARCHITETTURA §11.1, §14 O9): rebuild dell'invalidate,
+ * Unica sequenza per tutti i percorsi che svuotano un nodo (ARCHITETTURA §11.1): rebuild dell'invalidate,
  * `clean` del repeat, `renderComponent` con `clean`, `removeDOM`. Saltare i moduli lascia vivi repeat/invalidate del
  * componente nel nodo: riscrivono nel nodo svuotato o lavorano su dati che non corrispondono più al DOM (INCOERENZA
  * 75).

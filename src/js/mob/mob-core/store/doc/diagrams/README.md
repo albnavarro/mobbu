@@ -22,7 +22,7 @@ Gli SVG sono generati: si modifica lo script e si rigenera, mai l'SVG a mano.
 
 ## Convenzioni
 
-- Ogni box rimanda a `ARCHITETTURA.md`: § = sezione, I = invariante (§11), O = osservazione (§14). Se una sezione
+- Ogni box rimanda a `ARCHITETTURA.md`: § = sezione, I = invariante (§11), V = comportamento voluto (§14). Se una sezione
   cambia numero, si aggiornano i riferimenti qui.
 - I badge usano i colori di `lib.js` con un significato proprio dello store: record in `storeMap` (blu), dati di
   passaggio (arancio), coda del loop successivo (viola), altri store (verde), opzioni della dichiarazione (grigio).
