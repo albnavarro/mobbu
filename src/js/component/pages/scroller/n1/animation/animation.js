@@ -62,7 +62,7 @@ export const scrollerN1Animation = ({
     const width = 15;
     const height = 30;
     const opacity = 0.09;
-    const intialRotation = 33;
+    const initialRotation = 33;
     const fill = new Set([14, 5]);
 
     /**
@@ -85,7 +85,7 @@ export const scrollerN1Animation = ({
     let { offscreen, offScreenCtx } = getOffsetCanvas({ useOffscreen, canvas });
 
     /**
-     * Initial misure.
+     * Initial measure.
      */
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
@@ -176,7 +176,7 @@ export const scrollerN1Animation = ({
              */
 
             const scale = 1;
-            const rotation = (Math.PI / 180) * (rotate - intialRotation);
+            const rotation = (Math.PI / 180) * (rotate - initialRotation);
             const cos = Math.cos(rotation) * scale;
             const sin = Math.sin(rotation) * scale;
 

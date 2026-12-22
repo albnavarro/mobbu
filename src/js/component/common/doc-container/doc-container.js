@@ -65,7 +65,7 @@ export const DocContainerFunction = ({
      */
     watch(
         () => proxi.rightSidebarVisible,
-        (shoulVisible) => {
+        (shouldBeVisible) => {
             if (MobMotionCore.mq('min', 'desktop')) {
                 docContainerStore.set('rightSidebarIsVisible', true);
                 docContainerStore.set('rightSidebarIsInert', false);
@@ -73,10 +73,10 @@ export const DocContainerFunction = ({
                 return;
             }
 
-            docContainerStore.set('rightSidebarIsInert', !shoulVisible);
-            docContainerStore.set('rightSidebarIsVisible', shoulVisible);
+            docContainerStore.set('rightSidebarIsInert', !shouldBeVisible);
+            docContainerStore.set('rightSidebarIsVisible', shouldBeVisible);
 
-            if (shoulVisible) {
+            if (shouldBeVisible) {
                 createTabHandler({ getRef });
                 return;
             }
@@ -147,7 +147,7 @@ export const DocContainerFunction = ({
                 tag: 'aside',
                 className: 'right',
                 attributes: {
-                    id: 'right-sidbar',
+                    id: 'right-sidebar',
                     'aria-label': 'right section utils',
                 },
                 modules: [
@@ -164,7 +164,7 @@ export const DocContainerFunction = ({
                         className: 'off-canvas-control-button',
                         attributes: {
                             type: 'button',
-                            'aria-controls': 'right-sidbar',
+                            'aria-controls': 'right-sidebar',
                             /**
                              * Avoid visual jump.
                              *
@@ -185,7 +185,7 @@ export const DocContainerFunction = ({
                             bindEffect({
                                 toggleAttribute: {
                                     /**
-                                     * Avoid vousal jump.
+                                     * Avoid visual jump.
                                      *
                                      * - Update previous ( static ) disabled value
                                      */

@@ -91,7 +91,7 @@ export const AccessibilityOverlayFunction = ({
         className: 'c-accessibility-overlay',
         attributes: {
             id: 'accessibility-popover',
-            'aria-label': 'Accesibility popover',
+            'aria-label': 'Accessibility popover',
             popover: '',
         },
         modules: setRef('dialog'),
@@ -109,7 +109,7 @@ export const AccessibilityOverlayFunction = ({
                         className: 'close',
                         attributes: {
                             type: 'button',
-                            'arial-label': 'Close accessibility popover',
+                            'aria-label': 'Close accessibility popover',
                             popovertarget: 'accessibility-popover',
                             popovertargetaction: 'hide',
                         },
@@ -122,8 +122,7 @@ export const AccessibilityOverlayFunction = ({
                         attributes: {
                             tabindex: '-1',
                             role: 'region',
-                            'aria-label':
-                                'Debug Dialog: infos & specific component search',
+                            'aria-label': 'Accessibility options',
                         },
                     },
                     ctas,

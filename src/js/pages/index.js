@@ -15,7 +15,7 @@ import { home } from './home';
 import { matrioska_invalidate_page, matrioska_repeat_page } from './matrioska';
 import { horizontalScroller } from './plugin/horizontal-scroller';
 import { move3DRoute } from './plugin/move-3d';
-import { move3DrouteProps } from './plugin/move-3d/props';
+import { move3DRouteProps } from './plugin/move-3d/props';
 import { lettering01 } from './svg/mob-01';
 import { asyncTimeline } from './canvas/async-timeline';
 import { rdp } from './svg/rdp';
@@ -1052,7 +1052,7 @@ export const routes = [
         templateName: PAGE_TEMPLATE_ANIMATION,
         layout: move3DRoute,
         parent: 'plugin-overview',
-        props: move3DrouteProps.shape1,
+        props: move3DRouteProps.shape1,
     },
     {
         hash: 'plugin-dragger',

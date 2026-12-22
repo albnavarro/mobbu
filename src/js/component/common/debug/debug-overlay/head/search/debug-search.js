@@ -52,7 +52,7 @@ export const DebugSearchFunction = ({ setRef, getRef, delegateEvents }) => {
             tag: 'button',
             attributes: {
                 type: 'button',
-                'arial-label': 'search by component id',
+                'aria-label': 'search by component id',
                 'aria-controls': 'component_id',
             },
             modules: delegateEvents({
@@ -70,7 +70,7 @@ export const DebugSearchFunction = ({ setRef, getRef, delegateEvents }) => {
     /**
      * Search by instance
      */
-    const searchByIstance = [
+    const searchByInstance = [
         {
             tag: 'label',
             className: 'label',
@@ -107,7 +107,7 @@ export const DebugSearchFunction = ({ setRef, getRef, delegateEvents }) => {
             tag: 'button',
             attributes: {
                 type: 'button',
-                'arial-label': 'search by instance name',
+                'aria-label': 'search by instance name',
                 'aria-controls': 'instance_name',
             },
             modules: delegateEvents({
@@ -123,7 +123,7 @@ export const DebugSearchFunction = ({ setRef, getRef, delegateEvents }) => {
     ];
 
     /**
-     * Cleanactive component
+     * Clean active component
      */
     const clear = [
         {
@@ -191,7 +191,7 @@ export const DebugSearchFunction = ({ setRef, getRef, delegateEvents }) => {
                 content: searchById,
             },
             {
-                content: searchByIstance,
+                content: searchByInstance,
             },
             {
                 content: clear,

@@ -43,21 +43,21 @@
     $last-value: '';
 
     @each $key, $value in $html-font-size {
-        $unit-misure: map.get($html-font-unit, $key) or 'px';
+        $unit-measure: map.get($html-font-unit, $key) or 'px';
         $ratio: map.get($html-vw-ratio, $key);
         $font-size: 0;
 
         /*
             Pixel html font size
             */
-        @if $unit-misure == 'px' {
+        @if $unit-measure == 'px' {
             $font-size: $value;
         }
 
         /*
             vw html font-size on brackpoint ratio.
             */
-        @if $unit-misure == 'vw' {
+        @if $unit-measure == 'vw' {
             $breakpoint: strip-unit(map.get($breakpoints, $key));
 
             @if $ratio {
@@ -89,7 +89,7 @@
 * window.innerWidth - document.documentElement.clientWidth;
 */
 @mixin grid-context() {
-    $grid-unit-misure: filter-nested-map($grid-map, unit);
+    $grid-unit-measure: filter-nested-map($grid-map, unit);
     $grid-container-size: filter-nested-map($grid-map, size);
     $grid-gap-size: filter-nested-map($grid-map, gap);
     $grid-col-count: filter-nested-map($grid-map, column);
@@ -101,7 +101,7 @@
         /*
         max-with value.
         */
-        $max-width: get-container-with($grid-unit-misure, $key, $value);
+        $max-width: get-container-with($grid-unit-measure, $key, $value);
 
         /*
         gap value.
@@ -152,7 +152,7 @@
 * Set container width for each brackpoint.
 */
 @mixin container() {
-    $grid-unit-misure: filter-nested-map($grid-map, unit);
+    $grid-unit-measure: filter-nested-map($grid-map, unit);
     $grid-container-size: filter-nested-map($grid-map, size);
     $max-width: 0;
 
@@ -173,16 +173,16 @@
 
     @each $key, $value in $grid-container-size {
         @include mq($key) {
-            $unit-misure: map.get($grid-unit-misure, $key);
+            $unit-measure: map.get($grid-unit-measure, $key);
 
-            @if $unit-misure == 'px' {
+            @if $unit-measure == 'px' {
                 max-inline-size: min(rem($value, $key));
             }
 
             /*
             In case of % use only with: 100%;
             */
-            @if $unit-misure == '%' {
+            @if $unit-measure == '%' {
                 @if $value != 100 {
                     @debug ('container: with % value only 100 is availbale');
                 }

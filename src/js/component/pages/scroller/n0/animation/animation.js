@@ -49,7 +49,7 @@ export const scrollerN0Animation = ({
     const activeRoute = MobJs.getActiveRoute();
 
     const mainFill = isDarkTheme() ? '#2e3440' : '#fff';
-    const exeptionFill = isDarkTheme() ? '#fff' : '#000';
+    const exceptionFill = isDarkTheme() ? '#fff' : '#000';
 
     /**
      * If offscreen is supported use.
@@ -176,7 +176,7 @@ export const scrollerN0Animation = ({
 
             context.beginPath();
             context.roundRect(rx, ry, width, height, 150);
-            context.fillStyle = hasFill ? exeptionFill : mainFill;
+            context.fillStyle = hasFill ? exceptionFill : mainFill;
             context.fill();
         }
 

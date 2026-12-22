@@ -66,7 +66,7 @@ export const DebugHeadFunction = ({ invalidate, getSelfProxi }) => {
                         /**
                          * Recompile left component every update
                          *
-                         * - Extranl data i sused inside
+                         * - External data is used inside
                          */
                         return htmlObject({
                             content: leftContent(),
@@ -84,7 +84,7 @@ export const DebugHeadFunction = ({ invalidate, getSelfProxi }) => {
                         /**
                          * Recompile left component every update
                          *
-                         * - Extranl data i sused inside
+                         * - External data is used inside
                          */
                         return htmlObject({
                             component: DebugSearch,

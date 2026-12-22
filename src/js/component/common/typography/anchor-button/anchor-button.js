@@ -4,11 +4,11 @@ import { MobBodyScroll } from '@mobMotionPlugin';
 
 /**
  * @import {MobComponent} from '@mobJsType'
- * @import {AnchorBUtton} from './type'
+ * @import {AnchorButton} from './type'
  */
 
 /**
-@type {MobComponent<AnchorBUtton>}
+@type {MobComponent<AnchorButton>}
 */
 export const AnchorButtonFunction = ({ getState, delegateEvents }) => {
     const { content: label, anchor } = getState();

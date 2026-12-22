@@ -37,16 +37,16 @@ export const mathCircle = ({ targets, container, canvas } = {}) => {
     const radius = outerHeight(container) / 2 - 100;
 
     /**
-     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propia dimensione per
-     * allinearsi esattamante al canvas background.
+     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propria dimensione per
+     * allinearsi esattamente al canvas background.
      */
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
 
     for (const [index, item] of targets.entries()) {
         tween.subscribeCache(({ x }) => {
             const xr = Math.sin(x * step) * radius;
             const yr = Math.cos(x * step) * radius;
-            item.style.transform = `translate3D(0px,0px,0px) translate(${(xr - halfTagetsHeight[index]) * directionMultiplier}px, ${yr - halfTagetsHeight[index]}px)`;
+            item.style.transform = `translate3D(0px,0px,0px) translate(${(xr - halfTargetsHeight[index]) * directionMultiplier}px, ${yr - halfTargetsHeight[index]}px)`;
         });
     }
 
@@ -58,7 +58,7 @@ export const mathCircle = ({ targets, container, canvas } = {}) => {
 
     const loop = () => {
         /**
-         * Equal incremente by frameRate.
+         * Equal increment by frameRate.
          */
         const increment = 60 / MobCore.getFps();
         counter += increment;

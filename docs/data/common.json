@@ -313,7 +313,7 @@
             "label": "Home",
             "section": true,
             "hide": true,
-            "sectioName": "home"
+            "sectionName": "home"
         },
         {
             "label": "Home page",
@@ -325,7 +325,7 @@
             "label": "About",
             "section": true,
             "hide": true,
-            "sectioName": "about"
+            "sectionName": "about"
         },
         {
             "label": "About the project",
@@ -336,7 +336,7 @@
         {
             "label": "mobCore",
             "section": true,
-            "sectioName": "mobCore"
+            "sectionName": "mobCore"
         },
         {
             "label": "Overview",
@@ -361,7 +361,7 @@
         {
             "label": "mobJs",
             "section": true,
-            "sectioName": "mobJs"
+            "sectionName": "mobJs"
         },
         {
             "label": "Overview",
@@ -520,7 +520,7 @@
         {
             "label": "mobMotion",
             "section": true,
-            "sectioName": "mobMotion"
+            "sectionName": "mobMotion"
         },
         {
             "label": "overview",
@@ -575,7 +575,7 @@
         {
             "label": "Illustration",
             "section": true,
-            "sectioName": "svg"
+            "sectionName": "svg"
         },
         {
             "label": "Overview",
@@ -616,7 +616,7 @@
         {
             "label": "Canvas 2d animations:",
             "section": true,
-            "sectioName": "canvas"
+            "sectionName": "canvas"
         },
         {
             "label": "Overview",
@@ -668,7 +668,7 @@
         {
             "label": "extras",
             "section": true,
-            "sectioName": "extras"
+            "sectionName": "extras"
         },
         {
             "label": "overview",

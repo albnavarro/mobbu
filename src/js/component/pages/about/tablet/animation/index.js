@@ -28,7 +28,7 @@ export const aboutAnimation = ({
         pathTimeline,
         pathTween,
         stopLoop,
-        destroy: destroypathAnimation,
+        destroy: destroyPathAnimation,
     } = createPathAnimation({
         weakPathElement,
         weakScrollerElement,
@@ -77,7 +77,7 @@ export const aboutAnimation = ({
             pathTimeline.destroy();
             pathTween.destroy();
             stopLoop();
-            destroypathAnimation();
+            destroyPathAnimation();
         },
     };
 };

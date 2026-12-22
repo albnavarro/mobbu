@@ -1,7 +1,7 @@
 import { MobCore } from '@mobCore';
 import { htmlObject } from '@mobJs';
 import { MobBodyScroll, UnFreezeMobPageScroll } from '@mobMotionPlugin';
-import { initNavigationScoller } from './animation/nav-scroller';
+import { initNavigationScroller } from './animation/nav-scroller';
 import { navigationStore } from '@stores/navigation';
 import { getFrameDelay } from '@componentLibs/utils/get-first-animation-delay';
 import { refreshNavigationScroller, scrollToTopNav } from './utils';
@@ -9,7 +9,7 @@ import { closeAllNavAccordion } from './navigation/utils';
 import { mobNavigationName } from '@instanceName';
 import { Navigation } from './navigation/definition';
 import { setFocusInsideElement, tabLoopTrap } from '@componentLibs/utils/utils';
-import { setFcousToNavigationToggle } from '@layoutComponent/header/nav-toggle/utils';
+import { setFocusToNavigationToggle } from '@layoutComponent/header/nav-toggle/utils';
 import { getHeaderElement } from '@layoutComponent/header/utils';
 import { closeSidebarRight } from '@commonComponent/doc-container/utils';
 
@@ -32,7 +32,7 @@ function closeNavigation({ main, proxi }) {
     /**
      * Wait some frame before normalize main content.
      *
-     * - Prevent click in main content ( eg: right sibar on mobile )
+     * - Prevent click in main content ( eg: right sidebar on mobile )
      */
     MobCore.useFrameIndex(() => {
         document.body.style.overflow = '';
@@ -91,7 +91,7 @@ function addMainHandler() {
 
         navigationStore.set('navigationIsOpen', false);
         UnFreezeMobPageScroll();
-        setFcousToNavigationToggle();
+        setFocusToNavigationToggle();
     });
 }
 
@@ -146,7 +146,7 @@ export const NavigationContainerFunction = ({
                 unsubscribeEscHandler = MobCore.useEscHandler(() => {
                     navigationStore.set('navigationIsOpen', false);
                     UnFreezeMobPageScroll();
-                    setFcousToNavigationToggle();
+                    setFocusToNavigationToggle();
                 });
 
                 return;
@@ -159,12 +159,12 @@ export const NavigationContainerFunction = ({
 
         addMainHandler();
 
-        const { scrollNativationToTop, refreshScroller } =
-            initNavigationScoller({
+        const { scrollNavigationToTop, refreshScroller } =
+            initNavigationScroller({
                 root: element,
             });
 
-        addMethod('scrollTop', scrollNativationToTop);
+        addMethod('scrollTop', scrollNavigationToTop);
         addMethod('refresh', refreshScroller);
 
         MobCore.useFrameIndex(() => {

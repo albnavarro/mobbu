@@ -83,7 +83,7 @@ export const caterpillarN2Animation = ({ canvas, proxi }) => {
         .toArray();
 
     /**
-     * Initial misure.
+     * Initial measure.
      */
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
@@ -302,7 +302,7 @@ export const caterpillarN2Animation = ({ canvas, proxi }) => {
         playFromLabel: () => {
             syncTimeline.playFrom('mylabel');
         },
-        plaFromLabelReverse: () => {
+        playFromLabelReverse: () => {
             syncTimeline.playFromReverse('mylabel');
         },
         stop: () => syncTimeline.stop(),

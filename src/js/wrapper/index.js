@@ -34,7 +34,7 @@ import { BenchMarkRepeatWithNoKeyNested } from '@pagesComponent/benchmark/repeat
 import { BenchMarkRepeatNoKeyBindStore } from '@pagesComponent/benchmark/repeat-no-key-bind-store/definition';
 import { BenchMarkRepeatNoComponentNoKey } from '@pagesComponent/benchmark/repeat-no-component-no-key/definition';
 import { BenchMarkRepeatNoComponentWithKey } from '@pagesComponent/benchmark/repeat-no-component-key/definition';
-import { AccessibilityOverlay } from '@commonComponent/accesibility/overlay/definition';
+import { AccessibilityOverlay } from '@commonComponent/accessibility/overlay/definition';
 
 export const wrapper = async () => {
     const shouldUseScssTestGrid = false;

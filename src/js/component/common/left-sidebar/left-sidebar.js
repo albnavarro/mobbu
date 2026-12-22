@@ -147,7 +147,7 @@ export const LightSidebarFunction = ({
         content: [
             {
                 className: 'title',
-                content: 'Realated pages:',
+                content: 'Related pages:',
             },
             {
                 tag: 'nav',

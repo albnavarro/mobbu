@@ -1,1 +1,1 @@
-export const shouldUsebenchMarkProxi = false;
+export const shouldUseBenchmarkProxi = false;

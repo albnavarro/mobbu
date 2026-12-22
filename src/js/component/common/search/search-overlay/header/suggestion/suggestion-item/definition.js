@@ -7,7 +7,7 @@ import { SearchOverlaySuggestionItemFunction } from './suggestion-item';
 
 export const SearchOverlaySuggestionItem = MobJs.createComponent(
     /**
-    @type {CreateComponentParams<import('./type').SearchOverlaySugestionItemType>}
+    @type {CreateComponentParams<import('./type').SearchOverlaySuggestionItemType>}
     */
     ({
         tag: 'search-overlay-suggestion-item',
@@ -17,7 +17,7 @@ export const SearchOverlaySuggestionItem = MobJs.createComponent(
                 __value: '',
                 __type: String,
             },
-            wordHiglight: {
+            wordHighlight: {
                 __value: '',
                 __type: String,
             },

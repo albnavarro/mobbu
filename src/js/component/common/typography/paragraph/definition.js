@@ -23,7 +23,7 @@ export const Paragraph = MobJs.createComponent(
                 __value: 'inherit',
                 __type: String,
                 __validate: (val) => {
-                    return ['inherit', 'white', 'hightlight', 'black'].includes(
+                    return ['inherit', 'white', 'highlight', 'black'].includes(
                         val
                     );
                 },

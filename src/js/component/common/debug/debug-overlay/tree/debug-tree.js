@@ -164,7 +164,7 @@ export const DebugTreeFunction = ({
                         },
                         {
                             tag: 'ul',
-                            className: 'scollable-element',
+                            className: 'scrollable-element',
                             modules: setRef('scroller'),
                             content: invalidate({
                                 observe: () => proxi.data,

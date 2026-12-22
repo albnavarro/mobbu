@@ -1,7 +1,7 @@
 import { mobNavigationToggleName } from '@instanceName';
 import { MobJs } from '@mobJs';
 
-export const setFcousToNavigationToggle = () => {
+export const setFocusToNavigationToggle = () => {
     /**
      * @type {import('@mobJsType').UseMethodByName<import('./type').HeaderToggle>}
      */

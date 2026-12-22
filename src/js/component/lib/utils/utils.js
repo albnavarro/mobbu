@@ -48,7 +48,7 @@ export const tabLoopTrap = ({ elements, direction, preventDefault }) => {
             preventDefault();
             if (lastElement)
                 /**
-                 * Moduli come snoothScroll controllano il focus al loro interno.
+                 * Moduli come smoothScroll controllano il focus al loro interno.
                  *
                  * - Gestiamo il focus al prossimo frame per avere precedenza.
                  */
@@ -64,7 +64,7 @@ export const tabLoopTrap = ({ elements, direction, preventDefault }) => {
 
             if (firstElement)
                 /**
-                 * Moduli come snoothScroll controllano il focus al loro interno.
+                 * Moduli come smoothScroll controllano il focus al loro interno.
                  *
                  * - Gestiamo il focus al prossimo frame per avere precedenza.
                  */

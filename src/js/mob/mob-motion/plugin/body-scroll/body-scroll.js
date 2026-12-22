@@ -8,7 +8,7 @@ import {
 import { offset, isNode } from '../../../mob-core/utils/index.js';
 import {
     FreezeMobPageScroll,
-    UnFreezeAndUPdateMobPageScroll,
+    UnFreezeAndUpdateMobPageScroll,
     UpdateMobPageScroll,
 } from '../page-scroll/page-scroller.js';
 
@@ -39,7 +39,7 @@ let shouldUseOverflow = false;
 const onComplete = () => {
     if (shouldUseOverflow) document.body.style.overflow = '';
     tween?.updateEase?.(defaultPreset);
-    UnFreezeAndUPdateMobPageScroll();
+    UnFreezeAndUpdateMobPageScroll();
 };
 
 /**

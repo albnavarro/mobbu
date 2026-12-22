@@ -5,7 +5,7 @@ export type updateState = <K, O>(arg0: {
     /**
      * Update state without collateral effect
      *
-     * - Avoid to call extranl action here.
+     * - Avoid to call external action here.
      * - Return state updated
      */
     update: (arg0: { key: K; map: Map<K, O>; state: O }) => O;
@@ -25,7 +25,7 @@ export type updateStateByProp = <K, O, P extends keyof O>(arg0: {
     /**
      * Update state without collateral effect
      *
-     * - Avoid to call extranl action here.
+     * - Avoid to call external action here.
      * - Return state updated
      */
     update: (arg0: { key: K; map: Map<K, O>; state: O }) => O;
@@ -42,7 +42,7 @@ export type updateAll = <K, O>(arg0: {
     /**
      * Update state without collateral effect
      *
-     * - Avoid to call extranl action here.
+     * - Avoid to call external action here.
      * - Return state updated
      */
     update: (arg0: { key: K; map: Map<K, O>; state: O }) => O;

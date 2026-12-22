@@ -1,7 +1,7 @@
 /**
 @type {import('./type.js').Rdp_01}
 */
-export const rdp_01_scehema = ({
+export const rdp_01_schema = ({
     letter_d,
     letter_p,
     letter_r,

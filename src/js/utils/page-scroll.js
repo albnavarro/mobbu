@@ -2,7 +2,7 @@ import { MobJs } from '@mobJs';
 import {
     FreezeMobPageScroll,
     InitMobPageScroll,
-    UnFreezeAndUPdateMobPageScroll,
+    UnFreezeAndUpdateMobPageScroll,
 } from '@mobMotionPlugin';
 import {
     DestroyMobPageScroll,
@@ -14,7 +14,7 @@ import { MobMotionCore } from '@mobMotion';
 
 let shouldFreezePageScroll = false;
 
-const routeShoulNotUsePageScroll = new Set(['scrollerN0', 'scrollerN1']);
+const routeShouldNotUsePageScroll = new Set(['scrollerN0', 'scrollerN1']);
 
 export const usePageScroll = () => {
     const rootElement = /** @type {HTMLElement} */ (
@@ -31,10 +31,10 @@ export const usePageScroll = () => {
 
     MobJs.mainStore.watch('afterRouteChange', () => {
         const currentRoute = MobJs.getActiveRoute()?.route;
-        shouldFreezePageScroll = routeShoulNotUsePageScroll.has(currentRoute);
+        shouldFreezePageScroll = routeShouldNotUsePageScroll.has(currentRoute);
 
         /**
-         * SnoothScroll freeze/unfeeze Page scroll. Use 10 frma delay to deactivate page-scroll in case is needed.
+         * SmoothScroll freeze/unfreeze Page scroll. Use 10 frame delay to deactivate page-scroll in case is needed.
          */
         MobCore.useFrameIndex(() => {
             /**
@@ -45,14 +45,14 @@ export const usePageScroll = () => {
                 return;
             }
 
-            const shouldInizialize =
+            const shouldInitialize =
                 !getActiveStateScroll() && MobMotionCore.mq('min', 'tablet');
 
             /**
              * Come from route that use page-scroll and current route use too.
              */
-            if (shouldInizialize) InitMobPageScroll({ rootElement });
-            UnFreezeAndUPdateMobPageScroll();
+            if (shouldInitialize) InitMobPageScroll({ rootElement });
+            UnFreezeAndUpdateMobPageScroll();
         }, 30);
     });
 };

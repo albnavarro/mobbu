@@ -1,4 +1,4 @@
-import { updateAll, updateStateByKey, updateStateByProp } from './uilts';
+import { updateAll, updateStateByKey, updateStateByProp } from './utils';
 
 export const mapTest = () => {
     /**

@@ -14,7 +14,7 @@ export interface SearchListItem {
 
 export interface SearchOverlayList {
     props: {
-        updatePrentSearchKey: (value: string) => void;
+        updateParentSearchKey: (value: string) => void;
     };
     state: {
         list: SearchListItem[];

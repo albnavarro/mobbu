@@ -10,7 +10,7 @@
             overflow: hidden;
             pointer-events: none;
 
-            --sreen-size: 80vw;
+            --screen-size: 80vw;
             --vertical-gap: 10vh;
 
             @media screen and (height >= 800px) {
@@ -38,7 +38,7 @@
                         --vertical-gap
                     ) - var(--vertical-gap)
             );
-            inline-size: var(--sreen-size);
+            inline-size: var(--screen-size);
             transform: translateX(calc(-50% * var(--dir)));
             border: 1px var(--line) solid;
             pointer-events: none;
@@ -93,7 +93,7 @@
 
             // overflow: hidden;
             inset-inline-start: 50%;
-            inline-size: var(--sreen-size);
+            inline-size: var(--screen-size);
             transform: translate(calc(-50% * var(--dir)), -50%);
         }
 
@@ -103,11 +103,11 @@
             block-size: calc(
                 100vh - var(--header-height) - var(--footer-height)
             );
-            inline-size: calc(var(--sreen-size) * 4);
+            inline-size: calc(var(--screen-size) * 4);
             cursor: grabbing;
         }
 
-        .scollable-container {
+        .scrollable-container {
             display: flex;
             block-size: 100%;
             inline-size: 100%;
@@ -117,7 +117,7 @@
             display: grid;
             position: relative;
             grid-template-rows: repeat(2, 1fr);
-            flex: 0 0 var(--sreen-size);
+            flex: 0 0 var(--screen-size);
             block-size: 100%;
             text-align: center;
         }
@@ -265,26 +265,28 @@
 
         /* stylelint-disable-next-line  no-descending-specificity */
         .prev {
-            transform: translateX(calc(2px + var(--sreen-size) / 2 * -1));
+            transform: translateX(calc(2px + var(--screen-size) / 2 * -1));
 
             &::after {
                 transform: translate(-25%, -50%) rotate(-135deg);
             }
 
             &:hover {
-                transform: translateX(calc(2px + var(--sreen-size) / 2 * -1))
+                transform: translateX(calc(2px + var(--screen-size) / 2 * -1))
                     scale(1.2);
             }
 
             @container root style(--direction: rtl) {
-                transform: translateX(calc(2px + var(--sreen-size) / 2 * 1));
+                transform: translateX(calc(2px + var(--screen-size) / 2 * 1));
 
                 &::after {
                     transform: translate(25%, -50%) rotate(135deg);
                 }
 
                 &:hover {
-                    transform: translateX(calc(2px + var(--sreen-size) / 2 * 1))
+                    transform: translateX(
+                            calc(2px + var(--screen-size) / 2 * 1)
+                        )
                         scale(1.2);
                 }
             }
@@ -292,20 +294,22 @@
 
         /* stylelint-disable-next-line  no-descending-specificity */
         .next {
-            transform: translateX(calc(-100% - 2px + var(--sreen-size) / 2));
+            transform: translateX(calc(-100% - 2px + var(--screen-size) / 2));
 
             &::after {
                 transform: translate(-75%, -50%) rotate(45deg);
             }
 
             &:hover {
-                transform: translateX(calc(-100% - 2px + var(--sreen-size) / 2))
+                transform: translateX(
+                        calc(-100% - 2px + var(--screen-size) / 2)
+                    )
                     scale(1.2);
             }
 
             @container root style(--direction: rtl) {
                 transform: translateX(
-                    calc(100% - 2px + var(--sreen-size) / 2 * -1)
+                    calc(100% - 2px + var(--screen-size) / 2 * -1)
                 );
 
                 &::after {
@@ -314,7 +318,7 @@
 
                 &:hover {
                     transform: translateX(
-                            calc(100% - 2px + var(--sreen-size) / 2 * -1)
+                            calc(100% - 2px + var(--screen-size) / 2 * -1)
                         )
                         scale(1.2);
                 }

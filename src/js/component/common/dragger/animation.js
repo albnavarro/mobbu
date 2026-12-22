@@ -38,7 +38,7 @@ export const draggerAnimation = ({
     containerClass,
     childrenClass,
     perspective,
-    usePrespective,
+    usePerspective,
     maxLowDepth = -200,
     maxHightDepth = 200,
     onDepthChange = () => {},
@@ -161,7 +161,7 @@ export const draggerAnimation = ({
      *   coerenti con ciò che l'utente vede.
      */
     const updatePerspectiveLimits = () => {
-        if (usePrespective && perspective > 0) {
+        if (usePerspective && perspective > 0) {
             const scale = perspective / (perspective - depth);
 
             /**
@@ -318,7 +318,7 @@ export const draggerAnimation = ({
         /**
          * Get y value clamped to min max if is dragging or last value
          */
-        const currenteDragY = isDragging ? yValueOnDrag : dragY;
+        const currentDragY = isDragging ? yValueOnDrag : dragY;
 
         /**
          * Use calmped value or mouse value if is dragging
@@ -326,7 +326,7 @@ export const draggerAnimation = ({
         const { xComputed, yComputed } = isDragging
             ? {
                   xComputed: currentDragX,
-                  yComputed: currenteDragY,
+                  yComputed: currentDragY,
               }
             : {
                   xComputed: x,
@@ -337,7 +337,7 @@ export const draggerAnimation = ({
          * Update global value
          */
         dragX = currentDragX;
-        dragY = currenteDragY;
+        dragY = currentDragY;
 
         lastX = x;
         lastY = y;
@@ -431,12 +431,12 @@ export const draggerAnimation = ({
     };
 
     /**
-     * PreventChecker - prevent default if scroll difference from dow to up is less thshold value
+     * PreventChecker - prevent default if scroll difference from down to up is less threshold value
      */
     if (containerEl)
         containerEl.addEventListener('click', clickHandler, { capture: false });
 
-    if (usePrespective && containerEl) {
+    if (usePerspective && containerEl) {
         containerEl.addEventListener('wheel', wheelHandler, { passive: true });
     }
 
@@ -481,7 +481,7 @@ export const draggerAnimation = ({
             /**
              * Le referenze in ingresso passano una copia dei puntatori alla memoria in cui root e child sono salvate,
              *
-             * - E' necessario eliminare il riferimento alla copia dei puntatori direttamante all' interno della funzione
+             * - E' necessario eliminare il riferimento alla copia dei puntatori direttamente all' interno della funzione
              *   chiamata.
              */
 
@@ -497,7 +497,7 @@ export const draggerAnimation = ({
                 });
             }
 
-            if (usePrespective && containerEl) {
+            if (usePerspective && containerEl) {
                 containerEl.removeEventListener('wheel', wheelHandler);
             }
         },

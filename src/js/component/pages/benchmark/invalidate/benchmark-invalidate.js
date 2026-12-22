@@ -33,7 +33,7 @@ export const BenchMarkInvalidateFunction = ({
     onMount(() => {
         // eslint-disable-next-line unicorn/consistent-function-scoping
         return () => {
-            // Chorme leak memory with input, maintain reference.
+            // Chrome leak memory with input, maintain reference.
             getRef()?.input.remove();
         };
     });

@@ -47,7 +47,7 @@ const getInvalidateRender = ({ staticProps, delegateEvents, proxi }) => {
                 ),
                 delegateEvents({
                     click: () => {
-                        console.log('invalidate inside reepater click');
+                        console.log('invalidate inside repeater click');
                     },
                 }),
             ],
@@ -76,7 +76,7 @@ export const DynamicListCardFunction = ({
     let repeaterIndex = 0;
 
     computed(
-        () => proxi.innerDataUnivoque,
+        () => proxi.innerDataUnique,
         () =>
             proxi.innerData.filter(
                 (value, index, self) =>

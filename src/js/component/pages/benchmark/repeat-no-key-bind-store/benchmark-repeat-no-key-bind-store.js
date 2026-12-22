@@ -1,7 +1,7 @@
 import { htmlObject } from '@mobJs';
 import { benchMarkListExternalPartial } from './bench-mark-list-external-partial';
 import { externalBenchmarkStore } from '@stores/benchmark';
-import { shouldUsebenchMarkProxi } from '../strategy';
+import { shouldUseBenchmarkProxi } from '../strategy';
 import { BenchMarkFakeComponent } from '../fake-component/definition';
 
 /**
@@ -74,7 +74,7 @@ export const BenchMarkRepeatNoKyBindStoreFunction = ({
                 content: repeat({
                     observe: () => boundedProxi.data,
                     render: ({ current }) => {
-                        return shouldUsebenchMarkProxi
+                        return shouldUseBenchmarkProxi
                             ? htmlObject({
                                   component: BenchMarkFakeComponent,
                                   modules: [

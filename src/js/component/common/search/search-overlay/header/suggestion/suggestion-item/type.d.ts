@@ -1,6 +1,6 @@
-export interface SearchOverlaySugestionItemType {
+export interface SearchOverlaySuggestionItemType {
     props: {
         word: string;
-        wordHiglight: string;
+        wordHighlight: string;
     };
 }

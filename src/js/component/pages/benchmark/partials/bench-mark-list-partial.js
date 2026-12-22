@@ -56,7 +56,7 @@ const setData = ({ proxi, value, useShuffle = false }) => {
      * Await that loading pop up is showed in current frame before saturate thread
      *
      * - Now we saturate thead, so will wait first available tick to update cards.
-     * - Seems we are inside frame, click or enter is fired inseide request animation frame ?
+     * - Seems we are inside frame, click or enter is fired inside request animation frame ?
      */
     MobCore.useFrameIndex(() => {
         MobCore.useNextTick(async () => {
@@ -78,7 +78,7 @@ const setData = ({ proxi, value, useShuffle = false }) => {
             proxi.time = difference;
 
             /**
-             * Remove laodign pop-up.
+             * Remove loading pop-up.
              */
             proxi.isLoading = false;
         });

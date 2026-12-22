@@ -54,7 +54,7 @@ export const LayoutLinksFunction = ({
         }));
 
         /**
-         * Update scroller dimensione ( when nom items is < window.innerWidth ).
+         * Update scroller dimension ( when num items is < window.innerWidth ).
          */
         MobCore.useNextLoop(() => {
             refresh();
@@ -82,7 +82,7 @@ export const LayoutLinksFunction = ({
     /**
      * Empty bottom row
      */
-    const bottonRow = {
+    const buttonRow = {
         className: 'grid-bottom',
         modules: bindEffect({
             toggleClass: {
@@ -202,7 +202,7 @@ export const LayoutLinksFunction = ({
                     {
                         className: 'grid-item',
                         modules: setRef('screenElement'),
-                        content: [bottonRow, backgroundTitle, scrollerBlock],
+                        content: [buttonRow, backgroundTitle, scrollerBlock],
                     },
                     {
                         tag: 'h2',

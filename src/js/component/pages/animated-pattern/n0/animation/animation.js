@@ -49,17 +49,17 @@ export const animatedPatternN0Animation = ({
      * If offscreen is supported use.
      */
     let { offscreen, offScreenCtx } = getOffsetCanvas({ useOffscreen, canvas });
-    let wichContext = useOffscreen ? offScreenCtx : ctx;
+    let whichContext = useOffscreen ? offScreenCtx : ctx;
     const useRadius = isRoundRectSupported(
-        /** @type {CanvasRenderingContext2D} */ (wichContext)
+        /** @type {CanvasRenderingContext2D} */ (whichContext)
     );
-    wichContext = null;
+    whichContext = null;
 
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
 
     const mainFill = isDarkTheme() ? '#2e3440' : '#fff';
-    const exeptionFill = isDarkTheme() ? '#fff' : '#000';
+    const exceptionFill = isDarkTheme() ? '#fff' : '#000';
 
     /**
      * Create basic grid.
@@ -74,7 +74,7 @@ export const animatedPatternN0Animation = ({
     }).items;
 
     /**
-     * Add props to transform. Order byy hasFill, so is like z-index: -1.
+     * Add props to transform. Order by hasFill, so is like z-index: -1.
      */
     let data = reorder
         ? gridData
@@ -182,7 +182,7 @@ export const animatedPatternN0Animation = ({
                 context.rect(rx, ry, width, height);
             }
 
-            context.fillStyle = hasFill ? exeptionFill : mainFill;
+            context.fillStyle = hasFill ? exceptionFill : mainFill;
             context.fill();
         }
 

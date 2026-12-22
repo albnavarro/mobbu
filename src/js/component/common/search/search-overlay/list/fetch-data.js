@@ -66,7 +66,7 @@ export const fetchSearchResult = async ({ currentSearch = '' }) => {
             return {
                 fn: executeFetch({
                     source: props.source ?? '',
-                    uri: hash ?? 'uri not forud',
+                    uri: hash ?? 'uri not found',
                     title: pageName ?? 'title not found',
                     section: props.section ?? 'title not found',
                     breadCrumbs: props.breadCrumbs ?? [],

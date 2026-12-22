@@ -74,10 +74,10 @@ export const mathArchimede = ({ targets, container, canvas } = {}) => {
     const duration = 1000 * cycles;
 
     /**
-     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propia dimensione per
-     * allinearsi esattamante al canvas background.
+     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propria dimensione per
+     * allinearsi esattamente al canvas background.
      */
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
 
     let tween = MobTween.createSequencer({
         ease: 'easeLinear',
@@ -110,7 +110,7 @@ export const mathArchimede = ({ targets, container, canvas } = {}) => {
             const x = radius * Math.cos(angleInRadian);
             const y = radius * Math.sin(angleInRadian);
 
-            item.style.transform = `translate3D(0px,0px,0px) translate(${x - halfTagetsHeight[index] * directionMultiplier}px, ${y - halfTagetsHeight[index]}px)`;
+            item.style.transform = `translate3D(0px,0px,0px) translate(${x - halfTargetsHeight[index] * directionMultiplier}px, ${y - halfTargetsHeight[index]}px)`;
             if (innerElement) innerElement.style.scale = String(scale);
         });
     }

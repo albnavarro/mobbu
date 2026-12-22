@@ -14,7 +14,7 @@ export const SearchOverlayList = MobJs.createComponent(
         component: SearchOverlayListFunction,
         bindStore: MobJs.mainStore,
         props: {
-            updatePrentSearchKey: {
+            updateParentSearchKey: {
                 __value: () => {},
                 __type: Function,
             },

@@ -58,10 +58,10 @@ export const mathSin = ({ targets, container, canvas } = {}) => {
     const duration = 1500 * cycles;
 
     /**
-     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propia dimensione per
-     * allinearsi esattamante al canvas background.
+     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propria dimensione per
+     * allinearsi esattamente al canvas background.
      */
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
 
     let tween = MobTween.createSequencer({
         ease: 'easeLinear',
@@ -84,9 +84,9 @@ export const mathSin = ({ targets, container, canvas } = {}) => {
         const innerElement = /** @type {HTMLSpanElement} */ (item.firstChild);
 
         /**
-         * Il target parte del centro, aggistiamo il valore per partire da sinistra.
+         * Il target parte dal centro, aggiustiamo il valore per partire da sinistra.
          */
-        const xAxisAdjustValue = -halfTagetsHeight[index] - distance / 2;
+        const xAxisAdjustValue = -halfTargetsHeight[index] - distance / 2;
 
         tween.subscribeCache(({ x, scale }) => {
             /**
@@ -106,7 +106,7 @@ export const mathSin = ({ targets, container, canvas } = {}) => {
              */
             const y = Math.sin(x / pixelsPerRadian) * amplitude * direction;
 
-            item.style.transform = `translate3D(0px,0px,0px) translate(${(x + xAxisAdjustValue) * directionMultiplier}px, ${y - halfTagetsHeight[index]}px)`;
+            item.style.transform = `translate3D(0px,0px,0px) translate(${(x + xAxisAdjustValue) * directionMultiplier}px, ${y - halfTargetsHeight[index]}px)`;
             if (innerElement) innerElement.style.scale = String(scale);
             previousX = x;
         });

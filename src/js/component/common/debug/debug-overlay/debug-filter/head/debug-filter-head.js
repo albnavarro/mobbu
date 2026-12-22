@@ -38,7 +38,7 @@ export const DebugFilterHeadFunction = ({
 
         // eslint-disable-next-line unicorn/consistent-function-scoping
         return () => {
-            // Chorme leak memory with input, maintain reference.
+            // Chrome leak memory with input, maintain reference.
             getRef()?.input.remove();
         };
     });
@@ -50,15 +50,15 @@ export const DebugFilterHeadFunction = ({
                 tag: 'label',
                 className: 'title',
                 content: 'Filter by tag',
-                attributes: { for: 'filter-serach-list' },
+                attributes: { for: 'filter-search-list' },
             },
             {
                 tag: 'input',
                 attributes: {
                     type: 'text',
                     value: '',
-                    name: 'filter-serach-list',
-                    id: 'filter-serach-list',
+                    name: 'filter-search-list',
+                    id: 'filter-search-list',
                 },
                 modules: [
                     setRef('input'),

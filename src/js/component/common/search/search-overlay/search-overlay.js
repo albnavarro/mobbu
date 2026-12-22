@@ -2,13 +2,13 @@ import { htmlObject } from '@mobJs';
 import {
     closeSearchSuggestion,
     shouldCloseSearchSuggestion,
-    suggestioNsearchIsActive,
+    suggestionSearchIsActive,
 } from './header/utils';
 import { searchOverlayHeader, searchOverlayList } from '@instanceName';
 import { SearchOverlayList } from './list/definition';
 import { SearchOverlayHeader } from './header/definition';
 import { MobCore } from '@mobCore';
-import { sctollSerachListToTop } from './list/utils';
+import { scrollSearchListToTop } from './list/utils';
 
 /**
  * @import {
@@ -22,15 +22,15 @@ import { sctollSerachListToTop } from './list/utils';
  * @param {object} params
  * @param {ProxiSelfState<import('./type').SearchOverlay>} params.proxi
  */
-const onCalcelHandler = ({ proxi }) => {
+const onCancelHandler = ({ proxi }) => {
     return function onCancel(/** @type {Event} */ event) {
         /**
          * If suggestion is open close
          *
-         * - In tab cicly maybe focus is moved from suggestion to outside
-         * - First time close suggstion if is open always
+         * - In tab cycle maybe focus is moved from suggestion to outside
+         * - First time close suggestion if is open always
          */
-        const suggestionIsActive = suggestioNsearchIsActive();
+        const suggestionIsActive = suggestionSearchIsActive();
 
         if (suggestionIsActive) {
             closeSearchSuggestion();
@@ -98,7 +98,7 @@ export const SearchOverlayFunction = ({
         getRef().dialog.showModal();
         document.body.style.overflow = 'hidden';
         proxi.active = true;
-        sctollSerachListToTop();
+        scrollSearchListToTop();
 
         MobCore.useFrameIndex(() => {
             getRef().title.focus();
@@ -110,7 +110,7 @@ export const SearchOverlayFunction = ({
     });
 
     onMount(() => {
-        const onCancelSubscriber = onCalcelHandler({ proxi });
+        const onCancelSubscriber = onCancelHandler({ proxi });
         getRef().dialog.addEventListener('cancel', onCancelSubscriber);
 
         const onBackDropSubscriber = backDropHandler({ proxi, getRef });
@@ -139,7 +139,7 @@ export const SearchOverlayFunction = ({
                     className: 'title',
                     attributes: { tabindex: '-1' },
                     modules: setRef('title'),
-                    content: 'Serach in site',
+                    content: 'Search in site',
                 },
                 {
                     component: SearchOverlayHeader,
@@ -174,7 +174,7 @@ export const SearchOverlayFunction = ({
                     @type {import('./list/type').SearchOverlayList['props']}
                     */
                     ({
-                        updatePrentSearchKey: (value) => {
+                        updateParentSearchKey: (value) => {
                             proxi.currentSearch = value;
                         },
                     })

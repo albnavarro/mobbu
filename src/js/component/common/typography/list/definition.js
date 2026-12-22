@@ -31,7 +31,7 @@ export const List = MobJs.createComponent(
                 __value: 'black',
                 __type: String,
                 __validate: (val) => {
-                    return ['white', 'black', 'grey', 'hightlight'].includes(
+                    return ['white', 'black', 'grey', 'highlight'].includes(
                         val
                     );
                 },

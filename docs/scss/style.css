@@ -1632,7 +1632,7 @@
       block-size: calc(100vh - var(--header-height) - var(--footer-height));
       overflow: hidden;
       pointer-events: none;
-      --sreen-size: 80vw;
+      --screen-size: 80vw;
       --vertical-gap: 10vh;
     }
     @media screen and (height >= 800px) {
@@ -1654,7 +1654,7 @@
       position: absolute;
       z-index: 11;
       block-size: calc(100vh - var(--footer-height) - var(--header-height) - var(--vertical-gap) - var(--vertical-gap));
-      inline-size: var(--sreen-size);
+      inline-size: var(--screen-size);
       transform: translateX(calc(-50% * var(--dir)));
       border: 1px var(--line) solid;
       pointer-events: none;
@@ -1700,17 +1700,17 @@
       z-index: 11;
       inset-block-start: 50%;
       inset-inline-start: 50%;
-      inline-size: var(--sreen-size);
+      inline-size: var(--screen-size);
       transform: translate(calc(-50% * var(--dir)), -50%);
     }
     .scrollable-element {
       position: relative;
       z-index: 3;
       block-size: calc(100vh - var(--header-height) - var(--footer-height));
-      inline-size: calc(var(--sreen-size) * 4);
+      inline-size: calc(var(--screen-size) * 4);
       cursor: grabbing;
     }
-    .scollable-container {
+    .scrollable-container {
       display: flex;
       block-size: 100%;
       inline-size: 100%;
@@ -1719,7 +1719,7 @@
       display: grid;
       position: relative;
       grid-template-rows: repeat(2, 1fr);
-      flex: 0 0 var(--sreen-size);
+      flex: 0 0 var(--screen-size);
       block-size: 100%;
       text-align: center;
     }
@@ -1846,43 +1846,43 @@
       border-inline-end: 1px var(--white) solid;
     }
     .prev {
-      transform: translateX(calc(2px + var(--sreen-size) / 2 * -1));
+      transform: translateX(calc(2px + var(--screen-size) / 2 * -1));
     }
     .prev::after {
       transform: translate(-25%, -50%) rotate(-135deg);
     }
     .prev:hover {
-      transform: translateX(calc(2px + var(--sreen-size) / 2 * -1)) scale(1.2);
+      transform: translateX(calc(2px + var(--screen-size) / 2 * -1)) scale(1.2);
     }
     @container root style(--direction: rtl) {
       .prev {
-        transform: translateX(calc(2px + var(--sreen-size) / 2 * 1));
+        transform: translateX(calc(2px + var(--screen-size) / 2 * 1));
       }
       .prev::after {
         transform: translate(25%, -50%) rotate(135deg);
       }
       .prev:hover {
-        transform: translateX(calc(2px + var(--sreen-size) / 2 * 1)) scale(1.2);
+        transform: translateX(calc(2px + var(--screen-size) / 2 * 1)) scale(1.2);
       }
     }
     .next {
-      transform: translateX(calc(-100% - 2px + var(--sreen-size) / 2));
+      transform: translateX(calc(-100% - 2px + var(--screen-size) / 2));
     }
     .next::after {
       transform: translate(-75%, -50%) rotate(45deg);
     }
     .next:hover {
-      transform: translateX(calc(-100% - 2px + var(--sreen-size) / 2)) scale(1.2);
+      transform: translateX(calc(-100% - 2px + var(--screen-size) / 2)) scale(1.2);
     }
     @container root style(--direction: rtl) {
       .next {
-        transform: translateX(calc(100% - 2px + var(--sreen-size) / 2 * -1));
+        transform: translateX(calc(100% - 2px + var(--screen-size) / 2 * -1));
       }
       .next::after {
         transform: translate(75%, -50%) rotate(-45deg);
       }
       .next:hover {
-        transform: translateX(calc(100% - 2px + var(--sreen-size) / 2 * -1)) scale(1.2);
+        transform: translateX(calc(100% - 2px + var(--screen-size) / 2 * -1)) scale(1.2);
       }
     }
     .nav {
@@ -3642,7 +3642,7 @@
       outline-color: var(--dark);
       inset: var(--debug-list-header-height) 0 0;
     }
-    .scollable-element {
+    .scrollable-element {
       min-block-size: 100%;
       margin-inline-start: 0;
       padding-block: calc(var(--gap-size) / 2);
@@ -6242,7 +6242,7 @@
       background: var(--dark);
       color: var(--white);
     }
-    .serach-input {
+    .search-input {
       min-block-size: 2.25rem;
       inline-size: 100%;
       margin-inline-end: 0.3125rem;
@@ -6251,7 +6251,7 @@
       background: transparent;
     }
     @media (min-width: 48em) {
-      .serach-input {
+      .search-input {
         inline-size: 25rem;
       }
     }

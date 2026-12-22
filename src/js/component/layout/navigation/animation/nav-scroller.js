@@ -7,9 +7,9 @@ let currentPercent = 0;
 /**
  * @param {object} params
  * @param {HTMLElement} params.root
- * @returns {{ scrollNativationToTop: () => void; refreshScroller: () => void }}
+ * @returns {{ scrollNavigationToTop: () => void; refreshScroller: () => void }}
  */
-export const initNavigationScoller = ({ root }) => {
+export const initNavigationScroller = ({ root }) => {
     const screenEl = /** @type {HTMLElement} */ (
         root.querySelector('.js-nav-col')
     );
@@ -49,7 +49,7 @@ export const initNavigationScoller = ({ root }) => {
     navScroller.init();
 
     /**
-     * Aign menu to current active main section label
+     * Align menu to current active main section label
      */
     navigationStore.watch('activeNavigationSection', (section) => {
         const currentSection = /** @type {HTMLElement} */ (
@@ -96,7 +96,7 @@ export const initNavigationScoller = ({ root }) => {
     });
 
     return {
-        scrollNativationToTop: () => {
+        scrollNavigationToTop: () => {
             setTimeout(() => {
                 void navScroller.move(0).catch(() => {});
 

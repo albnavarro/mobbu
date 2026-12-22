@@ -28,7 +28,7 @@ export const generateTreeComponents = ({
             ? /**
                * Is child of another tree-item
                *
-               * - Has bindProps and shoub be hidden or visible
+               * - Has bindProps and should be hidden or visible
                */
               htmlObject({
                   /**

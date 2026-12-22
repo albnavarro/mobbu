@@ -38,7 +38,7 @@ export const HeaderToggleFunction = ({
                 navigationStore.update('navigationIsOpen', (state) => !state);
 
                 /**
-                 * Secure check. Mouse loave on SmoothScroll trigger Unfrezze too.
+                 * Secure check. Mouse leave on SmoothScroll trigger Unfreeze too.
                  */
                 if (!boundedProxi.navigationIsOpen) {
                     UnFreezeMobPageScroll();

@@ -68,7 +68,7 @@ export const SnippetFunction = ({
     const lineHeight = getLineHeight();
 
     /**
-     * Add exanpd logic if snippet has X lines.
+     * Add expand logic if snippet has X lines.
      */
     const closedHeight = `20rem`;
     const shouldUseExpand = Number(proxi.numLines) > 15;
@@ -76,7 +76,7 @@ export const SnippetFunction = ({
 
     /**
      * Get final snippet height ( in rem ). After load snippet height will be removed. Use to load page with right size
-     * ( histoy back issue )
+     * ( history back issue )
      */
     const snippetHeight = `${proxi.numLines * Number(lineHeight)}rem`;
 
@@ -84,7 +84,7 @@ export const SnippetFunction = ({
         const { codeEl } = getRef();
 
         /**
-         * Async onMount, component should be destroyed. Avoid desconstruct
+         * Async onMount, component should be destroyed. Avoid destructuring
          */
         if (proxi.awaitLoad) {
             await loadSnippet({ ref: codeEl, source: proxi.source });

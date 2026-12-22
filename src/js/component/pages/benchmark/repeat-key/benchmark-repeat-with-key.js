@@ -1,7 +1,7 @@
 import { htmlObject } from '@mobJs';
 import { benchMarkGarbagePartial } from '../partials/bench-mark-garbage-partial';
 import { benchMarkListPartial } from '../partials/bench-mark-list-partial';
-import { shouldUsebenchMarkProxi } from '../strategy';
+import { shouldUseBenchmarkProxi } from '../strategy';
 import { BenchMarkFakeComponent } from '../fake-component/definition';
 
 /**
@@ -31,7 +31,7 @@ export const BenchMarkRepeatWithKyFunction = ({
     onMount(() => {
         // eslint-disable-next-line unicorn/consistent-function-scoping
         return () => {
-            // Chorme leak memory with input, maintain reference.
+            // Chrome leak memory with input, maintain reference.
             getRef()?.input.remove();
         };
     });
@@ -42,7 +42,7 @@ export const BenchMarkRepeatWithKyFunction = ({
             observe: () => proxi.data,
             key: 'label',
             render: ({ current }) => {
-                return shouldUsebenchMarkProxi
+                return shouldUseBenchmarkProxi
                     ? htmlObject({
                           component: BenchMarkFakeComponent,
                           modules: [

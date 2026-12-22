@@ -18,7 +18,7 @@ import {
 } from '@instanceName';
 import { openDebugOverlay } from '@commonComponent/debug/debug-overlay/utils';
 import { DebugButton } from '@commonComponent/debug/cta-debug/definition';
-import { AccessibilityButton } from '@commonComponent/accesibility/cta/definition';
+import { AccessibilityButton } from '@commonComponent/accessibility/cta/definition';
 
 /**
  * @param {object} params
@@ -38,7 +38,7 @@ const onClick = ({ event }) => {
  * @param {DelegateEvents} params.delegateEvents
  * @returns {HTMLElement[]}
  */
-function additems({ delegateEvents }) {
+function addItems({ delegateEvents }) {
     /**
     @type {import('./type').HeaderUtils}
     */
@@ -90,7 +90,7 @@ export const HeaderUtilsFunction = ({ delegateEvents }) => {
     return htmlObject({
         tag: 'nav',
         className: 'l-header-utils',
-        attributes: { 'arial-label': 'Utils manvigation' },
+        attributes: { 'aria-label': 'Utils navigation' },
         content: {
             tag: 'ul',
             content: [
@@ -123,7 +123,7 @@ export const HeaderUtilsFunction = ({ delegateEvents }) => {
                         ],
                     },
                 },
-                ...additems({ delegateEvents }),
+                ...addItems({ delegateEvents }),
             ],
         },
     });

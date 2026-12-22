@@ -1,6 +1,6 @@
 export interface Dragger {
     props: {
-        usePrespective: boolean;
+        usePerspective: boolean;
         perspective: number;
         rootClass: string;
         containerClass: string;
@@ -31,7 +31,7 @@ export type DraggerAnimation = (arg0: {
     child: HTMLElement;
     containerClass: string;
     childrenClass: string;
-    usePrespective: boolean;
+    usePerspective: boolean;
     perspective: number;
     maxLowDepth?: number;
     maxHightDepth?: number;

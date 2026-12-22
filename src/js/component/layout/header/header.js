@@ -114,7 +114,7 @@ export const HeaderFunction = ({
                     {
                         tag: 'nav',
                         className: 'menu-cell',
-                        attributes: { 'arial-label': 'Main manvigation' },
+                        attributes: { 'aria-label': 'Main navigation' },
                         content: {
                             component: HeaderMainMenu,
                         },

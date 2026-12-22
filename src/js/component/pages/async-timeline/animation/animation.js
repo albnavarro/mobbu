@@ -46,7 +46,7 @@ export const asyncTimelineanimation = ({ canvas, disableOffcanvas }) => {
 
     const mainFill = isDarkTheme() ? '#2e3440' : '#fff';
     const pillarFill = isDarkTheme() ? '#fff' : '#000';
-    const exeptionFill = isDarkTheme() ? '#fff' : '#a86464';
+    const exceptionFill = isDarkTheme() ? '#fff' : '#a86464';
 
     /**
      * Create basic grid.
@@ -61,7 +61,7 @@ export const asyncTimelineanimation = ({ canvas, disableOffcanvas }) => {
     }).items;
 
     /**
-     * Add props to transform. Order byy hasFill, so is like z-index: -1.
+     * Add props to transform. Order by hasFill, so is like z-index: -1.
      */
     let data = gridData.map((item) => {
         return {
@@ -371,7 +371,7 @@ export const asyncTimelineanimation = ({ canvas, disableOffcanvas }) => {
                 150
             );
 
-            context.fillStyle = exeptionFill;
+            context.fillStyle = exceptionFill;
             context.fill();
         }
 
@@ -397,7 +397,7 @@ export const asyncTimelineanimation = ({ canvas, disableOffcanvas }) => {
     });
 
     /**
-     * - Use debouunce for performance ( Firefix ? )
+     * - Use debounce for performance ( Firefox ? )
      */
     const unWatchPause = navigationStore.watch(
         'navigationIsOpen',

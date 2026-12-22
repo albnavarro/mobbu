@@ -78,7 +78,7 @@ export const SearchOverlayListFunction = ({
         proxi.list = await fetchSearchResult({ currentSearch });
         proxi.loading = false;
         proxi.noResult = proxi.list.length === 0;
-        proxi.updatePrentSearchKey(currentSearch);
+        proxi.updateParentSearchKey(currentSearch);
 
         /**
          * Restore position of element scrolled with tab.
@@ -87,7 +87,7 @@ export const SearchOverlayListFunction = ({
     });
 
     addMethod('reset', () => {
-        proxi.updatePrentSearchKey('');
+        proxi.updateParentSearchKey('');
         proxi.list = [];
     });
 
@@ -220,7 +220,7 @@ export const SearchOverlayListFunction = ({
                     className: 'screen',
                     attributes: {
                         role: 'region',
-                        'aria-label': 'serach result',
+                        'aria-label': 'search result',
                         tabindex: '-1',
                     },
                     modules: setRef('screen'),

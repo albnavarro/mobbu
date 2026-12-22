@@ -24,7 +24,7 @@ export const Move3DFunction = ({
     bindEffect,
 }) => {
     /**
-     * Base id for checlren instance
+     * Base id for children instance
      */
     const childrenId = MobCore.getUniqueId();
 
@@ -150,7 +150,7 @@ export const Move3DFunction = ({
 
         /*
          * Calcolo il valore da passare ai componenti figli per animarre l'asse Z.
-         * Il delta sarà l'ipotenusa del triangolo formato dai volri ax e ay
+         * Il delta sarà l'ipotenusa del triangolo formato dai valori ax e ay
          */
         const delta = Math.hypot(Math.abs(ayClamped), Math.abs(axClamped));
         void spring

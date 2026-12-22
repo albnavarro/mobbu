@@ -25,7 +25,7 @@ const buttons = [
         data: state1,
     },
     {
-        buttonLabel: 'salmple2',
+        buttonLabel: 'sample2',
         data: state2,
     },
     {

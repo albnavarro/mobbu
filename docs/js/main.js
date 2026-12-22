@@ -23832,7 +23832,7 @@
     if (!isActive2 || !isFreezed) return;
     isFreezed = false;
   };
-  var UnFreezeAndUPdateMobPageScroll = () => {
+  var UnFreezeAndUpdateMobPageScroll = () => {
     if (!isActive2 || !isFreezed) return;
     update2();
     lastScrollValue = window.scrollY;
@@ -23861,7 +23861,7 @@
   var onComplete = () => {
     if (shouldUseOverflow) document.body.style.overflow = "";
     tween?.updateEase?.(defaultPreset);
-    UnFreezeAndUPdateMobPageScroll();
+    UnFreezeAndUpdateMobPageScroll();
   };
   var stopTween = () => {
     if (!isRunning) return;
@@ -26400,7 +26400,7 @@
 
   // src/js/utils/page-scroll.js
   var shouldFreezePageScroll = false;
-  var routeShoulNotUsePageScroll = /* @__PURE__ */ new Set(["scrollerN0", "scrollerN1"]);
+  var routeShouldNotUsePageScroll = /* @__PURE__ */ new Set(["scrollerN0", "scrollerN1"]);
   var usePageScroll = () => {
     const rootElement = (
       /** @type {HTMLElement} */
@@ -26414,15 +26414,15 @@
     });
     modules_exports2.mainStore.watch("afterRouteChange", () => {
       const currentRoute = modules_exports2.getActiveRoute()?.route;
-      shouldFreezePageScroll = routeShoulNotUsePageScroll.has(currentRoute);
+      shouldFreezePageScroll = routeShouldNotUsePageScroll.has(currentRoute);
       modules_exports.useFrameIndex(() => {
         if (shouldFreezePageScroll) {
           DestroyMobPageScroll();
           return;
         }
-        const shouldInizialize = !getActiveStateScroll() && core_exports.mq("min", "tablet");
-        if (shouldInizialize) InitMobPageScroll({ rootElement });
-        UnFreezeAndUPdateMobPageScroll();
+        const shouldInitialize = !getActiveStateScroll() && core_exports.mq("min", "tablet");
+        if (shouldInitialize) InitMobPageScroll({ rootElement });
+        UnFreezeAndUpdateMobPageScroll();
       }, 30);
     });
   };
@@ -26641,7 +26641,7 @@
         };
       };
     });
-    const bottonRow = {
+    const buttonRow = {
       className: "grid-bottom",
       modules: bindEffect({
         toggleClass: {
@@ -26742,7 +26742,7 @@
             {
               className: "grid-item",
               modules: setRef("screenElement"),
-              content: [bottonRow, backgroundTitle, scrollerBlock]
+              content: [buttonRow, backgroundTitle, scrollerBlock]
             },
             {
               tag: "h2",
@@ -26894,7 +26894,7 @@
   var mobNavigationContainerName = "mob_navigation_container";
   var searchOverlay = "search_overlay";
   var searchOverlayCta = "search_overlay_cta";
-  var accessibilityOverlayCta = "accesibility_overlay_cta";
+  var accessibilityOverlayCta = "accessibility_overlay_cta";
   var searchOverlayList = "search_overlay_list";
   var searchOverlayHeader = "search_overlay_header";
   var leftSidebarName = "left-sidebar";
@@ -27032,16 +27032,16 @@
     });
     watch(
       () => proxi.rightSidebarVisible,
-      (shoulVisible) => {
+      (shouldBeVisible) => {
         if (core_exports.mq("min", "desktop")) {
           docContainerStore.set("rightSidebarIsVisible", true);
           docContainerStore.set("rightSidebarIsInert", false);
           unsubscribeTabHandler();
           return;
         }
-        docContainerStore.set("rightSidebarIsInert", !shoulVisible);
-        docContainerStore.set("rightSidebarIsVisible", shoulVisible);
-        if (shoulVisible) {
+        docContainerStore.set("rightSidebarIsInert", !shouldBeVisible);
+        docContainerStore.set("rightSidebarIsVisible", shouldBeVisible);
+        if (shouldBeVisible) {
           createTabHandler({ getRef });
           return;
         }
@@ -27091,7 +27091,7 @@
           tag: "aside",
           className: "right",
           attributes: {
-            id: "right-sidbar",
+            id: "right-sidebar",
             "aria-label": "right section utils"
           },
           modules: [
@@ -27108,7 +27108,7 @@
               className: "off-canvas-control-button",
               attributes: {
                 type: "button",
-                "aria-controls": "right-sidbar",
+                "aria-controls": "right-sidebar",
                 /**
                  * Avoid visual jump.
                  *
@@ -27126,7 +27126,7 @@
                 bindEffect({
                   toggleAttribute: {
                     /**
-                     * Avoid vousal jump.
+                     * Avoid visual jump.
                      *
                      * - Update previous ( static ) disabled value
                      */
@@ -27424,7 +27424,7 @@
   };
 
   // src/js/component/common/scroll-to/scroll-to.js
-  var shouldDisableObservereffect = false;
+  var shouldDisableObserverEffect = false;
   var destroy2 = () => {
   };
   function getButtons({ delegateEvents, bindProps, proxi }) {
@@ -27433,7 +27433,7 @@
         click: async () => {
           const { id: scroll, label, element } = item;
           const offsetTop = scroll === "start" ? 0 : offset(element).top - 100;
-          shouldDisableObservereffect = true;
+          shouldDisableObserverEffect = true;
           proxi.activeLabel = label;
           await MobBodyScroll.to(offsetTop, { duration: 10 });
           if (core_exports.mq("max", "desktop")) {
@@ -27443,7 +27443,7 @@
             preventScroll: true
           });
           setTimeout(() => {
-            shouldDisableObservereffect = false;
+            shouldDisableObserverEffect = false;
           }, 1e3);
         }
       });
@@ -27560,7 +27560,7 @@
       });
     });
     addMethod("setActiveLabel", (label) => {
-      if (shouldDisableObservereffect) return;
+      if (shouldDisableObserverEffect) return;
       proxi.activeLabel = label;
     });
     watch(
@@ -27600,13 +27600,13 @@
       resizeObserver.observe(modules_exports2.getRoot());
       const unsubscribeMouseWheel = proxi.updateAnchorOnWheel ? modules_exports.useMouseWheel(
         modules_exports.debounce(() => {
-          if (shouldDisableObservereffect) return;
+          if (shouldDisableObserverEffect) return;
           setActiveLabelOnScroll({ proxi, direction: direction2, winHeight });
         }, 600)
       ) : () => {
       };
       const unsubScribeScrollEnd = modules_exports.useScrollEnd(() => {
-        if (shouldDisableObservereffect) return;
+        if (shouldDisableObserverEffect) return;
         setActiveLabelOnScroll({ proxi, direction: direction2, winHeight });
       });
       const unsubScribeResize = modules_exports.useResize(() => {
@@ -28116,7 +28116,8 @@
     pathTimeline.play();
     let shouldLoop = true;
     const loop = () => {
-      if (!shouldLoop || isRtl || !weakPathElement.deref()) return;
+      const pathElement = weakPathElement.deref();
+      if (!shouldLoop || isRtl || !pathElement) return;
       const a = {
         x: sequencerData.ax + timelineData.ax,
         y: sequencerData.ay + timelineData.ay
@@ -28145,7 +28146,7 @@
         x: sequencerData.gx + timelineData.gx,
         y: sequencerData.gy + timelineData.gy
       };
-      weakPathElement.deref().style.clipPath = `polygon(${a.x}% ${a.y}%, ${b.x}% ${b.y}%, ${c.x}% ${c.y}%, ${d.x}% ${d.y}%,${e.x}% ${e.y}%,${f.x}% ${f.y}%,${g.x}% ${g.y}%)`;
+      pathElement.style.clipPath = `polygon(${a.x}% ${a.y}%, ${b.x}% ${b.y}%, ${c.x}% ${c.y}%, ${d.x}% ${d.y}%,${e.x}% ${e.y}%,${f.x}% ${f.y}%,${g.x}% ${g.y}%)`;
       modules_exports.useNextFrame(() => loop());
     };
     modules_exports.useFrame(() => loop());
@@ -28222,7 +28223,7 @@
       pathTimeline,
       pathTween,
       stopLoop,
-      destroy: destroypathAnimation
+      destroy: destroyPathAnimation
     } = createPathAnimation({
       weakPathElement,
       weakScrollerElement,
@@ -28264,7 +28265,7 @@
         pathTimeline.destroy();
         pathTween.destroy();
         stopLoop();
-        destroypathAnimation();
+        destroyPathAnimation();
       }
     };
   };
@@ -28682,7 +28683,7 @@
             className: "scrollable-element",
             modules: setRef("scrollerElement"),
             content: {
-              className: "scollable-container",
+              className: "scrollable-container",
               attributes: {
                 id: "carousel-track"
               },
@@ -29238,16 +29239,16 @@
     let ctx = canvas.getContext(context, { alpha: true });
     const activeRoute = modules_exports2.getActiveRoute();
     let { offscreen, offScreenCtx } = getOffsetCanvas({ useOffscreen, canvas });
-    let wichContext = useOffscreen ? offScreenCtx : ctx;
+    let whichContext = useOffscreen ? offScreenCtx : ctx;
     const useRadius = isRoundRectSupported(
       /** @type {CanvasRenderingContext2D} */
-      wichContext
+      whichContext
     );
-    wichContext = null;
+    whichContext = null;
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
     const mainFill = isDarkTheme() ? "#2e3440" : "#fff";
-    const exeptionFill = isDarkTheme() ? "#fff" : "#000";
+    const exceptionFill = isDarkTheme() ? "#fff" : "#000";
     let gridData = createGrid({
       canvas,
       numberOfRow,
@@ -29329,7 +29330,7 @@
           context2.beginPath();
           context2.rect(rx, ry, width, height);
         }
-        context2.fillStyle = hasFill ? exeptionFill : mainFill;
+        context2.fillStyle = hasFill ? exceptionFill : mainFill;
         context2.fill();
       }
       copyCanvasBitmap({ useOffscreen, offscreen, ctx });
@@ -30229,7 +30230,7 @@
       const canvasHeight = canvas.height;
       const centerX = canvas.width / 2;
       const centerY = canvas.height / 2;
-      const squarelenght = squareData.length;
+      const squareLength = squareData.length;
       const context2 = useOffscreen ? offScreenCtx : (
         /** @type {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D} */
         ctx
@@ -30245,12 +30246,12 @@
         i,
         { width: width2, height: height2, x, y, rotate, hasFill, opacity: opacity2, scale }
       ] of squareData.entries()) {
-        const unitInverse = squarelenght - i;
+        const unitInverse = squareLength - i;
         const speedDelta = Math.max(1, scale / 4);
-        const camvasScale = 1;
+        const canvasScale = 1;
         const rotation = Math.PI / 180 * rotate;
-        const cos = Math.cos(rotation) * camvasScale;
-        const sin = Math.sin(rotation) * camvasScale;
+        const cos = Math.cos(rotation) * canvasScale;
+        const sin = Math.sin(rotation) * canvasScale;
         context2.setTransform(
           cos,
           sin,
@@ -30757,7 +30758,7 @@
       playFromLabel: () => {
         syncTimeline.playFrom("mylabel");
       },
-      plaFromLabelReverse: () => {
+      playFromLabelReverse: () => {
         syncTimeline.playFromReverse("mylabel");
       },
       stop: () => syncTimeline.stop(),
@@ -30939,7 +30940,7 @@
     },
     "js-CN2-playReverse-label": {
       label: "play from label reverse",
-      method: "plaFromLabelReverse"
+      method: "playFromLabelReverse"
     },
     "js-CN2-reverse": {
       label: "reverse",
@@ -31078,7 +31079,7 @@
     let ctx = canvas.getContext(context, { alpha: true });
     const activeRoute = modules_exports2.getActiveRoute();
     const mainFill = isDarkTheme() ? "#2e3440" : "#fff";
-    const exeptionFill = isDarkTheme() ? "#fff" : "#000";
+    const exceptionFill = isDarkTheme() ? "#fff" : "#000";
     let { offscreen, offScreenCtx } = getOffsetCanvas({ useOffscreen, canvas });
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
@@ -31161,7 +31162,7 @@
         const ry = Math.round(-height / 2);
         context2.beginPath();
         context2.roundRect(rx, ry, width, height, 150);
-        context2.fillStyle = hasFill ? exeptionFill : mainFill;
+        context2.fillStyle = hasFill ? exceptionFill : mainFill;
         context2.fill();
       }
       copyCanvasBitmap({ useOffscreen, offscreen, ctx });
@@ -31490,7 +31491,7 @@
     const width = 15;
     const height = 30;
     const opacity = 0.09;
-    const intialRotation = 33;
+    const initialRotation = 33;
     const fill = /* @__PURE__ */ new Set([14, 5]);
     let { useOffscreen, context } = getCanvasContext({ disableOffcanvas });
     let isActive3 = true;
@@ -31552,7 +31553,7 @@
       } of stemData) {
         const unitInverse = stemData.length / 2 - index;
         const scale = 1;
-        const rotation = Math.PI / 180 * (rotate - intialRotation);
+        const rotation = Math.PI / 180 * (rotate - initialRotation);
         const cos = Math.cos(rotation) * scale;
         const sin = Math.sin(rotation) * scale;
         context2.setTransform(
@@ -32166,7 +32167,7 @@
           ),
           delegateEvents({
             click: () => {
-              console.log("invalidate inside reepater click");
+              console.log("invalidate inside repeater click");
             }
           })
         ]
@@ -32190,7 +32191,7 @@
     const proxi = getSelfProxi();
     let repeaterIndex = 0;
     computed(
-      () => proxi.innerDataUnivoque,
+      () => proxi.innerDataUnique,
       () => proxi.innerData.filter(
         (value, index, self) => self.map(({ key: key2 }) => key2).indexOf(value.key) === index
       )
@@ -32457,7 +32458,7 @@
           __value: innerData[0],
           __type: Array
         },
-        innerDataUnivoque: {
+        innerDataUnique: {
           __value: innerData[0],
           __type: Array
         },
@@ -32637,7 +32638,7 @@
       data: state1
     },
     {
-      buttonLabel: "salmple2",
+      buttonLabel: "sample2",
       data: state2
     },
     {
@@ -34527,7 +34528,7 @@
       }
     });
     onMount(({ element }) => {
-      const unsubscribelerp = lerp2.subscribe(
+      const unsubscribeLerp = lerp2.subscribe(
         ({ depth: depth2, rotateX, rotateY }) => {
           const currentDepth2 = depth2 + initialDepth;
           element.style.transform = `translate3D(0,0,${currentDepth2}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
@@ -34542,7 +34543,7 @@
       const currentDepth = initialDepth;
       element.style.transform = `translateZ(${currentDepth}px)`;
       return () => {
-        unsubscribelerp();
+        unsubscribeLerp();
         unsubscribeOnComplete();
         lerp2.destroy();
         lerp2 = null;
@@ -35771,7 +35772,7 @@
   ];
 
   // src/js/pages/plugin/move-3d/props.js
-  var move3DrouteProps = {
+  var move3DRouteProps = {
     shape1: {
       prevRoute: "",
       nextRoute: "#plugin-dragger",
@@ -36317,7 +36318,7 @@
     const gutter = 1;
     const mainFill = isDarkTheme() ? "#2e3440" : "#fff";
     const pillarFill = isDarkTheme() ? "#fff" : "#000";
-    const exeptionFill = isDarkTheme() ? "#fff" : "#a86464";
+    const exceptionFill = isDarkTheme() ? "#fff" : "#a86464";
     let gridData = createGrid({
       canvas,
       numberOfRow,
@@ -36530,7 +36531,7 @@
           Math.floor(tweenRotateTarget.height),
           150
         );
-        context2.fillStyle = exeptionFill;
+        context2.fillStyle = exceptionFill;
         context2.fill();
       }
       copyCanvasBitmap({ useOffscreen, offscreen, ctx });
@@ -36832,7 +36833,7 @@
   };
 
   // src/js/pages/svg/rdp/data.js
-  var rdp_01_scehema = ({
+  var rdp_01_schema2 = ({
     letter_d,
     letter_p,
     letter_r,
@@ -37161,7 +37162,7 @@
           modules: modules_exports2.staticProps(
             /** @type {import('@commonComponent/move-3d/type').Move3DType['props']} */
             {
-              shape: rdp_01_scehema({
+              shape: rdp_01_schema2({
                 letter_d,
                 letter_r,
                 letter_p,
@@ -46572,7 +46573,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     containerClass,
     childrenClass,
     perspective,
-    usePrespective,
+    usePerspective,
     maxLowDepth = -200,
     maxHightDepth = 200,
     onDepthChange = () => {
@@ -46626,7 +46627,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     let isFirstDrag = false;
     const threshold = 30;
     const updatePerspectiveLimits = () => {
-      if (usePrespective && perspective > 0) {
+      if (usePerspective && perspective > 0) {
         const scale = perspective / (perspective - depth);
         dragLimitX = (itemWidth - rootWidth / scale) / 2;
         dragLimitY = (itemHeight - rootHeight / scale) / 2;
@@ -46719,16 +46720,16 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       const xValueOnDrag = dragLimitX > 0 ? core_exports.clamp(dragX + xgap, -dragLimitX, dragLimitX) : core_exports.clamp(dragX + xgap, dragLimitX, -dragLimitX);
       const yValueOnDrag = dragLimitY > 0 ? core_exports.clamp(dragY + ygap, -dragLimitY, dragLimitY) : core_exports.clamp(dragY + ygap, dragLimitY, -dragLimitY);
       const currentDragX = isDragging ? xValueOnDrag : dragX;
-      const currenteDragY = isDragging ? yValueOnDrag : dragY;
+      const currentDragY = isDragging ? yValueOnDrag : dragY;
       const { xComputed, yComputed } = isDragging ? {
         xComputed: currentDragX,
-        yComputed: currenteDragY
+        yComputed: currentDragY
       } : {
         xComputed: x,
         yComputed: y
       };
       dragX = currentDragX;
-      dragY = currenteDragY;
+      dragY = currentDragY;
       lastX = x;
       lastY = y;
       if (!isDragging) {
@@ -46779,7 +46780,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     };
     if (containerEl)
       containerEl.addEventListener("click", clickHandler, { capture: false });
-    if (usePrespective && containerEl) {
+    if (usePerspective && containerEl) {
       containerEl.addEventListener("wheel", wheelHandler, { passive: true });
     }
     const unsubScribeMouseWheel = modules_exports.useMouseWheel(
@@ -46816,7 +46817,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             capture: false
           });
         }
-        if (usePrespective && containerEl) {
+        if (usePerspective && containerEl) {
           containerEl.removeEventListener("wheel", wheelHandler);
         }
       }
@@ -46843,7 +46844,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           /** @type {HTMLElement} */
           firstChild
         ),
-        usePrespective: proxi.usePrespective,
+        usePerspective: proxi.usePerspective,
         perspective: proxi.perspective,
         maxLowDepth: proxi.maxLowDepth,
         maxHightDepth: proxi.maxHightDepth,
@@ -46931,7 +46932,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             return value.toUpperCase();
           }
         },
-        usePrespective: {
+        usePerspective: {
           __value: true,
           __type: Boolean
         },
@@ -47121,7 +47122,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     const initialRadius = 0;
     const radiusGrowthRate = (maxRadius - initialRadius) / totalAngle;
     const duration = 1e3 * cycles;
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
     let tween2 = tween_exports.createSequencer({
       ease: "easeLinear",
       stagger: { each: 6 },
@@ -47139,7 +47140,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         const radius = initialRadius + radiusGrowthRate * angleInRadian;
         const x = radius * Math.cos(angleInRadian);
         const y = radius * Math.sin(angleInRadian);
-        item.style.transform = `translate3D(0px,0px,0px) translate(${x - halfTagetsHeight[index] * directionMultiplier}px, ${y - halfTagetsHeight[index]}px)`;
+        item.style.transform = `translate3D(0px,0px,0px) translate(${x - halfTargetsHeight[index] * directionMultiplier}px, ${y - halfTargetsHeight[index]}px)`;
         if (innerElement) innerElement.style.scale = String(scale);
       });
     }
@@ -47227,12 +47228,12 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     });
     const step = 0.06;
     const radius = outerHeight(container) / 2 - 100;
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
     for (const [index, item] of targets.entries()) {
       tween2.subscribeCache(({ x }) => {
         const xr = Math.sin(x * step) * radius;
         const yr = Math.cos(x * step) * radius;
-        item.style.transform = `translate3D(0px,0px,0px) translate(${(xr - halfTagetsHeight[index]) * directionMultiplier}px, ${yr - halfTagetsHeight[index]}px)`;
+        item.style.transform = `translate3D(0px,0px,0px) translate(${(xr - halfTargetsHeight[index]) * directionMultiplier}px, ${yr - halfTargetsHeight[index]}px)`;
       });
     }
     tween2.set({ x: 0 });
@@ -47309,7 +47310,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
     const darkStroke = isDarkTheme() ? "#e8e8e8" : "rgba(0, 0, 0, 0.5)";
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
     const xAmplitude = outerWidth(container) / 2 - 100;
     const yAmplitude = outerHeight(container);
     const duration = 10;
@@ -47332,7 +47333,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         const distanceFromCenter = 2 / (3 - Math.cos(2 * angleInRadian));
         const xr = distanceFromCenter * Math.cos(angleInRadian) * xAmplitude;
         const yr = distanceFromCenter * Math.sin(2 * angleInRadian) / 2 * yAmplitude;
-        item.style.transform = `translate3D(0px,0px,0px) translate(${xr - halfTagetsHeight[index] * directionMultiplier}px, ${yr - halfTagetsHeight[index]}px)`;
+        item.style.transform = `translate3D(0px,0px,0px) translate(${xr - halfTargetsHeight[index] * directionMultiplier}px, ${yr - halfTargetsHeight[index]}px)`;
         if (innerElement) innerElement.style.scale = String(scale);
       });
     }
@@ -47441,7 +47442,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     const totalAngle = getMinimalPeriod(numerator, denominator);
     const curveLength = calculateCurveLength(maxRadius, k, totalAngle);
     const durationparsed = duration * (curveLength / maxRadius);
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
     let tween2 = tween_exports.createSequencer({
       ease: "easeLinear",
       stagger: { each: staggerEach },
@@ -47481,7 +47482,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         const radius = maxRadius * Math.cos(k * angleInRadian);
         const x = radius * Math.cos(angleInRadian);
         const y = radius * Math.sin(angleInRadian);
-        item.style.transform = `translate3D(0px,0px,0px) translate(${x - halfTagetsHeight[index] * directionMultiplier}px, ${y - halfTagetsHeight[index]}px)`;
+        item.style.transform = `translate3D(0px,0px,0px) translate(${x - halfTargetsHeight[index] * directionMultiplier}px, ${y - halfTargetsHeight[index]}px)`;
         if (innerElement) innerElement.style.scale = String(scale);
       });
     }
@@ -47569,7 +47570,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     const cycles = 2;
     const pixelsPerRadian = distance / (2 * Math.PI * cycles);
     const duration = 1500 * cycles;
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
     let tween2 = tween_exports.createSequencer({
       ease: "easeLinear",
       stagger: { each: 6 },
@@ -47587,11 +47588,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         /** @type {HTMLSpanElement} */
         item.firstChild
       );
-      const xAxisAdjustValue = -halfTagetsHeight[index] - distance / 2;
+      const xAxisAdjustValue = -halfTargetsHeight[index] - distance / 2;
       tween2.subscribeCache(({ x, scale }) => {
         const direction2 = Math.sign(x - previousX) || 1;
         const y = Math.sin(x / pixelsPerRadian) * amplitude * direction2;
-        item.style.transform = `translate3D(0px,0px,0px) translate(${(x + xAxisAdjustValue) * directionMultiplier}px, ${y - halfTagetsHeight[index]}px)`;
+        item.style.transform = `translate3D(0px,0px,0px) translate(${(x + xAxisAdjustValue) * directionMultiplier}px, ${y - halfTargetsHeight[index]}px)`;
         if (innerElement) innerElement.style.scale = String(scale);
         previousX = x;
       });
@@ -47858,7 +47859,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       /** @type{{names: string[]}} */
       props
     );
-    if (names.length > 4) console.warn("math layout, max item excedded");
+    if (names.length > 4) console.warn("math layout, max item exceeded");
     updateQuickNavState({
       active: true,
       prevRoute: "#plugin-dragger",
@@ -49127,7 +49128,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       templateName: PAGE_TEMPLATE_ANIMATION,
       layout: move3DRoute,
       parent: "plugin-overview",
-      props: move3DrouteProps.shape1
+      props: move3DRouteProps.shape1
     },
     {
       hash: "plugin-dragger",
@@ -49355,7 +49356,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         /**
          * Is child of another tree-item
          *
-         * - Has bindProps and shoub be hidden or visible
+         * - Has bindProps and should be hidden or visible
          */
         htmlObject({
           /**
@@ -49540,7 +49541,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
               },
               {
                 tag: "ul",
-                className: "scollable-element",
+                className: "scrollable-element",
                 modules: setRef("scroller"),
                 content: invalidate({
                   observe: () => proxi.data,
@@ -50054,7 +50055,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             tag: "button",
             className: ["back", "active"],
             attributes: { type: "button" },
-            content: "Move focus to listing ( keyoard )",
+            content: "Move focus to listing ( keyboard )",
             modules: [
               setRef("back"),
               delegateEvents({
@@ -50514,7 +50515,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         tag: "button",
         attributes: {
           type: "button",
-          "arial-label": "search by component id",
+          "aria-label": "search by component id",
           "aria-controls": "component_id"
         },
         modules: delegateEvents({
@@ -50530,7 +50531,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         content: "find"
       }
     ];
-    const searchByIstance = [
+    const searchByInstance = [
       {
         tag: "label",
         className: "label",
@@ -50566,7 +50567,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         tag: "button",
         attributes: {
           type: "button",
-          "arial-label": "search by instance name",
+          "aria-label": "search by instance name",
           "aria-controls": "instance_name"
         },
         modules: delegateEvents({
@@ -50641,7 +50642,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           content: searchById
         },
         {
-          content: searchByIstance
+          content: searchByInstance
         },
         {
           content: clear
@@ -50790,15 +50791,15 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           tag: "label",
           className: "title",
           content: "Filter by tag",
-          attributes: { for: "filter-serach-list" }
+          attributes: { for: "filter-search-list" }
         },
         {
           tag: "input",
           attributes: {
             type: "text",
             value: "",
-            name: "filter-serach-list",
-            id: "filter-serach-list"
+            name: "filter-search-list",
+            id: "filter-search-list"
           },
           modules: [
             setRef("input"),
@@ -50843,7 +50844,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   );
 
   // src/js/component/common/debug/debug-overlay/debug-overlay.js
-  var onCalcelHandler = ({ proxi }) => {
+  var onCancelHandler = ({ proxi }) => {
     return function onCancel() {
       proxi.active = false;
       document.body.style.overflow = "";
@@ -50896,7 +50897,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         closeOverlay({ proxi, getRef });
         proxi.listType = DEBUG_USE_TREE;
       });
-      const onCancelSubscriber = onCalcelHandler({ proxi });
+      const onCancelSubscriber = onCancelHandler({ proxi });
       getRef().dialog.addEventListener("cancel", onCancelSubscriber);
       const onBackDropSubscriber = backDropHandler({ proxi, getRef });
       getRef().dialog.addEventListener("click", onBackDropSubscriber);
@@ -50944,7 +50945,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
               attributes: {
                 type: "button",
                 "aria-label": "Swow and filter component in plain list",
-                "aria-controls": "filter-serach-list"
+                "aria-controls": "filter-search-list"
               },
               className: "list-toggle",
               modules: [
@@ -51023,7 +51024,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
               className: "close",
               attributes: {
                 type: "button",
-                "arial-label": "Close debug dialog"
+                "aria-label": "Close debug dialog"
               },
               modules: delegateEvents({
                 click: () => {
@@ -51483,7 +51484,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       content: [
         {
           className: "title",
-          content: "Realated pages:"
+          content: "Related pages:"
         },
         {
           tag: "nav",
@@ -51663,7 +51664,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     const headerMethods = modules_exports2.useMethodByName(searchOverlayHeader);
     headerMethods?.closeSuggestion();
   };
-  var suggestioNsearchIsActive = () => {
+  var suggestionSearchIsActive = () => {
     const headerMethods = modules_exports2.useMethodByName(searchOverlayHeader);
     return headerMethods?.suggestionIsActive();
   };
@@ -51708,7 +51709,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       return {
         fn: executeFetch({
           source: props.source ?? "",
-          uri: hash ?? "uri not forud",
+          uri: hash ?? "uri not found",
           title: pageName ?? "title not found",
           section: props.section ?? "title not found",
           breadCrumbs: props.breadCrumbs ?? []
@@ -51938,11 +51939,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       proxi.list = await fetchSearchResult({ currentSearch });
       proxi.loading = false;
       proxi.noResult = proxi.list.length === 0;
-      proxi.updatePrentSearchKey(currentSearch);
+      proxi.updateParentSearchKey(currentSearch);
       getRef().screen.scrollTop = 0;
     });
     addMethod("reset", () => {
-      proxi.updatePrentSearchKey("");
+      proxi.updateParentSearchKey("");
       proxi.list = [];
     });
     onMount(() => {
@@ -52050,7 +52051,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             className: "screen",
             attributes: {
               role: "region",
-              "aria-label": "serach result",
+              "aria-label": "search result",
               tabindex: "-1"
             },
             modules: setRef("screen"),
@@ -52084,7 +52085,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       component: SearchOverlayListFunction,
       bindStore: modules_exports2.mainStore,
       props: {
-        updatePrentSearchKey: {
+        updateParentSearchKey: {
           __value: () => {
           },
           __type: Function
@@ -52116,7 +52117,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     const listMethods = modules_exports2.useMethodByName(searchOverlayList);
     listMethods?.reset();
   };
-  var sctollSerachListToTop = () => {
+  var scrollSearchListToTop = () => {
     const listMethods = modules_exports2.useMethodByName(searchOverlayList);
     listMethods?.scrollTop();
   };
@@ -52154,7 +52155,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             });
           }
         }),
-        content: bindObject`${() => proxi.wordHiglight}`
+        content: bindObject`${() => proxi.wordHighlight}`
       }
     });
   };
@@ -52162,7 +52163,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   // src/js/component/common/search/search-overlay/header/suggestion/suggestion-item/definition.js
   var SearchOverlaySuggestionItem = modules_exports2.createComponent(
     /**
-    @type {CreateComponentParams<import('./type').SearchOverlaySugestionItemType>}
+    @type {CreateComponentParams<import('./type').SearchOverlaySuggestionItemType>}
     */
     {
       tag: "search-overlay-suggestion-item",
@@ -52172,7 +52173,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           __value: "",
           __type: String
         },
-        wordHiglight: {
+        wordHighlight: {
           __value: "",
           __type: String
         }
@@ -52195,11 +52196,11 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           component: SearchOverlaySuggestionItem,
           modules: bindProps(
             /**
-             * @returns {ReturnBindProps<SearchOverlaySugestionItemType>}
+             * @returns {ReturnBindProps<SearchOverlaySuggestionItemType>}
              */
             () => ({
               word: current.value.word,
-              wordHiglight: current.value.wordHiglight
+              wordHighlight: current.value.wordHighlight
             })
           )
         });
@@ -52278,7 +52279,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     }) ?? []).map(({ word }) => {
       return {
         word,
-        wordHiglight: (() => {
+        wordHighlight: (() => {
           if (sortedParsed.length === 0) return word;
           const pattern = new RegExp(
             sortedParsed.map((stringValue) => escapeRegex2(stringValue)).join("|"),
@@ -52383,7 +52384,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           content: [
             {
               tag: "input",
-              className: "serach-input",
+              className: "search-input",
               attributes: {
                 name: "search_input",
                 id: "search_input",
@@ -52485,9 +52486,9 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   );
 
   // src/js/component/common/search/search-overlay/search-overlay.js
-  var onCalcelHandler2 = ({ proxi }) => {
+  var onCancelHandler2 = ({ proxi }) => {
     return function onCancel(event) {
-      const suggestionIsActive = suggestioNsearchIsActive();
+      const suggestionIsActive = suggestionSearchIsActive();
       if (suggestionIsActive) {
         closeSearchSuggestion();
         event.preventDefault();
@@ -52531,7 +52532,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       getRef().dialog.showModal();
       document.body.style.overflow = "hidden";
       proxi.active = true;
-      sctollSerachListToTop();
+      scrollSearchListToTop();
       modules_exports.useFrameIndex(() => {
         getRef().title.focus();
       }, 2);
@@ -52540,7 +52541,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       closeOverlayAndSuggestion({ getRef, proxi });
     });
     onMount(() => {
-      const onCancelSubscriber = onCalcelHandler2({ proxi });
+      const onCancelSubscriber = onCancelHandler2({ proxi });
       getRef().dialog.addEventListener("cancel", onCancelSubscriber);
       const onBackDropSubscriber = backDropHandler2({ proxi, getRef });
       getRef().dialog.addEventListener("click", onBackDropSubscriber);
@@ -52563,7 +52564,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             className: "title",
             attributes: { tabindex: "-1" },
             modules: setRef("title"),
-            content: "Serach in site"
+            content: "Search in site"
           },
           {
             component: SearchOverlayHeader,
@@ -52596,7 +52597,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             @type {import('./list/type').SearchOverlayList['props']}
             */
             {
-              updatePrentSearchKey: (value) => {
+              updateParentSearchKey: (value) => {
                 proxi.currentSearch = value;
               }
             }
@@ -53120,7 +53121,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     component: DebugButtonFunction
   });
 
-  // src/js/component/common/accesibility/cta/accessibility-button.js
+  // src/js/component/common/accessibility/cta/accessibility-button.js
   var AccessibilityButtonFunction = () => {
     const icon = getIcons()["accessibilityIcons"];
     return htmlObject({
@@ -53136,7 +53137,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     });
   };
 
-  // src/js/component/common/accesibility/cta/definition.js
+  // src/js/component/common/accessibility/cta/definition.js
   var AccessibilityButton = modules_exports2.createComponent(
     /**
      * @type {CreateComponentParams<import('./type').AccessibilityCtaType>}
@@ -53158,7 +53159,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     modules_exports2.loadUrl({ url });
     navigationStore.set("navigationIsOpen", false);
   };
-  function additems({ delegateEvents }) {
+  function addItems({ delegateEvents }) {
     const { links } = getCommonData().header;
     const icons2 = {
       github: { icon: getIcons()["gitHubIcon"], ariaLabel: "github" }
@@ -53195,7 +53196,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     return htmlObject({
       tag: "nav",
       className: "l-header-utils",
-      attributes: { "arial-label": "Utils manvigation" },
+      attributes: { "aria-label": "Utils navigation" },
       content: {
         tag: "ul",
         content: [
@@ -53228,7 +53229,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
               ]
             }
           },
-          ...additems({ delegateEvents })
+          ...addItems({ delegateEvents })
         ]
       }
     });
@@ -53324,7 +53325,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
 
   // src/js/component/layout/navigation/animation/nav-scroller.js
   var currentPercent = 0;
-  var initNavigationScoller = ({ root: root2 }) => {
+  var initNavigationScroller = ({ root: root2 }) => {
     const screenEl = (
       /** @type {HTMLElement} */
       root2.querySelector(".js-nav-col")
@@ -53394,7 +53395,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       percentEl.style.transform = `translateZ(0) scaleX(0)`;
     });
     return {
-      scrollNativationToTop: () => {
+      scrollNavigationToTop: () => {
         setTimeout(() => {
           void navScroller.move(0).catch(() => {
           });
@@ -53417,10 +53418,10 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     const boundedProxi = getBoundedProxi();
     return htmlObject({
       className: "label",
-      dataAttributes: { sectionname: proxi.sectioName },
+      dataAttributes: { sectionname: proxi.sectionName },
       modules: bindEffect({
         toggleClass: {
-          active: () => proxi.sectioName === boundedProxi.activeNavigationSection,
+          active: () => proxi.sectionName === boundedProxi.activeNavigationSection,
           hide: () => !!proxi.hide
         }
       }),
@@ -53442,7 +53443,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           __value: "",
           __type: String
         },
-        sectioName: {
+        sectionName: {
           __value: "",
           __type: String
         },
@@ -53745,7 +53746,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         activeId,
         children,
         section,
-        sectioName,
+        sectionName,
         scrollToSection,
         forceChildren,
         hide
@@ -53757,7 +53758,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             /** @type {NavigationLabelType['props']} */
             {
               label,
-              sectioName,
+              sectionName,
               hide: !!hide
             }
           )
@@ -53828,7 +53829,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     return htmlObject({
       tag: "nav",
       className: "l-navigation",
-      attributes: { "arial-label": "Site navigation" },
+      attributes: { "aria-label": "Site navigation" },
       content: {
         tag: "ul",
         className: "list",
@@ -53861,7 +53862,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   );
 
   // src/js/component/layout/header/nav-toggle/utils.js
-  var setFcousToNavigationToggle = () => {
+  var setFocusToNavigationToggle = () => {
     const overlayMethods = modules_exports2.useMethodByName(mobNavigationToggleName);
     overlayMethods?.setFocus();
   };
@@ -53912,7 +53913,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         return;
       navigationStore.set("navigationIsOpen", false);
       UnFreezeMobPageScroll();
-      setFcousToNavigationToggle();
+      setFocusToNavigationToggle();
     });
   }
   var toTopBtnHandler = () => {
@@ -53949,7 +53950,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           unsubscribeEscHandler = modules_exports.useEscHandler(() => {
             navigationStore.set("navigationIsOpen", false);
             UnFreezeMobPageScroll();
-            setFcousToNavigationToggle();
+            setFocusToNavigationToggle();
           });
           return;
         }
@@ -53958,10 +53959,10 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         unsubscribeTabHandler2();
       });
       addMainHandler();
-      const { scrollNativationToTop, refreshScroller } = initNavigationScoller({
+      const { scrollNavigationToTop, refreshScroller } = initNavigationScroller({
         root: element
       });
-      addMethod("scrollTop", scrollNativationToTop);
+      addMethod("scrollTop", scrollNavigationToTop);
       addMethod("refresh", refreshScroller);
       modules_exports.useFrameIndex(() => {
         proxi.isMounted = true;
@@ -54124,7 +54125,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
             {
               tag: "nav",
               className: "menu-cell",
-              attributes: { "arial-label": "Main manvigation" },
+              attributes: { "aria-label": "Main navigation" },
               content: {
                 component: HeaderMainMenu
               }
@@ -55396,7 +55397,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   // src/js/component/common/typography/anchor-button/definition.js
   var AnchorButton = modules_exports2.createComponent(
     /**
-    @type {CreateComponentParams<import('./type').AnchorBUtton>}
+    @type {CreateComponentParams<import('./type').AnchorButton>}
     */
     {
       tag: "anchor-button",
@@ -55494,7 +55495,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           __value: "black",
           __type: String,
           __validate: (val) => {
-            return ["white", "black", "grey", "hightlight"].includes(
+            return ["white", "black", "grey", "highlight"].includes(
               val
             );
           }
@@ -55541,7 +55542,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           __value: "inherit",
           __type: String,
           __validate: (val) => {
-            return ["inherit", "white", "hightlight", "black"].includes(
+            return ["inherit", "white", "highlight", "black"].includes(
               val
             );
           }
@@ -56023,7 +56024,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   };
 
   // src/js/component/pages/benchmark/strategy.js
-  var shouldUsebenchMarkProxi = false;
+  var shouldUseBenchmarkProxi = false;
 
   // src/js/component/pages/benchmark/repeat-no-key/benchmark-repeat-no-key.js
   var BenchMarkRepeatNoKyFunction = ({
@@ -56076,7 +56077,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           content: repeat({
             observe: () => proxi.data,
             render: ({ current }) => {
-              return shouldUsebenchMarkProxi ? htmlObject({
+              return shouldUseBenchmarkProxi ? htmlObject({
                 component: BenchMarkFakeComponent,
                 modules: [
                   bindProps(
@@ -56149,7 +56150,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         observe: () => proxi.data,
         key: "label",
         render: ({ current }) => {
-          return shouldUsebenchMarkProxi ? htmlObject({
+          return shouldUseBenchmarkProxi ? htmlObject({
             component: BenchMarkFakeComponent,
             modules: [
               bindProps(
@@ -56263,7 +56264,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
                 content: repeat({
                   observe: () => proxi.data,
                   render: ({ current: current2 }) => {
-                    return shouldUsebenchMarkProxi ? htmlObject({
+                    return shouldUseBenchmarkProxi ? htmlObject({
                       component: BenchMarkFakeComponent,
                       modules: [
                         bindProps(
@@ -56387,7 +56388,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
                 content: repeat({
                   observe: () => proxi.data,
                   render: ({ current: current2 }) => {
-                    return shouldUsebenchMarkProxi ? htmlObject({
+                    return shouldUseBenchmarkProxi ? htmlObject({
                       component: BenchMarkFakeComponent,
                       modules: [
                         bindProps(
@@ -56675,7 +56676,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           content: repeat({
             observe: () => boundedProxi.data,
             render: ({ current }) => {
-              return shouldUsebenchMarkProxi ? htmlObject({
+              return shouldUseBenchmarkProxi ? htmlObject({
                 component: BenchMarkFakeComponent,
                 modules: [
                   bindProps(
@@ -56969,7 +56970,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     }
   );
 
-  // src/js/component/common/accesibility/toggle/accessibility-toggle.js
+  // src/js/component/common/accessibility/toggle/accessibility-toggle.js
   var AccessibilityToggleFunction = ({
     getSelfProxi,
     delegateEvents,
@@ -57038,7 +57039,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     });
   };
 
-  // src/js/component/common/accesibility/toggle/definition.js
+  // src/js/component/common/accessibility/toggle/definition.js
   var AccessibilityToggle = modules_exports2.createComponent(
     /**
      * @type {CreateComponentParams<import('./type').AccessibilityToggleType>}
@@ -57073,7 +57074,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     }
   );
 
-  // src/js/component/common/accesibility/overlay/accessibility-overlay.js
+  // src/js/component/common/accessibility/overlay/accessibility-overlay.js
   var AccessibilityOverlayFunction = ({
     bindEffect,
     getSelfProxi,
@@ -57153,7 +57154,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       className: "c-accessibility-overlay",
       attributes: {
         id: "accessibility-popover",
-        "aria-label": "Accesibility popover",
+        "aria-label": "Accessibility popover",
         popover: ""
       },
       modules: setRef("dialog"),
@@ -57171,7 +57172,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
               className: "close",
               attributes: {
                 type: "button",
-                "arial-label": "Close accessibility popover",
+                "aria-label": "Close accessibility popover",
                 popovertarget: "accessibility-popover",
                 popovertargetaction: "hide"
               }
@@ -57184,7 +57185,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
               attributes: {
                 tabindex: "-1",
                 role: "region",
-                "aria-label": "Debug Dialog: infos & specific component search"
+                "aria-label": "Accessibility options"
               }
             },
             ctas
@@ -57194,7 +57195,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     });
   };
 
-  // src/js/component/common/accesibility/overlay/definition.js
+  // src/js/component/common/accessibility/overlay/definition.js
   var AccessibilityOverlay = modules_exports2.createComponent(
     /**
      * @type {CreateComponentParams<import('./type').AccessibilityOverlayType>}

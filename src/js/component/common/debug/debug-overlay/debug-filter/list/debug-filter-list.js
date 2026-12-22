@@ -65,7 +65,7 @@ const getDataFiltered = ({ testString }) => {
     /**
      * Prima controlliamo i termini piu lunghi per non perderli
      *
-     * - I termini piu picolli una volta wrappati imediscono ai termini piu lunghi di essere trovati.
+     * - I termini piu piccoli una volta wrappati impediscono ai termini piu lunghi di essere trovati.
      */
     const sortedParsed = [...stringParsed].toSorted(
         (a, b) => b.length - a.length
@@ -109,7 +109,7 @@ const getDataFiltered = ({ testString }) => {
              *
              * - Quando trova un match, avanza oltre il match trovato senza tornare indietro.
              * - (first match, leftmost).
-             * - Avendo l'occorrenza piu lunga coem primo match una volta risolto non cerchera piu occorrenze piu piccole
+             * - Avendo l'occorrenza piu lunga come primo match una volta risolto non cercherá piu occorrenze piu piccole
              *   dentro quelle giá risolte.
              */
             return componentName.replaceAll(
@@ -208,7 +208,7 @@ export const DebugFilterListFunction = ({
         });
 
         /**
-         * Abilitiomo il focus solo quando arriva dal campo ricerca
+         * Abilitiamo il focus solo quando arriva dal campo ricerca
          *
          * - Di default il toggle per modulo sposta il focus nel campo ricerca.
          */

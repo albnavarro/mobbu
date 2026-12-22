@@ -79,7 +79,7 @@ const filterSuggestion = ({ currentSearch, proxi }) => {
     /**
      * Prima controlliamo i termini piu lunghi per non perderli
      *
-     * - I termini piu picolli una volta wrappati imediscono ai termini piu lunghi di essere trovati.
+     * - I termini piu piccoli una volta wrappati impediscono ai termini piu lunghi di essere trovati.
      */
     const sortedParsed = [...stringParsed].toSorted(
         (a, b) => b.length - a.length
@@ -100,7 +100,7 @@ const filterSuggestion = ({ currentSearch, proxi }) => {
     ).map(({ word }) => {
         return {
             word,
-            wordHiglight: (() => {
+            wordHighlight: (() => {
                 if (sortedParsed.length === 0) return word;
 
                 /**
@@ -121,7 +121,7 @@ const filterSuggestion = ({ currentSearch, proxi }) => {
                  *
                  * - Quando trova un match, avanza oltre il match trovato senza tornare indietro.
                  * - (first match, leftmost).
-                 * - Avendo l'occorrenza piu lunga coem primo match una volta risolto non cerchera piu occorrenze piu
+                 * - Avendo l'occorrenza piu lunga come primo match una volta risolto non cercherá piu occorrenze piu
                  *   piccole dentro quelle giá risolte.
                  */
                 return word.replaceAll(
@@ -149,7 +149,7 @@ export const SearchOverlayHeaderFunction = ({
 }) => {
     const proxi = getSelfProxi();
 
-    // Close suggestion pop-up when no occorrence found
+    // Close suggestion pop-up when no occurrence found
     computed(
         () => proxi.suggestionListActive,
         () => proxi.suggestionListData.length > 0
@@ -159,7 +159,7 @@ export const SearchOverlayHeaderFunction = ({
         const { search_input, suggestionElement } = getRef();
 
         /**
-         * Update innput value from outside ( suggestion component ) and send
+         * Update input value from outside ( suggestion component ) and send
          */
         addMethod('updateCurrentSearchFromSuggestion', (value) => {
             const currentValue = search_input.value;
@@ -215,7 +215,7 @@ export const SearchOverlayHeaderFunction = ({
         });
 
         /**
-         * Close suggestion whwen focus in outside and is not search_input
+         * Close suggestion when focus is outside and is not search_input
          */
         const unsubscribeTabHandler = MobCore.useTabHandler(() => {
             MobCore.useNextFrame(() => {
@@ -280,7 +280,7 @@ export const SearchOverlayHeaderFunction = ({
                 content: [
                     {
                         tag: 'input',
-                        className: 'serach-input',
+                        className: 'search-input',
                         attributes: {
                             name: 'search_input',
                             id: 'search_input',

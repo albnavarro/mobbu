@@ -24,7 +24,7 @@
 
             /**
             * Di base 1fr is minmax(auto, 1fr)
-            * - minmax(0, 1fr) -> annulla il limit della larghezza propia del contenuto
+            * - minmax(0, 1fr) -> annulla il limit della larghezza propria del contenuto
             * - in questo modo le colonne con 1fr sono tutte le rghe uguali.
             */
             grid-template-columns:

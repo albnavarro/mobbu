@@ -28,7 +28,7 @@ import { resetSearchOverlayJustOpen, setSearchOverlayJustOpen } from './utils';
  * @param {object} params
  * @param {ProxiSelfState<import('./type').DebugOverlayType>} params.proxi
  */
-const onCalcelHandler = ({ proxi }) => {
+const onCancelHandler = ({ proxi }) => {
     return function onCancel() {
         proxi.active = false;
         document.body.style.overflow = '';
@@ -96,7 +96,7 @@ export const DebugOverlayFunction = ({
     /**
      * Qui intercettiamo il cambio di visualizzazione dei risultati da un'azione interna.
      *
-     * - DebugTree usara questa informazione per abilitare il focus sulla propia area.
+     * - DebugTree userá questa informazione per abilitare il focus sulla propria area.
      */
     watch(
         () => proxi.listType,
@@ -107,7 +107,7 @@ export const DebugOverlayFunction = ({
 
     onMount(() => {
         /**
-         * Close overlay on route change. Avoid infinite debuf overlay filter item increase. If filter list is visible
+         * Close overlay on route change. Avoid infinite debug overlay filter item increase. If filter list is visible
          * avoid to count them.
          */
         const unsubScribeBeforeRouterChange = MobJs.beforeRouteChange(() => {
@@ -115,7 +115,7 @@ export const DebugOverlayFunction = ({
             proxi.listType = DEBUG_USE_TREE;
         });
 
-        const onCancelSubscriber = onCalcelHandler({ proxi });
+        const onCancelSubscriber = onCancelHandler({ proxi });
         getRef().dialog.addEventListener('cancel', onCancelSubscriber);
 
         const onBackDropSubscriber = backDropHandler({ proxi, getRef });
@@ -174,7 +174,7 @@ export const DebugOverlayFunction = ({
                             type: 'button',
                             'aria-label':
                                 'Swow and filter component in plain list',
-                            'aria-controls': 'filter-serach-list',
+                            'aria-controls': 'filter-search-list',
                         },
                         className: 'list-toggle',
                         modules: [
@@ -276,7 +276,7 @@ export const DebugOverlayFunction = ({
                         className: 'close',
                         attributes: {
                             type: 'button',
-                            'arial-label': 'Close debug dialog',
+                            'aria-label': 'Close debug dialog',
                         },
                         modules: delegateEvents({
                             click: () => {

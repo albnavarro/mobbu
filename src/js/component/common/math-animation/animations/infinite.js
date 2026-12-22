@@ -33,10 +33,10 @@ export const mathInfinite = ({ targets, container, canvas } = {}) => {
      */
 
     /**
-     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propia dimensione per
-     * allinearsi esattamante al canvas background.
+     * Ogni target ha una grandezza diversa, é necessario che ogni target faccia riferimento alla propria dimensione per
+     * allinearsi esattamente al canvas background.
      */
-    const halfTagetsHeight = targets.map((target) => outerHeight(target) / 2);
+    const halfTargetsHeight = targets.map((target) => outerHeight(target) / 2);
 
     /**
      * Ampiezza orizzontale del simbolo dell'infinito (metà larghezza del container - margine)
@@ -137,7 +137,7 @@ export const mathInfinite = ({ targets, container, canvas } = {}) => {
              * - Sottrae halfTagetHeight per centrare sia orizzontalmente che verticalmente
              * - I target partono già centrati (position: absolute al centro)
              */
-            item.style.transform = `translate3D(0px,0px,0px) translate(${xr - halfTagetsHeight[index] * directionMultiplier}px, ${yr - halfTagetsHeight[index]}px)`;
+            item.style.transform = `translate3D(0px,0px,0px) translate(${xr - halfTargetsHeight[index] * directionMultiplier}px, ${yr - halfTargetsHeight[index]}px)`;
             if (innerElement) innerElement.style.scale = String(scale);
         });
     }

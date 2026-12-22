@@ -131,7 +131,7 @@ const getContent = ({ proxi, delegateEvents, setRef }) => {
                     tag: 'button',
                     className: ['back', 'active'],
                     attributes: { type: 'button' },
-                    content: 'Move focus to listing ( keyoard )',
+                    content: 'Move focus to listing ( keyboard )',
                     modules: [
                         setRef('back'),
                         delegateEvents({

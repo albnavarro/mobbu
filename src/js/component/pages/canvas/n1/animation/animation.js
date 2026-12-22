@@ -48,7 +48,7 @@ export const caterpillarN1Animation = ({ canvas, disableOffcanvas }) => {
     let { offscreen, offScreenCtx } = getOffsetCanvas({ useOffscreen, canvas });
 
     /**
-     * Initial misure.
+     * Initial measure.
      */
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
@@ -123,7 +123,7 @@ export const caterpillarN1Animation = ({ canvas, disableOffcanvas }) => {
         const canvasHeight = canvas.height;
         const centerX = canvas.width / 2;
         const centerY = canvas.height / 2;
-        const squarelenght = squareData.length;
+        const squareLength = squareData.length;
 
         const context = useOffscreen
             ? offScreenCtx
@@ -147,7 +147,7 @@ export const caterpillarN1Animation = ({ canvas, disableOffcanvas }) => {
             i,
             { width, height, x, y, rotate, hasFill, opacity, scale },
         ] of squareData.entries()) {
-            const unitInverse = squarelenght - i;
+            const unitInverse = squareLength - i;
 
             const speedDelta = Math.max(1, scale / 4);
 
@@ -155,10 +155,10 @@ export const caterpillarN1Animation = ({ canvas, disableOffcanvas }) => {
              * Center canvas
              */
 
-            const camvasScale = 1;
+            const canvasScale = 1;
             const rotation = (Math.PI / 180) * rotate;
-            const cos = Math.cos(rotation) * camvasScale;
-            const sin = Math.sin(rotation) * camvasScale;
+            const cos = Math.cos(rotation) * canvasScale;
+            const sin = Math.sin(rotation) * canvasScale;
 
             /**
              * Apply scale/rotation/scale all together.

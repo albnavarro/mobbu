@@ -19,7 +19,7 @@ export const NavigationLabel = MobJs.createComponent(
                 __value: '',
                 __type: String,
             },
-            sectioName: {
+            sectionName: {
                 __value: '',
                 __type: String,
             },

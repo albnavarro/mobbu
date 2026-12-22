@@ -13,11 +13,11 @@ export const NavigationLabelFunction = ({
 
     return htmlObject({
         className: 'label',
-        dataAttributes: { sectionname: proxi.sectioName },
+        dataAttributes: { sectionname: proxi.sectionName },
         modules: bindEffect({
             toggleClass: {
                 active: () =>
-                    proxi.sectioName === boundedProxi.activeNavigationSection,
+                    proxi.sectionName === boundedProxi.activeNavigationSection,
                 hide: () => !!proxi.hide,
             },
         }),

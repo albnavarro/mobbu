@@ -112,7 +112,7 @@ export const Move3DItemFunction = ({ getState, addMethod, onMount }) => {
     });
 
     onMount(({ element }) => {
-        const unsubscribelerp = lerp.subscribe(
+        const unsubscribeLerp = lerp.subscribe(
             ({ depth, rotateX, rotateY }) => {
                 const currentDepth = depth + initialDepth;
                 element.style.transform = `translate3D(0,0,${currentDepth}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
@@ -133,7 +133,7 @@ export const Move3DItemFunction = ({ getState, addMethod, onMount }) => {
         element.style.transform = `translateZ(${currentDepth}px)`;
 
         return () => {
-            unsubscribelerp();
+            unsubscribeLerp();
             unsubscribeOnComplete();
             lerp.destroy();
 

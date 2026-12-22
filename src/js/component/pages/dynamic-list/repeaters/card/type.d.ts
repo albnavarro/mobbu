@@ -7,7 +7,7 @@ export interface DynamicListCardType {
     };
     state: {
         innerData: { key: number }[];
-        innerDataUnivoque: { key: number }[];
+        innerDataUnique: { key: number }[];
         isSelected: boolean;
         isMounted: boolean;
     };

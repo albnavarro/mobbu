@@ -61,7 +61,7 @@ export const createPathAnimation = ({
     });
 
     /**
-     * The senquencer is inverted. start from 10.
+     * The sequencer is inverted. start from 10.
      */
     pathSequencer
         .goTo(
@@ -216,7 +216,8 @@ export const createPathAnimation = ({
      */
     let shouldLoop = true;
     const loop = () => {
-        if (!shouldLoop || isRtl || !weakPathElement.deref()) return;
+        const pathElement = weakPathElement.deref();
+        if (!shouldLoop || isRtl || !pathElement) return;
 
         const a = {
             x: sequencerData.ax + timelineData.ax,
@@ -253,7 +254,7 @@ export const createPathAnimation = ({
             y: sequencerData.gy + timelineData.gy,
         };
 
-        weakPathElement.deref().style.clipPath = `polygon(${a.x}% ${a.y}%, ${b.x}% ${b.y}%, ${c.x}% ${c.y}%, ${d.x}% ${d.y}%,${e.x}% ${e.y}%,${f.x}% ${f.y}%,${g.x}% ${g.y}%)`;
+        pathElement.style.clipPath = `polygon(${a.x}% ${a.y}%, ${b.x}% ${b.y}%, ${c.x}% ${c.y}%, ${d.x}% ${d.y}%,${e.x}% ${e.y}%,${f.x}% ${f.y}%,${g.x}% ${g.y}%)`;
         MobCore.useNextFrame(() => loop());
     };
 

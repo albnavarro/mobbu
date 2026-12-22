@@ -29,7 +29,7 @@ export const mathAnimationRoute = async ({ props }) => {
     }
 
     const { names } = /** @type{{names: string[]}} */ (props);
-    if (names.length > 4) console.warn('math layout, max item excedded');
+    if (names.length > 4) console.warn('math layout, max item exceeded');
 
     /**
     Quicknav

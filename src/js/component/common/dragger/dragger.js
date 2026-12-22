@@ -25,7 +25,7 @@ export const DraggerFunction = ({
             align: proxi.align,
             root: element,
             child: /** @type {HTMLElement} */ (firstChild),
-            usePrespective: proxi.usePrespective,
+            usePerspective: proxi.usePerspective,
             perspective: proxi.perspective,
             maxLowDepth: proxi.maxLowDepth,
             maxHightDepth: proxi.maxHightDepth,

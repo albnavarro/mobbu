@@ -65,7 +65,7 @@ export const NavigationButtonFunction = ({
             callback();
 
             /**
-             * Aign menu to current active main section label
+             * Align menu to current active main section label
              */
             navigationStore.set('activeNavigationSection', scrollToSection);
         });

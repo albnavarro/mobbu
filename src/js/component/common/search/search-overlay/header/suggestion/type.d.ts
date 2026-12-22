@@ -1,6 +1,6 @@
 export interface SuggestionItem {
     word: string;
-    wordHiglight: string;
+    wordHighlight: string;
 }
 
 export interface SearchOverlaySuggestionType {

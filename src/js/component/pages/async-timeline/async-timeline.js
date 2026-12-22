@@ -93,7 +93,7 @@ export const AsyncTimelineFunction = ({
         });
 
         /**
-         * Inizalize controls handler.
+         * Initialize controls handler.
          */
         for (const [className, value] of Object.entries(proxi.buttons)) {
             const { method } = value;

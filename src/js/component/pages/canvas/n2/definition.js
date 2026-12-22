@@ -30,7 +30,7 @@ const buttons = {
     },
     'js-CN2-playReverse-label': {
         label: 'play from label reverse',
-        method: 'plaFromLabelReverse',
+        method: 'playFromLabelReverse',
     },
     'js-CN2-reverse': {
         label: 'reverse',

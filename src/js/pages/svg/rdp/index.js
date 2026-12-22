@@ -3,7 +3,7 @@ import { updateQuickNavState } from '@commonComponent/quick-nav/utils';
 import { htmlObject, MobJs } from '@mobJs';
 import { parseSvg } from '@utils/parse-svg';
 import { loadTextContent } from '@utils/utils';
-import { rdp_01_scehema } from './data';
+import { rdp_01_schema } from './data';
 import { H1Standalone } from '@commonComponent/typography/h1-standalone/definition';
 import { MobMotionCore } from '@mobMotion';
 import { OnlyTablet } from '@commonComponent/only-tablet/definition';
@@ -94,7 +94,7 @@ export const rdp = async () => {
                 component: Move3D,
                 modules: MobJs.staticProps(
                     /** @type {import('@commonComponent/move-3d/type').Move3DType['props']} */ ({
-                        shape: rdp_01_scehema({
+                        shape: rdp_01_schema({
                             letter_d,
                             letter_r,
                             letter_p,

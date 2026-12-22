@@ -20,7 +20,7 @@ export const resetOverlayList = () => {
     listMethods?.reset();
 };
 
-export const sctollSerachListToTop = () => {
+export const scrollSearchListToTop = () => {
     /**
      * @type {import('@mobJsType').UseMethodByName<import('./type').SearchOverlayList>}
      */

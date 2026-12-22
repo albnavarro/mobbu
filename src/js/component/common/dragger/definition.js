@@ -41,7 +41,7 @@ export const Dragger = MobJs.createComponent(
                     return value.toUpperCase();
                 },
             },
-            usePrespective: {
+            usePerspective: {
                 __value: true,
                 __type: Boolean,
             },

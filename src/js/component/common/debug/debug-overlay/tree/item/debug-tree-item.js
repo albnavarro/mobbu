@@ -78,7 +78,7 @@ export const DebugTreeItemFunction = ({
     );
 
     /**
-     * Highlight children if there is an active eitem inside accordion.
+     * Highlight children if there is an active item inside accordion.
      */
     computed(
         () => proxi.hasActiveChildren,

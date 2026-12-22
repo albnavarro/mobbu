@@ -526,7 +526,7 @@ export const AboutComponentFunction = ({
                     className: 'scrollable-element',
                     modules: setRef('scrollerElement'),
                     content: {
-                        className: 'scollable-container',
+                        className: 'scrollable-container',
                         attributes: {
                             id: 'carousel-track',
                         },

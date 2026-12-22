@@ -24,7 +24,7 @@ import { docContainerStore } from '@stores/doc-container';
 /**
 @type {boolean}
 */
-let shouldDisableObservereffect = false;
+let shouldDisableObserverEffect = false;
 
 /**
 @type{() => void}
@@ -58,7 +58,7 @@ function getButtons({ delegateEvents, bindProps, proxi }) {
                           /**
                            * Disable spacerAnchor observer effect during scroll.
                            */
-                          shouldDisableObservereffect = true;
+                          shouldDisableObserverEffect = true;
                           proxi.activeLabel = label;
                           await MobBodyScroll.to(offsetTop, { duration: 10 });
 
@@ -77,7 +77,7 @@ function getButtons({ delegateEvents, bindProps, proxi }) {
                               /**
                                * Back to enable spacerAnchor observer. Wait one second to not colline with scroll end.
                                */
-                              shouldDisableObservereffect = false;
+                              shouldDisableObserverEffect = false;
                           }, 1000);
                       },
                   });
@@ -226,7 +226,7 @@ export const ScrollToFunction = ({
     });
 
     addMethod('setActiveLabel', (label) => {
-        if (shouldDisableObservereffect) return;
+        if (shouldDisableObserverEffect) return;
         proxi.activeLabel = label;
     });
 
@@ -268,7 +268,7 @@ export const ScrollToFunction = ({
         );
 
         /**
-         * Update cached top value of each item on window resize with debiunce.
+         * Update cached top value of each item on window resize with debounce.
          */
         let resizeObserver = new ResizeObserver(
             MobCore.debounce(() => {
@@ -294,12 +294,12 @@ export const ScrollToFunction = ({
         /**
          * First check is performed by spacer-anchor using 'setActiveLabel' method.
          *
-         * Check active label with less computed as possible, Find first valid occupprence starting from last
+         * Check active label with less computed as possible, Find first valid occurrence starting from last
          */
         const unsubscribeMouseWheel = proxi.updateAnchorOnWheel
             ? MobCore.useMouseWheel(
                   MobCore.debounce(() => {
-                      if (shouldDisableObservereffect) return;
+                      if (shouldDisableObserverEffect) return;
 
                       setActiveLabelOnScroll({ proxi, direction, winHeight });
                   }, 600)
@@ -310,7 +310,7 @@ export const ScrollToFunction = ({
          * Check active label in scroll end.
          */
         const unsubScribeScrollEnd = MobCore.useScrollEnd(() => {
-            if (shouldDisableObservereffect) return;
+            if (shouldDisableObserverEffect) return;
 
             setActiveLabelOnScroll({ proxi, direction, winHeight });
         });

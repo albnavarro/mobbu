@@ -327,7 +327,7 @@ export const UnFreezeMobPageScroll = () => {
  *
  * @type{() => void}
  */
-export const UnFreezeAndUPdateMobPageScroll = () => {
+export const UnFreezeAndUpdateMobPageScroll = () => {
     if (!isActive || !isFreezed) return;
 
     update();

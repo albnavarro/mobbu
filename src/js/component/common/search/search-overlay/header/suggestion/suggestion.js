@@ -6,7 +6,7 @@ import { SearchOverlaySuggestionItem } from './suggestion-item/definition';
  *   MobComponent,
  *   ReturnBindProps
  * } from '@mobJsType'
- * @import {SearchOverlaySugestionItemType} from './suggestion-item/type'
+ * @import {SearchOverlaySuggestionItemType} from './suggestion-item/type'
  */
 
 /**
@@ -27,11 +27,11 @@ export const SearchOverlaySuggestionFunction = ({
                 component: SearchOverlaySuggestionItem,
                 modules: bindProps(
                     /**
-                     * @returns {ReturnBindProps<SearchOverlaySugestionItemType>}
+                     * @returns {ReturnBindProps<SearchOverlaySuggestionItemType>}
                      */
                     () => ({
                         word: current.value.word,
-                        wordHiglight: current.value.wordHiglight,
+                        wordHighlight: current.value.wordHighlight,
                     })
                 ),
             });

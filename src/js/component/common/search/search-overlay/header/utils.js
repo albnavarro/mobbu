@@ -31,7 +31,7 @@ export const closeSearchSuggestion = () => {
     headerMethods?.closeSuggestion();
 };
 
-export const suggestioNsearchIsActive = () => {
+export const suggestionSearchIsActive = () => {
     /**
      * @type {import('@mobJsType').UseMethodByName<import('./type').SearchOverlayHeader>}
      */

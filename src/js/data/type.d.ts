@@ -30,7 +30,7 @@ export interface CommonData {
         url: string;
         section?: string;
         activeId: number;
-        sectioName?: string;
+        sectionName?: string;
         scrollToSection?: string;
         children: NavigationChildren[];
         forceChildren?: string[];

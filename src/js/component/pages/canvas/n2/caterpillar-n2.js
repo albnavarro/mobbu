@@ -126,7 +126,7 @@ export const CaterpillarN2Function = ({
         let destroy;
 
         /**
-         * Inizializa animation and get anima methods.
+         * Initialize animation and get animation methods.
          */
         const animationMethods = caterpillarN2Animation({
             canvas,
@@ -143,7 +143,7 @@ export const CaterpillarN2Function = ({
         });
 
         /**
-         * Inizalize controls handler.
+         * Initialize controls handler.
          */
         for (const [className, value] of Object.entries(proxi.buttons)) {
             const { method } = value;

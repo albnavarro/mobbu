@@ -9,11 +9,11 @@ export function detectSafari() {
 
 export function detectFirefox() {
     const userAgentString = navigator.userAgent;
-    let firefixAgent = userAgentString.includes('Firefox');
+    let firefoxAgent = userAgentString.includes('Firefox');
     const chromeAgent = userAgentString.includes('Chrome');
-    if (chromeAgent && firefixAgent) firefixAgent = false;
+    if (chromeAgent && firefoxAgent) firefoxAgent = false;
 
-    return firefixAgent;
+    return firefoxAgent;
 }
 
 export function setBrowserClass() {

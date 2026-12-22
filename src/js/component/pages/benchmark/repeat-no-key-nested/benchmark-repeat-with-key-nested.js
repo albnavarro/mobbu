@@ -1,7 +1,7 @@
 import { htmlObject } from '@mobJs';
 import { benchMarkListPartial } from '../partials/bench-mark-list-partial';
 import { BenchMarkFakeComponent } from '../fake-component/definition';
-import { shouldUsebenchMarkProxi } from '../strategy';
+import { shouldUseBenchmarkProxi } from '../strategy';
 
 /**
  * @import {
@@ -30,7 +30,7 @@ export const BenchMarkRepeatWithNoKeyFunctionNested = ({
     onMount(() => {
         // eslint-disable-next-line unicorn/consistent-function-scoping
         return () => {
-            // Chorme leak memory with input, maintain reference.
+            // Chrome leak memory with input, maintain reference.
             getRef()?.input.remove();
         };
     });
@@ -52,7 +52,7 @@ export const BenchMarkRepeatWithNoKeyFunctionNested = ({
                             content: repeat({
                                 observe: () => proxi.data,
                                 render: ({ current }) => {
-                                    return shouldUsebenchMarkProxi
+                                    return shouldUseBenchmarkProxi
                                         ? htmlObject({
                                               component: BenchMarkFakeComponent,
                                               modules: [

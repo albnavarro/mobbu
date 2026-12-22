@@ -1,7 +1,7 @@
 export interface Title {
     props: {
         tag: string;
-        color: 'inherit' | 'white' | 'hightlight' | 'black';
+        color: 'inherit' | 'white' | 'highlight' | 'black';
         isSection: boolean;
         isBold: boolean;
         index: string;

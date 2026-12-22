@@ -23,7 +23,7 @@ const applyFocus = ({ root }) => {
     }, 2);
 
     /**
-     * Then annuncie new page
+     * Then announce new page
      */
     srNotice({ text: 'New page', frame: 4 });
 };

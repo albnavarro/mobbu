@@ -37,7 +37,7 @@ export const docContainerStore = MobCore.createStore(
 
 export const initDocContainerStoreComputed = () => {
     /**
-     * Hide off-canvas-control-button when right sidear has no content.
+     * Hide off-canvas-control-button when right sidebar has no content.
      */
     docContainerStore.computed(
         'rightSidebarIsEmpty',

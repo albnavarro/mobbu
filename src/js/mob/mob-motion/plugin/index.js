@@ -5,7 +5,7 @@ export {
     DestroyMobPageScroll,
     FreezeMobPageScroll,
     InitMobPageScroll,
-    UnFreezeAndUPdateMobPageScroll,
+    UnFreezeAndUpdateMobPageScroll,
     UnFreezeMobPageScroll,
     UpdateMobPageScroll,
 } from './page-scroll/page-scroller.js';

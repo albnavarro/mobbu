@@ -38,7 +38,7 @@ export const DynamicListCard = MobJs.createComponent(
                 __value: innerData[0],
                 __type: Array,
             },
-            innerDataUnivoque: {
+            innerDataUnique: {
                 __value: innerData[0],
                 __type: Array,
             },

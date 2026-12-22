@@ -58,8 +58,8 @@ export type AboutScroller = (arg0: {
 };
 
 export type CreatePathAnimation = (ar0: {
-    weakScrollerElement: WaekRef<HTMLElement>;
-    weakPathElement: WaekRef<HTMLSpanElement>;
+    weakScrollerElement: WeakRef<HTMLElement>;
+    weakPathElement: WeakRef<HTMLSpanElement>;
     wrapElement: HTMLElement;
     weakScreenElement: WeakRef<HTMLElement>;
     setActiveItem: (value: number) => void;

@@ -35,7 +35,7 @@ function getItems({ data, staticProps, bindProps, proxi }) {
             activeId,
             children,
             section,
-            sectioName,
+            sectionName,
             scrollToSection,
             forceChildren,
             hide,
@@ -47,7 +47,7 @@ function getItems({ data, staticProps, bindProps, proxi }) {
                 modules: staticProps(
                     /** @type {NavigationLabelType['props']} */ ({
                         label,
-                        sectioName,
+                        sectionName,
                         hide: !!hide,
                     })
                 ),
@@ -130,7 +130,7 @@ export const NavigationFunction = ({
     return htmlObject({
         tag: 'nav',
         className: 'l-navigation',
-        attributes: { 'arial-label': 'Site navigation' },
+        attributes: { 'aria-label': 'Site navigation' },
         content: {
             tag: 'ul',
             className: 'list',

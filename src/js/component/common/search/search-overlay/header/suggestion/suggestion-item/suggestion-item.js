@@ -21,7 +21,7 @@ const onKeyDown = ({ code, word }) => {
 };
 
 /**
-@type {import('@mobJsType').MobComponent<import('./type').SearchOverlaySugestionItemType>}
+@type {import('@mobJsType').MobComponent<import('./type').SearchOverlaySuggestionItemType>}
 */
 export const SearchOverlaySuggestionItemFunction = ({
     getSelfProxi,
@@ -46,7 +46,7 @@ export const SearchOverlaySuggestionItemFunction = ({
                     });
                 },
             }),
-            content: bindObject`${() => proxi.wordHiglight}`,
+            content: bindObject`${() => proxi.wordHighlight}`,
         },
     });
 };
