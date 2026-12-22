@@ -128,7 +128,7 @@
 }
 
 @layer override {
-    :where(.is-whelling .l-navigation) .link {
+    :where(.is-wheeling .l-navigation) .link {
         pointer-events: none;
     }
 }

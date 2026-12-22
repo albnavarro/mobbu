@@ -66,7 +66,7 @@ const createParallax = ({ titles }) => {
     return [...titles].map((title) => {
         return MobScroll.createParallax({
             item: title,
-            propierties: 'x',
+            properties: 'x',
             reverse: true,
             range: 9,
         });

@@ -155,7 +155,7 @@ export const buildPanoramica = () => {
     const entries = createStack(COL.A, GAP);
     const a1 = entries.add({
         kind: 'entry',
-        title: '`inizializeApp`',
+        title: '`initializeApp`',
         ref: '§3.1',
         lines: ["wrapper dell'app", '`persistent: true`'],
     });
@@ -169,7 +169,7 @@ export const buildPanoramica = () => {
             'non persistente',
         ],
         badges: [
-            ['queque', 'queue'],
+            ['queue', 'queue'],
             ['routeIsLoading', 'main'],
         ],
     });
@@ -411,8 +411,8 @@ export const buildPanoramica = () => {
             '(guardia, freeze, code), `initializeNestedRepeat/Invalidate` (I6)',
         ],
         badges: [
-            ['queque', 'queue'],
-            ['repeaterQueque', 'queue'],
+            ['queue', 'queue'],
+            ['repeaterQueue', 'queue'],
             ['activeRepeatMap', 'transit'],
             ['currentData', 'durable'],
             ['componentChildren', 'durable'],
@@ -433,8 +433,8 @@ export const buildPanoramica = () => {
             '`initializeNested*` → `releaseUpdate` → `afterUpdate`',
         ],
         badges: [
-            ['queque', 'queue'],
-            ['invalidateQueque', 'queue'],
+            ['queue', 'queue'],
+            ['invalidateQueue', 'queue'],
             ['repeatContext', 'durable'],
         ],
     });
@@ -448,9 +448,9 @@ export const buildPanoramica = () => {
             'nodo staccato o raccolto → unsubscribe (pigro)',
         ],
         badges: [
-            ['queque', 'queue'],
-            ['repeaterQueque', 'queue'],
-            ['invalidateQueque', 'queue'],
+            ['queue', 'queue'],
+            ['repeaterQueue', 'queue'],
+            ['invalidateQueue', 'queue'],
         ],
     });
     const c5 = updates.add({
@@ -463,7 +463,7 @@ export const buildPanoramica = () => {
         ],
         badges: [
             ['shouldFireEvent', 'event'],
-            ['queque', 'queue'],
+            ['queue', 'queue'],
         ],
     });
     add(c1, c2, c3, c4, c5);

@@ -26,7 +26,7 @@ interface MobScroller {
     easeType?: 'spring' | 'lerp';
     lerpConfig?: number;
     springConfig?: 'default' | 'gentle' | 'wobbly' | 'bounce' | 'scroller';
-    propierties?:
+    properties?:
         | 'y'
         | 'x'
         | 'rotate'

@@ -57,7 +57,7 @@ import { setRepeaterNativeDOMChildren } from '../../modules/repeater/action/set/
 import { setRepeatFunction } from '../../modules/repeater/action/set/set-repeat-function';
 import { setRepeaterInstancesMapInitialized } from '../../modules/repeater/action/set/set-repeater-instances-map-initialized';
 import { getRepeatInitialRender } from '../../modules/repeater/update/utils';
-import { getUnivoqueByKey } from '../../modules/repeater/utils';
+import { getUniqueByKey } from '../../modules/repeater/utils';
 import { setStaticProps } from '../../modules/static-props';
 import { initializeRepeaterInstancesMap } from '../../modules/repeater/action/initialize/initialize-repeater-instances-map';
 import { setRepeaterInstancesCurrentData } from '../../modules/repeater/action/set/set-repeat-instances-map-current-data';
@@ -278,7 +278,7 @@ export const getParamsForComponentFunction = ({
          * Content
          */
         bindText: (strings, ...values) => {
-            const bindTextId = MobCore.getUnivoqueId();
+            const bindTextId = MobCore.getUniqueId();
             const render = () => renderBindText(id, strings, ...values);
             const initialRender = render();
             addBindTextToInitialize(bindTextId, {
@@ -295,7 +295,7 @@ export const getParamsForComponentFunction = ({
         },
         bindObject: (strings, ...values) => {
             const keys = getBindObjectKeys(values);
-            const bindObjectId = MobCore.getUnivoqueId();
+            const bindObjectId = MobCore.getUniqueId();
             const render = () => renderBindObject(strings, ...values);
             const initialRender = render();
             addBindObjectToInitialize(bindObjectId, {
@@ -328,7 +328,7 @@ export const getParamsForComponentFunction = ({
              * Check if observe prop is a string or a proxi object and convert in Array
              */
             const observeParsed = parseObserveInvalidate(observe);
-            const invalidateId = MobCore.getUnivoqueId();
+            const invalidateId = MobCore.getUniqueId();
 
             /**
              * Observed state used by the first render ( below, synchronous ): compared at initialization.
@@ -433,7 +433,7 @@ export const getParamsForComponentFunction = ({
              * Check if observe prop is a string or a proxi object
              */
             const observeParsed = MobDetectBindKey.extractkeyFromProp(observe);
-            const repeatId = MobCore.getUnivoqueId();
+            const repeatId = MobCore.getUniqueId();
             const hasKey = key !== '';
 
             /**
@@ -463,7 +463,7 @@ export const getParamsForComponentFunction = ({
             */
             const initialState = getState()?.[observeParsed];
             const currentUnique = hasKey
-                ? getUnivoqueByKey({ data: initialState, key })
+                ? getUniqueByKey({ data: initialState, key })
                 : initialState;
 
             /**

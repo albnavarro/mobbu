@@ -45,7 +45,7 @@ export const wrapper = async () => {
 import { wrapper } from './wrapper';
 import { MobJs } from '@mobJs';
 
-MobJs.inizializeApp({
+MobJs.initializeApp({
     /**
      * The element that defines the layout of the app where to define persistent components and the root of the routes.
      */

@@ -3,7 +3,7 @@ import { Move3DItem } from './move-3d-item/type';
 export interface Move3DType {
     props: {
         drag: boolean;
-        centerToViewoport: boolean;
+        centerToViewport: boolean;
         perspective: number;
         xDepth: number;
         yDepth: number;

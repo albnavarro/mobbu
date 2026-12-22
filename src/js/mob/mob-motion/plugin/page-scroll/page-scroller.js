@@ -62,7 +62,7 @@ const removeWheelingClass = () => {
     if (!isWheeling) return;
 
     isWheeling = false;
-    document.body.classList.remove('is-whelling');
+    document.body.classList.remove('is-wheeling');
 };
 
 /**
@@ -72,7 +72,7 @@ const addWheelingClass = () => {
     if (isWheeling) return;
 
     isWheeling = true;
-    document.body.classList.add('is-whelling');
+    document.body.classList.add('is-wheeling');
 };
 
 /**
@@ -362,7 +362,7 @@ export const DestroyMobPageScroll = () => {
  *
  * @type{() => void}
  */
-export const enebalePreventScroll = () => {
+export const enablePreventScroll = () => {
     shouldUsePrevent = true;
 };
 

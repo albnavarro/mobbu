@@ -3,23 +3,23 @@ import { MobScroll } from '@mobMotion';
 const myTarget = document.querySelector('myTarget');
 
 /**
- * Builtin propierties
+ * Builtin properties
  */
 const myScrollTrigger = MobScroll.createScrollTrigger({
     item: myTarget,
-    propierties: 'x',
+    properties: 'x',
     range: '+50vw',
 
     // from 0 to 15 deg.
-    // propierties: 'rotateY',
+    // properties: 'rotateY',
     // range: '+15deg',
 
     // opacity from 1 to 0.
-    // propierties: 'opacity',
+    // properties: 'opacity',
     // range: '-1',
 
     // scale from 1 to 1.5
-    // propierties: 'scale',
+    // properties: 'scale',
     // range: '0.5',
 
     start: 'bottom',

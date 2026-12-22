@@ -34,7 +34,7 @@ import { setRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-do
 import { getRepeaterComponentChildren } from '../action/set/set-repeat-component-children';
 import { checkRepeaterExistence } from '../action/check-repeater-existence';
 import { setRepeaterInstancesCurrentData } from '../action/set/set-repeat-instances-map-current-data';
-import { getUnivoqueByKey, listKeyExist } from '../utils';
+import { getUniqueByKey, listKeyExist } from '../utils';
 
 /**
  * @param {import('../type').WatchList} param
@@ -148,13 +148,13 @@ export const watchRepeat = ({
          *
          * `currentData` é la lista realmente renderizzata:
          *
-         * - Con chiave: lo stato senza chiavi duplicate ( `getUnivoqueByKey`, resta la prima occorrenza ).
+         * - Con chiave: lo stato senza chiavi duplicate ( `getUniqueByKey`, resta la prima occorrenza ).
          * - Senza chiave ( o con item senza chiave ): lo stato cosí com'é.
          */
         const previousData = shouldRebuild ? [] : previous;
         const hasKey = listKeyExist({ current, previous: previousData, key });
         const currentData = hasKey
-            ? getUnivoqueByKey({ data: current, key })
+            ? getUniqueByKey({ data: current, key })
             : current;
 
         setRepeaterInstancesCurrentData({ repeatId, currentData });

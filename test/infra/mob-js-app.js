@@ -1,5 +1,5 @@
 /**
- * Boilerplate di `MobJs.inizializeApp` per i test browser. Una sola app per pagina (= per file di test).
+ * Boilerplate di `MobJs.initializeApp` per i test browser. Una sola app per pagina (= per file di test).
  *
  * Vedi test/docs/MOB-JS.md §3–§4, STRUTTURA.md §7.
  */
@@ -17,7 +17,7 @@ import { settle } from './browser-harness.js';
  * @param {any[]} [params.routes]
  * @param {string} [params.index]
  * @param {() => any} [params.afterInit] - Eseguito in `afterInit` prima di `settle()`.
- * @param {Record<string, any>} [params.options] - Altri parametri di `inizializeApp` (es. `componentDefaultProps`,
+ * @param {Record<string, any>} [params.options] - Altri parametri di `initializeApp` (es. `componentDefaultProps`,
  *   `pageNotFound`, `redirect`): sovrascrivono quelli di default.
  * @returns {Promise<void>}
  */
@@ -30,7 +30,7 @@ export const mountApp = ({
     options = {},
 }) =>
     new Promise((resolve, reject) => {
-        MobJs.inizializeApp({
+        MobJs.initializeApp({
             rootId: '#root',
             contentId: '#content',
             // Il wrapper deve tornare markup prodotto da htmlObject: una stringa HTML grezza viene inserita come testo.
@@ -92,7 +92,7 @@ export const navigate = (url, { params, skipTransition, timeout } = {}) => {
 };
 
 /**
- * `settle()` ripetuto finché le code di MobJs (`queque`, `repeaterQueque`, `invalidateQueque`) restano vuote per
+ * `settle()` ripetuto finché le code di MobJs (`queue`, `repeaterQueue`, `invalidateQueue`) restano vuote per
  * `quiet` giri consecutivi. Per i controlli sullo stato interno dopo cascate (bindProps → repeat/invalidate del
  * figlio → bindProps dei nipoti): non dipende dal fatto che un solo `tick()` copra tutta la cascata (INCOERENZA 30,
  * corretta: vedi `tick-cascade.test.js`) né dai 2 frame di `settle()` sotto carico.
@@ -104,9 +104,9 @@ export const navigate = (url, { params, skipTransition, timeout } = {}) => {
  */
 export const settleQueues = async ({ quiet = 2, max = 100 } = {}) => {
     const busy = () =>
-        MobJsInternal.queque.size +
-        MobJsInternal.repeaterQueque.size +
-        MobJsInternal.invalidateQueque.size;
+        MobJsInternal.queue.size +
+        MobJsInternal.repeaterQueue.size +
+        MobJsInternal.invalidateQueue.size;
 
     let streak = 0;
     for (let i = 0; i < max; i++) {

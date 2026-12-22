@@ -21,7 +21,7 @@ export const bindEventMap = new Map();
  */
 export const setBindEvents = (eventsData = {}) => {
     const eventsDataParsed = Object.entries(eventsData);
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
     bindEventMap.set(id, eventsDataParsed);
 
     return id;

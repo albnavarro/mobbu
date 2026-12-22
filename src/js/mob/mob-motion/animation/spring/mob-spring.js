@@ -229,7 +229,7 @@ export default class MobSpring {
         this.#relative = relativeIsValid(data?.relative, 'spring');
         this.#configProps = springConfigIsValidAndGetNew(data?.config);
         this.updateConfigProp(data?.configProps ?? {});
-        this.#uniqueId = MobCore.getUnivoqueId();
+        this.#uniqueId = MobCore.getUniqueId();
         this.#isRunning = false;
         this.#currentResolve = undefined;
         this.#currentReject = undefined;

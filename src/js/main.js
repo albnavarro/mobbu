@@ -54,7 +54,7 @@ const initApp = async () => {
     initMainLoader(fpsLoopNumber);
     initAppStoresAction();
 
-    MobJs.inizializeApp({
+    MobJs.initializeApp({
         rootId: '#root',
         contentId: '#content',
         wrapper,

@@ -1,6 +1,6 @@
 /**
  * ScrollTrigger: proprietà built-in (x, y, rotate, scale, opacity, unità px/vw), start/end con offset, reverse,
- * eventi (stato all'init, sequenza scendendo/risalendo), onTick, propierties 'tween' (scrollerTween, sequencer),
+ * eventi (stato all'init, sequenza scendendo/risalendo), onTick, properties 'tween' (scrollerTween, sequencer),
  * dynamicRange/dynamicStart/dynamicEnd, refresh, trigger/applyTo, breakpoint, ease lerp, destroy. Gira NEL BROWSER
  * con scroll reale della finestra (viewport 1280×800).
  *
@@ -91,7 +91,7 @@ const sample = async (positions, read, { scrollEnd = false } = {}) => {
 await test('x con range in px: lineare tra start ed end, bloccato fuori, anche risalendo', async () => {
     await scrollToY(0);
     const el = box();
-    const st = trigger({ item: el, propierties: 'x', range: '100px' });
+    const st = trigger({ item: el, properties: 'x', range: '100px' });
     const values = await sample([1200, 1300, 1400, 1600, 2000, 1400, 800], () =>
         transform(el)
     );
@@ -112,11 +112,11 @@ await test('proprietà built-in: y, rotate, scale (moltiplicatore da 1), opacity
         vw: box(),
     };
     const instances = [
-        trigger({ item: els.y, propierties: 'y', range: '-100px' }),
-        trigger({ item: els.rotate, propierties: 'rotate', range: '45deg' }),
-        trigger({ item: els.scale, propierties: 'scale', range: '0.5' }),
-        trigger({ item: els.opacity, propierties: 'opacity', range: '-1' }),
-        trigger({ item: els.vw, propierties: 'x', range: '10vw' }),
+        trigger({ item: els.y, properties: 'y', range: '-100px' }),
+        trigger({ item: els.rotate, properties: 'rotate', range: '45deg' }),
+        trigger({ item: els.scale, properties: 'scale', range: '0.5' }),
+        trigger({ item: els.opacity, properties: 'opacity', range: '-1' }),
+        trigger({ item: els.vw, properties: 'x', range: '10vw' }),
     ];
     const read = () =>
         [
@@ -140,7 +140,7 @@ await test('reverse: il valore va dal range a 0', async () => {
     const el = box();
     const st = trigger({
         item: el,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         reverse: true,
     });
@@ -155,7 +155,7 @@ await test("start/end con offset: 'bottom +100px' → 'top' e 'bottom' → 'top 
     const a = box();
     const stA = trigger({
         item: a,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         start: 'bottom +100px',
         end: 'top',
@@ -164,7 +164,7 @@ await test("start/end con offset: 'bottom +100px' → 'top' e 'bottom' → 'top 
     const b = box();
     const stB = trigger({
         item: b,
-        propierties: 'x',
+        properties: 'x',
         range: '96px',
         end: 'top +40px -height',
     });
@@ -188,7 +188,7 @@ await test("start/end con offset: 'bottom +100px' → 'top' e 'bottom' → 'top 
 await test('init con la pagina già dentro il range: valore applicato subito', async () => {
     await scrollToY(1400);
     const el = box();
-    const st = trigger({ item: el, propierties: 'x', range: '100px' });
+    const st = trigger({ item: el, properties: 'x', range: '100px' });
     await frames(3);
     eq(transform(el), 'translateX(50px)');
     st.destroy();
@@ -244,7 +244,7 @@ await test('onTick: riceve il valore applicato', async () => {
     const ticks = [];
     const st = trigger({
         item: box(),
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         onTick: ({ value }) => ticks.push(value),
     });
@@ -253,7 +253,7 @@ await test('onTick: riceve il valore applicato', async () => {
     st.destroy();
 });
 
-await test("propierties 'tween': scrollerTween pilotato dal progresso (from → to)", async () => {
+await test("properties 'tween': scrollerTween pilotato dal progresso (from → to)", async () => {
     await scrollToY(0);
     /** @type {any[]} */
     const values = [];
@@ -262,7 +262,7 @@ await test("propierties 'tween': scrollerTween pilotato dal progresso (from → 
         to: { x: 40, y: 10 },
     });
     tween.subscribe((value) => values.push(value));
-    const st = trigger({ item: box(), propierties: 'tween', tween });
+    const st = trigger({ item: box(), properties: 'tween', tween });
     const result = await sample(
         [1300, 1400, 1600, 2000],
         () => {
@@ -276,7 +276,7 @@ await test("propierties 'tween': scrollerTween pilotato dal progresso (from → 
     tween.destroy();
 });
 
-await test("propierties 'tween': sequencer con goTo su una parte della durata", async () => {
+await test("properties 'tween': sequencer con goTo su una parte della durata", async () => {
     await scrollToY(0);
     /** @type {number[]} */
     const values = [];
@@ -285,7 +285,7 @@ await test("propierties 'tween': sequencer con goTo su una parte della durata", 
         { start: 5, end: 10 }
     );
     sequencer.subscribe(({ x }) => values.push(x));
-    const st = trigger({ item: box(), propierties: 'tween', tween: sequencer });
+    const st = trigger({ item: box(), properties: 'tween', tween: sequencer });
     // durata 10: fermo nella prima metà, poi lineare (ease di default del sequencer: easeLinear).
     const result = await sample([1300, 1400, 1500, 1600], () => values.at(-1), {
         scrollEnd: true,
@@ -302,7 +302,7 @@ await test('dynamicRange, dynamicStart, dynamicEnd: funzioni rilette a ogni refr
     let endValue = 400;
     const st = MobScroll.createScrollTrigger({
         item: el,
-        propierties: 'x',
+        properties: 'x',
         dynamicRange: () => range,
         dynamicStart: { position: 'bottom', value: () => 0 },
         dynamicEnd: { position: 'bottom', value: () => endValue },
@@ -324,7 +324,7 @@ await test('dynamicRange, dynamicStart, dynamicEnd: funzioni rilette a ogni refr
 await test("refresh: ricalcola le posizioni dopo uno spostamento dell'elemento", async () => {
     await scrollToY(0);
     const el = box();
-    const st = trigger({ item: el, propierties: 'x', range: '100px' });
+    const st = trigger({ item: el, properties: 'x', range: '100px' });
     await scrollToY(1400);
     eq(transform(el), 'translateX(50px)');
     el.style.top = '2100px';
@@ -343,7 +343,7 @@ await test('trigger e applyTo: posizione letta dal trigger, stile applicato ad a
         item,
         trigger: triggerEl,
         applyTo: target,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
     });
     await scrollToY(1400);
@@ -358,14 +358,14 @@ await test('breakpoint: fuori dalla media query nessuno stile; dentro sì (viewp
     const on = box();
     const stOff = trigger({
         item: off,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         breakpoint: 'xLarge',
         queryType: 'min',
     });
     const stOn = trigger({
         item: on,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         breakpoint: 'xLarge',
         queryType: 'max',
@@ -382,7 +382,7 @@ await test('ease lerp: converge al valore finale', async () => {
     const el = box();
     const st = trigger({
         item: el,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         ease: true,
         easeType: 'lerp',
@@ -400,10 +400,10 @@ await test('force3D: translate3d durante lo scroll, tolto a fine scroll; disable
     await scrollToY(0);
     const el = box();
     const plain = box();
-    const st = trigger({ item: el, propierties: 'x', range: '100px' });
+    const st = trigger({ item: el, properties: 'x', range: '100px' });
     const stPlain = trigger({
         item: plain,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         disableForce3D: true,
     });
@@ -418,7 +418,7 @@ await test('force3D: translate3d durante lo scroll, tolto a fine scroll; disable
 });
 
 await test('init chiamato due volte: warning, nessun effetto', async () => {
-    const st = trigger({ item: box(), propierties: 'x', range: '100px' });
+    const st = trigger({ item: box(), properties: 'x', range: '100px' });
     const { warn } = await captureConsole(() => st.init());
     eq(warn.length, 1);
     ok(
@@ -435,7 +435,7 @@ await test('destroy: nessun aggiornamento dopo, stile applicato rimosso', async 
     const events = [];
     const st = trigger({
         item: el,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         onEnter: () => events.push('enter'),
     });
@@ -455,8 +455,8 @@ await test('destroy: toglie solo la proprietà applicata e will-change, conserva
     const el = box();
     const fade = box();
     el.style.color = 'red';
-    const st = trigger({ item: el, propierties: 'x', range: '100px' });
-    const stFade = trigger({ item: fade, propierties: 'opacity', range: '-1' });
+    const st = trigger({ item: el, properties: 'x', range: '100px' });
+    const stFade = trigger({ item: fade, properties: 'opacity', range: '-1' });
     await scrollToY(1400);
     st.destroy();
     stFade.destroy();
@@ -470,7 +470,7 @@ await test('destroy: toglie solo la proprietà applicata e will-change, conserva
     eq(`${fade.style.position} ${fade.style.top}`, 'absolute 2000px');
 });
 
-await test("destroy con propierties 'tween': lo stile lo scrive la subscribe, viene azzerato tutto lo style inline", async () => {
+await test("destroy con properties 'tween': lo stile lo scrive la subscribe, viene azzerato tutto lo style inline", async () => {
     await scrollToY(0);
     const el = box();
     const tween = MobTween.createScrollerTween({
@@ -480,7 +480,7 @@ await test("destroy con propierties 'tween': lo stile lo scrive la subscribe, vi
     tween.subscribe(({ x }) => {
         el.style.translate = `${x}px`;
     });
-    const st = trigger({ item: el, propierties: 'tween', tween });
+    const st = trigger({ item: el, properties: 'tween', tween });
     await scrollToY(1400, { scrollEnd: true });
     eq(el.style.translate, '50px');
     st.destroy();

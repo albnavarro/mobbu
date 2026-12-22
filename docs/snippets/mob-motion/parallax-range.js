@@ -3,11 +3,11 @@ import { MobScroll } from '@mobMotion';
 const myTarget = document.querySelector('myTarget');
 
 /**
- * Builtin propierties
+ * Builtin properties
  */
 const myParallax = MobScroll.createParallax({
     item: myTarget,
-    propierties: 'x',
+    properties: 'x',
 
     /**
      * Fast.

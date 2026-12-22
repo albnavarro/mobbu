@@ -270,9 +270,9 @@ const TRANSIT_MAPS = [
     'userPlaceholder',
     'currentRepeaterValueMap',
     'activeRepeatMap',
-    'queque',
-    'repeaterQueque',
-    'invalidateQueque',
+    'queue',
+    'repeaterQueue',
+    'invalidateQueue',
 ];
 
 /**

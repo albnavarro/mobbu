@@ -241,7 +241,7 @@ export function isElement(element) {
  *
  * @returns {string}
  */
-export const getUnivoqueId = () => {
+export const getUniqueId = () => {
     return `_${Math.random().toString(36).slice(2, 9)}`;
 };
 

@@ -1355,7 +1355,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling .l-navigation) .link {
+  :where(.is-wheeling .l-navigation) .link {
     pointer-events: none;
   }
 }
@@ -2592,7 +2592,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling) .c-dynamic-list :is(a, button) {
+  :where(.is-wheeling) .c-dynamic-list :is(a, button) {
     pointer-events: none;
   }
 }
@@ -2854,7 +2854,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling) .l-matrioska :is(a, button) {
+  :where(.is-wheeling) .l-matrioska :is(a, button) {
     pointer-events: none;
   }
 }
@@ -3052,7 +3052,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling) .l-h-scroller :is(a, button) {
+  :where(.is-wheeling) .l-h-scroller :is(a, button) {
     pointer-events: none;
   }
 }
@@ -4116,7 +4116,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling) .c-debug-filter-list-item button {
+  :where(.is-wheeling) .c-debug-filter-list-item button {
     pointer-events: none;
   }
 }
@@ -4205,7 +4205,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling) .c-debug-tree-item button {
+  :where(.is-wheeling) .c-debug-tree-item button {
     pointer-events: none;
   }
 }
@@ -4890,7 +4890,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling .c-doc-container) :is(a, button) {
+  :where(.is-wheeling .c-doc-container) :is(a, button) {
     pointer-events: none;
   }
 }
@@ -4970,7 +4970,7 @@
   }
 }
 @layer override {
-  :where(.is-whelling) .left-sidebar :is(a, button) {
+  :where(.is-wheeling) .left-sidebar :is(a, button) {
     pointer-events: none;
   }
 }
@@ -5065,7 +5065,7 @@
       padding: 0;
       list-style-type: none;
     }
-    ul.is-whelling button {
+    ul.is-wheeling button {
       pointer-events: none;
     }
     li {
@@ -5309,8 +5309,8 @@
         margin-block-start: calc(0.625rem * -1);
       }
     }
-    ul.is-whelling li,
-    ul.is-whelling p {
+    ul.is-wheeling li,
+    ul.is-wheeling p {
       pointer-events: none;
     }
     li {
@@ -5730,7 +5730,7 @@
   }
 }
 @layer override {
-  .is-whelling :where(.l-benchmark) button {
+  .is-wheeling :where(.l-benchmark) button {
     pointer-events: none;
   }
 }
@@ -6079,7 +6079,7 @@
       inline-size: 0.25rem;
       background: var(--dark);
     }
-    ul.is-whelling li {
+    ul.is-wheeling li {
       pointer-events: none;
     }
     button {

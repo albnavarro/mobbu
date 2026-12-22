@@ -56,7 +56,7 @@ export const createTickQueue = ({ name, maxSize = DEFAULT_MAX_QUEUE_SIZE }) => {
             return () => {};
         }
 
-        const id = MobCore.getUnivoqueId();
+        const id = MobCore.getUniqueId();
         queue.set(id, props);
 
         return () => queue.delete(id);

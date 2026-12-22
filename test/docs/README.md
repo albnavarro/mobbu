@@ -60,5 +60,5 @@ npm run test:browser   # Chrome headless via CDP, test/browser/**/*.test.js (CHR
 | `test/infra/node-setup.js`      | Resolve hook (alias tsconfig + import senza estensione) e shim `Element`/`HTMLElement`/`NodeList`/`Document`. |
 | `test/infra/fake-browser.js`    | rAF e `performance.now()` finti, `advance(ms, hz)`, `warmup(hz)`.                                             |
 | `test/infra/browser-harness.js` | `test`/`eq`/`close`/`ok`/`frames`/`settle`/`done`, errori non gestiti = test falliti.                         |
-| `test/infra/mob-js-app.js`      | `mountApp()`: boilerplate di `MobJs.inizializeApp`.                                                           |
+| `test/infra/mob-js-app.js`      | `mountApp()`: boilerplate di `MobJs.initializeApp`.                                                           |
 | `test/infra/browser-runner.js`  | esbuild → server statico → Chrome headless → CDP, una pagina per file.                                        |

@@ -7,7 +7,7 @@ const myTarget = document.querySelector('myTarget');
  */
 const myParallax = MobScroll.createParallax({
     item: myTarget,
-    propierties: 'rotate',
+    properties: 'rotate',
     range: 4,
 
     /**

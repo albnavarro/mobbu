@@ -1,6 +1,6 @@
 export interface MobMouseParallax {
     item: HTMLElement;
-    centerToViewoport?: boolean;
+    centerToViewport?: boolean;
     rangeX?: number;
     rangeY?: number;
 }

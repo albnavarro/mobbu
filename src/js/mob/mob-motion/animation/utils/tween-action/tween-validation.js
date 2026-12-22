@@ -918,7 +918,7 @@ export const scrollerOpacityIsValid = (value, label, defaultValue) => {
 };
 
 /**
- * Check if type propierties is valid
+ * Check if type properties is valid
  *
  * @param {string | undefined} value
  * @returns {string}
@@ -939,7 +939,7 @@ export const scrollerTypeIsValid = (value) => {
 };
 
 /**
- * Check if range propierties is valid
+ * Check if range properties is valid
  *
  * @param {string | number | undefined} value
  * @param {string} type
@@ -1018,13 +1018,13 @@ export const breakpointTypeIsValid = (type, label, component) => {
 };
 
 /**
- * Check if propierties prop is valid
+ * Check if properties prop is valid
  *
  * @param {string | undefined} value
  * @param {string} type
  * @param {boolean | undefined} tweenIsParallaxTween
  * @param {boolean | undefined} tweenIsSequencer
- * @returns {{ propierties: string; shouldTrackOnlyEvents: boolean }}
+ * @returns {{ properties: string; shouldTrackOnlyEvents: boolean }}
  */
 export const scrollerPropertiesIsValid = (
     value,
@@ -1034,18 +1034,18 @@ export const scrollerPropertiesIsValid = (
 ) => {
     if (!value && tweenIsSequencer)
         return {
-            propierties: MobScrollerConstant.PROP_VERTICAL,
+            properties: MobScrollerConstant.PROP_VERTICAL,
             shouldTrackOnlyEvents: true,
         };
 
     if (!value && tweenIsParallaxTween)
         return {
-            propierties: MobScrollerConstant.PROP_VERTICAL,
+            properties: MobScrollerConstant.PROP_VERTICAL,
             shouldTrackOnlyEvents: false,
         };
 
     /**
-     * Skip render if no propierties is given. Use scrollTrigger only for track events.
+     * Skip render if no properties is given. Use scrollTrigger only for track events.
      */
     const shouldTrackOnlyEvents =
         type === MobScrollerConstant.TYPE_SCROLLTRIGGER && !value;
@@ -1068,7 +1068,7 @@ export const scrollerPropertiesIsValid = (
     ];
 
     /**
-     * Check if is a string, custom css propierties is allowed
+     * Check if is a string, custom css properties is allowed
      */
     const isValid = MobCore.checkType(String, value);
     if (!isValid && value) scrollerPropertiesWarning(value, choice);
@@ -1082,7 +1082,7 @@ export const scrollerPropertiesIsValid = (
         !tweenIsParallaxTween;
 
     /**
-     * Check if with tween propierties there is a tween associated
+     * Check if with tween properties there is a tween associated
      */
     if (
         !tweenIsParallaxTween &&
@@ -1092,7 +1092,7 @@ export const scrollerPropertiesIsValid = (
         scrollerNoTweenDefinedWarning();
 
     /**
-     * Check if there a tween but propierties is not settled to tween
+     * Check if there a tween but properties is not settled to tween
      */
     if (
         (tweenIsParallaxTween || tweenIsSequencer) &&
@@ -1111,7 +1111,7 @@ export const scrollerPropertiesIsValid = (
     const valueFromConstant = getPropertiesValueFromConstant(valueParsed);
 
     return {
-        propierties: isValid
+        properties: isValid
             ? (valueFromConstant ?? MobScrollerConstant.PROP_VERTICAL)
             : MobScrollerConstant.PROP_VERTICAL,
         shouldTrackOnlyEvents,

@@ -1,4 +1,4 @@
-import { getUnivoqueId } from '../../utils';
+import { getUniqueId } from '../../utils';
 
 /**
  * @type {boolean}
@@ -62,7 +62,7 @@ function init() {
  * @returns {() => void}
  */
 const addCallback = (cb) => {
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks.set(id, cb);
 
     if (typeof globalThis !== 'undefined') {

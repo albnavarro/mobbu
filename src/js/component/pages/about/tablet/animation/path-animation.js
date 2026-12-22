@@ -284,7 +284,7 @@ export const createPathAnimation = ({
             },
         },
         reverse: false,
-        propierties: 'tween',
+        properties: 'tween',
         ease: false,
         tween: pathSequencer,
     });

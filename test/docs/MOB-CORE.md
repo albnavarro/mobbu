@@ -34,7 +34,7 @@ Fa testo il codice (`README.md` §1). Divergenze trovate e **già corrette nella
 - **Shim** `Element`/`HTMLElement`/`NodeList` (`STRUTTURA.md` §3): `store-type.js:197` li usa come `case`.
 - **Gli import dello store** sono tutti relativi o `@mobCore`/`@mobStoreType`/`@mobJsType` (questi ultimi due solo
   in JSDoc): coperti dal resolve hook.
-- Dipendenze interne non-store usate a runtime: `getUnivoqueId` (`../utils`), `useNextLoop` (`../utils/next-tick`).
+- Dipendenze interne non-store usate a runtime: `getUniqueId` (`../utils`), `useNextLoop` (`../utils/next-tick`).
   Nessuna tocca il DOM.
 
 Se un giorno serve testare `MobCore.*` dal barrel in Node, basta importare prima `fake-browser` (`MOB-MOTION.md`

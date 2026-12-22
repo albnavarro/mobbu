@@ -7,9 +7,9 @@
  * `move(percent)`/`set(percent)`, `onUpdate` (valore senza easing), `onTick` (valore animato, `parentIsMoving` false
  * all'ultimo), `afterInit`/`afterRefresh` con `shouldScroll`, `snapPoints` in percentuale con soglia di velocità,
  * breakpoint (fuori dal breakpoint il plugin non fa nulla). Note di memoria: snap con velocity re-arm (non cambiare il
- * modello), `is-whelling` per gesto.
+ * modello), `is-wheeling` per gesto.
  *
- * Questo file: rotella, limiti, move/set, orizzontale, drag, is-whelling; opzioni, snap, figli e destroy in smooth-scroller-options.test.js. Geometria ed helper: smooth-scroller.shared.js.
+ * Questo file: rotella, limiti, move/set, orizzontale, drag, is-wheeling; opzioni, snap, figli e destroy in smooth-scroller-options.test.js. Geometria ed helper: smooth-scroller.shared.js.
  */
 import { test, eq, ok, close, done } from '../../../infra/browser-harness.js';
 import { frames, waitFor, waitMs } from '../../../infra/mob-motion-dom.js';
@@ -195,12 +195,12 @@ await test('senza drag: mousedown + mousemove non scorrono', async () => {
     instance.destroy();
 });
 
-await test('is-whelling sul contenuto durante la rotella, tolta ~500ms dopo', async () => {
+await test('is-wheeling sul contenuto durante la rotella, tolta ~500ms dopo', async () => {
     const { screen, scroller } = setup();
     const instance = await create({ screen, scroller });
     wheel(scroller);
-    ok(scroller.classList.contains('is-whelling'), 'aggiunta');
-    await waitFor(() => !scroller.classList.contains('is-whelling'), {
+    ok(scroller.classList.contains('is-wheeling'), 'aggiunta');
+    await waitFor(() => !scroller.classList.contains('is-wheeling'), {
         label: 'tolta',
     });
     instance.destroy();

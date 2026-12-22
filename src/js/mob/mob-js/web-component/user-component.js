@@ -150,7 +150,7 @@ export const defineUserComponent = (componentList) => {
 
                     this.attachShadow({ mode: 'open' });
                     this.active = false;
-                    this.#componentId = MobCore.getUnivoqueId();
+                    this.#componentId = MobCore.getUniqueId();
                     // @ts-ignore
                     this.#params = {};
                     this.#componentname = key;

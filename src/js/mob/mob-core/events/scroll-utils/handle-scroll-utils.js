@@ -2,7 +2,7 @@ import { handleScrollImmediate } from './handle-scroll-immediate.js';
 import { debounceFunction } from '../debounce.js';
 import { handleFrame } from '../raf-utils/handle-frame.js';
 import { handleNextTick } from '../raf-utils/handle-next-tick.js';
-import { getUnivoqueId } from '../../utils/index.js';
+import { getUniqueId } from '../../utils/index.js';
 
 /**
  * @param {'START' | 'END'} type
@@ -157,7 +157,7 @@ function handleScrollUtils(type) {
             return () => {};
         }
 
-        const id = getUnivoqueId();
+        const id = getUniqueId();
         callbacks.set(id, cb);
         init();
 

@@ -47,8 +47,8 @@ export const consoleLogDebug = () => {
     console.log('onMountCallbackMap:', MobJsInternal.onMountCallbackMap.size);
     console.log('slotPlaceholder:', MobJsInternal.slotPlaceholder.size);
     console.log('userPlaceholder:', MobJsInternal.userPlaceholder.size);
-    console.log('queque:', MobJsInternal.queque.size);
-    console.log('invalidateQueque:', MobJsInternal.invalidateQueque.size);
-    console.log('repeaterQueque:', MobJsInternal.repeaterQueque.size);
+    console.log('queue:', MobJsInternal.queue.size);
+    console.log('invalidateQueue:', MobJsInternal.invalidateQueue.size);
+    console.log('repeaterQueue:', MobJsInternal.repeaterQueue.size);
     console.log('----');
 };

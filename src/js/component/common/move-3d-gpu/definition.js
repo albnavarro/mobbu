@@ -150,7 +150,7 @@ export const Move3DGPU = MobJs.createComponent(
                 __value: false,
                 __type: Boolean,
             },
-            centerToViewoport: {
+            centerToViewport: {
                 __value: false,
                 __type: Boolean,
             },

@@ -103,7 +103,7 @@ Le librerie tengono molto stato **a livello di modulo** (Map/Set/let top-level).
 
 - **Node**: `node:test` esegue ogni file in un **processo separato** (default `--test-isolation=process`). Un file
   = stato pulito. Dentro lo stesso file lo stato è condiviso tra i test.
-- **Browser**: il runner apre **una pagina nuova per file**. `MobJs.inizializeApp` si chiama una sola volta per
+- **Browser**: il runner apre **una pagina nuova per file**. `MobJs.initializeApp` si chiama una sola volta per
   pagina: tutti i test di un file condividono la stessa app.
 - Quindi: **un file per scenario che richiede stato pulito**. Dentro un file, i test devono essere indipendenti
   dall'ordine oppure dichiarare esplicitamente la sequenza (es. `count: 2` poi `count: 3` nel POC).

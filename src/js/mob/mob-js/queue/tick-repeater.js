@@ -8,7 +8,7 @@ const repeaterTickQueue =
         createTickQueue({ name: 'RepeaterTick' })
     );
 
-export const repeaterQueque = repeaterTickQueue.queue;
+export const repeaterQueue = repeaterTickQueue.queue;
 export const isRepeaterQueueEmpty = repeaterTickQueue.isEmpty;
 export const incrementRepeaterTickQueue = repeaterTickQueue.increment;
 export const repeaterTick = repeaterTickQueue.tick;

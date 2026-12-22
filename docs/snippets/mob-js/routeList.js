@@ -18,7 +18,7 @@ import * as pages from './pages/routeList';
 /**
  * main.js
  */
-MobJs.inizializeApp({
+MobJs.initializeApp({
     /**
      * Object that container all route.
      */

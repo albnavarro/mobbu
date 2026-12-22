@@ -110,7 +110,7 @@ export interface Move3DGPUType {
         maxWidth: number;
         unsupportedMessage: string;
         drag: boolean;
-        centerToViewoport: boolean;
+        centerToViewport: boolean;
         perspective: number;
         xDepth: number;
         yDepth: number;

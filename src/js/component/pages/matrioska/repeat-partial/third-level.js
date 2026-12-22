@@ -35,8 +35,8 @@ export const getThirdLevel = ({
         content: repeat({
             observe: () => proxi.level3,
             render: ({ current }) => {
-                const name = MobCore.getUnivoqueId();
-                const name2 = MobCore.getUnivoqueId();
+                const name = MobCore.getUniqueId();
+                const name2 = MobCore.getUniqueId();
 
                 /**
                  * With key bind props is unnecessary here

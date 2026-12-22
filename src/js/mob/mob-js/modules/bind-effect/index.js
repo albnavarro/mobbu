@@ -79,9 +79,9 @@ export const setBindEffect = ({ data, id }) => {
         items: dataBindToArray,
     };
 
-    const univoqueId = MobCore.getUnivoqueId();
-    bindEffectMap.set(univoqueId, item);
-    return univoqueId;
+    const uniqueId = MobCore.getUniqueId();
+    bindEffectMap.set(uniqueId, item);
+    return uniqueId;
 };
 
 /**

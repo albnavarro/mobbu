@@ -1,4 +1,4 @@
-import { getUnivoqueId } from '../../utils/index.js';
+import { getUniqueId } from '../../utils/index.js';
 
 /**
  * Native `scrollend` scroll-end detection.
@@ -82,7 +82,7 @@ const addCallback = (cb) => {
         return () => {};
     }
 
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks.set(id, cb);
     init();
 

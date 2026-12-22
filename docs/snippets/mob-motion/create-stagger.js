@@ -64,7 +64,7 @@ mytimeline.play();
  */
 const scrollerInstance = MobScroll.createScrollTrigger({
     trigger: triggerElement,
-    propierties: 'tween',
+    properties: 'tween',
     tween: masterSequencer,
     dynamicStart: {
         position: 'bottom',

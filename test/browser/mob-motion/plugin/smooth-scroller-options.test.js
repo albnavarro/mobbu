@@ -7,7 +7,7 @@
  * `move(percent)`/`set(percent)`, `onUpdate` (valore senza easing), `onTick` (valore animato, `parentIsMoving` false
  * all'ultimo), `afterInit`/`afterRefresh` con `shouldScroll`, `snapPoints` in percentuale con soglia di velocità,
  * breakpoint (fuori dal breakpoint il plugin non fa nulla). Note di memoria: snap con velocity re-arm (non cambiare il
- * modello), `is-whelling` per gesto.
+ * modello), `is-wheeling` per gesto.
  *
  * Questo file: frecce, breakpoint, refresh, destroy, snap, figli; il resto in smooth-scroller.test.js. Geometria ed helper: smooth-scroller.shared.js.
  */
@@ -90,7 +90,7 @@ await test('destroy: rotella non più gestita, transform e stili tolti', async (
     eq(event.defaultPrevented, false, 'pagina libera');
     await frames(10);
     eq(scroller.style.transform, '');
-    ok(!scroller.classList.contains('is-whelling'));
+    ok(!scroller.classList.contains('is-wheeling'));
 });
 
 await test('snap: rotella veloce (raffica) → si ferma al prossimo punto (50%), non oltre', async () => {
@@ -135,7 +135,7 @@ await test('figli: uno scrollTrigger dentro il contenuto segue lo scroll del plu
     // Range da quando il top dell'elemento tocca il fondo dello screen (1000 − 400 = 600) a quando tocca la cima (1000).
     const child = MobScroll.createScrollTrigger({
         item,
-        propierties: 'x',
+        properties: 'x',
         range: '100px',
         start: 'bottom',
         end: 'top',

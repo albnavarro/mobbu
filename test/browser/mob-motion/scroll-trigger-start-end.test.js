@@ -12,7 +12,7 @@
  * - con start top/left la direzione di scroll è opposta: lo scroll di start è maggiore di quello di end;
  * - dynamicStart/dynamicEnd `{ position, value }` "funziona come l'equivalente in start/end" con valore in px.
  *
- * Misura: per ogni caso un elemento con `propierties` x (verticale) o y (orizzontale) e `range: '100px'`; valore letto al
+ * Misura: per ogni caso un elemento con `properties` x (verticale) o y (orizzontale) e `range: '100px'`; valore letto al
  * 25%, 50%, 75% dell'intervallo atteso. Tre punti sulla stessa retta fissano dove l'intervallo inizia e finisce.
  *
  * Spec e codice: mob-scroller.js (`#calcFixedLimit`, `#getFixedValue`), mob-scroller-utils.js. Lettura delle stringhe:
@@ -120,7 +120,7 @@ const cases = [
 
 cases.push(
     {
-        name: "verticale: dynamicStart { bottom, 100 }, dynamicEnd { top, -200 }",
+        name: 'verticale: dynamicStart { bottom, 100 }, dynamicEnd { top, -200 }',
         direction: 'vertical',
         options: {
             dynamicStart: { position: 'bottom', value: () => 100 },
@@ -179,8 +179,9 @@ for (const { name, direction, options, start, end } of cases) {
         await scrollToY(0, { axis: 'x' });
         await scrollToY(0, { axis: 'y' });
         const startFromTopLeft = /^(top|left)\b/i.test(
-            start.split(' ').find((t) => /^(top|bottom|left|right)$/i.test(t)) ??
-                ''
+            start
+                .split(' ')
+                .find((t) => /^(top|bottom|left|right)$/i.test(t)) ?? ''
         );
         const from = expectedScroll(start, direction, startFromTopLeft);
         const to = expectedScroll(end, direction, startFromTopLeft);
@@ -188,7 +189,7 @@ for (const { name, direction, options, start, end } of cases) {
         const instance = MobScroll.createScrollTrigger({
             item: el,
             direction,
-            propierties: direction === 'vertical' ? 'x' : 'y',
+            properties: direction === 'vertical' ? 'x' : 'y',
             range: '100px',
             ...options,
         });

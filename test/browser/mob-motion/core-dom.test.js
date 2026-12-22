@@ -60,7 +60,7 @@ await test('setDefault mq: breakpoint modificati e aggiunti; defaultMq usato dag
         const el = /** @type {HTMLElement} */ (root.querySelector('.a'));
         const instance = MobScroll.createScrollTrigger({
             item: el,
-            propierties: 'x',
+            properties: 'x',
             range: '100px',
             start: 'bottom',
             end: 'bottom +50vh',

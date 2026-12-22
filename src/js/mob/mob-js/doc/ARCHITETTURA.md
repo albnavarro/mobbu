@@ -135,7 +135,7 @@ fine di ogni parse.
 
 ### 2.4 Code e lock
 
-`queque`, `repeaterQueque`, `invalidateQueque` (§7). `shouldFireEvent` (`modules/common-event.js`): lock "un evento per
+`queue`, `repeaterQueue`, `invalidateQueue` (§7). `shouldFireEvent` (`modules/common-event.js`): lock "un evento per
 tick" condiviso da `bindEvents` e `delegateEvents`.
 
 ### 2.5 `mainStore`
@@ -158,7 +158,7 @@ via `slotPlaceholder`).
 
 | Chiamante                                        | Contenitore                 | `persistent`                                    |
 | ------------------------------------------------ | --------------------------- | ----------------------------------------------- |
-| `inizializeApp`                                  | root con il wrapper         | `true`                                          |
+| `initializeApp`                                  | root con il wrapper         | `true`                                          |
 | `loadPage`                                       | contenuto della rotta       | `false`                                         |
 | `updateRepeater` (via `MAIN_STORE_PARSER_ASYNC`) | contenitore del repeat      | ereditato dallo scope (`componentIsPersistent`) |
 | `initializeInvalidateWatch` (idem)               | contenitore dell'invalidate | ereditato dallo scope                           |
@@ -234,7 +234,7 @@ quindi ricevere il watcher prima della fine del suo parse. È innocuo: lo store 
 
 ## 4. Componente: ciclo di vita e relazioni
 
-- **Id**: nasce nel costruttore del segnaposto (`MobCore.getUnivoqueId`).
+- **Id**: nasce nel costruttore del segnaposto (`MobCore.getUniqueId`).
 - **Padre**: è la posizione nel DOM al momento del parse, dopo lo spostamento negli slot. È una scelta voluta (V2): la
   distruzione dei figli e `compareIdOrParentIdRecursive` contano su questa relazione. `bindProps` e `staticProps` invece
   vengono dal componente che **dichiara** il figlio (closure della sua funzione).
@@ -456,11 +456,11 @@ la pulizia.
 
 ### 7.1 Le tre code
 
-| Coda              | Entra                                                         | Si attende                                                             |
-| ----------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `tick` (`queque`) | repeat, invalidate, watcher di `bindProps`, `renderComponent` | eventi (`bindEvents`, `delegateEvents`), `loadPage`, utente (`tick()`) |
-| `repeaterTick`    | repeat                                                        | moduli bind, invalidate dentro un item                                 |
-| `invalidateTick`  | invalidate                                                    | moduli bind                                                            |
+| Coda             | Entra                                                         | Si attende                                                             |
+| ---------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `tick` (`queue`) | repeat, invalidate, watcher di `bindProps`, `renderComponent` | eventi (`bindEvents`, `delegateEvents`), `loadPage`, utente (`tick()`) |
+| `repeaterTick`   | repeat                                                        | moduli bind, invalidate dentro un item                                 |
+| `invalidateTick` | invalidate                                                    | moduli bind                                                            |
 
 `tick()` si risolve quando la coda resta vuota alla fine di un `useNextLoop`.
 

@@ -74,7 +74,7 @@ export const NavigationSubmenuFunction = ({
 }) => {
     const proxi = getSelfProxi();
     const { label, url, activeId } = proxi.headerButton;
-    const submenuID = MobCore.getUnivoqueId();
+    const submenuID = MobCore.getUniqueId();
 
     onMount(() => {
         /**

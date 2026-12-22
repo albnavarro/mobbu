@@ -51,7 +51,7 @@ export const updateRepeater = async ({
     /**
      * Execute function. Get unique array of data ( current compared with previous )
      */
-    const currentUnivoque = fn({
+    const currentUnique = fn({
         state,
         current,
         previous,
@@ -83,5 +83,5 @@ export const updateRepeater = async ({
     /**
      * Return update current without duplicate fi needed by addWithkey.
      */
-    return currentUnivoque;
+    return currentUnique;
 };

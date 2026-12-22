@@ -9,7 +9,7 @@ const tickQueue =
         createTickQueue({ name: 'Tick' })
     );
 
-export const queque = tickQueue.queue;
+export const queue = tickQueue.queue;
 export const isTickQueueEmpty = tickQueue.isEmpty;
 export const incrementTickQueue = tickQueue.increment;
 

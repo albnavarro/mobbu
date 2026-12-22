@@ -1,5 +1,5 @@
 /**
- * inizializeApp: wrapper con componenti (staticProps), rotta index nel contentId, afterInit una sola volta,
+ * initializeApp: wrapper con componenti (staticProps), rotta index nel contentId, afterInit una sola volta,
  * componentDefaultProps.scoped globale con override per componente. Gira NEL BROWSER.
  *
  * Il router (pageNotFound, loadUrl, redirect, transizioni) è in `router.test.js`.
@@ -57,7 +57,7 @@ const Header = MobJs.createComponent({
 });
 
 await new Promise((resolve, reject) => {
-    MobJs.inizializeApp({
+    MobJs.initializeApp({
         rootId: '#root',
         contentId: '#content',
         wrapper: async () => {

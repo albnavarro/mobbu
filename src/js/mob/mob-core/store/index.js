@@ -1,4 +1,4 @@
-import { getUnivoqueId } from '../utils';
+import { getUniqueId } from '../utils';
 import { storeComputedEntryPoint, storeSetEntryPoint } from './store-set';
 import { updateMainMap } from './store-map';
 import { initializeAllProps, initializeValidation } from './initial-validation';
@@ -41,7 +41,7 @@ export const mobStore = (data = {}) => {
     /**
      * Get new unique id for new store.
      */
-    const instanceId = getUnivoqueId();
+    const instanceId = getUniqueId();
 
     /**
      * Initialize

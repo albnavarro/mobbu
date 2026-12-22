@@ -249,7 +249,7 @@
                         "props": {
                             "tag": "h3"
                         },
-                        "content": "Propierties:"
+                        "content": "Properties:"
                     },
                     {
                         "component": "mob-title",

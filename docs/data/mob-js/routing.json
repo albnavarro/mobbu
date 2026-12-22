@@ -162,7 +162,7 @@
                     {
                         "component": "mob-snippet",
                         "props": {
-                            "source": "./snippets/mob-js/route-inizialization.js",
+                            "source": "./snippets/mob-js/route-initialization.js",
                             "numLines": 44
                         }
                     },

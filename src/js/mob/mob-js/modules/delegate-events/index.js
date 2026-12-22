@@ -65,7 +65,7 @@ export const eventRegistered = new Set();
  */
 export const setDelegateBindEvent = (eventsData = {}) => {
     const eventsDataParsed = Object.entries(eventsData);
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
     tempDelegateEventMap.set(id, eventsDataParsed);
 
     return id;

@@ -53,7 +53,7 @@ export const setBindProps = (data) => {
     /**
      * @type {string}
      */
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
     bindPropsMap.set(id, {
         ...dataUpdated,
         componentId: '',

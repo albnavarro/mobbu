@@ -26,7 +26,7 @@ export const Move3DFunction = ({
     /**
      * Base id for checlren instance
      */
-    const childrenId = MobCore.getUnivoqueId();
+    const childrenId = MobCore.getUniqueId();
 
     /**
      * State
@@ -76,7 +76,7 @@ export const Move3DFunction = ({
     */
     const onMove = () => {
         const { vw, vh } =
-            proxi.centerToViewoport || proxi.drag
+            proxi.centerToViewport || proxi.drag
                 ? {
                       vw: window.innerWidth,
                       vh: window.innerHeight,
@@ -126,7 +126,7 @@ export const Move3DFunction = ({
          * ay = grado di rotazione sull'asse Y
          */
         const { ax, ay } =
-            proxi.centerToViewoport || proxi.drag
+            proxi.centerToViewport || proxi.drag
                 ? {
                       ax: -(vw / 2 - xInMotion) / proxi.xDepth,
                       ay: (vh / 2 - yInMotion) / proxi.yDepth,
@@ -226,7 +226,7 @@ export const Move3DFunction = ({
             container.style.transform = `translate3D(0,0,0) rotateY(${ax}deg) rotateX(${ay}deg)`;
 
             /**
-             * Here proxi can be destroyed, spring action is in frame queque.
+             * Here proxi can be destroyed, spring action is in frame queue.
              */
             if ('onUpdate' in proxi)
                 proxi.onUpdate({ delta, deltaX: ax, deltaY: ay });
@@ -310,7 +310,7 @@ export const Move3DFunction = ({
         computed(
             () => proxi.useScroll,
             () => {
-                return !proxi.drag && !proxi.centerToViewoport;
+                return !proxi.drag && !proxi.centerToViewport;
             }
         );
 

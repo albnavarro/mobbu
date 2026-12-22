@@ -438,7 +438,7 @@ export default class MobScroller {
     #range;
 
     /**
-     * Get properties, check if there is sequencer inside a Parallax, In case return y propierties
+     * Get properties, check if there is sequencer inside a Parallax, In case return y properties
      *
      * @type {boolean}
      */
@@ -504,7 +504,7 @@ export default class MobScroller {
      *          breakpoint: [ String ],
      *          queryType: [ String ],
      *          direction: [ String ],
-     *          propierties: [ String ],
+     *          properties: [ String ],
      *          tween: [ MobSequencer | MobScrollerTween ],
      *          range: [ String | Number ],
      *          align: [ String ],
@@ -536,7 +536,7 @@ export default class MobScroller {
      *          breakpoint: [ String ],
      *          queryType: [ String ],
      *          direction: [ String ],
-     *          propierties: [ String ],
+     *          properties: [ String ],
      *          tween: [ MobSequencer | MobScrollerTween ],
      *          range: [ String ],
      *          dynamicRange: [ Function ],
@@ -614,43 +614,43 @@ export default class MobScroller {
 
         this.#pin = valueIsBooleanAndReturnDefault(
             data?.pin,
-            'Scrolltrigger pin propierties error:',
+            'Scrolltrigger pin properties error:',
             false
         );
 
         this.#animatePin = valueIsBooleanAndReturnDefault(
             data?.animatePin,
-            'Scrolltrigger animatePin propierties error:',
+            'Scrolltrigger animatePin properties error:',
             false
         );
 
         this.#forceTranspond = valueIsBooleanAndReturnDefault(
             data?.forceTranspond,
-            'Scrolltrigger forceTranspond propierties error:',
+            'Scrolltrigger forceTranspond properties error:',
             false
         );
 
         this.#anticipatePinOnLoad = valueIsBooleanAndReturnDefault(
             data?.anticipatePinOnLoad,
-            'Scrolltrigger anticipatePinOnLoad propierties error:',
+            'Scrolltrigger anticipatePinOnLoad properties error:',
             false
         );
 
         this.#start = valueIsStringAndReturnDefault(
             data?.start,
-            'Scrolltrigger start propierties error:',
+            'Scrolltrigger start properties error:',
             'bottom 0px'
         );
 
         this.#end = valueIsStringAndReturnDefault(
             data?.end,
-            'Scrolltrigger end propierties error:',
+            'Scrolltrigger end properties error:',
             'top'
         );
 
         this.#marker = valueIsStringAndReturnDefault(
             data?.marker,
-            'Scrolltrigger marker propierties error:',
+            'Scrolltrigger marker properties error:',
             // eslint-disable-next-line unicorn/no-useless-undefined
             undefined
         );
@@ -667,38 +667,38 @@ export default class MobScroller {
 
         this.#animateAtStart = valueIsBooleanAndReturnDefault(
             data?.animateAtStart,
-            'Scrolltrigger animateAtStart propierties error:',
+            'Scrolltrigger animateAtStart properties error:',
             false
         );
 
         this.#onEnter = functionIsValidAndReturnDefault(
             data?.onEnter,
             false,
-            'Scrolltrigger onEnter propierties error'
+            'Scrolltrigger onEnter properties error'
         );
 
         this.#onEnterBack = functionIsValidAndReturnDefault(
             data?.onEnterBack,
             false,
-            'Scrolltrigger onEnterBack propierties error'
+            'Scrolltrigger onEnterBack properties error'
         );
 
         this.#onLeave = functionIsValidAndReturnDefault(
             data?.onLeave,
             false,
-            'Scrolltrigger onLeave propierties error'
+            'Scrolltrigger onLeave properties error'
         );
 
         this.#onLeaveBack = functionIsValidAndReturnDefault(
             data?.onLeaveBack,
             false,
-            'Scrolltrigger onLeaveBack propierties error'
+            'Scrolltrigger onLeaveBack properties error'
         );
 
         this.#onTickCallback = functionIsValidAndReturnDefault(
             data?.onTick,
             false,
-            'Scrolltrigger onTickCallback propierties error'
+            'Scrolltrigger onTickCallback properties error'
         );
 
         this.#align = scrollerAlignIsValid(data?.align);
@@ -706,25 +706,25 @@ export default class MobScroller {
 
         this.#reverse = valueIsBooleanAndReturnDefault(
             data?.reverse,
-            'Parallax reverse propierties error:',
+            'Parallax reverse properties error:',
             false
         );
 
         this.#opacityStart = scrollerOpacityIsValid(
             data?.opacityStart,
-            'Parallax opacityStart propierties error:',
+            'Parallax opacityStart properties error:',
             100
         );
 
         this.#opacityEnd = scrollerOpacityIsValid(
             data?.opacityEnd,
-            'Parallax opacityEnd propierties error:',
+            'Parallax opacityEnd properties error:',
             0
         );
 
         this.#limiterOff = valueIsBooleanAndReturnDefault(
             data?.limiterOff,
-            'Parallax|Scrolltrigger limiterOff propierties error:',
+            'Parallax|Scrolltrigger limiterOff properties error:',
             false
         );
 
@@ -755,13 +755,13 @@ export default class MobScroller {
 
         this.#disableForce3D = valueIsBooleanAndReturnDefault(
             data?.disableForce3D,
-            'Parallax|Scrolltrigger disableForce3D propierties error:',
+            'Parallax|Scrolltrigger disableForce3D properties error:',
             false
         );
 
         this.#useThrottle = valueIsBooleanAndReturnDefault(
             data?.useThrottle,
-            'Parallax|Scrolltrigger useThrottle propierties error:',
+            'Parallax|Scrolltrigger useThrottle properties error:',
             false
         );
 
@@ -769,7 +769,7 @@ export default class MobScroller {
 
         this.#perspective = valueIsNumberAndReturnDefault(
             data?.perspective,
-            'Parallax|Scrolltrigger perspective propierties error:',
+            'Parallax|Scrolltrigger perspective properties error:',
             0
         );
 
@@ -786,19 +786,18 @@ export default class MobScroller {
         );
 
         /**
-         * Get properties, check if there is sequencer inside a Parallax, In case return y propierties
+         * Get properties, check if there is sequencer inside a Parallax, In case return y properties
          *
-         * In case of scrollTrigger if no propierties is specified skip render. Use scrollTrigger only for check events.
+         * In case of scrollTrigger if no properties is specified skip render. Use scrollTrigger only for check events.
          */
-        const { propierties, shouldTrackOnlyEvents } =
-            scrollerPropertiesIsValid(
-                data?.propierties,
-                this.#type,
-                tweenIsParallaxTween,
-                tweenIsSequencer
-            );
+        const { properties, shouldTrackOnlyEvents } = scrollerPropertiesIsValid(
+            data?.properties,
+            this.#type,
+            tweenIsParallaxTween,
+            tweenIsSequencer
+        );
 
-        this.#properties = propierties;
+        this.#properties = properties;
         this.#shouldTrackOnlyEvents = shouldTrackOnlyEvents;
         this.#range = shouldTrackOnlyEvents
             ? '100px'
@@ -806,7 +805,7 @@ export default class MobScroller {
 
         this.#ease = valueIsBooleanAndReturnDefault(
             data?.ease,
-            'Parallax|Scrolltrigger ease propierties error:',
+            'Parallax|Scrolltrigger ease properties error:',
             false
         );
 
@@ -2307,7 +2306,7 @@ export default class MobScroller {
         /**
          * Remove only the style applied by the instance.
          *
-         * - Built-in propierties: the property ( transform / opacity ) and will-change, other inline styles are kept.
+         * - Built-in properties: the property ( transform / opacity ) and will-change, other inline styles are kept.
          * - Tween: style is written by the tween subscribers, unknown here: remove all inline style ( as refresh() out of
          *   breakpoint ).
          */

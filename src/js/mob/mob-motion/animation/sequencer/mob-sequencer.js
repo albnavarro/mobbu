@@ -43,7 +43,7 @@ import { mergeNewValues } from './merge-new-values.js';
 
 export default class MobSequencer {
     /**
-     * Basic array with all the propierties, is created in setData methods in draw methods currentValue and settled will
+     * Basic array with all the properties, is created in setData methods in draw methods currentValue and settled will
      * be updated for each prop
      *
      * It is used as a mock to create the array to add to the timeline
@@ -527,7 +527,7 @@ export default class MobSequencer {
     }
 
     /**
-     * Set factor between timeline duration and sequencer getDuration So start and end propierties will be proportionate
+     * Set factor between timeline duration and sequencer getDuration So start and end properties will be proportionate
      * to the duration of the timeline This methods is called by SyncTimeline
      *
      * @type {import('./type.js').SequencerSetStretchFactor}

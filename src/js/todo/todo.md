@@ -4,7 +4,7 @@
 
 ## Doc
 
-- Aggiungere `basePageName` ( `MobJs.inizializeApp` )
+- Aggiungere `basePageName` ( `MobJs.initializeApp` )
 
 ## 1. Repat proxi
 

@@ -17,7 +17,7 @@ export const Move3D = MobJs.createComponent(
                 __value: false,
                 __type: Boolean,
             },
-            centerToViewoport: {
+            centerToViewport: {
                 __value: false,
                 __type: Boolean,
             },

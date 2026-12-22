@@ -18,9 +18,9 @@ import { setPageName } from '../route/page-name';
 /**
  * Inizializza default route.
  *
- * @type {(arg0: import('../type').InizializeApp) => Promise<void>}
+ * @type {(arg0: import('../type').InitializeApp) => Promise<void>}
  */
-export const inizializeApp = async ({
+export const initializeApp = async ({
     rootId,
     wrapper,
     contentId,

@@ -3,7 +3,7 @@ import { wrapper } from './wrapper';
 import { beforePageTransition, pageTransition } from './pageTransition';
 import { MobJs } from '@mobJs';
 
-MobJs.inizializeApp({
+MobJs.initializeApp({
     rootId: '#root',
     wrapper,
     contentId: '#content',

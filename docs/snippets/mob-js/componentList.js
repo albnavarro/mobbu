@@ -15,7 +15,7 @@ export * from './path_to_component_5/definition';
  */
 import * as components from './component/componentList';
 
-MobJs.inizializeApp({
+MobJs.initializeApp({
     /**
      * Object that container all component definition.
      */

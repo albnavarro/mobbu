@@ -154,9 +154,9 @@ await mountApp({
 const count = (selector) => document.querySelectorAll(selector).length;
 
 const busy = () =>
-    MobJsInternal.queque.size +
-    MobJsInternal.repeaterQueque.size +
-    MobJsInternal.invalidateQueque.size;
+    MobJsInternal.queue.size +
+    MobJsInternal.repeaterQueue.size +
+    MobJsInternal.invalidateQueue.size;
 
 /**
  * Dopo `tick()` nessuna operazione deve più entrare nelle code: massimo osservato nei frame successivi.

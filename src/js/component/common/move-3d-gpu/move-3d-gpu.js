@@ -207,7 +207,7 @@ export const Move3DGPUFunction = ({
 
     const onMove = () => {
         const { vw, vh } =
-            proxi.centerToViewoport || proxi.drag
+            proxi.centerToViewport || proxi.drag
                 ? { vw: window.innerWidth, vh: window.innerHeight }
                 : { vw: width, vh: height };
 
@@ -235,7 +235,7 @@ export const Move3DGPUFunction = ({
             : { xInMotion: x, yInMotion: y };
 
         const { ax, ay } =
-            proxi.centerToViewoport || proxi.drag
+            proxi.centerToViewport || proxi.drag
                 ? {
                       ax: -(vw / 2 - xInMotion) / proxi.xDepth,
                       ay: (vh / 2 - yInMotion) / proxi.yDepth,
@@ -334,7 +334,7 @@ export const Move3DGPUFunction = ({
             setOrbit(ax, ay);
 
             /**
-             * Here proxi can be destroyed, spring action is in frame queque.
+             * Here proxi can be destroyed, spring action is in frame queue.
              */
             if ('onUpdate' in proxi)
                 proxi.onUpdate({ delta, deltaX: ax, deltaY: ay });
@@ -406,7 +406,7 @@ export const Move3DGPUFunction = ({
         computed(
             () => proxi.useScroll,
             () => {
-                return !proxi.drag && !proxi.centerToViewoport;
+                return !proxi.drag && !proxi.centerToViewport;
             }
         );
 

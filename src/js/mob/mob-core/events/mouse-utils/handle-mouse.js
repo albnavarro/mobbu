@@ -1,4 +1,4 @@
-import { clamp, getUnivoqueId } from '../../utils/index.js';
+import { clamp, getUniqueId } from '../../utils/index.js';
 import { eventStore } from '../event-store.js';
 import { normalizeWheel } from './normalize-wheel';
 
@@ -164,7 +164,7 @@ function handleMouse(eventType) {
             return () => {};
         }
 
-        const id = getUnivoqueId();
+        const id = getUniqueId();
         callbacks.set(id, cb);
         init();
 

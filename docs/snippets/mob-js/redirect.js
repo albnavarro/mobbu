@@ -1,6 +1,6 @@
 import { MobJs } from '@mobJs';
 
-MobJs.inizializeApp({
+MobJs.initializeApp({
     ...
     /**
      * Route is the full `location.hash`, with `#` and params: e.g. '#my-route?id=1'.

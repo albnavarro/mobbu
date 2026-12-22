@@ -8,7 +8,7 @@ const invalidateTickQueue =
         createTickQueue({ name: 'InvalidateTick' })
     );
 
-export const invalidateQueque = invalidateTickQueue.queue;
+export const invalidateQueue = invalidateTickQueue.queue;
 export const isInvalidateQueueEmpty = invalidateTickQueue.isEmpty;
 export const incrementInvalidateTickQueue = invalidateTickQueue.increment;
 export const invalidateTick = invalidateTickQueue.tick;

@@ -23,7 +23,7 @@ myTween.subscribe(({ x, y }) => {
 
 const myScrollTrigger = MobScroll.createScrollTrigger({
     item: myTarget, // track position.
-    propierties: 'tween', // set this propierties to 'tween'
+    properties: 'tween', // set this properties to 'tween'
     tween: myTween, // or a sequencer.
     // no range parameters needed.
     start: 'bottom',

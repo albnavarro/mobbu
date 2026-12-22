@@ -244,7 +244,7 @@ export default class MobTimeTween {
         this.#duration = durationIsNumberOrFunctionIsValid(data?.duration);
         this.#relative = relativeIsValid(data?.relative, 'tween');
         this.#stagger = getStaggerFromProps(data ?? {});
-        this.#uniqueId = MobCore.getUnivoqueId();
+        this.#uniqueId = MobCore.getUniqueId();
         this.#isRunning = false;
         this.#currentResolve = undefined;
         this.#currentReject = undefined;

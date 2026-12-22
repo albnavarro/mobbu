@@ -509,7 +509,7 @@ const addCallback = (cb) => {
         return () => {};
     }
 
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
     callbacks.set(id, cb);
     init();
 

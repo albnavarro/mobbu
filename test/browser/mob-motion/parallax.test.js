@@ -1,7 +1,7 @@
 /**
  * Parallax: valore = (scroll + punto di allineamento − offset dell'elemento) / (10 − range) / 2, zero nel punto
  * neutro (`align`). Range (velocità), align (center, top, bottom, start, numero), reverse, onSwitch, opacity
- * (opacityStart/opacityEnd), elemento fuori viewport, propierties 'tween', destroy. Gira NEL BROWSER con scroll reale
+ * (opacityStart/opacityEnd), elemento fuori viewport, properties 'tween', destroy. Gira NEL BROWSER con scroll reale
  * della finestra (viewport 1280×800).
  *
  * Geometria comune: elementi alti 200px con top a 2000px. align 'center' → neutro quando il centro dell'elemento è al
@@ -32,7 +32,7 @@ const box = () => {
 
 /** @param {Record<string, any>} options */
 const parallax = (options) => {
-    const instance = MobScroll.createParallax({ propierties: 'y', ...options });
+    const instance = MobScroll.createParallax({ properties: 'y', ...options });
     instance.init();
     return instance;
 };
@@ -162,7 +162,7 @@ await test('onSwitch: in-stop, in-back, out-stop, out-back intorno al punto neut
 await test('opacity (default opacityStart 100, opacityEnd 0): da 0 entrando dal basso a 1 al bordo alto', async () => {
     await scrollToY(0);
     const el = box();
-    const instance = parallax({ item: el, propierties: 'opacity' });
+    const instance = parallax({ item: el, properties: 'opacity' });
     const values = await sample(
         [1200, 1600, 2000, 2200],
         () => el.style.opacity
@@ -176,7 +176,7 @@ await test('opacity con opacityStart 50 e opacityEnd 25: da 0 a 50vh a 1 a 25vh 
     const el = box();
     const instance = parallax({
         item: el,
-        propierties: 'opacity',
+        properties: 'opacity',
         opacityStart: 50,
         opacityEnd: 25,
     });
@@ -199,7 +199,7 @@ await test('fuori viewport: nessun aggiornamento (resta l’ultimo valore)', asy
     instance.destroy();
 });
 
-await test("propierties 'tween': scrollerTween, from = valore nel punto neutro, to moltiplicatore", async () => {
+await test("properties 'tween': scrollerTween, from = valore nel punto neutro, to moltiplicatore", async () => {
     await scrollToY(0);
     /** @type {any[]} */
     const values = [];
@@ -210,7 +210,7 @@ await test("propierties 'tween': scrollerTween, from = valore nel punto neutro, 
     tween.subscribe(({ x }) => values.push(x));
     const instance = parallax({
         item: box(),
-        propierties: 'tween',
+        properties: 'tween',
         tween,
         range: 2,
     });

@@ -1,4 +1,4 @@
-import { getUnivoqueId } from '../../utils/index.js';
+import { getUniqueId } from '../../utils/index.js';
 
 /**
  * @param {import('./type.js').PointerEventType} eventType
@@ -57,7 +57,7 @@ function handlePointer(eventType) {
             return () => {};
         }
 
-        const id = getUnivoqueId();
+        const id = getUniqueId();
         callbacks.set(id, cb);
         init();
 

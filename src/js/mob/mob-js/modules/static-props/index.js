@@ -25,7 +25,7 @@ export const setStaticProps = (props = {}) => {
     /**
      * @type {string}
      */
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
     staticPropsMap.set(id, props);
 
     return id;

@@ -101,10 +101,7 @@ export const listKeyExist = ({ current, previous, key }) => {
  * @param {string} obj.key - Property key used for uniqueness check
  * @returns {Record<string, any>[]} Array with unique elements by key
  */
-export const getUnivoqueByKey = ({
-    data: currentCollection = [],
-    key = '',
-}) => {
+export const getUniqueByKey = ({ data: currentCollection = [], key = '' }) => {
     const seen = new Set();
 
     return currentCollection.filter((item) => {

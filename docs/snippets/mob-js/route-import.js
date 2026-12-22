@@ -1,7 +1,7 @@
 import { routes } from './routes';
 import { MobJs } from '@mobJs';
 
-MobJs.inizializeApp({
+MobJs.initializeApp({
     ...
     routes,
     index: 'home',

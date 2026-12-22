@@ -1,4 +1,4 @@
-import { getUnivoqueId } from '../utils';
+import { getUniqueId } from '../utils';
 import { removeCallbackFromWaitMap } from './fire-queue';
 import { getLogStyle } from './log-style';
 import { getStateFromMainMap, updateMainMap } from './store-map';
@@ -26,7 +26,7 @@ const subscribeWatch = ({ state, prop, callback, wait }) => {
         };
     }
 
-    const id = getUnivoqueId();
+    const id = getUniqueId();
 
     /**
      * Check if watcherByProp has current prop, if not create.

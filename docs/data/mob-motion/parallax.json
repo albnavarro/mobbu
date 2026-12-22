@@ -308,8 +308,8 @@
                     {
                         "component": "mob-spacer",
                         "props": {
-                            "id": "propierties",
-                            "label": "propierties"
+                            "id": "properties",
+                            "label": "properties"
                         }
                     },
                     {
@@ -317,7 +317,7 @@
                         "props": {
                             "tag": "h3"
                         },
-                        "content": "propierties"
+                        "content": "properties"
                     },
                     {
                         "component": "mob-spacer",
@@ -368,7 +368,7 @@
                     {
                         "component": "mob-snippet",
                         "props": {
-                            "source": "./snippets/mob-motion/parallax-propierties.js",
+                            "source": "./snippets/mob-motion/parallax-properties.js",
                             "numLines": 39
                         }
                     },
@@ -1095,7 +1095,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Destroys the Parallax instance and removes the style it applied ( the transformed propierty and <span class='quote'>will-change</span> ); other inline styles are kept. With <span class='quote'>propierties: 'tween'</span> the style is written by the tween subscribers, so all the inline style of the element is removed."
+                        "content": "Destroys the Parallax instance and removes the style it applied ( the transformed property and <span class='quote'>will-change</span> ); other inline styles are kept. With <span class='quote'>properties: 'tween'</span> the style is written by the tween subscribers, so all the inline style of the element is removed."
                     },
                     {
                         "component": "mob-snippet",

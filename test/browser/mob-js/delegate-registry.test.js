@@ -20,7 +20,7 @@ import { test, eq, ok, settle, done } from '../../infra/browser-harness.js';
 import { mountApp, navigate } from '../../infra/mob-js-app.js';
 
 /**
- * Spia sulla root dell'app (`MobJs.getRoot()` = `#root`, già nel DOM prima di `inizializeApp`): listener attaccati,
+ * Spia sulla root dell'app (`MobJs.getRoot()` = `#root`, già nel DOM prima di `initializeApp`): listener attaccati,
  * come coppie tipo → handler.
  *
  * @type {Map<string, Set<EventListenerOrEventListenerObject>>}

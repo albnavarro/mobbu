@@ -53,7 +53,7 @@ La classificazione file per file di MobMotion è in `MOB-MOTION.md` §3.
 
 ## 5. Limiti accettati
 
-- **Solo Chrome.** CDP è specifico di Chrome: i bug specifici di Safari e Firefox (es. `.is-whelling` che blocca
+- **Solo Chrome.** CDP è specifico di Chrome: i bug specifici di Safari e Firefox (es. `.is-wheeling` che blocca
   Safari, `translateZ` su Firefox Retina) restano fuori. In futuro Firefox si può aggiungere via WebDriver BiDi
   (protocollo standard, stessa idea a WebSocket): lavoro separato, non pianificato.
 - **`module.registerHooks`** in Node 24 non è ancora marcato come del tutto stabile. Se cambiasse, il piano B è

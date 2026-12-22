@@ -4,7 +4,7 @@ import { MobJs } from '@mobJs';
 /**
  * Enable debug:
  */
-MobJs.inizializeApp({
+MobJs.initializeApp({
     ...
     componentDefaultProps: {
         ...

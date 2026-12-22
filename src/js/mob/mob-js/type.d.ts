@@ -302,7 +302,7 @@ export type RedirectFunction = (arg0: { route: string }) => string;
 /**
  * App
  */
-export interface InizializeApp {
+export interface InitializeApp {
     rootId: string;
     wrapper: () => Promise<any>;
     contentId: string;

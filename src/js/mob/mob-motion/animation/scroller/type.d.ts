@@ -116,7 +116,7 @@ export interface MobScrollerCommon {
      * you will need to specify a MobSequncer or MobScrollerTween instance in the tween property. The default value is
      * 'x'.
      */
-    propierties?:
+    properties?:
         | 'y'
         | 'x'
         | 'rotate'

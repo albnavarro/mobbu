@@ -170,7 +170,7 @@
 }
 
 @layer override {
-    :where(.is-whelling) .l-h-scroller :is(a, button) {
+    :where(.is-wheeling) .l-h-scroller :is(a, button) {
         pointer-events: none;
     }
 }

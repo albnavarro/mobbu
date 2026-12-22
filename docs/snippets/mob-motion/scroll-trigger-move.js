@@ -39,7 +39,7 @@ const myScrollTriggerChild = MobScroll.createScrollTrigger({
 
     // window scroll has no effect if scroller is !== window.
     scroller: myScrollerItem, // we use the scroller instead of the window.
-    propierties: 'x',
+    properties: 'x',
     direction: 'horizontal', // The scroller moves on the x axis.
     range: '50vw',
     start: 'right',
@@ -52,7 +52,7 @@ const myScrollTriggerChild = MobScroll.createScrollTrigger({
 const myScrollTrigger = MobScroll.createScrollTrigger({
     item: myScrollerItem,
     trigger: myTrigger,
-    propierties: 'x',
+    properties: 'x',
     pin: true,
     ease: true,
 

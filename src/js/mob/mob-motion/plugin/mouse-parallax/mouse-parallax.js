@@ -98,7 +98,7 @@ export class MobMouseParallax {
      */
     constructor(data) {
         this.#item = data.item;
-        this.#centerToViewport = data?.centerToViewoport ?? true;
+        this.#centerToViewport = data?.centerToViewport ?? true;
         this.#rangex = data?.rangeX ?? 100;
         this.#rangey = data?.rangeY ?? 100;
         this.#height = 0;

@@ -52,15 +52,15 @@ Limite: gli stack trace nel browser puntano al bundle, non al sorgente (la sourc
 Ogni modulo usa un meccanismo diverso; un test deve attendere quello giusto. Mappa ricavata dal codice
 (2026-12-09):
 
-| Cosa                                                           | Meccanismo                                                                                                                                                                | Dove                                                                      |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queque` è vuota, ciclando con `awaitNextLoop`; copre la cascata bindProps → repeat/invalidate del figlio → nipoti (INCOERENZA 30) | `queue/tick.js`, `queue/readme.md`                                        |
-| `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                                                                                                                | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
-| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                                                                                                       | `modules/bind-effect/index.js:256-331`                                    |
-| `bindProps`                                                    | `useNextLoop`                                                                                                                                                             | `modules/bind-props/index.js:288`                                         |
-| `repeat` (watch)                                               | `useNextLoop(async …)`                                                                                                                                                    | `modules/repeater/watch/index.js:319`                                     |
-| `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                                                                                                    | `modules/invalidate/action/initialize/initialize-invalidate-watch.js:106` |
-| eventi delegati                                                | `await tick()` prima del callback                                                                                                                                         | `modules/delegate-events/index.js`                                        |
+| Cosa                                                           | Meccanismo                                                                                                                                                               | Dove                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queue` è vuota, ciclando con `awaitNextLoop`; copre la cascata bindProps → repeat/invalidate del figlio → nipoti (INCOERENZA 30) | `queue/tick.js`, `queue/readme.md`                                        |
+| `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                                                                                                               | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
+| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                                                                                                      | `modules/bind-effect/index.js:256-331`                                    |
+| `bindProps`                                                    | `useNextLoop`                                                                                                                                                            | `modules/bind-props/index.js:288`                                         |
+| `repeat` (watch)                                               | `useNextLoop(async …)`                                                                                                                                                   | `modules/repeater/watch/index.js:319`                                     |
+| `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                                                                                                   | `modules/invalidate/action/initialize/initialize-invalidate-watch.js:106` |
+| eventi delegati                                                | `await tick()` prima del callback                                                                                                                                        | `modules/delegate-events/index.js`                                        |
 
 Helper `settle()` (nel POC): `await MobJs.tick()` + 2 `requestAnimationFrame`. Verificato per `bindText`. Se un
 caso richiede di più (repeat annidati, invalidate con componenti figli), **estendere `settle` in modo
@@ -68,13 +68,13 @@ documentato** (es. `tick` → frame → `tick`), mai con un `setTimeout` a milli
 
 ## 4. Trappole trovate nel POC
 
-- **Il `wrapper` di `inizializeApp` deve restituire markup prodotto da `htmlObject`**: una stringa HTML grezza
+- **Il `wrapper` di `initializeApp` deve restituire markup prodotto da `htmlObject`**: una stringa HTML grezza
   (`'<div id="content"></div>'`) è finita nel DOM come testo (`&lt;div…`) e l'app non ha montato nulla.
 - **`delegateEvents` esegue un solo evento per tick** (`modules/delegate-events/index.js`, ~riga 133:
   `if (!force && !getFireEvent()) return;` + `preventFireEvent()` … `allowFireEvent()` nel `finally`). Due `click()`
   sincroni → una sola esecuzione. È voluto (serializza gli eventi a fine tick). Il suffisso `:FORCE` nel nome
   dell'evento (`FORCE_EVENT`, riga 16) salta il blocco. I test devono fare `click` → `settle()` → `click`.
-- **`inizializeApp` esce in silenzio** se `contentId` manca o `rootId` non trova l'elemento
+- **`initializeApp` esce in silenzio** se `contentId` manca o `rootId` non trova l'elemento
   (`initialize-app/index.js`): nessun errore, nessun `afterInit`. Il runner lo vede come timeout.
 - `afterInit` è il punto d'ingresso naturale dei test: l'app è montata, la prima rotta caricata.
 - Le prop di stato del componente usano la sintassi avanzata dello store (`__value`, `__type`): vedi
@@ -93,7 +93,7 @@ Stato a livello di modulo (grep 2026-12-09), tutto vivo per la durata della pagi
 - repeat/invalidate: `repeatIdsMap`, `repeatInstancesMap`, `activeRepeatMap`, `currentRepeaterValueMap`,
   `invalidateIdsMap`, `invalidateInstancesMap` (l'host `<mobjs-repeat>`/`<mobjs-invalidate>` è il campo `host`
   dell'istanza, non una mappa a parte);
-- code: `queque`, `repeaterQueque`, `invalidateQueque`;
+- code: `queue`, `repeaterQueue`, `invalidateQueue`;
 - senza size (WeakMap/WeakSet, fuori dai test di memoria): `freezeHolders` (chi tiene congelata una prop, INCOERENZA
   70), `consumedPlaceholder` (segnaposto presi dal parse, INCOERENZA 63);
 - router: `routeList`, `indexPage`, `pageNotFound`, hash correnti/precedenti, `isFirstAppLoad`, `root`,
@@ -113,7 +113,7 @@ la pagina montata. Il controllo è assoluto (size 0), non relativo come nei test
   `bindObjectPlaceholderMap`, `bindTextToInitializeMap`, `bindTextPlaceholderMap`, `bindPropsMap`,
   `bindComponentTobindId`, `staticPropsMap`, `tempDelegateEventMap`, `eventToAdd`, `onMountCallbackMap`,
   `slotPlaceholder`, `userPlaceholder`, `currentRepeaterValueMap` (letta e cancellata in creazione), `activeRepeatMap` (repeat in aggiornamento),
-  `queque`, `repeaterQueque`, `invalidateQueque`;
+  `queue`, `repeaterQueue`, `invalidateQueue`;
 - **legate alla vita del componente**: `componentMap`, `instanceMap`, `repeatIdsMap`, `repeatInstancesMap`,
   `invalidateIdsMap`, `invalidateInstancesMap`, `nonPersistentComponentSet`;
 - **registri degli eventi delegati** (una voce per tipo di evento): `eventTargetRefs`, `activeHandlers`,
@@ -255,12 +255,12 @@ lo stato interno resta coerente e il repeat si aggiorna normalmente. Verificato 
 protezioni (controllo `alive` nel `get`, ripiego su `lastValue` con key, `clamp` dell'indice senza key): tutte rosse,
 la seconda con il `TypeError` su `current.value.label`.
 
-Conseguenza per l'isolamento: `inizializeApp` si chiama **una volta per pagina** → una pagina per file
+Conseguenza per l'isolamento: `initializeApp` si chiama **una volta per pagina** → una pagina per file
 (`STRUTTURA.md` §4). Per scenari diversi nello stesso file si usano rotte diverse (`MobJs.loadUrl`).
 
 ## 6. API e fonti della specifica
 
-Pubblica (`mob-js/modules.js`): `createComponent`, `useComponent`, `inizializeApp`, `tick`, `loadUrl`,
+Pubblica (`mob-js/modules.js`): `createComponent`, `useComponent`, `initializeApp`, `tick`, `loadUrl`,
 `mainStore`, `getTree`, `getChildrenIdByName`, `getParentIdById`, `removeAndDestroyById`, `getStateById`,
 `getStateByName`, `setStateById`, `setStateByName`, `updateStateByName`, `watchById`, `getPropsFromParent`,
 `staticProps`, `getRoot`, `getPageTree`, `getPageTreeFromPath`, `getPagePath`, `getDebugMode`; più `htmlObject`,
@@ -287,7 +287,7 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
 
 **Base**
 
-- [x] `inizializeApp`: wrapper, rotta index, `afterInit`, `componentDefaultProps` (`pageNotFound` → router).
+- [x] `initializeApp`: wrapper, rotta index, `afterInit`, `componentDefaultProps` (`pageNotFound` → router).
 - [x] `createComponent` + `useComponent`, tag, stato iniziale, `htmlObject`/`htmlString`, `attributes`.
 - [x] `onMount` (e funzione di cleanup restituita), `setRef`/`getRef`/`getRefs`.
 - [x] stato: `setState`, `updateState`, `getState`, proxi (`getProxi`/`getSelfProxi`), `watch`, `computed`.

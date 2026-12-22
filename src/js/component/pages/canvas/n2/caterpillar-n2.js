@@ -42,7 +42,7 @@ function getControls({ proxi, delegateEvents, bindObject }) {
         });
     });
 
-    const inputId = MobCore.getUnivoqueId();
+    const inputId = MobCore.getUniqueId();
 
     /**
      * Extract delegate event.

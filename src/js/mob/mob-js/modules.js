@@ -25,7 +25,7 @@ export { updateStateByName } from './component/action/state/update-state-by-name
 export { watchById } from './component/action/watch';
 export { useComponent } from './component/component-list';
 export { createComponent, getDebugMode } from './component/create-component';
-export { inizializeApp } from './initialize-app';
+export { initializeApp } from './initialize-app';
 export { mainStore } from './main-store/main-store';
 export { getPropsFromParent } from './modules/static-props';
 export { tick } from './queue/tick';

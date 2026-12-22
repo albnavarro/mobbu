@@ -1,4 +1,4 @@
-import { getUnivoqueId } from '../../utils';
+import { getUniqueId } from '../../utils';
 import { getCurrentFrame, sanitizeFrame } from './frame-state.js';
 
 /**
@@ -73,7 +73,7 @@ const subscriberMap = new Map();
  * @returns {{ id: string; unsubscribe: () => void }}
  */
 const add = (fn = () => {}) => {
-    const id = getUnivoqueId();
+    const id = getUniqueId();
 
     subscriberMap.set(id, {
         fn,

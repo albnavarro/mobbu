@@ -115,7 +115,7 @@ export const MobScrollerConstant = {
      */
     TYPE_SCROLLTRIGGER: 'scrolltrigger',
 
-    // Constant propierties
+    // Constant properties
 
     /**
      * @type {string}

@@ -3,7 +3,7 @@ import { handleNextTick } from '../raf-utils/handle-next-tick.js';
 import { throttle } from '../throttle.js';
 import { handleScrollImmediate } from './handle-scroll-immediate.js';
 import { eventStore } from '../event-store.js';
-import { getUnivoqueId } from '../../utils/index.js';
+import { getUniqueId } from '../../utils/index.js';
 
 /**
  * @type {boolean}
@@ -91,7 +91,7 @@ const addCallback = (cb) => {
         return () => {};
     }
 
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks.set(id, cb);
     init();
 

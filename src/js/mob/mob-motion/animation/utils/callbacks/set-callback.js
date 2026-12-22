@@ -9,7 +9,7 @@ export const updateSubScribers = (currentCallback, arrayOfCallback) => {
     /**
      * Get new unbubscribeId.
      */
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
 
     return {
         /**
@@ -49,7 +49,7 @@ export const updateSubscribersCache = (
     /**
      * Get new unbubscribeId.
      */
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
 
     /**
      * Add item and function related to handleCache.

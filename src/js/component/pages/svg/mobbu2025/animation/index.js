@@ -14,7 +14,7 @@ export const mobbu2025Scroller = ({
         item: layer02,
         align: 'center',
         range: 8,
-        propierties: 'x',
+        properties: 'x',
         ease: false,
     });
 

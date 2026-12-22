@@ -220,7 +220,7 @@ export const handleSetUp = (() => {
      */
     const get = (prop) => {
         if (!Object.hasOwn(data, prop)) {
-            console.warn(`handleSetUp: ${prop} is not a setup propierties`);
+            console.warn(`handleSetUp: ${prop} is not a setup properties`);
         }
 
         return data[prop];

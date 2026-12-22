@@ -36,8 +36,8 @@ export const getThirdLevel = ({
             observe: 'level3',
             render: () => {
                 return proxi.level3.map((item, index) => {
-                    const name = MobCore.getUnivoqueId();
-                    const name2 = MobCore.getUnivoqueId();
+                    const name = MobCore.getUniqueId();
+                    const name2 = MobCore.getUniqueId();
 
                     return htmlObject({
                         className: 'level-wrap level-wrap--3',

@@ -915,5 +915,5 @@ export { useNextLoop } from './utils/next-tick.js';
 export { useMicrotask } from './utils/next-microtask.js';
 export { getTime } from './events/raf-utils/time.js';
 export { checkType, getTypeName } from './store/store-type.js';
-export { getUnivoqueId } from './utils/index.js';
+export { getUniqueId } from './utils/index.js';
 export { debounceFunction as useDebounce } from './events/debounce.js';

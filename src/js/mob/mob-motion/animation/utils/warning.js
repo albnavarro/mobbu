@@ -234,7 +234,7 @@ export const staggerRowColGenericWarning = (val) => {
  * @returns {void}
  */
 export const staggerWaitCompleteWarning = () => {
-    console.warn('Stagger error: waitComplete propierties must be a Boolean');
+    console.warn('Stagger error: waitComplete properties must be a Boolean');
 };
 
 /**
@@ -251,7 +251,7 @@ export const staggerGridDirectionWarning = () => {
  */
 export const staggerRadialDirectionWarning = () => {
     console.warn(
-        `Stagger error: in radial direction 'from' propierties must be a object {x:Number,y:Number}`
+        `Stagger error: in radial direction 'from' properties must be a object {x:Number,y:Number}`
     );
 };
 
@@ -269,7 +269,7 @@ export const staggerGridColRowWarning = () => {
  */
 export const staggerColRowWarning = () => {
     console.warn(
-        `Stagger error: in col/row direction 'from' propierties must be a string start/end/center/edges or a number`
+        `Stagger error: in col/row direction 'from' properties must be a string start/end/center/edges or a number`
     );
 };
 
@@ -517,7 +517,7 @@ export const scrollerDirectionWarning = (value, component) => {
  */
 export const scrollerDynamicValueWarning = (label) => {
     console.warn(
-        `scrollTrigger error; ${label} propierties: value must be a Object like { position: top|bottom|left|right, value: () => { return Number} } `
+        `scrollTrigger error; ${label} properties: value must be a Object like { position: top|bottom|left|right, value: () => { return Number} } `
     );
 };
 
@@ -526,7 +526,7 @@ export const scrollerDynamicValueWarning = (label) => {
  */
 export const scrollerDynamicRangeValueWarning = () => {
     console.warn(
-        `scrollTrigger error; dynamicRange propierties: value must be a Function that return a Number`
+        `scrollTrigger error; dynamicRange properties: value must be a Function that return a Number`
     );
 };
 
@@ -546,7 +546,7 @@ export const scrollerTweenWarning = () => {
  */
 export const scrollerAlignWarning = (value, choice) => {
     console.warn(
-        `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
+        `parallax error align properties: ${value} is not valid must be one of ${possibleChoice(
             choice
         )} or a Number between 0 and 100`
     );
@@ -559,7 +559,7 @@ export const scrollerAlignWarning = (value, choice) => {
  */
 export const scrollerOnSwitchWarning = (value, choice) => {
     console.warn(
-        `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
+        `parallax error align properties: ${value} is not valid must be one of ${possibleChoice(
             choice
         )}`
     );
@@ -583,7 +583,7 @@ export const scrollerOpacityWarning = (val, label) => {
  */
 export const scrollerTypeWarning = (value, choice) => {
     console.warn(
-        `parallax error type propierties: ${value} is not valid must be one of ${possibleChoice(
+        `parallax error type properties: ${value} is not valid must be one of ${possibleChoice(
             choice
         )}`
     );
@@ -596,7 +596,7 @@ export const scrollerTypeWarning = (value, choice) => {
  */
 export const scrollerPropertiesWarning = (value, choice) => {
     console.warn(
-        `parallax/scrollTrigger error propierties props: ${value} is not valid must be one of ${possibleChoice(
+        `parallax/scrollTrigger error properties props: ${value} is not valid must be one of ${possibleChoice(
             choice
         )} or a custom css properties like margin|line-height|...`
     );
@@ -634,7 +634,7 @@ export const genericEaseTypeWarning = (value, choice, component) => {
  */
 export const scrollerEaseTypeSpringWarning = () => {
     console.warn(
-        'Scrolltrigger warning: spring animation is only available for native properties and scrollerTween, Check that with the "propierties" property set to "tween" no HandleSequencer is associated with the "tween" property'
+        'Scrolltrigger warning: spring animation is only available for native properties and scrollerTween, Check that with the "properties" property set to "tween" no HandleSequencer is associated with the "tween" property'
     );
 };
 
@@ -657,7 +657,7 @@ export const scrollerSpringConfigWarning = (value, choice) => {
  */
 export const scrollerRangeNumberWarning = (value) => {
     console.warn(
-        `parallax error range propierties, current value: ${value}, the value must be a number between 0 and 9.99`
+        `parallax error range properties, current value: ${value}, the value must be a number between 0 and 9.99`
     );
 };
 
@@ -667,7 +667,7 @@ export const scrollerRangeNumberWarning = (value) => {
  */
 export const scrollerRangeStringWarning = (value) => {
     console.warn(
-        `scrollTrigger error range propierties: ${value} is not a String`
+        `scrollTrigger error range properties: ${value} is not a String`
     );
 };
 
@@ -680,7 +680,7 @@ export const scrollerRangeStringWarning = (value) => {
  */
 export const breakpointWarning = (mq, choice, label, component) => {
     console.warn(
-        `${component} error ${label} propierties: ${mq} is not valid must be one of ${possibleChoice(
+        `${component} error ${label} properties: ${mq} is not valid must be one of ${possibleChoice(
             choice
         )}`
     );
@@ -691,7 +691,7 @@ export const breakpointWarning = (mq, choice, label, component) => {
  */
 export const scrollerUseSequencerWarning = () => {
     console.warn(
-        'Parallax warning: if propierties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween properties is not allowed inside a parallax'
+        'Parallax warning: if properties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween properties is not allowed inside a parallax'
     );
 };
 
@@ -700,7 +700,7 @@ export const scrollerUseSequencerWarning = () => {
  */
 export const scrollerLerpConfigWarning = () => {
     console.warn(
-        'parallax/ScrollTrrigger error: velocity is not valid, must be a Number greater than 0 and less than 1'
+        'parallax/scrollTrigger error: velocity is not valid, must be a Number greater than 0 and less than 1'
     );
 };
 
@@ -709,7 +709,7 @@ export const scrollerLerpConfigWarning = () => {
  */
 export const scrollerNoTweenDefinedWarning = () => {
     console.warn(
-        'parallax/ScrollTrrigger warning:  The property is "tween" but no tween has been associated, associate a tween with the "tween" property'
+        'parallax/scrollTrigger warning:  The property is "tween" but no tween has been associated, associate a tween with the "tween" property'
     );
 };
 
@@ -718,7 +718,7 @@ export const scrollerNoTweenDefinedWarning = () => {
  */
 export const scrollerUseTweenButNotProsDefinedWarning = () => {
     console.warn(
-        'parallax/ScrollTrrigger: there is tween associated but pros "propierties" is not set to "tween"'
+        'parallax/scrollTrigger: there is a tween associated but prop "properties" is not set to "tween"'
     );
 };
 
@@ -739,7 +739,7 @@ export const functionIsValidAndReturnDefaultWarning = (label, value) => {
  */
 export const scrollTriggerRangeWarning = (string, properties, choice) => {
     console.warn(
-        `scrollTrigger error range : with '${properties}' propierties ${string} is not valid, add one of the following unit of measure: ${possibleChoice(
+        `scrollTrigger error range : with '${properties}' properties ${string} is not valid, add one of the following unit of measure: ${possibleChoice(
             choice
         )}, es: 45deg|100px|50vw etc..`
     );
@@ -751,7 +751,7 @@ export const scrollTriggerRangeWarning = (string, properties, choice) => {
  */
 export const scrollTriggerCustomRangeWarning = (properties) => {
     console.warn(
-        `scrollTrigger error range : with custom css propierties '${properties}' no unit of measure is necessary, the default unit of measure will be used (px). Only '-' for negative value is allowed`
+        `scrollTrigger error range : with custom css properties '${properties}' no unit of measure is necessary, the default unit of measure will be used (px). Only '-' for negative value is allowed`
     );
 };
 
@@ -762,6 +762,6 @@ export const scrollTriggerCustomRangeWarning = (properties) => {
  */
 export const scrollTriggerRangeScaleWarning = (string, properties) => {
     console.warn(
-        `scrollTrigger error range : with '${properties}' propierties ${string} is not valid no unit of measure is necessary. Only '-' for negative value is allowed`
+        `scrollTrigger error range : with '${properties}' properties ${string} is not valid no unit of measure is necessary. Only '-' for negative value is allowed`
     );
 };

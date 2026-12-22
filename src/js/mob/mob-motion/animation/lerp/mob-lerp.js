@@ -223,7 +223,7 @@ export default class MobLerp {
         this.#relative = relativeIsValid(data?.relative, 'lerp');
         this.#velocity = lerpVelocityIsValid(data?.velocity);
         this.#precision = lerpPrecisionIsValid(data?.precision);
-        this.#uniqueId = MobCore.getUnivoqueId();
+        this.#uniqueId = MobCore.getUniqueId();
         this.#isRunning = false;
         this.#currentResolve = undefined;
         this.#currentReject = undefined;

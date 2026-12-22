@@ -102,7 +102,7 @@ export class MobSmoothScroller {
     #dragEnable = false;
 
     /**
-     * Track the is-whelling state to touch the DOM only once per gesture.
+     * Track the is-wheeling state to touch the DOM only once per gesture.
      *
      * - Safari invalidates style on every classList.add() call, even when the token is already present.
      * - `#addWheelingClass()` runs on every wheel event, so without this guard the class toggle would trigger a style
@@ -673,7 +673,7 @@ export class MobSmoothScroller {
 
         this.#isWheeling = false;
         // @ts-ignore
-        this.#scroller.classList.remove('is-whelling');
+        this.#scroller.classList.remove('is-wheeling');
     }
 
     /**
@@ -684,7 +684,7 @@ export class MobSmoothScroller {
 
         this.#isWheeling = true;
         // @ts-ignore
-        this.#scroller.classList.add('is-whelling');
+        this.#scroller.classList.add('is-wheeling');
     }
 
     /**

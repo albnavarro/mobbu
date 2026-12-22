@@ -7,7 +7,7 @@ const myTarget = document.querySelector('myTarget');
  */
 const myScrollTrigger = MobScroll.createScrollTrigger({
     item: myTarget,
-    propierties: 'y',
+    properties: 'y',
     dynamicRange: () => {
         return myTarget.offsetHeight;
     },

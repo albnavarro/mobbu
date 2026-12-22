@@ -3,7 +3,7 @@
  *
  * Spec: nessuna doc del sito; intento dal modulo src/js/mob/mob-motion/plugin/mouse-parallax/mouse-parallax.js
  * (+ type.d.ts): spostamento = distanza del mouse dal centro diviso `rangeX`/`rangeY` (default 100). Centro della
- * finestra con `centerToViewoport` (default true), altrimenti centro dell'elemento nella pagina (segue lo scroll).
+ * finestra con `centerToViewport` (default true), altrimenti centro dell'elemento nella pagina (segue lo scroll).
  */
 import { MobMouseParallax } from '@mobMotionPlugin';
 import { test, eq, close, done } from '../../../infra/browser-harness.js';
@@ -111,12 +111,12 @@ await test('centro della finestra: lo scroll non cambia lo spostamento (conta la
     el.remove();
 });
 
-await test('centerToViewoport false: rispetto al centro dell’elemento nella pagina, lo scroll sposta il punto', async () => {
+await test('centerToViewport false: rispetto al centro dell’elemento nella pagina, lo scroll sposta il punto', async () => {
     await scrollToY(0);
     const el = box();
     const parallax = new MobMouseParallax({
         item: el,
-        centerToViewoport: false,
+        centerToViewport: false,
     });
     parallax.init();
     // Centro dell'elemento nella pagina: (350, 1100).

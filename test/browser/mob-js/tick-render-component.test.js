@@ -101,9 +101,9 @@ await mountApp({
 });
 
 const busy = () =>
-    MobJsInternal.queque.size +
-    MobJsInternal.repeaterQueque.size +
-    MobJsInternal.invalidateQueque.size;
+    MobJsInternal.queue.size +
+    MobJsInternal.repeaterQueue.size +
+    MobJsInternal.invalidateQueue.size;
 
 /** @param {string} selector */
 const texts = (selector) =>

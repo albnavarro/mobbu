@@ -6,7 +6,7 @@ import {
 } from '@mobMotionPlugin';
 import {
     DestroyMobPageScroll,
-    enebalePreventScroll,
+    enablePreventScroll,
     getActiveStateScroll,
 } from '../mob/mob-motion/plugin/page-scroll/page-scroller';
 import { MobCore } from '@mobCore';
@@ -26,7 +26,7 @@ export const usePageScroll = () => {
 
     MobJs.mainStore.watch('beforeRouteChange', () => {
         FreezeMobPageScroll();
-        enebalePreventScroll();
+        enablePreventScroll();
     });
 
     MobJs.mainStore.watch('afterRouteChange', () => {

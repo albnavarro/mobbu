@@ -1,4 +1,4 @@
-import { getUnivoqueId } from '../../utils/index.js';
+import { getUniqueId } from '../../utils/index.js';
 import { handleFrame } from '../raf-utils/handle-frame.js';
 import { handleNextTick } from '../raf-utils/handle-next-tick.js';
 import { handleScrollImmediate } from './handle-scroll-immediate.js';
@@ -74,7 +74,7 @@ const addCallback = (cb) => {
         return () => {};
     }
 
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks.set(id, cb);
     init();
 

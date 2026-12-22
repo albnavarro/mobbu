@@ -31,7 +31,7 @@ import { mountApp, navigate, settleQueues } from '../../infra/mob-js-app.js';
  *   verifica `assertModulesConsistent`.
  * - `activeRepeatMap`: repeat in corso di aggiornamento.
  * - `eventToAdd`: eventi delegati da registrare, svuotata a fine `applyDelegationBindEvent`.
- * - Code (`queque`, `repeaterQueque`, `invalidateQueque`): operazioni async in corso, vuote dopo `tick()`.
+ * - Code (`queue`, `repeaterQueue`, `invalidateQueue`): operazioni async in corso, vuote dopo `tick()`.
  */
 const TRANSIT_MAPS = /** @type {const} */ ([
     'bindEffectMap',
@@ -50,9 +50,9 @@ const TRANSIT_MAPS = /** @type {const} */ ([
     'userPlaceholder',
     'currentRepeaterValueMap',
     'activeRepeatMap',
-    'queque',
-    'repeaterQueque',
-    'invalidateQueque',
+    'queue',
+    'repeaterQueue',
+    'invalidateQueue',
 ]);
 
 /**

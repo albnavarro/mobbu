@@ -7,7 +7,7 @@ const myTarget = document.querySelector('myTarget');
  */
 const myScrollTrigger = MobScroll.createScrollTrigger({
     item: myTarget,
-    propierties: 'rotate',
+    properties: 'rotate',
     range: '45deg ',
     start: 'bottom +50vh -halfHeight',
     end: 'top',

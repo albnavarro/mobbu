@@ -28,7 +28,7 @@ import { DetailOffcanvas } from '@commonComponent/detail-off-canvas/definition';
  * @returns {HTMLElement}
  */
 function getControls({ proxi, delegateEvents, bindObject }) {
-    const inputId = MobCore.getUnivoqueId();
+    const inputId = MobCore.getUniqueId();
 
     /**
      * Range controls

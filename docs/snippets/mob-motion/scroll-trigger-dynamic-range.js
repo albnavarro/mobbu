@@ -3,11 +3,11 @@ import { MobScroll } from '@mobMotion';
 const myTarget = document.querySelector('myTarget');
 
 /**
- * Builtin propierties
+ * Builtin properties
  */
 const myScrollTrigger = MobScroll.createScrollTrigger({
     item: myTarget,
-    propierties: 'x',
+    properties: 'x',
     dynamicRange: () => {
         return myTarget.offsetWidth;
     },

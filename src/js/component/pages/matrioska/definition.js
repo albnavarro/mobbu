@@ -27,15 +27,15 @@ const shuffle = (array) => {
 const commonParams = {
     state: {
         level1: {
-            __value: [{ key: 1, value: MobCore.getUnivoqueId() }],
+            __value: [{ key: 1, value: MobCore.getUniqueId() }],
             __type: Array,
             __validate: (val) => val.length <= 10,
             __strict: true,
         },
         level2: {
             __value: [
-                { key: 1, value: MobCore.getUnivoqueId() },
-                { key: 2, value: MobCore.getUnivoqueId() },
+                { key: 1, value: MobCore.getUniqueId() },
+                { key: 2, value: MobCore.getUniqueId() },
             ],
             __type: Array,
             __validate: (val) => val.length <= 10,
@@ -43,8 +43,8 @@ const commonParams = {
         },
         level3: {
             __value: [
-                { key: 1, value: MobCore.getUnivoqueId() },
-                { key: 2, value: MobCore.getUnivoqueId() },
+                { key: 1, value: MobCore.getUniqueId() },
+                { key: 2, value: MobCore.getUniqueId() },
             ],
             __type: Array,
             __transform: (val, oldVal) => {

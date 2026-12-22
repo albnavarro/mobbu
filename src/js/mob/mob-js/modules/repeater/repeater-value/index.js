@@ -22,7 +22,7 @@ export const setComponentRepeaterState = (current) => {
     /**
      * @type {string}
      */
-    const id = MobCore.getUnivoqueId();
+    const id = MobCore.getUniqueId();
     currentRepeaterValueMap.set(id, current);
 
     return id;

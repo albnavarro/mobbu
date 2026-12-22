@@ -7,7 +7,7 @@ const myTarget = document.querySelector('myTarget');
  */
 const myParallaxBuiltin = MobScroll.createParallax({
     item: myTarget,
-    propierties: 'x',
+    properties: 'x',
     range: 6,
 });
 
@@ -32,7 +32,7 @@ myTween.subscribe(({ x, y }) => {
 
 const myParallaxTween = MobScroll.createScrollTrigger({
     item: myTarget, // track position.
-    propierties: 'tween', // set this propierties to 'tween'
+    properties: 'tween', // set this properties to 'tween'
     tween: myTween, // or a sequencer.
 });
 

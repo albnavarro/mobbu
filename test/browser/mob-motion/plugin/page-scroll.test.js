@@ -5,7 +5,7 @@
  * Spec: nessuna doc del sito; intento dal modulo src/js/mob/mob-motion/plugin/page-scroll/page-scroller.js (+ type.d.ts)
  * e dall'uso nell'app (src/js/utils/page-scroll.js, navigazione, `MobBodyScroll`): ogni scatto della rotella sposta la
  * destinazione di `velocity` px (default 100) entro i limiti della pagina, lo scroll nativo si blocca
- * (`preventDefault`), `is-whelling` sul body durante la rotella, freeze = rotella ignorata, lo scroll fatto da altri
+ * (`preventDefault`), `is-wheeling` sul body durante la rotella, freeze = rotella ignorata, lo scroll fatto da altri
  * (barra, tastiera, `MobBodyScroll`) diventa il nuovo punto di partenza.
  *
  * Eventi sintetici: `WheelEvent` con `deltaY: ±100` e `wheelDeltaY: ∓120` (come Chrome reale) = uno scatto (`spinY` ±1).
@@ -106,15 +106,15 @@ await test('limiti: non oltre la fine della pagina né sopra 0', async () => {
     eq(await settled(), 0);
 });
 
-await test('is-whelling sul body durante la rotella, tolta ~500ms dopo l’ultimo scatto', async () => {
+await test('is-wheeling sul body durante la rotella, tolta ~500ms dopo l’ultimo scatto', async () => {
     await reset(0);
     wheel();
-    ok(document.body.classList.contains('is-whelling'), 'classe aggiunta');
+    ok(document.body.classList.contains('is-wheeling'), 'classe aggiunta');
     await waitMs(300);
     wheel();
     await waitMs(300);
-    ok(document.body.classList.contains('is-whelling'), 'ancora presente');
-    await waitFor(() => !document.body.classList.contains('is-whelling'), {
+    ok(document.body.classList.contains('is-wheeling'), 'ancora presente');
+    await waitFor(() => !document.body.classList.contains('is-wheeling'), {
         label: 'classe tolta',
     });
     await settled();
@@ -191,7 +191,7 @@ await test('destroy: rotella non più bloccata né gestita; init di nuovo con ve
     eq(event.defaultPrevented, false, 'scroll nativo libero');
     await frames(10);
     eq(window.scrollY, 500, 'il plugin non muove la pagina');
-    ok(!document.body.classList.contains('is-whelling'), 'classe tolta');
+    ok(!document.body.classList.contains('is-wheeling'), 'classe tolta');
     InitMobPageScroll({ rootElement: page, velocity: 50 });
     // La prima notifica del ResizeObserver (asincrona, all'observe) ferma il lerp: rotella dopo.
     await frames(2);

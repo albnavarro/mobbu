@@ -1599,7 +1599,7 @@
     getInstantFps: () => getInstantFps,
     getTime: () => getTime,
     getTypeName: () => getTypeName,
-    getUnivoqueId: () => getUnivoqueId,
+    getUniqueId: () => getUniqueId,
     mustMakeSomething: () => mustMakeSomething,
     normalizeWheel: () => normalizeWheel,
     shouldMakeSomething: () => shouldMakeSomething,
@@ -1770,7 +1770,7 @@
   function isNode(element) {
     return typeof Node === "object" ? element instanceof Node : element && typeof element === "object" && typeof element.nodeType === "number" && typeof element.nodeName === "string";
   }
-  var getUnivoqueId = () => {
+  var getUniqueId = () => {
     return `_${Math.random().toString(36).slice(2, 9)}`;
   };
   function isVisibleInViewportSmart(element) {
@@ -2969,7 +2969,7 @@
         unsubscribeId: ""
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     if (!watcherByProp.has(prop)) watcherByProp.set(prop, /* @__PURE__ */ new Map());
     watcherByProp.get(prop)?.set(id, { fn: callback2, wait });
     watcherMetadata.set(id, prop);
@@ -3541,7 +3541,7 @@
 
   // src/js/mob/mob-core/store/index.js
   var mobStore = (data = {}) => {
-    const instanceId = getUnivoqueId();
+    const instanceId = getUniqueId();
     const initialState = initializeInstance(data);
     const stateUpdated = initializeValidation(initialState);
     updateMainMap(instanceId, stateUpdated);
@@ -3769,7 +3769,7 @@
     });
   }
   var addCallback = (cb) => {
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks.set(id, cb);
     if (typeof globalThis !== "undefined") {
       init();
@@ -3914,7 +3914,7 @@
         return () => {
         };
       }
-      const id = getUnivoqueId();
+      const id = getUniqueId();
       callbacks13.set(id, cb);
       init12();
       return () => {
@@ -3961,7 +3961,7 @@
   var subscriberMap = /* @__PURE__ */ new Map();
   var add = (fn = () => {
   }) => {
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     subscriberMap.set(id, {
       fn,
       data: /* @__PURE__ */ new Map(),
@@ -4120,7 +4120,7 @@
     });
   }
   var addCallback2 = (cb) => {
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks2.set(id, cb);
     if (typeof globalThis !== "undefined") {
       init2();
@@ -4547,7 +4547,7 @@
       return () => {
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks5.set(id, cb);
     init3();
     return () => {
@@ -4605,7 +4605,7 @@
       return () => {
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks6.set(id, cb);
     init4();
     return () => {
@@ -4650,7 +4650,7 @@
       return () => {
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks7.set(id, cb);
     init5();
     return () => {
@@ -4699,7 +4699,7 @@
       return () => {
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks8.set(id, cb);
     init6();
     return () => {
@@ -4777,7 +4777,7 @@
         return () => {
         };
       }
-      const id = getUnivoqueId();
+      const id = getUniqueId();
       callbacks13.set(id, cb);
       init12();
       return () => {
@@ -4816,7 +4816,7 @@
         return () => {
         };
       }
-      const id = getUnivoqueId();
+      const id = getUniqueId();
       callbacks13.set(id, cb);
       init12();
       return () => {
@@ -5420,7 +5420,7 @@
       return () => {
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks9.set(id, cb);
     init7();
     return () => {
@@ -5464,7 +5464,7 @@
       return () => {
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks10.set(id, cb);
     init8();
     return () => {
@@ -5508,7 +5508,7 @@
       return () => {
       };
     }
-    const id = getUnivoqueId();
+    const id = getUniqueId();
     callbacks11.set(id, cb);
     init9();
     return () => {
@@ -5701,7 +5701,7 @@
     getStateById: () => getStateById,
     getStateByName: () => getStateByName,
     getTree: () => getTree,
-    inizializeApp: () => inizializeApp,
+    initializeApp: () => initializeApp,
     loadUrl: () => loadUrl,
     mainStore: () => mainStore,
     onRouteLoading: () => onRouteLoading,
@@ -6640,7 +6640,7 @@
             super();
             this.attachShadow({ mode: "open" });
             this.active = false;
-            this.#componentId = modules_exports.getUnivoqueId();
+            this.#componentId = modules_exports.getUniqueId();
             this.#params = {};
             this.#componentname = key;
             this.#isPlaceholder = true;
@@ -6894,24 +6894,24 @@
   // src/js/mob/mob-js/queue/create-tick-queue.js
   var DEFAULT_MAX_QUEUE_SIZE = 1e5;
   var createTickQueue = ({ name, maxSize = DEFAULT_MAX_QUEUE_SIZE }) => {
-    const queue = /* @__PURE__ */ new Map();
-    const isEmpty = () => queue.size === 0;
+    const queue2 = /* @__PURE__ */ new Map();
+    const isEmpty = () => queue2.size === 0;
     const increment = (props) => {
-      if (queue.size >= maxSize) {
+      if (queue2.size >= maxSize) {
         console.warn(
           `${name}: maximum queue size reached (${maxSize}). Likely an infinite watch loop. Queue force-cleared. `
         );
-        queue.clear();
+        queue2.clear();
         return () => {
         };
       }
-      const id = modules_exports.getUnivoqueId();
-      queue.set(id, props);
-      return () => queue.delete(id);
+      const id = modules_exports.getUniqueId();
+      queue2.set(id, props);
+      return () => queue2.delete(id);
     };
     const tick2 = async ({ debug = false, previousResolve } = {}) => {
       if (debug) {
-        for (const value of queue) {
+        for (const value of queue2) {
           console.log(value);
         }
       }
@@ -6928,7 +6928,7 @@
         tick2({ debug, previousResolve: previousResolve ?? resolve });
       });
     };
-    return { queue, isEmpty, increment, tick: tick2 };
+    return { queue: queue2, isEmpty, increment, tick: tick2 };
   };
 
   // src/js/mob/mob-js/queue/tick-invalidate.js
@@ -6936,7 +6936,7 @@
     /** @type {ReturnType<typeof createTickQueue<import('./type').InvalidateTickQueueData>>} */
     createTickQueue({ name: "InvalidateTick" })
   );
-  var invalidateQueque = invalidateTickQueue.queue;
+  var invalidateQueue = invalidateTickQueue.queue;
   var isInvalidateQueueEmpty = invalidateTickQueue.isEmpty;
   var incrementInvalidateTickQueue = invalidateTickQueue.increment;
   var invalidateTick = invalidateTickQueue.tick;
@@ -6946,7 +6946,7 @@
     /** @type {ReturnType<typeof createTickQueue<import('./type').RepeaterTickQueueData>>} */
     createTickQueue({ name: "RepeaterTick" })
   );
-  var repeaterQueque = repeaterTickQueue.queue;
+  var repeaterQueue = repeaterTickQueue.queue;
   var isRepeaterQueueEmpty = repeaterTickQueue.isEmpty;
   var incrementRepeaterTickQueue = repeaterTickQueue.increment;
   var repeaterTick = repeaterTickQueue.tick;
@@ -7674,7 +7674,7 @@
   // src/js/mob/mob-js/modules/repeater/repeater-value/index.js
   var currentRepeaterValueMap = /* @__PURE__ */ new Map();
   var setComponentRepeaterState = (current) => {
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     currentRepeaterValueMap.set(id, current);
     return id;
   };
@@ -7959,7 +7959,7 @@
     /** @type {ReturnType<typeof createTickQueue<import('./type').TickQueueData>>} */
     createTickQueue({ name: "Tick" })
   );
-  var queque = tickQueue.queue;
+  var queue = tickQueue.queue;
   var isTickQueueEmpty = tickQueue.isEmpty;
   var incrementTickQueue = tickQueue.increment;
   var tick = tickQueue.tick;
@@ -7978,7 +7978,7 @@
   var bindEventMap = /* @__PURE__ */ new Map();
   var setBindEvents = (eventsData = {}) => {
     const eventsDataParsed = Object.entries(eventsData);
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     bindEventMap.set(id, eventsDataParsed);
     return id;
   };
@@ -8063,7 +8063,7 @@
       return;
     }
     const dataUpdated = { ...data, observe: stateToWatch };
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     bindPropsMap.set(id, {
       ...dataUpdated,
       componentId: "",
@@ -8442,9 +8442,9 @@
       parentId: id,
       items: dataBindToArray
     };
-    const univoqueId = modules_exports.getUnivoqueId();
-    bindEffectMap.set(univoqueId, item);
-    return univoqueId;
+    const uniqueId = modules_exports.getUniqueId();
+    bindEffectMap.set(uniqueId, item);
+    return uniqueId;
   };
   var applyBindEffect = (element) => {
     const occurrences = (
@@ -8658,7 +8658,7 @@
   var eventRegistered = /* @__PURE__ */ new Set();
   var setDelegateBindEvent = (eventsData = {}) => {
     const eventsDataParsed = Object.entries(eventsData);
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     tempDelegateEventMap.set(id, eventsDataParsed);
     return id;
   };
@@ -9104,10 +9104,7 @@
   var listKeyExist = ({ current, previous, key }) => {
     return isKeyInEveryItem({ arr: current, key }) && isKeyInEveryItem({ arr: previous, key });
   };
-  var getUnivoqueByKey = ({
-    data: currentCollection = [],
-    key = ""
-  }) => {
+  var getUniqueByKey = ({ data: currentCollection = [], key = "" }) => {
     const seen = /* @__PURE__ */ new Set();
     return currentCollection.filter((item) => {
       const value = item?.[key];
@@ -9163,7 +9160,7 @@
   // src/js/mob/mob-js/modules/static-props/index.js
   var staticPropsMap = /* @__PURE__ */ new Map();
   var setStaticProps = (props = {}) => {
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     staticPropsMap.set(id, props);
     return id;
   };
@@ -9430,7 +9427,7 @@
     render: render2,
     repeatId
   }) => {
-    const currentUnique = getUnivoqueByKey({ data: current, key });
+    const currentUnique = getUniqueByKey({ data: current, key });
     const rootByKey = new Map(
       getRepeaterNativeDOMChildren({ repeatId }).map(({ value, element }) => [
         value?.[key],
@@ -9568,7 +9565,7 @@
   }) => {
     const hasKey = listKeyExist({ current, previous, key });
     const fn = hasKey ? addWithKey : addWithoutKey;
-    const currentUnivoque = fn({
+    const currentUnique = fn({
       state,
       current,
       previous,
@@ -9589,7 +9586,7 @@
     );
     await mainStore.emitAsync(MAIN_STORE_PARSER_ASYNC);
     resetMainStoreAsyncParser();
-    return currentUnivoque;
+    return currentUnique;
   };
 
   // src/js/mob/mob-js/modules/repeater/action/check-repeater-existence.js
@@ -9656,7 +9653,7 @@
       freezePropById({ id, prop: state });
       const previousData = shouldRebuild ? [] : previous;
       const hasKey = listKeyExist({ current, previous: previousData, key });
-      const currentData = hasKey ? getUnivoqueByKey({ data: current, key }) : current;
+      const currentData = hasKey ? getUniqueByKey({ data: current, key }) : current;
       setRepeaterInstancesCurrentData({ repeatId, currentData });
       if (hasKey) {
         const getComponentsByKey = getElementsGroupedByKey({ repeatId });
@@ -10009,7 +10006,7 @@
        * Content
        */
       bindText: (strings, ...values) => {
-        const bindTextId = modules_exports.getUnivoqueId();
+        const bindTextId = modules_exports.getUniqueId();
         const render2 = () => renderBindText(id, strings, ...values);
         const initialRender = render2();
         addBindTextToInitialize(bindTextId, {
@@ -10025,7 +10022,7 @@
       },
       bindObject: (strings, ...values) => {
         const keys = getBindObjectKeys(values);
-        const bindObjectId = modules_exports.getUnivoqueId();
+        const bindObjectId = modules_exports.getUniqueId();
         const render2 = () => renderBindObject(strings, ...values);
         const initialRender = render2();
         addBindObjectToInitialize(bindObjectId, {
@@ -10048,7 +10045,7 @@
       }) => {
         if (!componentMap.has(id)) return [];
         const observeParsed = parseObserveInvalidate(observe);
-        const invalidateId = modules_exports.getUnivoqueId();
+        const invalidateId = modules_exports.getUniqueId();
         const renderedState = observeParsed.map(
           (prop) => getState()?.[prop]
         );
@@ -10104,7 +10101,7 @@
       }) => {
         if (!componentMap.has(id)) return [];
         const observeParsed = current_key_exports.extractkeyFromProp(observe);
-        const repeatId = modules_exports.getUnivoqueId();
+        const repeatId = modules_exports.getUniqueId();
         const hasKey = key2 !== "";
         initializeRepeaterIdsMap({ repeatId, scopeId: id });
         initializeRepeaterInstancesMap({
@@ -10113,7 +10110,7 @@
           observe: observeParsed
         });
         const initialState = getState()?.[observeParsed];
-        const currentUnique = hasKey ? getUnivoqueByKey({ data: initialState, key: key2 }) : initialState;
+        const currentUnique = hasKey ? getUniqueByKey({ data: initialState, key: key2 }) : initialState;
         setRepeaterInstancesCurrentData({
           repeatId,
           currentData: currentUnique
@@ -10875,7 +10872,7 @@
   };
 
   // src/js/mob/mob-js/initialize-app/index.js
-  var inizializeApp = async ({
+  var initializeApp = async ({
     rootId,
     wrapper: wrapper2,
     contentId,
@@ -10951,12 +10948,12 @@
     instanceMap: () => instanceMap,
     invalidateIdsMap: () => invalidateIdsMap,
     invalidateInstancesMap: () => invalidateInstancesMap,
-    invalidateQueque: () => invalidateQueque,
+    invalidateQueue: () => invalidateQueue,
     onMountCallbackMap: () => onMountCallbackMap,
-    queque: () => queque,
+    queue: () => queue,
     repeatIdsMap: () => repeatIdsMap,
     repeatInstancesMap: () => repeatInstancesMap,
-    repeaterQueque: () => repeaterQueque,
+    repeaterQueue: () => repeaterQueue,
     slotPlaceholder: () => slotPlaceholder,
     staticPropsMap: () => staticPropsMap,
     tempDelegateEventMap: () => tempDelegateEventMap,
@@ -11559,7 +11556,7 @@
     };
     const get3 = (prop) => {
       if (!Object.hasOwn(data, prop)) {
-        console.warn(`handleSetUp: ${prop} is not a setup propierties`);
+        console.warn(`handleSetUp: ${prop} is not a setup properties`);
       }
       return data[prop];
     };
@@ -11798,7 +11795,7 @@
      * @type {string}
      */
     TYPE_SCROLLTRIGGER: "scrolltrigger",
-    // Constant propierties
+    // Constant properties
     /**
      * @type {string}
      */
@@ -12043,7 +12040,7 @@
     );
   };
   var staggerWaitCompleteWarning = () => {
-    console.warn("Stagger error: waitComplete propierties must be a Boolean");
+    console.warn("Stagger error: waitComplete properties must be a Boolean");
   };
   var staggerGridDirectionWarning = () => {
     console.warn(
@@ -12052,7 +12049,7 @@
   };
   var staggerColRowWarning = () => {
     console.warn(
-      `Stagger error: in col/row direction 'from' propierties must be a string start/end/center/edges or a number`
+      `Stagger error: in col/row direction 'from' properties must be a string start/end/center/edges or a number`
     );
   };
   var staggerFromGenericWarning = (from) => {
@@ -12162,12 +12159,12 @@
   };
   var scrollerDynamicValueWarning = (label) => {
     console.warn(
-      `scrollTrigger error; ${label} propierties: value must be a Object like { position: top|bottom|left|right, value: () => { return Number} } `
+      `scrollTrigger error; ${label} properties: value must be a Object like { position: top|bottom|left|right, value: () => { return Number} } `
     );
   };
   var scrollerDynamicRangeValueWarning = () => {
     console.warn(
-      `scrollTrigger error; dynamicRange propierties: value must be a Function that return a Number`
+      `scrollTrigger error; dynamicRange properties: value must be a Function that return a Number`
     );
   };
   var scrollerTweenWarning = () => {
@@ -12177,14 +12174,14 @@
   };
   var scrollerAlignWarning = (value, choice) => {
     console.warn(
-      `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
+      `parallax error align properties: ${value} is not valid must be one of ${possibleChoice(
         choice
       )} or a Number between 0 and 100`
     );
   };
   var scrollerOnSwitchWarning = (value, choice) => {
     console.warn(
-      `parallax error align propierties: ${value} is not valid must be one of ${possibleChoice(
+      `parallax error align properties: ${value} is not valid must be one of ${possibleChoice(
         choice
       )}`
     );
@@ -12196,14 +12193,14 @@
   };
   var scrollerTypeWarning = (value, choice) => {
     console.warn(
-      `parallax error type propierties: ${value} is not valid must be one of ${possibleChoice(
+      `parallax error type properties: ${value} is not valid must be one of ${possibleChoice(
         choice
       )}`
     );
   };
   var scrollerPropertiesWarning = (value, choice) => {
     console.warn(
-      `parallax/scrollTrigger error propierties props: ${value} is not valid must be one of ${possibleChoice(
+      `parallax/scrollTrigger error properties props: ${value} is not valid must be one of ${possibleChoice(
         choice
       )} or a custom css properties like margin|line-height|...`
     );
@@ -12224,7 +12221,7 @@
   };
   var scrollerEaseTypeSpringWarning = () => {
     console.warn(
-      'Scrolltrigger warning: spring animation is only available for native properties and scrollerTween, Check that with the "propierties" property set to "tween" no HandleSequencer is associated with the "tween" property'
+      'Scrolltrigger warning: spring animation is only available for native properties and scrollerTween, Check that with the "properties" property set to "tween" no HandleSequencer is associated with the "tween" property'
     );
   };
   var scrollerSpringConfigWarning = (value, choice) => {
@@ -12236,39 +12233,39 @@
   };
   var scrollerRangeNumberWarning = (value) => {
     console.warn(
-      `parallax error range propierties, current value: ${value}, the value must be a number between 0 and 9.99`
+      `parallax error range properties, current value: ${value}, the value must be a number between 0 and 9.99`
     );
   };
   var scrollerRangeStringWarning = (value) => {
     console.warn(
-      `scrollTrigger error range propierties: ${value} is not a String`
+      `scrollTrigger error range properties: ${value} is not a String`
     );
   };
   var breakpointWarning = (mq3, choice, label, component) => {
     console.warn(
-      `${component} error ${label} propierties: ${mq3} is not valid must be one of ${possibleChoice(
+      `${component} error ${label} properties: ${mq3} is not valid must be one of ${possibleChoice(
         choice
       )}`
     );
   };
   var scrollerUseSequencerWarning = () => {
     console.warn(
-      "Parallax warning: if propierties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween properties is not allowed inside a parallax"
+      "Parallax warning: if properties is a tween the only choice is ParallaxTween, HandleSequencer or empty tween properties is not allowed inside a parallax"
     );
   };
   var scrollerLerpConfigWarning = () => {
     console.warn(
-      "parallax/ScrollTrrigger error: velocity is not valid, must be a Number greater than 0 and less than 1"
+      "parallax/scrollTrigger error: velocity is not valid, must be a Number greater than 0 and less than 1"
     );
   };
   var scrollerNoTweenDefinedWarning = () => {
     console.warn(
-      'parallax/ScrollTrrigger warning:  The property is "tween" but no tween has been associated, associate a tween with the "tween" property'
+      'parallax/scrollTrigger warning:  The property is "tween" but no tween has been associated, associate a tween with the "tween" property'
     );
   };
   var scrollerUseTweenButNotProsDefinedWarning = () => {
     console.warn(
-      'parallax/ScrollTrrigger: there is tween associated but pros "propierties" is not set to "tween"'
+      'parallax/scrollTrigger: there is a tween associated but prop "properties" is not set to "tween"'
     );
   };
   var functionIsValidAndReturnDefaultWarning = (label, value) => {
@@ -12276,19 +12273,19 @@
   };
   var scrollTriggerRangeWarning = (string, properties, choice) => {
     console.warn(
-      `scrollTrigger error range : with '${properties}' propierties ${string} is not valid, add one of the following unit of measure: ${possibleChoice(
+      `scrollTrigger error range : with '${properties}' properties ${string} is not valid, add one of the following unit of measure: ${possibleChoice(
         choice
       )}, es: 45deg|100px|50vw etc..`
     );
   };
   var scrollTriggerCustomRangeWarning = (properties) => {
     console.warn(
-      `scrollTrigger error range : with custom css propierties '${properties}' no unit of measure is necessary, the default unit of measure will be used (px). Only '-' for negative value is allowed`
+      `scrollTrigger error range : with custom css properties '${properties}' no unit of measure is necessary, the default unit of measure will be used (px). Only '-' for negative value is allowed`
     );
   };
   var scrollTriggerRangeScaleWarning = (string, properties) => {
     console.warn(
-      `scrollTrigger error range : with '${properties}' propierties ${string} is not valid no unit of measure is necessary. Only '-' for negative value is allowed`
+      `scrollTrigger error range : with '${properties}' properties ${string} is not valid no unit of measure is necessary. Only '-' for negative value is allowed`
     );
   };
 
@@ -12956,12 +12953,12 @@
   var scrollerPropertiesIsValid = (value, type, tweenIsParallaxTween, tweenIsSequencer) => {
     if (!value && tweenIsSequencer)
       return {
-        propierties: MobScrollerConstant.PROP_VERTICAL,
+        properties: MobScrollerConstant.PROP_VERTICAL,
         shouldTrackOnlyEvents: true
       };
     if (!value && tweenIsParallaxTween)
       return {
-        propierties: MobScrollerConstant.PROP_VERTICAL,
+        properties: MobScrollerConstant.PROP_VERTICAL,
         shouldTrackOnlyEvents: false
       };
     const shouldTrackOnlyEvents = type === MobScrollerConstant.TYPE_SCROLLTRIGGER && !value;
@@ -12989,7 +12986,7 @@
     const valueParsed = isNotParallaxTweenInsideParallax ? MobScrollerConstant.PROP_VERTICAL : value;
     const valueFromConstant = getPropertiesValueFromConstant(valueParsed);
     return {
-      propierties: isValid ? valueFromConstant ?? MobScrollerConstant.PROP_VERTICAL : MobScrollerConstant.PROP_VERTICAL,
+      properties: isValid ? valueFromConstant ?? MobScrollerConstant.PROP_VERTICAL : MobScrollerConstant.PROP_VERTICAL,
       shouldTrackOnlyEvents
     };
   };
@@ -13640,7 +13637,7 @@
 
   // src/js/mob/mob-motion/animation/utils/callbacks/set-callback.js
   var updateSubScribers = (currentCallback, arrayOfCallback) => {
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     return {
       /**
        * Update main callback array. index and frame is settled on first run of tween
@@ -13663,7 +13660,7 @@
     };
   };
   var updateSubscribersCache = (currentCallback, arrayOfCallback, unsubscribeCacheArray) => {
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     const { id: cacheId, unsubscribe: unsubscribe3 } = modules_exports.useCache.add(currentCallback);
     return {
       /**
@@ -14113,7 +14110,7 @@
       this.#relative = relativeIsValid(data?.relative, "spring");
       this.#configProps = springConfigIsValidAndGetNew(data?.config);
       this.updateConfigProp(data?.configProps ?? {});
-      this.#uniqueId = modules_exports.getUnivoqueId();
+      this.#uniqueId = modules_exports.getUniqueId();
       this.#isRunning = false;
       this.#currentResolve = void 0;
       this.#currentReject = void 0;
@@ -15025,7 +15022,7 @@
       return () => {
       };
     }
-    const id = modules_exports.getUnivoqueId();
+    const id = modules_exports.getUniqueId();
     callbacks12.set(id, cb);
     init10();
     return () => {
@@ -15277,7 +15274,7 @@
       this.#relative = relativeIsValid(data?.relative, "lerp");
       this.#velocity = lerpVelocityIsValid(data?.velocity);
       this.#precision = lerpPrecisionIsValid(data?.precision);
-      this.#uniqueId = modules_exports.getUnivoqueId();
+      this.#uniqueId = modules_exports.getUniqueId();
       this.#isRunning = false;
       this.#currentResolve = void 0;
       this.#currentReject = void 0;
@@ -16633,7 +16630,7 @@
   // src/js/mob/mob-motion/animation/sequencer/mob-sequencer.js
   var MobSequencer = class {
     /**
-     * Basic array with all the propierties, is created in setData methods in draw methods currentValue and settled will
+     * Basic array with all the properties, is created in setData methods in draw methods currentValue and settled will
      * be updated for each prop
      *
      * It is used as a mock to create the array to add to the timeline
@@ -16998,7 +16995,7 @@
       this.#lastPartial = 0;
     }
     /**
-     * Set factor between timeline duration and sequencer getDuration So start and end propierties will be proportionate
+     * Set factor between timeline duration and sequencer getDuration So start and end properties will be proportionate
      * to the duration of the timeline This methods is called by SyncTimeline
      *
      * @type {import('./type.js').SequencerSetStretchFactor}
@@ -17529,7 +17526,7 @@
       this.#duration = durationIsNumberOrFunctionIsValid(data?.duration);
       this.#relative = relativeIsValid(data?.relative, "tween");
       this.#stagger = getStaggerFromProps(data ?? {});
-      this.#uniqueId = modules_exports.getUnivoqueId();
+      this.#uniqueId = modules_exports.getUniqueId();
       this.#isRunning = false;
       this.#currentResolve = void 0;
       this.#currentReject = void 0;
@@ -22090,8 +22087,8 @@
       }
     }
   };
-  var getRetReverseValue = (propierties, val) => {
-    switch (propierties) {
+  var getRetReverseValue = (properties, val) => {
+    switch (properties) {
       case MobScrollerConstant.PROP_OPACITY: {
         return 1 - val;
       }
@@ -22414,7 +22411,7 @@
      */
     #range;
     /**
-     * Get properties, check if there is sequencer inside a Parallax, In case return y propierties
+     * Get properties, check if there is sequencer inside a Parallax, In case return y properties
      *
      * @type {boolean}
      */
@@ -22474,7 +22471,7 @@
      *          breakpoint: [ String ],
      *          queryType: [ String ],
      *          direction: [ String ],
-     *          propierties: [ String ],
+     *          properties: [ String ],
      *          tween: [ MobSequencer | MobScrollerTween ],
      *          range: [ String | Number ],
      *          align: [ String ],
@@ -22506,7 +22503,7 @@
      *          breakpoint: [ String ],
      *          queryType: [ String ],
      *          direction: [ String ],
-     *          propierties: [ String ],
+     *          properties: [ String ],
      *          tween: [ MobSequencer | MobScrollerTween ],
      *          range: [ String ],
      *          dynamicRange: [ Function ],
@@ -22583,37 +22580,37 @@
       this.#invertSide = false;
       this.#pin = valueIsBooleanAndReturnDefault(
         data?.pin,
-        "Scrolltrigger pin propierties error:",
+        "Scrolltrigger pin properties error:",
         false
       );
       this.#animatePin = valueIsBooleanAndReturnDefault(
         data?.animatePin,
-        "Scrolltrigger animatePin propierties error:",
+        "Scrolltrigger animatePin properties error:",
         false
       );
       this.#forceTranspond = valueIsBooleanAndReturnDefault(
         data?.forceTranspond,
-        "Scrolltrigger forceTranspond propierties error:",
+        "Scrolltrigger forceTranspond properties error:",
         false
       );
       this.#anticipatePinOnLoad = valueIsBooleanAndReturnDefault(
         data?.anticipatePinOnLoad,
-        "Scrolltrigger anticipatePinOnLoad propierties error:",
+        "Scrolltrigger anticipatePinOnLoad properties error:",
         false
       );
       this.#start = valueIsStringAndReturnDefault(
         data?.start,
-        "Scrolltrigger start propierties error:",
+        "Scrolltrigger start properties error:",
         "bottom 0px"
       );
       this.#end = valueIsStringAndReturnDefault(
         data?.end,
-        "Scrolltrigger end propierties error:",
+        "Scrolltrigger end properties error:",
         "top"
       );
       this.#marker = valueIsStringAndReturnDefault(
         data?.marker,
-        "Scrolltrigger marker propierties error:",
+        "Scrolltrigger marker properties error:",
         // eslint-disable-next-line unicorn/no-useless-undefined
         void 0
       );
@@ -22622,54 +22619,54 @@
       this.#dynamicRange = scrollerDynamicRangeIsValid(data?.dynamicRange);
       this.#animateAtStart = valueIsBooleanAndReturnDefault(
         data?.animateAtStart,
-        "Scrolltrigger animateAtStart propierties error:",
+        "Scrolltrigger animateAtStart properties error:",
         false
       );
       this.#onEnter = functionIsValidAndReturnDefault(
         data?.onEnter,
         false,
-        "Scrolltrigger onEnter propierties error"
+        "Scrolltrigger onEnter properties error"
       );
       this.#onEnterBack = functionIsValidAndReturnDefault(
         data?.onEnterBack,
         false,
-        "Scrolltrigger onEnterBack propierties error"
+        "Scrolltrigger onEnterBack properties error"
       );
       this.#onLeave = functionIsValidAndReturnDefault(
         data?.onLeave,
         false,
-        "Scrolltrigger onLeave propierties error"
+        "Scrolltrigger onLeave properties error"
       );
       this.#onLeaveBack = functionIsValidAndReturnDefault(
         data?.onLeaveBack,
         false,
-        "Scrolltrigger onLeaveBack propierties error"
+        "Scrolltrigger onLeaveBack properties error"
       );
       this.#onTickCallback = functionIsValidAndReturnDefault(
         data?.onTick,
         false,
-        "Scrolltrigger onTickCallback propierties error"
+        "Scrolltrigger onTickCallback properties error"
       );
       this.#align = scrollerAlignIsValid(data?.align);
       this.#onSwitch = scrollerOnSwitchIsValid(data?.onSwitch);
       this.#reverse = valueIsBooleanAndReturnDefault(
         data?.reverse,
-        "Parallax reverse propierties error:",
+        "Parallax reverse properties error:",
         false
       );
       this.#opacityStart = scrollerOpacityIsValid(
         data?.opacityStart,
-        "Parallax opacityStart propierties error:",
+        "Parallax opacityStart properties error:",
         100
       );
       this.#opacityEnd = scrollerOpacityIsValid(
         data?.opacityEnd,
-        "Parallax opacityEnd propierties error:",
+        "Parallax opacityEnd properties error:",
         0
       );
       this.#limiterOff = valueIsBooleanAndReturnDefault(
         data?.limiterOff,
-        "Parallax|Scrolltrigger limiterOff propierties error:",
+        "Parallax|Scrolltrigger limiterOff properties error:",
         false
       );
       this.#useWillChange = data?.useWillChange;
@@ -22687,18 +22684,18 @@
       );
       this.#disableForce3D = valueIsBooleanAndReturnDefault(
         data?.disableForce3D,
-        "Parallax|Scrolltrigger disableForce3D propierties error:",
+        "Parallax|Scrolltrigger disableForce3D properties error:",
         false
       );
       this.#useThrottle = valueIsBooleanAndReturnDefault(
         data?.useThrottle,
-        "Parallax|Scrolltrigger useThrottle propierties error:",
+        "Parallax|Scrolltrigger useThrottle properties error:",
         false
       );
       this.#type = scrollerTypeIsValid(data?.type);
       this.#perspective = valueIsNumberAndReturnDefault(
         data?.perspective,
-        "Parallax|Scrolltrigger perspective propierties error:",
+        "Parallax|Scrolltrigger perspective properties error:",
         0
       );
       this.#breakpoint = breakpointIsValid(
@@ -22711,18 +22708,18 @@
         "queryType",
         "parallax/scrolltrigger"
       );
-      const { propierties, shouldTrackOnlyEvents } = scrollerPropertiesIsValid(
-        data?.propierties,
+      const { properties, shouldTrackOnlyEvents } = scrollerPropertiesIsValid(
+        data?.properties,
         this.#type,
         tweenIsParallaxTween,
         tweenIsSequencer
       );
-      this.#properties = propierties;
+      this.#properties = properties;
       this.#shouldTrackOnlyEvents = shouldTrackOnlyEvents;
       this.#range = shouldTrackOnlyEvents ? "100px" : scrollerRangeIsValid(data?.range, this.#type);
       this.#ease = valueIsBooleanAndReturnDefault(
         data?.ease,
-        "Parallax|Scrolltrigger ease propierties error:",
+        "Parallax|Scrolltrigger ease properties error:",
         false
       );
       if (tweenIsSequencer && data?.easeType === MobScrollerConstant.EASE_SPRING)
@@ -23695,12 +23692,12 @@
   var removeWheelingClass = () => {
     if (!isWheeling) return;
     isWheeling = false;
-    document.body.classList.remove("is-whelling");
+    document.body.classList.remove("is-wheeling");
   };
   var addWheelingClass = () => {
     if (isWheeling) return;
     isWheeling = true;
-    document.body.classList.add("is-whelling");
+    document.body.classList.add("is-wheeling");
   };
   var MobPageScroller = ({ velocity, rootElement }) => {
     core_exports.setDefault({
@@ -23848,7 +23845,7 @@
   var DestroyMobPageScroll = () => {
     destroy();
   };
-  var enebalePreventScroll = () => {
+  var enablePreventScroll = () => {
     shouldUsePrevent = true;
   };
   var getActiveStateScroll = () => {
@@ -24801,7 +24798,7 @@
         item: this.#row,
         useWillChange: this.#useWillChange,
         trigger: this.#trigger,
-        propierties: "x",
+        properties: "x",
         breakpoint: "xSmall",
         pin: !this.#useSticky,
         animatePin: this.#animatePin,
@@ -25156,7 +25153,7 @@
      */
     #dragEnable = false;
     /**
-     * Track the is-whelling state to touch the DOM only once per gesture.
+     * Track the is-wheeling state to touch the DOM only once per gesture.
      *
      * - Safari invalidates style on every classList.add() call, even when the token is already present.
      * - `#addWheelingClass()` runs on every wheel event, so without this guard the class toggle would trigger a style
@@ -25611,7 +25608,7 @@
     #removeWheelingClass() {
       if (!this.#scroller || !this.#isWheeling) return;
       this.#isWheeling = false;
-      this.#scroller.classList.remove("is-whelling");
+      this.#scroller.classList.remove("is-wheeling");
     }
     /**
      * @type {() => void}
@@ -25619,7 +25616,7 @@
     #addWheelingClass() {
       if (!this.#scroller || this.#isWheeling) return;
       this.#isWheeling = true;
-      this.#scroller.classList.add("is-whelling");
+      this.#scroller.classList.add("is-wheeling");
     }
     /**
      * Check if is scrollable
@@ -26413,7 +26410,7 @@
     if (core_exports.mq("min", "tablet")) InitMobPageScroll({ rootElement });
     modules_exports2.mainStore.watch("beforeRouteChange", () => {
       FreezeMobPageScroll();
-      enebalePreventScroll();
+      enablePreventScroll();
     });
     modules_exports2.mainStore.watch("afterRouteChange", () => {
       const currentRoute = modules_exports2.getActiveRoute()?.route;
@@ -28171,7 +28168,7 @@
         }
       },
       reverse: false,
-      propierties: "tween",
+      properties: "tween",
       ease: false,
       tween: pathSequencer
     });
@@ -30786,7 +30783,7 @@
         }
       });
     });
-    const inputId = modules_exports.getUnivoqueId();
+    const inputId = modules_exports.getUniqueId();
     const delegate = delegateEvents({
       "change:force": (event) => {
         const currentTarget = (
@@ -31171,7 +31168,7 @@
     };
     let scrollerInstance = scroller_exports.createScrollTrigger({
       trigger: canvasScroller,
-      propierties: "tween",
+      properties: "tween",
       tween: masterSequencer,
       dynamicStart: {
         position: "bottom",
@@ -31587,7 +31584,7 @@
     };
     let scrollerInstance = scroller_exports.createScrollTrigger({
       trigger: canvasScroller,
-      propierties: "tween",
+      properties: "tween",
       tween: scrollerTween,
       dynamicStart: {
         position: "bottom",
@@ -31648,7 +31645,7 @@
 
   // src/js/component/pages/scroller/n1/scroller-n1.js
   function getControls5({ proxi, delegateEvents, bindObject }) {
-    const inputId = modules_exports.getUnivoqueId();
+    const inputId = modules_exports.getUniqueId();
     const delegate = delegateEvents({
       "change:force": (event) => {
         const currentTarget = (
@@ -33232,7 +33229,7 @@
                       ...val,
                       {
                         key: getRandomInt2(1e3),
-                        value: modules_exports.getUnivoqueId()
+                        value: modules_exports.getUniqueId()
                       }
                     ];
                   }
@@ -33396,8 +33393,8 @@
       content: repeat({
         observe: () => proxi.level3,
         render: ({ current }) => {
-          const name = modules_exports.getUnivoqueId();
-          const name2 = modules_exports.getUnivoqueId();
+          const name = modules_exports.getUniqueId();
+          const name2 = modules_exports.getUniqueId();
           return htmlObject({
             className: "level-wrap level-wrap--3",
             content: [
@@ -33617,8 +33614,8 @@
         observe: "level3",
         render: () => {
           return proxi.level3.map((item, index) => {
-            const name = modules_exports.getUnivoqueId();
-            const name2 = modules_exports.getUnivoqueId();
+            const name = modules_exports.getUniqueId();
+            const name2 = modules_exports.getUniqueId();
             return htmlObject({
               className: "level-wrap level-wrap--3",
               content: [
@@ -33826,15 +33823,15 @@
   var commonParams = {
     state: {
       level1: {
-        __value: [{ key: 1, value: modules_exports.getUnivoqueId() }],
+        __value: [{ key: 1, value: modules_exports.getUniqueId() }],
         __type: Array,
         __validate: (val) => val.length <= 10,
         __strict: true
       },
       level2: {
         __value: [
-          { key: 1, value: modules_exports.getUnivoqueId() },
-          { key: 2, value: modules_exports.getUnivoqueId() }
+          { key: 1, value: modules_exports.getUniqueId() },
+          { key: 2, value: modules_exports.getUniqueId() }
         ],
         __type: Array,
         __validate: (val) => val.length <= 10,
@@ -33842,8 +33839,8 @@
       },
       level3: {
         __value: [
-          { key: 1, value: modules_exports.getUnivoqueId() },
-          { key: 2, value: modules_exports.getUnivoqueId() }
+          { key: 1, value: modules_exports.getUniqueId() },
+          { key: 2, value: modules_exports.getUniqueId() }
         ],
         __type: Array,
         __transform: (val, oldVal) => {
@@ -33956,7 +33953,7 @@
     return [...titles].map((title) => {
       return scroller_exports.createParallax({
         item: title,
-        propierties: "x",
+        properties: "x",
         reverse: true,
         range: 9
       });
@@ -34729,7 +34726,7 @@
     getSelfProxi,
     bindEffect
   }) => {
-    const childrenId = modules_exports.getUnivoqueId();
+    const childrenId = modules_exports.getUniqueId();
     const proxi = getSelfProxi();
     let height = 0;
     let width = 0;
@@ -34755,7 +34752,7 @@
       isOnDrag = false;
     };
     const onMove = () => {
-      const { vw, vh } = proxi.centerToViewoport || proxi.drag ? {
+      const { vw, vh } = proxi.centerToViewport || proxi.drag ? {
         vw: window.innerWidth,
         vh: window.innerHeight
       } : {
@@ -34789,7 +34786,7 @@
         xInMotion: x,
         yInMotion: y
       };
-      const { ax, ay } = proxi.centerToViewoport || proxi.drag ? {
+      const { ax, ay } = proxi.centerToViewport || proxi.drag ? {
         ax: -(vw / 2 - xInMotion) / proxi.xDepth,
         ay: (vh / 2 - yInMotion) / proxi.yDepth
       } : {
@@ -34902,7 +34899,7 @@
       computed(
         () => proxi.useScroll,
         () => {
-          return !proxi.drag && !proxi.centerToViewoport;
+          return !proxi.drag && !proxi.centerToViewport;
         }
       );
       modules_exports.useNextLoop(() => {
@@ -34989,7 +34986,7 @@
           __value: false,
           __type: Boolean
         },
-        centerToViewoport: {
+        centerToViewport: {
           __value: false,
           __type: Boolean
         },
@@ -39068,12 +39065,12 @@
     }
     const knownFlags = new Uint8Array(edgeCount);
     const queuedFlags = new Uint8Array(nodeCount);
-    const queue = new Int32Array(nodeCount);
+    const queue2 = new Int32Array(nodeCount);
     let queueLength = 0;
     const enqueue = (node) => {
       if (queuedFlags[node] === 1) return;
       queuedFlags[node] = 1;
-      queue[queueLength++] = node;
+      queue2[queueLength++] = node;
     };
     const isSpread = (node) => {
       const from = starts[node];
@@ -39116,7 +39113,7 @@
       enqueue(edges[seed].a);
       enqueue(edges[seed].b);
       while (isPlanar && head < queueLength)
-        isPlanar = isSpread(queue[head++]);
+        isPlanar = isSpread(queue2[head++]);
     }
     if (!isPlanar)
       for (let index = 0; index < edgeCount; index++) cast(index, true);
@@ -39591,17 +39588,17 @@
     return m;
   };
   var eliminateHoles = (data, holeIndices, outerNode) => {
-    const queue = [];
+    const queue2 = [];
     for (const [index, holeIndex] of holeIndices.entries()) {
       const start = holeIndex * 2;
       const end = index < holeIndices.length - 1 ? holeIndices[index + 1] * 2 : data.length;
       const list = createLinkedList(data, start, end, false);
       if (!list) continue;
       if (list === list.next) list.steiner = true;
-      queue.push(getLeftmost(list));
+      queue2.push(getLeftmost(list));
     }
-    queue.sort((a, b) => a.x - b.x);
-    for (const hole of queue) {
+    queue2.sort((a, b) => a.x - b.x);
+    for (const hole of queue2) {
       const bridge = findHoleBridge(hole, outerNode);
       if (!bridge) continue;
       const bridgeReverse = splitPolygon(bridge, hole);
@@ -44747,7 +44744,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       isOnDrag = false;
     };
     const onMove = () => {
-      const { vw, vh } = proxi.centerToViewoport || proxi.drag ? { vw: window.innerWidth, vh: window.innerHeight } : { vw: width, vh: height };
+      const { vw, vh } = proxi.centerToViewport || proxi.drag ? { vw: window.innerWidth, vh: window.innerHeight } : { vw: width, vh: height };
       const x = pageCoord.x;
       const y = pageCoord.y;
       const { xgap, ygap } = (() => {
@@ -44763,7 +44760,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
         dragY += ygap;
       }
       const { xInMotion, yInMotion } = isOnDrag ? { xInMotion: dragX, yInMotion: dragY } : { xInMotion: x, yInMotion: y };
-      const { ax, ay } = proxi.centerToViewoport || proxi.drag ? {
+      const { ax, ay } = proxi.centerToViewport || proxi.drag ? {
         ax: -(vw / 2 - xInMotion) / proxi.xDepth,
         ay: (vh / 2 - yInMotion) / proxi.yDepth
       } : {
@@ -44871,7 +44868,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       computed(
         () => proxi.useScroll,
         () => {
-          return !proxi.drag && !proxi.centerToViewoport;
+          return !proxi.drag && !proxi.centerToViewport;
         }
       );
       scene.setOptions({
@@ -45149,7 +45146,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
           __value: false,
           __type: Boolean
         },
-        centerToViewoport: {
+        centerToViewport: {
           __value: false,
           __type: Boolean
         },
@@ -46380,7 +46377,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
       item: layer02,
       align: "center",
       range: 8,
-      propierties: "x",
+      properties: "x",
       ease: false
     });
     let scroller = new MobSmoothScroller({
@@ -49340,9 +49337,9 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     console.log("onMountCallbackMap:", internal_exports.onMountCallbackMap.size);
     console.log("slotPlaceholder:", internal_exports.slotPlaceholder.size);
     console.log("userPlaceholder:", internal_exports.userPlaceholder.size);
-    console.log("queque:", internal_exports.queque.size);
-    console.log("invalidateQueque:", internal_exports.invalidateQueque.size);
-    console.log("repeaterQueque:", internal_exports.repeaterQueque.size);
+    console.log("queue:", internal_exports.queue.size);
+    console.log("invalidateQueue:", internal_exports.invalidateQueue.size);
+    console.log("repeaterQueue:", internal_exports.repeaterQueue.size);
     console.log("----");
   };
 
@@ -53632,7 +53629,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
   }) => {
     const proxi = getSelfProxi();
     const { label, url, activeId } = proxi.headerButton;
-    const submenuID = modules_exports.getUnivoqueId();
+    const submenuID = modules_exports.getUniqueId();
     onMount(() => {
       const { content } = getRef();
       MobSlide.subscribe(content);
@@ -57395,7 +57392,7 @@ fn intersectionFragmentMain(@builtin(position) position: vec4f) -> @location(0) 
     await loadIcons();
     initMainLoader(fpsLoopNumber);
     initAppStoresAction();
-    modules_exports2.inizializeApp({
+    modules_exports2.initializeApp({
       rootId: "#root",
       contentId: "#content",
       wrapper,

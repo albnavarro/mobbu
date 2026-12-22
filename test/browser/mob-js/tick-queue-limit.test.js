@@ -108,9 +108,9 @@ await test(`${ROWS} repeat aggiornati insieme: nessun warning di loop, tutti agg
 
 await test('a code ferme le tre code sono vuote', async () => {
     await settle();
-    eq(MobJsInternal.queque.size, 0);
-    eq(MobJsInternal.repeaterQueque.size, 0);
-    eq(MobJsInternal.invalidateQueque.size, 0);
+    eq(MobJsInternal.queue.size, 0);
+    eq(MobJsInternal.repeaterQueue.size, 0);
+    eq(MobJsInternal.invalidateQueue.size, 0);
 });
 
 done();

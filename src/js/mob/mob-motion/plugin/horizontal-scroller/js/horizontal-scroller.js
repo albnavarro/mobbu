@@ -1059,7 +1059,7 @@ export class MobHorizontalScroller {
             item: this.#row,
             useWillChange: this.#useWillChange,
             trigger: this.#trigger,
-            propierties: 'x',
+            properties: 'x',
             breakpoint: 'xSmall',
             pin: !this.#useSticky,
             animatePin: this.#animatePin,

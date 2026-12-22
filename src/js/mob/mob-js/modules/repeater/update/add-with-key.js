@@ -7,7 +7,7 @@ import { getDefaultComponent } from '../../../component/create-component';
 import { getRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
 import {
     getItemToRemoveByKey,
-    getUnivoqueByKey,
+    getUniqueByKey,
     mixPreviousAndCurrentData,
 } from '../utils';
 import {
@@ -61,7 +61,7 @@ export const addWithKey = ({
      * Get unique data array by key. Same list already stored as data of the repeat by `watchRepeat`, at the start of
      * the update: the proxi of the new items read it.
      */
-    const currentUnique = getUnivoqueByKey({ data: current, key });
+    const currentUnique = getUniqueByKey({ data: current, key });
 
     /**
      * Root node of every item before this update. Used only for the items without components.

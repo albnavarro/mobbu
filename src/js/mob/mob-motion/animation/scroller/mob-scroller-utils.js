@@ -423,12 +423,12 @@ export const getValueOnSwitch = ({ switchProperties, isReverse, value }) => {
 };
 
 /**
- * @param {string} propierties
+ * @param {string} properties
  * @param {number} val
  * @returns {number}
  */
-export const getRetReverseValue = (propierties, val) => {
-    switch (propierties) {
+export const getRetReverseValue = (properties, val) => {
+    switch (properties) {
         case MobScrollerConstant.PROP_OPACITY: {
             return 1 - val;
         }

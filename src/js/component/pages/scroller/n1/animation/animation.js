@@ -228,7 +228,7 @@ export const scrollerN1Animation = ({
      */
     let scrollerInstance = MobScroll.createScrollTrigger({
         trigger: canvasScroller,
-        propierties: 'tween',
+        properties: 'tween',
         tween: scrollerTween,
         dynamicStart: {
             position: 'bottom',

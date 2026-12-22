@@ -68,7 +68,7 @@ export const getButtons = ({
                                         ...val,
                                         {
                                             key: getRandomInt(1000),
-                                            value: MobCore.getUnivoqueId(),
+                                            value: MobCore.getUniqueId(),
                                         },
                                     ];
                                 }
