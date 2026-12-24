@@ -8,6 +8,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { buildAggiornamento } from './aggiornamento.js';
+import { buildBind } from './bind.js';
 import { buildPanoramica } from './panoramica.js';
 
 /**
@@ -16,6 +17,7 @@ import { buildPanoramica } from './panoramica.js';
 const DIAGRAMS = [
     ['architettura-panoramica.svg', buildPanoramica],
     ['architettura-aggiornamento.svg', buildAggiornamento],
+    ['architettura-bind.svg', buildBind],
 ];
 
 for (const [file, build] of DIAGRAMS) {

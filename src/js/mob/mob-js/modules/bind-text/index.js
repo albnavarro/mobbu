@@ -1,10 +1,5 @@
-import { MobCore } from '../../../mob-core';
 import { getStateById } from '../../component/action/state/get-state-by-id';
-import { watchById } from '../../component/action/watch';
-import { invalidateTick } from '../../queue/tick-invalidate';
-import { repeaterTick } from '../../queue/tick-repeater';
-import { getInvalidateObservedByComponentid } from '../invalidate/action/get/get-invalidate-observed-by-component-id';
-import { getRepeaterObservedByComponentid } from '../repeater/action/get/get-repeater-observed-by-component-id';
+import { createContentBind } from '../bind-watcher';
 
 /**
  * Collect all future module to initialize at the end of parse.
@@ -147,7 +142,19 @@ export const switchBindTextMap = () => {
         if (!item) continue;
 
         bindTextToInitializeMap.delete(bindTextId);
-        createBindTextWatcher({ ...item, element: parentElement });
+        createContentBind({
+            id: item.id,
+            element: parentElement,
+
+            /**
+             * Watch the first prop: `myProps.prop1.prop2` and `myProps[0]` => `myProps`
+             */
+            observe: item.props.map((prop) =>
+                splitPropUntilSquare(prop.split('.', 1)[0])
+            ),
+            render: item.render,
+            initialRender: item.initialRender,
+        });
 
         // @ts-ignore
         placeholder?.removeCustomComponent?.();
@@ -169,115 +176,3 @@ export const switchBindTextMap = () => {
  * @returns {number}
  */
 export const getBindTextPlaceholderSize = () => bindTextPlaceholderMap.size;
-
-/**
- * Main function.
- *
- * @type {import('./type').BindTextWatcher}
- */
-const createBindTextWatcher = ({
-    id,
-    render,
-    props,
-    element,
-    initialRender,
-}) => {
-    /**
-     * Watch props on change
-     */
-    let isWatchRunning = false;
-
-    /**
-    @type {WeakRef<HTMLElement> | null}
-    */
-    let ref = new WeakRef(element);
-
-    /**
-     * Merge keys with repeater/invalidate key if scope component use it.
-     *
-     * - Need when dom element is inside repeater/invalidate
-     * - Unsubscribe module when DOM element is removed
-     * - Sure, track modulo outside repeater/invalidate too, but is a light overload.
-     */
-    const repeaterObserved = getRepeaterObservedByComponentid({ id });
-    const invalidateObserved = getInvalidateObservedByComponentid({ id });
-    const propsParsed = [
-        ...new Set([...props, ...repeaterObserved, ...invalidateObserved]),
-    ];
-
-    const onUpdate = async () => {
-        /**
-         * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
-         *
-         * - TODO: enable only for module inside repeater or invalidate ?
-         * - Pros & cons ?
-         */
-        await repeaterTick();
-        await invalidateTick();
-
-        /**
-         * Wait for all all props is settled.
-         */
-        if (isWatchRunning) return;
-        isWatchRunning = true;
-
-        MobCore.useNextLoop(() => {
-            MobCore.useFrame(() => {
-                /**
-                 * - Unsubscribe module if element is disconnected from DOM or already garbage collected.
-                 * - A collected element ( deref() undefined ) can never come back:
-                 *   without this check its watchers would never be unsubscribed.
-                 */
-                if (!ref?.deref()?.isConnected) {
-                    for (const fn of unsubScribeFunction) {
-                        if (fn) fn();
-                    }
-
-                    unsubScribeFunction = [];
-                    ref = null;
-                }
-
-                /**
-                 * - Update DOM.
-                 */
-                if (ref?.deref() && ref.deref()?.isConnected) {
-                    // @ts-ignore
-                    ref.deref().textContent = '';
-                    // @ts-ignore
-                    ref.deref().insertAdjacentHTML('afterbegin', render());
-                }
-
-                isWatchRunning = false;
-            });
-        });
-    };
-
-    let unsubScribeFunction = propsParsed.map((state) => {
-        /**
-         * Get state to watch if prop is: bindText`${'myProps.prop1.prop2'}` Get first prop
-         */
-        const propsToArray = state.split('.');
-        const stateToWatch = propsToArray?.[0];
-
-        // props is link myProps[0]
-        const arrayValues = arrayValuesFromProp(stateToWatch);
-
-        // prop is array
-        const isArray = arrayValues && arrayValues?.length > 0;
-
-        // in case of myProps[0] watch only myprops
-        const finalStateTowatch = isArray
-            ? splitPropUntilSquare(stateToWatch)
-            : stateToWatch;
-
-        if (!finalStateTowatch) return;
-
-        return watchById(id, finalStateTowatch, onUpdate);
-    });
-
-    /**
-     * State changed between the first render and this initialization ( the watchers did not exist yet, e.g. bindText
-     * inside a repeater item rendered while the parse was running ): run the missed update.
-     */
-    if (render() !== initialRender) onUpdate();
-};

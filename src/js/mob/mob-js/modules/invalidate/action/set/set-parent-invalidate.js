@@ -1,5 +1,6 @@
 // @ts-check
 
+import { setModuleContainer } from '../../../module-containers';
 import { invalidateInstancesMap } from '../../invalidate-id-instances-map';
 
 /**
@@ -15,6 +16,12 @@ export const setParentInvalidate = ({ invalidateId, host }) => {
     if (!item) return;
 
     const parent = /** @type {HTMLElement} */ (host.parentNode);
+    setModuleContainer({
+        moduleId: invalidateId,
+        container: parent,
+        previous: item.element,
+    });
+
     invalidateInstancesMap.set(invalidateId, {
         ...item,
         element: parent,

@@ -15,10 +15,13 @@ export interface BindEffectObject<T> {
 export interface BindEffectMapValue {
     parentId: string;
     items: {
-        observe: string[];
-        toggleClass?: Record<string, () => boolean>;
-        toggleStyle?: Record<string, () => string>;
-        toggleAttribute?: Record<
+        /**
+         * Explicit dependencies. Undefined: the reads are tracked on every draw.
+         */
+        observe: string[] | undefined;
+        toggleClass: Record<string, () => boolean>;
+        toggleStyle: Record<string, () => string>;
+        toggleAttribute: Record<
             string,
             () => string | boolean | null | undefined
         >;

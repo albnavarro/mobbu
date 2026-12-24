@@ -50,7 +50,13 @@
                 font-weight: 400;
             }
         }
+    }
 
+    /**
+     * No @scope here: these nodes live inside `<matrioska-item>`. Safari ( 26.5 ) does not match any @scope rule on an
+     * element with a shadow root nor on its content. `:where` keeps the same specificity.
+     */
+    :where(.l-matrioska) {
         .level {
             &--2 {
                 padding-block-end: calc(var(--gap-size) / 2);

@@ -23,6 +23,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 .a.async { stroke: #7c3aed; stroke-dasharray: 7 4; }
 .a.parse { stroke: #0369a1; stroke-dasharray: 2 3; stroke-width: 2; }
 .a.loop { stroke: #475569; }
+.a.track { stroke: #16a34a; stroke-width: 2.2; }
 .lane { fill: #f8fafc; stroke: #e2e8f0; }
 </style>
 <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#f5f3ff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#ddd6fe" stroke-width="3"/></pattern>
@@ -31,6 +32,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 <marker id="m-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
 <marker id="m-parse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker>
 <marker id="m-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+<marker id="m-track" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
 </defs>
 <rect x="0" y="0" width="1950" height="884" fill="#ffffff"/>
 <text class="title" x="30" y="44">MobJs — un aggiornamento nel tempo</text>

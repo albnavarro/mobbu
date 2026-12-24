@@ -1,9 +1,5 @@
-import { MobCore, MobDetectBindKey } from '../../../mob-core';
-import { watchById } from '../../component/action/watch';
-import { invalidateTick } from '../../queue/tick-invalidate';
-import { repeaterTick } from '../../queue/tick-repeater';
-import { getInvalidateObservedByComponentid } from '../invalidate/action/get/get-invalidate-observed-by-component-id';
-import { getRepeaterObservedByComponentid } from '../repeater/action/get/get-repeater-observed-by-component-id';
+import { MobDetectBindKey } from '../../../mob-core';
+import { createContentBind } from '../bind-watcher';
 
 /**
  * Collect all future module to initialize at the end of parse.
@@ -52,59 +48,38 @@ export const addBindObjectPlaceholderMap = ({
 };
 
 /**
- * Return state to observe
+ * Explicit dependencies only: the reads of the other values are tracked on every draw.
  *
- * - `value` key is used in case of explicit dependencies:
- * - If `observe` is missed but value is used module should track dependencies correctly.
- *
- * @param {any} values
+ * @param {import('./type').BindObjectValue[]} values
  * @returns {string[]}
  */
-export const getBindObjectKeys = (values) => {
-    return values.map(
-        (
-            /** @type {{ observe?: string | (() => void); value: () => void } | (() => void)} */ item
-        ) => {
-            /**
-             * Get explicit keys or auto ( with proxies ).
-             */
-            return 'observe' in item
-                ? (() => {
-                      return MobDetectBindKey.extractkeyFromProp(
-                          /** @type{string|(() => any)} */ (item.observe)
-                      );
-                  })()
-                : (() => {
-                      MobDetectBindKey.initializeCurrentDependencies();
-                      if ('value' in item) {
-                          item?.value();
-                      } else {
-                          /** @type{() => void} */ (item)();
-                      }
-
-                      return MobDetectBindKey.getFirstCurrentDependencies();
-                  })();
-        }
-    );
-};
+export const getBindObjectKeys = (values) =>
+    values
+        .map((item) => ('observe' in item ? item.observe : undefined))
+        .filter((observe) => observe !== undefined)
+        .map((observe) => MobDetectBindKey.extractkeyFromProp(observe));
 
 /**
- * Return the rendered content
+ * Return the rendered content.
  *
- * - `value` key is used in case of explicit dependencies:
- * - ${bindObject`my text: ${{ observe: 'data', value: () => current.value.label, }}.`}
+ * - `${() => proxi.label}`: the reads are tracked.
+ * - `${{ value: () => proxi.label }}`: same as above.
+ * - `${{ observe: 'label', value: () => proxi.label }}`: explicit, the reads are not tracked.
  *
  * @param {TemplateStringsArray} strings
- * @param {any[]} values
+ * @param {import('./type').BindObjectValue[]} values
+ * @param {import('../bind-watcher/type').Track} [track]
  * @returns {string}
  */
-export const renderBindObject = (strings, ...values) => {
-    return strings.raw.reduce((accumulator, currentText, i) => {
-        return values[i] != null && Object.hasOwn(values[i], 'value')
-            ? accumulator + currentText + (values?.[i]?.value?.() ?? '')
-            : accumulator + currentText + (values?.[i]?.() ?? '');
+export const renderBindObject = (strings, values, track = (fn) => fn()) =>
+    strings.raw.reduce((accumulator, currentText, i) => {
+        const item = values[i];
+        if (!item) return accumulator + currentText;
+
+        const read = 'value' in item ? item.value : item;
+        const value = 'observe' in item ? read() : track(read);
+        return accumulator + currentText + (value ?? '');
     }, '');
-};
 
 /**
  * At the end of parse delete web component and add data to real map
@@ -131,7 +106,13 @@ export const switchBindObjectMap = () => {
         if (!item) continue;
 
         bindObjectToInitializeMap.delete(bindObjectId);
-        createBindObjectWatcher({ ...item, element: parentElement });
+        createContentBind({
+            id: item.id,
+            element: parentElement,
+            observe: item.keys,
+            render: item.render,
+            initialRender: item.initialRender,
+        });
 
         // @ts-ignore
         placeholder?.removeCustomComponent?.();
@@ -145,96 +126,4 @@ export const switchBindObjectMap = () => {
      * - Parse function is completed
      */
     bindObjectPlaceholderMap.clear();
-};
-
-/**
- * @type {import('./type').BindObjectWatcher}
- */
-const createBindObjectWatcher = ({
-    id,
-    keys,
-    render,
-    element,
-    initialRender,
-}) => {
-    /**
-     * Watch props on change
-     */
-    let isWatchRunning = false;
-
-    /**
-    @type {WeakRef<HTMLElement> | null}
-    */
-    let ref = new WeakRef(element);
-
-    /**
-     * Merge keys with repeater/invalidate key if scope component use it.
-     *
-     * - Need when dom element is inside repeater/invalidate
-     * - Unsubscribe module when DOM element is removed
-     * - Sure, track modulo outside repeater/invalidate too, but is a light overload.
-     */
-    const repeaterObserved = getRepeaterObservedByComponentid({ id });
-    const invalidateObserved = getInvalidateObservedByComponentid({ id });
-
-    const keysParsed = [
-        ...new Set([...keys, ...repeaterObserved, ...invalidateObserved]),
-    ];
-
-    const onUpdate = async () => {
-        /**
-         * BindEffect/BindText/BindObject is scheduled after repeat/invalidate.
-         *
-         * - TODO: enable only for module inside repeater or invalidate ?
-         * - Pros & cons ?
-         */
-        await repeaterTick();
-        await invalidateTick();
-
-        /**
-         * Wait for all all props is settled.
-         */
-        if (isWatchRunning) return;
-        isWatchRunning = true;
-
-        MobCore.useNextLoop(() => {
-            MobCore.useFrame(() => {
-                /**
-                 * - Unsubscribe module if element is disconnected from DOM or already garbage collected.
-                 * - A collected element ( deref() undefined ) can never come back:
-                 *   without this check its watchers would never be unsubscribed.
-                 */
-                if (!ref?.deref()?.isConnected) {
-                    for (const fn of unsubScribeFunction) {
-                        if (fn) fn();
-                    }
-
-                    unsubScribeFunction = [];
-                    ref = null;
-                }
-
-                /**
-                 * - Update DOM.
-                 */
-                if (ref?.deref() && ref.deref()?.isConnected) {
-                    // @ts-ignore
-                    ref.deref().textContent = '';
-                    // @ts-ignore
-                    ref.deref().insertAdjacentHTML('afterbegin', render());
-                }
-
-                isWatchRunning = false;
-            });
-        });
-    };
-
-    let unsubScribeFunction = keysParsed.map((state) => {
-        return watchById(id, state, onUpdate);
-    });
-
-    /**
-     * State changed between the first render and this initialization ( the watchers did not exist yet, e.g. bindObject
-     * inside a repeater item rendered while the parse was running ): run the missed update.
-     */
-    if (render() !== initialRender) onUpdate();
 };

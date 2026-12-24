@@ -1,35 +1,39 @@
 @use '../../abstract' as *;
 
 @layer layout {
-    @scope (.c-matrioska-item) {
-        :scope {
-            position: relative;
-            z-index: 1;
-            margin: rem(12);
-            overflow: hidden;
-            border-radius: rem(20);
+    /**
+     * No @scope here: `<matrioska-item>` is a real custom element. Safari ( 26.5 ) does not match any @scope rule on an
+     * element with a shadow root nor on its content. `:where` keeps the same specificity.
+     */
+    .c-matrioska-item {
+        position: relative;
+        z-index: 1;
+        margin: rem(12);
+        overflow: hidden;
+        border-radius: rem(20);
 
-            &.is-1,
-            &.is-2 {
-                margin-block-end: calc(var(--gap-size) / 2);
-                padding-block-end: calc(var(--gap-size) / 2);
-            }
-
-            &.is-2 {
-                background: var(--grey-100);
-            }
-
-            &.is-3 {
-                background: var(--white);
-                cursor: pointer;
-
-                &.active {
-                    background: var(--dark);
-                    color: var(--white);
-                }
-            }
+        &.is-1,
+        &.is-2 {
+            margin-block-end: calc(var(--gap-size) / 2);
+            padding-block-end: calc(var(--gap-size) / 2);
         }
 
+        &.is-2 {
+            background: var(--grey-100);
+        }
+
+        &.is-3 {
+            background: var(--white);
+            cursor: pointer;
+
+            &.active {
+                background: var(--dark);
+                color: var(--white);
+            }
+        }
+    }
+
+    :where(.c-matrioska-item) {
         h4 {
             font-size: rem(14);
         }

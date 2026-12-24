@@ -1,5 +1,6 @@
 // @ts-check
 
+import { setModuleContainer } from '../../../module-containers';
 import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
@@ -15,6 +16,11 @@ export const setParentRepeater = ({ repeatId, host }) => {
     if (!item) return;
 
     const parent = /** @type {HTMLElement} */ (host.parentNode);
+    setModuleContainer({
+        moduleId: repeatId,
+        container: parent,
+        previous: item.element,
+    });
 
     /**
      * Container = parent of the host. The host stays in the instance until the first access to the container.

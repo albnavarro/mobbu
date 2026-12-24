@@ -42,7 +42,7 @@
                 "dots": true,
                 "items": [
                     "based on <span class='quote'>String.raw</span>",
-                    "requires a unique parent node, each update will delete the previous contents of the node.",
+                    "requires a unique parent node: when the result changes, the previous contents of the node are replaced. If the result is the same the node is not touched.",
                     "States must be specified as strings in order to be identified as keys to the component's state object."
                 ]
             }

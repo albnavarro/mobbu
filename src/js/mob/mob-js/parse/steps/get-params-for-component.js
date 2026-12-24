@@ -296,7 +296,15 @@ export const getParamsForComponentFunction = ({
         bindObject: (strings, ...values) => {
             const keys = getBindObjectKeys(values);
             const bindObjectId = MobCore.getUniqueId();
-            const render = () => renderBindObject(strings, ...values);
+
+            /**
+             * The first render does not track anything: the dependencies are detected from the end of parse, on every
+             * draw.
+             *
+             * @param {import('../../modules/bind-watcher/type').Track} [track]
+             * @returns {string}
+             */
+            const render = (track) => renderBindObject(strings, values, track);
             const initialRender = render();
             addBindObjectToInitialize(bindObjectId, {
                 id,

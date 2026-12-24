@@ -54,7 +54,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "Universal DOM control: it works seamlessly on both components and regular HTML elements, handling classes, styles, and attributes all in one go."
+            "content": "Universal DOM control: it works seamlessly on both components and regular HTML elements, handling classes, styles, and attributes all in one go.<br/> The values are always applied once when the module is created, then on every change of the observed states."
         },
         {
             "component": "mob-spacer",
@@ -115,7 +115,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "When using proxies the observe property is not necessary"
+            "content": "When using proxies the observe property is not necessary.<br/> The states read through the proxi are detected on every update: a state read only under a condition is observed from the first time it is read."
         },
         {
             "component": "mob-spacer",
@@ -149,7 +149,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "It is possible to explicitly declare which state change the module should update to."
+            "content": "It is possible to explicitly declare which state change the module should update to.<br/> With <span class='quote'>observe</span> the other states read are not tracked. Inside a <span class='quote'>repeat/invalidate</span> the module also updates when the state observed by that <span class='quote'>repeat/invalidate</span> changes."
         },
         {
             "component": "mob-spacer",

@@ -1,13 +1,14 @@
-# Proposta: aggiornamento dei bind
+# Archivio — proposta: aggiornamento dei bind
 
-Stato: **fase esplorativa, nessuna modifica applicata alla libreria** (22 dicembre 2026). Descrive un possibile
-cambiamento di `bindText`, `bindObject` e `bindEffect`.
+Storico chiuso (2026-12-22 – 2026-12-24): proposta **applicata e confermata**, con i quattro passi, i test, la correzione
+di `snippet.js` e i documenti (§8). Non si aggiorna. Descrive il cambiamento di `bindText`, `bindObject` e `bindEffect`.
 
 Il documento è autosufficiente: contiene il ragionamento, l'architettura, il codice di riferimento completo e i test di
-accettazione. Il codice in appendice è stato scritto e provato su una copia del progetto, partendo dal commit
-`f75bf3bc8`. I percorsi sono relativi a `src/js/mob/mob-js/`, salvo dove indicato.
+accettazione. Il codice in appendice è quello applicato; "oggi" indica il comportamento al commit `f75bf3bc8`. I
+percorsi sono relativi a `src/js/mob/mob-js/`, salvo dove indicato.
 
-Il comportamento attuale è descritto in `doc/ARCHITETTURA.md`, §6 e invariante I14.
+Il comportamento della libreria dopo il cambiamento è descritto in `doc/ARCHITETTURA.md`, §6 e invariante I14: se i due
+documenti non coincidono vale quello.
 
 **Termini usati**
 
@@ -79,7 +80,7 @@ Attesa delle code, deduplica, `useNextLoop` → `useFrame`, controllo del nodo e
 una funzione sola, `createBindWatcher`, usata dai tre moduli. Ogni modulo tiene solo la propria parte: come produrre il
 risultato e come scriverlo sul nodo.
 
-Le 858 righe dei tre file diventano 704, compresi i due file nuovi.
+Le 858 righe dei tre file diventano 741, compresi i due file nuovi.
 
 `bindProps` resta fuori: scrive nello stato di un figlio, usa la coda `tick` e ha già una pulizia esplicita.
 
@@ -211,6 +212,9 @@ innocua.
 4. `isConnected` si controlla due volte: dopo le attese e dentro `useFrame`.
 5. Con `observe` esplicito le letture non si tracciano.
 6. `track` avvolge solo codice sincrono: la rilevazione usa una variabile globale.
+7. Un bind scollegato è finito: non disegna e non osserva più. Il primo disegno di `bindEffect` aspetta un frame, e una
+   lista può togliere il nodo prima (scheda in background, frame lungo): senza questa regola il disegno in ritardo
+   ricollegherebbe gli observer a un nodo già tolto.
 
 ## 4. Misure
 
@@ -233,7 +237,10 @@ Come leggerle:
 - Aggiungere una riga alla propria lista migliora poco: la prop osservata è la lista intera, quindi tutti i suoi bind
   ricalcolano comunque il risultato.
 - **C'è un peggioramento**: con il passo 3 i primi inserimenti dopo la creazione costano circa 20 ms in più su 4000 bind.
-  Si ripete a ogni prova e scompare a regime. La causa non è stata cercata.
+  Si ripete a ogni prova e scompare a regime. Non è un costo della proposta: il tempo è nella ricerca lineare della riga
+  per `key` dentro `current` (§10), lenta finché V8 non la ottimizza. La versione attuale ci arriva prima perché fa più
+  letture. A freddo il primo inserimento costa 95 ms oggi e 77 con la proposta, e con l'ottimizzatore spento la proposta
+  è più veloce in quasi tutti gli inserimenti.
 
 Focus e testo digitato in un `<input>` dentro un bind:
 
@@ -302,7 +309,7 @@ codice e più punti da tenere allineati.
 
 ## 8. Lavoro da fare
 
-Ordine consigliato, con la suite completa (`npm test`) dopo ogni punto:
+Tutto fatto. L'ordine seguito, con la suite completa (`npm test`) dopo ogni punto:
 
 1. Aggiungere i test di accettazione (appendice 5), segnati `todo`: oggi falliscono tutti e quattro.
 2. Applicare i passi in ordine, partendo dal codice in appendice:
@@ -328,8 +335,15 @@ I test esistenti da tenere d'occhio sono `bind-cleanup`, `bind-gc`, `bind`, `rep
 
 ## 9. Cosa è stato verificato e cosa no
 
-Verificato sul codice in appendice: `tsc` ed ESLint senza errori; suite MobJs 1116 su 1116 senza modificare test
-esistenti; test di accettazione 0 su 4 oggi e 4 su 4 con la proposta; bind in uno slot dentro una riga e `bindObject`
+**Prova del 24 dicembre 2026**, sul codice in appendice: `tsc` ed ESLint senza errori; suite browser delle tre librerie 1281
+su 1281 e Node 1243 su 1243, senza modificare test esistenti; stadi intermedi (passi 1 e 3, poi 2, poi 4) provati uno alla
+volta; app identica a prima su 98 rotte, usando fino a 6 pulsanti per pagina, senza messaggi in console.
+
+La prova ha corretto due punti del codice di riferimento: la regola 7 di §3.4, coperta da
+`test/browser/mob-js/bind-watcher.test.js`, e `track` opzionale nel `render` di `bindObject`, che `tsc` rifiutava.
+
+Verificato in precedenza, sulla prima versione del codice: `tsc` ed ESLint senza errori; suite MobJs 1116 su 1116 senza
+modificare test esistenti; test di accettazione 0 su 4 oggi e 4 su 4 con la proposta; bind in uno slot dentro una riga e `bindObject`
 misti uguali a oggi.
 
 La modifica è stata anche ricostruita da zero usando solo questo documento, sul commit di partenza: `tsc` ed ESLint senza
@@ -338,11 +352,9 @@ errori, test dei bind e di accettazione 49 su 49.
 Non verificato:
 
 - Firefox e Safari: le misure sono solo su Chrome headless.
-- Le suite di MobCore e MobMotion: non sono state rilanciate, perché il codice cambia solo in MobJs.
-- La causa dei 20 ms in più nei primi inserimenti (§4).
 - Rilevazioni annidate: se durante un disegno ne partisse un'altra, la prima perderebbe le sue prop. La suite non mostra
   casi simili, ma non sono stati cercati apposta.
-- I passi applicati uno alla volta: misurati 1–2 e 1–4, non il passo 1 da solo.
+- Il passo 1 da solo, senza il 3.
 
 ## 10. Fuori da questa proposta
 
@@ -373,11 +385,16 @@ import { getEnclosingObserved } from '../module-containers';
  * @param {HTMLElement} params.element
  * @param {string[]} params.observe - Explicit dependencies.
  * @param {import('./type').BindDraw} params.draw
- * @returns {{ update: () => Promise<void>; track: import('./type').Track }}
+ * @returns {{ update: () => Promise<void>; firstDraw: () => void; track: import('./type').Track }}
  */
 export const createBindWatcher = ({ id, element, observe, draw }) => {
     const ref = new WeakRef(element);
     let isRunning = false;
+
+    /**
+     * False after the unsubscribe: the bind is over, a draw still waiting for its frame must not observe again.
+     */
+    let isActive = true;
 
     /**
      * @type {Map<string, () => void>}
@@ -385,14 +402,24 @@ export const createBindWatcher = ({ id, element, observe, draw }) => {
     const watchers = new Map();
 
     /**
-     * Undefined if the node is detached or garbage collected.
+     * Undefined if the bind is over or the node is garbage collected.
+     *
+     * @returns {HTMLElement | undefined}
+     */
+    const getNode = () => (isActive ? ref.deref() : undefined);
+
+    /**
+     * As above, or if the node is detached.
+     *
+     * @returns {HTMLElement | undefined}
      */
     const getConnected = () => {
-        const node = ref.deref();
+        const node = getNode();
         return node?.isConnected ? node : undefined;
     };
 
     const unsubscribe = () => {
+        isActive = false;
         for (const unwatch of watchers.values()) unwatch();
         watchers.clear();
     };
@@ -409,6 +436,9 @@ export const createBindWatcher = ({ id, element, observe, draw }) => {
             return;
         }
 
+        /**
+         * Wait for all props is settled.
+         */
         if (isRunning) return;
         isRunning = true;
 
@@ -424,7 +454,18 @@ export const createBindWatcher = ({ id, element, observe, draw }) => {
     };
 
     /**
+     * For the binds that do not draw in the first render ( bindEffect ): once, even if nothing is observed.
+     */
+    const firstDraw = () => {
+        MobCore.useFrame(() => {
+            const node = getNode();
+            if (node) draw(node, track);
+        });
+    };
+
+    /**
      * @param {string[]} props
+     * @returns {void}
      */
     const watch = (props) => {
         for (const prop of props) {
@@ -434,6 +475,8 @@ export const createBindWatcher = ({ id, element, observe, draw }) => {
     };
 
     /**
+     * Synchronous code only: the detection uses a global variable.
+     *
      * @type {import('./type').Track}
      */
     const track = (fn) => {
@@ -449,7 +492,7 @@ export const createBindWatcher = ({ id, element, observe, draw }) => {
      */
     watch([...observe, ...getEnclosingObserved({ id, node: element })]);
 
-    return { update, track };
+    return { update, firstDraw, track };
 };
 
 /**
@@ -487,7 +530,9 @@ export const createContentBind = ({
     });
 
     /**
-     * First tracked read. Different output: the state is changed between the first render and now.
+     * First tracked read. Different output: the state is changed between the first render and this initialization ( the
+     * watchers did not exist yet, e.g. bind inside a repeater item rendered while the parse was running ): run the
+     * missed update.
      */
     if (render(track) !== initialRender) update();
 };
@@ -654,7 +699,13 @@ In `get-params-for-component.js` il primo render non traccia nulla, quelli succe
 
 ```js
 const keys = getBindObjectKeys(values);
+
+/**
+ * @param {import('../../modules/bind-watcher/type').Track} [track]
+ * @returns {string}
+ */
 const render = (track) => renderBindObject(strings, values, track);
+
 const initialRender = render();
 ```
 
@@ -667,13 +718,13 @@ const initialRender = render();
 ```js
 const watchBindEffect = ({ data, element }) => {
     const { parentId: id, items } = data;
-    const ref = new WeakRef(element);
 
     for (const item of items) {
         const { observe, toggleClass, toggleStyle, toggleAttribute } = item;
 
         /**
          * @param {HTMLElement} node
+         * @returns {void}
          */
         const apply = (node) => {
             applyClass({ element: node, data: toggleClass });
@@ -689,20 +740,14 @@ const watchBindEffect = ({ data, element }) => {
             else track(() => apply(node));
         };
 
-        const { track } = createBindWatcher({
+        const { firstDraw } = createBindWatcher({
             id,
             element,
             observe: observe ?? [],
             draw,
         });
 
-        /**
-         * First draw: always once, even if the effect reads nothing.
-         */
-        MobCore.useFrame(() => {
-            const node = ref.deref();
-            if (node) draw(node, track);
-        });
+        firstDraw();
     }
 };
 ```

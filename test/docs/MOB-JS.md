@@ -55,8 +55,7 @@ Ogni modulo usa un meccanismo diverso; un test deve attendere quello giusto. Map
 | Cosa                                                           | Meccanismo                                                                                                                                                               | Dove                                                                      |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
 | Coda principale (repeater, invalidate, bindProps in scrittura) | `MobJs.tick()`: attende finché la coda `queue` è vuota, ciclando con `awaitNextLoop`; copre la cascata bindProps → repeat/invalidate del figlio → nipoti (INCOERENZA 30) | `queue/tick.js`, `queue/readme.md`                                        |
-| `bindText`, `bindObject`                                       | `useNextLoop` → `useFrame`                                                                                                                                               | `modules/bind-text/index.js:238`, `modules/bind-object/index.js:195`      |
-| `bindEffect`                                                   | `useFrame` (alcuni rami `useNextLoop` → `useFrame`)                                                                                                                      | `modules/bind-effect/index.js:256-331`                                    |
+| `bindText`, `bindObject`, `bindEffect`                         | `useNextLoop` → `useFrame`; primo disegno di `bindEffect`: solo `useFrame`                                                                                               | `modules/bind-watcher/index.js` (`update`, `firstDraw`)                   |
 | `bindProps`                                                    | `useNextLoop`                                                                                                                                                            | `modules/bind-props/index.js:288`                                         |
 | `repeat` (watch)                                               | `useNextLoop(async …)`                                                                                                                                                   | `modules/repeater/watch/index.js:319`                                     |
 | `invalidate` (watch)                                           | `useNextLoop(async …)`                                                                                                                                                   | `modules/invalidate/action/initialize/initialize-invalidate-watch.js:106` |
@@ -95,7 +94,8 @@ Stato a livello di modulo (grep 2026-12-09), tutto vivo per la durata della pagi
   dell'istanza, non una mappa a parte);
 - code: `queue`, `repeaterQueue`, `invalidateQueue`;
 - senza size (WeakMap/WeakSet, fuori dai test di memoria): `freezeHolders` (chi tiene congelata una prop, INCOERENZA
-  70), `consumedPlaceholder` (segnaposto presi dal parse, INCOERENZA 63);
+  70), `consumedPlaceholder` (segnaposto presi dal parse, INCOERENZA 63), `moduleContainers` (contenitore → id dei
+  repeat/invalidate, usata dai bind);
 - router: `routeList`, `indexPage`, `pageNotFound`, hash correnti/precedenti, `isFirstAppLoad`, `root`,
   `DOMContentElement`, `scrollMap`, page transition, redirect, `basePageName`.
 
@@ -336,9 +336,9 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
       un oggetto e un indice nell'intervallo a repeat vivo (`repeat-proxi-detached.test.js`, §5).
 - [x] watcher di `bindEffect`/`bindText`/`bindObject` su nodi nativi dentro repeat/invalidate
       (`bind-cleanup.test.js`). Caso non esplicitato nella doc: il watcher vive nello store del componente che dichiara
-      il bind e si scollega solo quando scatta e trova il nodo staccato. Per questo ogni modulo osserva a forza anche le
-      prop del repeat/invalidate del componente (`getRepeaterObservedByComponentid`/
-      `getInvalidateObservedByComponentid`), così la rimozione stessa lo fa scattare. Il test conta `watcherByProp`
+      il bind e si scollega solo quando scatta e trova il nodo staccato. Per questo ogni bind osserva sempre anche le
+      prop dei repeat/invalidate dello scope che contengono il nodo (`getEnclosingObserved`), così la rimozione stessa lo
+      fa scattare. Il test conta `watcherByProp`
       dello store host (fuori da `MobJsInternal`), con bind che osservano solo prop mai modificate. Forme coperte: key,
       senza key, `clean`, annidati, invalidate. Rosso se si toglie l'osservazione forzata. Modulo annidato
       direttamente nella root dell'item: INCOERENZA 27 (corretta).
@@ -347,6 +347,10 @@ repeat/invalidate annidati: buoni candidati da cui ricavare test di integrazione
       montate con i componenti reali (`matrioska.test.js`): crescita/calo dei tre livelli, `counter`, cambio rotta.
 - [x] nodo con bind rimosso dal repeat e raccolto dal GC prima del controllo `isConnected`: watcher scollegati
       comunque (`bind-gc.test.js`, `globalThis.gc` con `--js-flags=--expose-gc`, INCOERENZA 28 corretta).
+- [x] cosa osserva un bind e quando si scollega (`bind-watcher.test.js`): riga tolta prima del primo disegno, `observe`
+      esplicito con `current`, `bindObject` con `${}` misti, bind fuori dalle liste, nodo tolto a mano.
+- [x] quando un bind ridisegna (`bind-update.test.js`): un'altra lista non lo tocca, stesso risultato = stesso nodo e focus
+      conservato, letture condizionali rilevate, `bindEffect` senza letture applicato una volta.
 
 **Router**
 

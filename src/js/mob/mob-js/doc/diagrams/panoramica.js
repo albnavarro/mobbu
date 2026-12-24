@@ -11,6 +11,7 @@ import {
     box,
     BRANCH,
     createCanvas,
+    createStack,
     diamond,
     header,
     line,
@@ -19,44 +20,19 @@ import {
 } from './lib.js';
 
 /**
- * @import { ArrowKind, BadgeKind, BoxContent, BoxParams, Shape } from './lib.js'
+ * @import { ArrowKind, BadgeKind, BoxParams } from './lib.js'
  */
 
 const W = 1860;
+const TOP = 170;
 const COL = {
-    A: { x: 30, w: 250 },
-    B: { x: 340, w: 600 },
-    C: { x: 1020, w: 420 },
-    D: { x: 1500, w: 335 },
+    A: { x: 30, y: TOP, w: 250 },
+    B: { x: 340, y: TOP, w: 600 },
+    C: { x: 1020, y: TOP, w: 420 },
+    D: { x: 1500, y: TOP, w: 335 },
 };
-const TOP = 160;
 const GAP = 26;
 const BR = BRANCH;
-
-/**
- * Colonna di box impilati.
- *
- * @param {{ x: number; w: number }} column
- * @param {number} gap
- * @returns {{ add: (content: BoxContent) => Shape; skip: (height: number) => number; bottom: () => number }}
- */
-const createStack = ({ x, w }, gap) => {
-    let y = TOP + 10;
-
-    return {
-        add: (content) => {
-            const shape = box({ x, y, w, ...content });
-            y = shape.y + shape.h + gap;
-            return shape;
-        },
-        skip: (height) => {
-            const start = y;
-            y += height + gap;
-            return start;
-        },
-        bottom: () => y,
-    };
-};
 
 /**
  *  * @returns {string}
@@ -445,7 +421,8 @@ export const buildPanoramica = () => {
         lines: [
             `\`bindProps\`: entra in \`tick\`, ${BR} attende \`repeaterTick\`, \`invalidateTick\``,
             `\`bindText/Object/Effect\`: ${BR} attendono le code → \`useFrame\``,
-            'nodo staccato o raccolto → unsubscribe (pigro)',
+            'osservano le prop lette a ogni disegno e quelle dei moduli che',
+            '   contengono il nodo · nodo staccato o raccolto → unsubscribe (pigro)',
         ],
         badges: [
             ['queue', 'queue'],
@@ -533,6 +510,7 @@ export const buildPanoramica = () => {
                 '`repeatIdsMap`/`invalidateIdsMap` scope → id',
                 '`*InstancesMap` id → contenitore, host, scope,',
                 '   `initialized`, `currentData`, figli, contesto',
+                '`moduleContainers` contenitore → id dei moduli',
                 'pulizia: `removeAndDestroyById`, `destroyNested*`',
             ],
         }),

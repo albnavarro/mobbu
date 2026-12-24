@@ -32,7 +32,7 @@ export const BRANCH = '⇢';
  *     | 'event'
  *     | 'note'} BoxKind
  *
- * @typedef {'sync' | 'async' | 'parse' | 'call' | 'loop'} ArrowKind
+ * @typedef {'sync' | 'async' | 'parse' | 'call' | 'loop' | 'track'} ArrowKind
  *
  * @typedef {[number, number]} Point
  *
@@ -95,6 +95,7 @@ const ARROW_COLOR = {
     async: '#7c3aed',
     parse: '#0369a1',
     loop: '#475569',
+    track: '#16a34a',
 };
 
 const PAD = 10;
@@ -209,6 +210,31 @@ export const box = ({
     const h = Math.max(cy + PAD - y, minH);
     const rect = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
     return { svg: `<g>${rect}${content.join('')}</g>`, x, y, w, h };
+};
+
+/**
+ * Colonna di box impilati, dall'alto verso il basso.
+ *
+ * @param {{ x: number; y: number; w: number }} column - `y`: inizio del primo box.
+ * @param {number} gap
+ * @returns {{ add: (content: BoxContent) => Shape; skip: (height: number) => number; bottom: () => number }}
+ */
+export const createStack = ({ x, y: top, w }, gap) => {
+    let y = top;
+
+    return {
+        add: (content) => {
+            const shape = box({ x, y, w, ...content });
+            y = shape.y + shape.h + gap;
+            return shape;
+        },
+        skip: (height) => {
+            const start = y;
+            y += height + gap;
+            return start;
+        },
+        bottom: () => y,
+    };
 };
 
 /**
@@ -397,6 +423,7 @@ text { font-family: ${FONT}; fill: #0f172a; }
 .a.async { stroke: ${ARROW_COLOR.async}; stroke-dasharray: 7 4; }
 .a.parse { stroke: ${ARROW_COLOR.parse}; stroke-dasharray: 2 3; stroke-width: 2; }
 .a.loop { stroke: ${ARROW_COLOR.loop}; }
+.a.track { stroke: ${ARROW_COLOR.track}; stroke-width: 2.2; }
 .lane { fill: #f8fafc; stroke: #e2e8f0; }
 </style>
 <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#f5f3ff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#ddd6fe" stroke-width="3"/></pattern>

@@ -2,17 +2,16 @@
  * Pulizia dei watcher di bindEffect/bindText/bindObject su nodi NATIVI dentro repeat/invalidate. Gira NEL BROWSER.
  *
  * Caso non esplicitato nella doc: i tre moduli registrano i watcher sullo store del componente che li dichiara
- * (`watchById(parentId, …)`). Un nodo nativo rimosso da un repeat/invalidate non distrugge nessuno store: il watcher
- * si scollega solo quando scatta e trova il nodo staccato (`!isConnected`). Per questo ogni modulo osserva a forza
- * anche le prop del repeat/invalidate del componente (`getRepeaterObservedByComponentid`,
- * `getInvalidateObservedByComponentid` in `modules/{bind-effect,bind-text,bind-object}/index.js`): la rimozione
- * stessa fa scattare il watcher. Senza, un bind che osserva solo `flag` resta vivo finché `flag` non cambia.
+ * (`createBindWatcher`). Un nodo nativo rimosso da un repeat/invalidate non distrugge nessuno store: il watcher si
+ * scollega solo quando scatta e trova il nodo staccato (`!isConnected`). Per questo ogni bind osserva sempre anche le
+ * prop dei repeat/invalidate dello scope che contengono il nodo (`getEnclosingObserved`): la rimozione stessa fa
+ * scattare il watcher. Senza, un bind che osserva solo `flag` resta vivo finché `flag` non cambia.
  *
  * Il test conta i watcher in `watcherByProp` dello store del componente host (non visibile da `MobJsInternal`, quindi
  * fuori da `memory.test.js`) e non tocca mai `flag`/`label`: le size devono tornare quelle di riferimento solo per
  * effetto della rimozione dei nodi.
  *
- * Spec: modules/bind-effect/index.js:238, modules/bind-text/index.js:196, modules/bind-object/index.js:171;
+ * Spec: modules/bind-watcher/index.js, modules/module-containers/index.js; doc/ARCHITETTURA.md I14;
  * test/docs/MOB-JS.md §7 "Ciclo di vita e memoria".
  */
 import { MobJs, MobJsInternal, htmlObject } from '@mobJs';

@@ -115,7 +115,7 @@ export const SnippetFunction = ({
                      */
                     toggleClass: {
                         close: () => shouldUseExpand && !proxi.isExpanded,
-                        open: () => shouldUseExpand && proxi.isExpanded,
+                        open: () => !shouldUseExpand || proxi.isExpanded,
                     },
                 }),
                 content: {

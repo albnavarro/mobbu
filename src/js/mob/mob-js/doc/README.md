@@ -79,12 +79,14 @@ A questo punto in fase di creazione bastera **interrogare** il **custom-componen
 
 Moduli come **bindEffect** o **delegateEvents** agiscono sia su **componenti** che su **nodi semplici** non tracciati dall' applicazione.<br/><br/>
 In questi casi il meccanismo é simile al precedente ( funzione che ritorna una chiave ) ma il nodo relativo al modulo verrá memorizzato in una **weakRef()**, quando questa diventerá **undefined** il modulo verrá scollegato in automatico. Questo semplice meccanismo ha permesso di avere per la maggior parte dei moduli un **singolo file di codice** del tutto indipendente.<br/><br/>
+**bindText**, **bindObject** e **bindEffect** condividono invece lo stesso meccanismo ( `modules/bind-watcher` ): quando aggiornare il nodo, quali stati osservare e quando scollegarsi. Ogni modulo definisce solo **cosa scrivere** nel nodo.<br/><br/>
+Senza dipendenze esplicite **bindObject** e **bindEffect** rilevano i **proxi** letti **a ogni aggiornamento** e non solo alla creazione, uno stato letto dietro una condizione viene quindi osservato dalla prima volta in cui viene letto.<br/><br/>
 Da notare che la vita della **weakRef()** viene gestita in maniera autonoma dal **garbage collector**, perció é frequente avere un modulo attivo e una **ref** scollegata dal DOM, in questi casi é sempre previsto un valore di **fallback** ( **l'ultimo valore valido ottenuto** ) per non generare errori.<br/><br/>
 Per i moduli che vivono all' **interno di un tag** e non **sul tag** ( **bindText**, **bindObject**, **invalidate**, **repeat** ) sono previsti **custom-element** specifici che una volta collegati al DOM rintracceranno il suo **elemento parente** e recupereranno gli **attributi** del caso prima di **auto-cancellarsi**.<br/><br/>
 
 In ottica di **semplificazione** tutte le operazioni dinamiche che avvengono all'interno di un **nodo** prevedono sempre il **rimpiazzo dell'intero contenuto del nodo**, questo limite é, a parere mio, del tutto **accettabile**, la semplificazione che porta e maggiore agli svantaggi che sono assolutamante minimi.<br/><br/>
 
-**bindText** e **bindObject** utilizzando massivamante le **String.raw** per aggiornare contenuti testuali, ogni occorrenza in una stringa verrá sempre converitita nel suo valore **corrente**.<br/>
+**bindText** e **bindObject** utilizzando massivamante le **String.raw** per aggiornare contenuti testuali, ogni occorrenza in una stringa verrá sempre converitita nel suo valore **corrente**. Il contenuto del nodo viene rimpiazzato solo se il risultato é **cambiato**.<br/>
 
 ### Repeat/Invalidate.
 

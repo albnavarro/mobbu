@@ -66,7 +66,7 @@
                 "dots": true,
                 "items": [
                     "based on <span class='quote'>String.raw</span>",
-                    "requires a unique parent node, each update will delete the previous contents of the node.",
+                    "requires a unique parent node: when the result changes, the previous contents of the node are replaced. If the result is the same the node is not touched.",
                     "similarly to bindText it allows you to mix texts and variables.",
                     "Useful if you want to use the value of a proxy.",
                     "Useful if you want to print the value of <span class='quote'>current.value</span> inside a repeat"
@@ -106,7 +106,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "In its simplest version, we only define the value property. The module will automatically track the state/states that will allow the module to update itself."
+            "content": "In its simplest version, we only define the value property. The module will automatically track the state/states that will allow the module to update itself.<br/> The states read through the proxi are detected on every update: a state read only under a condition is observed from the first time it is read."
         },
         {
             "component": "mob-snippet",
@@ -134,7 +134,7 @@
                 "style": "medium",
                 "boxed": true
             },
-            "content": "It is possible to define a custom state that will trigger the module's update."
+            "content": "It is possible to define a custom state that will trigger the module's update.<br/> With <span class='quote'>observe</span> the other states read by <span class='quote'>value</span> are not tracked. Inside a <span class='quote'>repeat/invalidate</span> the module also updates when the state observed by that <span class='quote'>repeat/invalidate</span> changes."
         },
         {
             "component": "mob-snippet",

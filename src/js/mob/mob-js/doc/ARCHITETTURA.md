@@ -10,7 +10,8 @@ cose, quali regole devono valere sempre. Serve a due cose:
 Descrive solo il presente: come si è arrivati qui, e le alternative scartate, sono in `test/docs/archivio/`.
 
 Se documento e codice non coincidono vale il codice: si aggiorna il documento. I riferimenti sono a funzioni e file
-(percorsi relativi a `src/js/mob/mob-js/`), non a numeri di riga. Stato del codice: 2026-12-15 (`c0113c08d`).
+(percorsi relativi a `src/js/mob/mob-js/`), non a numeri di riga. Stato del codice: 2026-12-15 (`c0113c08d`); per i
+bind (§2.1, §6, §9, I14) 2026-12-24.
 
 Documenti collegati:
 
@@ -26,7 +27,8 @@ Diagrammi (rimandano alle sezioni con § e alle invarianti con I). Sono generati
 - `doc/architettura-panoramica.svg`: ingressi, passi del parse (fase A e fase B), aggiornamenti, stato globale per
   durata con badge colorati in ogni passo, distruzione;
 - `doc/architettura-aggiornamento.svg`: un `setState` nel tempo. Mostra i rami asincroni di repeat, invalidate
-  nell'item, bindProps, bindText ed eventi; quando ognuno è in coda e quale coda attende; quando la prop è congelata.
+  nell'item, bindProps, bindText ed eventi; quando ognuno è in coda e quale coda attende; quando la prop è congelata;
+- `doc/architettura-bind.svg` (in §6): la vita di `bindText`, `bindObject` e `bindEffect`, dal render allo scollegamento.
 
 ![Panoramica](./architettura-panoramica.svg)
 
@@ -82,6 +84,11 @@ Tutto lo stato è a livello di modulo e vive per tutta la durata della pagina. L
 Fuori tabella perché senza pulizia esplicita: `freezeHolders` (`component/action/freeze.js`), WeakMap store →
 `{ modules, user }`. Dice chi tiene congelata ogni prop (§7.3); la scrivono `freezePropById`, `unFreezePropById` e
 `setUserFreezeById`, la voce sparisce con lo store.
+
+Lo stesso vale per `moduleContainers` (`modules/module-containers/index.js`), WeakMap contenitore → id dei repeat e
+invalidate che renderizzano lì dentro. Serve ai bind per sapere quali moduli possono togliere il loro nodo (§6). La
+scrivono `setParentRepeater` e `setParentInvalidate` con `setModuleContainer`; la voce sparisce con il nodo. L'id di un
+modulo distrutto può restare finché vive il contenitore: chi legge passa dall'istanza, che non c'è più, e lo salta.
 
 **Record del componente** (`component/type.d.ts`), i campi che contano per la logica:
 
@@ -291,9 +298,9 @@ render dell'item.
 
 Il `connectedCallback` di `<mobjs-repeat>`/`<mobjs-invalidate>` salva `host.parentNode` come contenitore
 (`setParentRepeater`/`setParentInvalidate`) e l'host stesso nell'istanza del modulo (`host`). L'host resta nel DOM
-fino all'inizializzazione perché, se viene spostato (slot), il nuovo `connectedCallback` aggiorna il contenitore. Viene
-rimosso, dal DOM e dall'istanza, al **primo accesso al contenitore**: `getRepeatParent` e `getInvalidateParent` hanno
-questo effetto collaterale. Per il repeat anche
+fino all'inizializzazione perché, se viene spostato (slot), il nuovo `connectedCallback` aggiorna il contenitore,
+nell'istanza e in `moduleContainers` (§2.1). Viene rimosso, dal DOM e dall'istanza, al **primo accesso al contenitore**:
+`getRepeatParent` e `getInvalidateParent` hanno questo effetto collaterale. Per il repeat anche
 `removeRepeaterWebComponent` all'inizio di `watchRepeat`; per l'invalidate una chiamata esplicita a
 `getInvalidateParent` all'inizio di `initializeInvalidateWatch`.
 
@@ -406,13 +413,13 @@ Finestra: dal render sincrono (fase A) al watcher (fase B). Un `setState` in que
 Regola: **non ritardare il render; riconciliare quando nasce il watcher.** Ogni modulo salva qualcosa al render e lo
 confronta all'inizializzazione:
 
-| Modulo        | Salva al render                                    | Alla nascita del watcher                               |
-| ------------- | -------------------------------------------------- | ------------------------------------------------------ |
-| repeat        | riferimento dello stato osservato (`initialState`) | `missedUpdate` → `onUpdate` come ricostruzione         |
-| invalidate    | riferimenti delle prop osservate (`renderedState`) | `missedProps` → un solo rebuild                        |
-| bindText/Obj. | output del primo render (`initialRender`)          | `render() !== initialRender` → `onUpdate`              |
-| bindProps     | riferimenti dello stato del padre (`initialState`) | prima prop diversa → `onUpdate`                        |
-| bindEffect    | nulla                                              | applica sempre lo stato corrente quando crea i watcher |
+| Modulo        | Salva al render                                    | Alla nascita del watcher                                                          |
+| ------------- | -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| repeat        | riferimento dello stato osservato (`initialState`) | `missedUpdate` → `onUpdate` come ricostruzione                                    |
+| invalidate    | riferimenti delle prop osservate (`renderedState`) | `missedProps` → un solo rebuild                                                   |
+| bindText/Obj. | output del primo render (`initialRender`)          | `render(track) !== initialRender` → `update`                                      |
+| bindProps     | riferimenti dello stato del padre (`initialState`) | prima prop diversa → `onUpdate`                                                   |
+| bindEffect    | nulla                                              | `firstDraw`: applica sempre una volta lo stato corrente, anche se non legge nulla |
 
 Il repeat recupera l'aggiornamento perso **ricostruendo la lista** (come `clean`), non con il diff. Con il diff gli item
 che restano (stessa key o stessa posizione) terrebbero il markup del primo render, e i loro bind non potrebbero essere
@@ -432,23 +439,40 @@ percorsi che fanno questi passi sono elencati in §11.1.
 
 ## 6. Moduli bind ed eventi
 
-| Modulo                  | Render                                                                                    | Parse (consumo)                                            | Reazione                                                                                                                                                                                           | Pulizia                                                                                |
-| ----------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `bindProps`             | `setBindProps`: `observe` esplicito o rilevato con `props({}, {}, 0)`; attributo con l'id | `addCurrentIdToBindProps`: applicazione iniziale           | fine parse: `watchById` sullo store del componente che dichiara (+ `repeatPropBind`); coda `tick`, attende `repeaterTick` e `invalidateTick`, deduplica, `useNextLoop` → `setStateById` sul figlio | unwatch in `parentPropsWatcher` del figlio; residui con `removeCurrentIdToBindProps`   |
-| `bindText`/`bindObject` | `<mobjs-bind-text>`/`<mobjs-bind-object>` + `initialRender`                               | `switchBind*Map`: nodo = genitore del segnaposto           | `watchById` sullo scope; attende `repeaterTick` e `invalidateTick`, deduplica, `useNextLoop` → `useFrame`                                                                                          | pigra: `!ref.deref()?.isConnected` → unsubscribe; oppure `state.destroy()` dello scope |
-| `bindEffect`            | attributo sul nodo, o `ATTR_BIND_EFFECT_INSTANCE` sul componente                          | `applyBindEffect(element)`, `applyBindEffectFromComponent` | applica subito (`useFrame`); al cambio attende `repeaterTick` e `invalidateTick`, controlla il nodo, `useNextLoop` → `useFrame`                                                                    | pigra, come sopra                                                                      |
-| `bindEvents`            | attributo con l'id                                                                        | `applyBindEvents` sulla radice del componente              | handler: lock, `await tick()`, callback con `currentRepeaterState`                                                                                                                                 | `removeEventListener` alla distruzione                                                 |
-| `delegateEvents`        | attributo con l'id                                                                        | `applyDelegationBindEvent` a fine parse                    | un listener per tipo sulla root; lock (`:FORCE` lo salta), `await tick()`                                                                                                                          | `cleanDelegateEvent`, pigra, a fine parse                                              |
-| `staticProps`           | id in `staticPropsMap`                                                                    | `getPropsFromParent`                                       | —                                                                                                                                                                                                  | delete on read                                                                         |
-| `setRef`                | attributi                                                                                 | `getBindRefs` a fine parse → `refs` dello scope            | —                                                                                                                                                                                                  | filtrati con `element.contains` a ogni lettura                                         |
-| `onMount`               | `onMountCallbackMap`                                                                      | `fireOnMountCallback`                                      | il valore restituito diventa la callback `destroy`                                                                                                                                                 | delete dopo l'esecuzione                                                               |
-| slot                    | `<mobjs-slot>`                                                                            | `convertToRealElement`                                     | —                                                                                                                                                                                                  | `clearSlotPlaceholder` dopo ogni conversione                                           |
+| Modulo                  | Render                                                                                    | Parse (consumo)                                            | Reazione                                                                                                                                                                                           | Pulizia                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `bindProps`             | `setBindProps`: `observe` esplicito o rilevato con `props({}, {}, 0)`; attributo con l'id | `addCurrentIdToBindProps`: applicazione iniziale           | fine parse: `watchById` sullo store del componente che dichiara (+ `repeatPropBind`); coda `tick`, attende `repeaterTick` e `invalidateTick`, deduplica, `useNextLoop` → `setStateById` sul figlio | unwatch in `parentPropsWatcher` del figlio; residui con `removeCurrentIdToBindProps` |
+| `bindText`/`bindObject` | `<mobjs-bind-text>`/`<mobjs-bind-object>` + `initialRender`                               | `switchBind*Map`: nodo = genitore del segnaposto           | `createContentBind`: attende `repeaterTick` e `invalidateTick`, deduplica, `useNextLoop` → `useFrame`; riscrive il nodo solo se l'output è cambiato                                                | pigra: `!isConnected` → unsubscribe; oppure `state.destroy()` dello scope            |
+| `bindEffect`            | attributo sul nodo, o `ATTR_BIND_EFFECT_INSTANCE` sul componente                          | `applyBindEffect(element)`, `applyBindEffectFromComponent` | `createBindWatcher`, uno per oggetto: applica una volta (`firstDraw`, `useFrame`); al cambio come sopra, riapplicando tutto l'oggetto                                                              | pigra, come sopra                                                                    |
+| `bindEvents`            | attributo con l'id                                                                        | `applyBindEvents` sulla radice del componente              | handler: lock, `await tick()`, callback con `currentRepeaterState`                                                                                                                                 | `removeEventListener` alla distruzione                                               |
+| `delegateEvents`        | attributo con l'id                                                                        | `applyDelegationBindEvent` a fine parse                    | un listener per tipo sulla root; lock (`:FORCE` lo salta), `await tick()`                                                                                                                          | `cleanDelegateEvent`, pigra, a fine parse                                            |
+| `staticProps`           | id in `staticPropsMap`                                                                    | `getPropsFromParent`                                       | —                                                                                                                                                                                                  | delete on read                                                                       |
+| `setRef`                | attributi                                                                                 | `getBindRefs` a fine parse → `refs` dello scope            | —                                                                                                                                                                                                  | filtrati con `element.contains` a ogni lettura                                       |
+| `onMount`               | `onMountCallbackMap`                                                                      | `fireOnMountCallback`                                      | il valore restituito diventa la callback `destroy`                                                                                                                                                 | delete dopo l'esecuzione                                                             |
+| slot                    | `<mobjs-slot>`                                                                            | `convertToRealElement`                                     | —                                                                                                                                                                                                  | `clearSlotPlaceholder` dopo ogni conversione                                         |
 
-**I bind non hanno un registro.** I watcher di `bindText`, `bindObject` e `bindEffect` vivono nello store del componente
-che li dichiara e si scollegano in modo pigro: alla prima notifica con il nodo staccato o raccolto dal GC. Per questo
-osservano **anche** le prop dei repeat e invalidate dello scope (`getRepeaterObservedByComponentid`,
-`getInvalidateObservedByComponentid`): quando un item viene rimosso, la stessa notifica che rimuove il nodo fa scattare
-la pulizia.
+**Un solo meccanismo per i tre bind.** `createBindWatcher` (`modules/bind-watcher/index.js`) decide quando disegnare,
+cosa osservare e quando scollegarsi. `bindText`, `bindObject` e `bindEffect` forniscono solo la funzione che disegna: una
+correzione a questi tre aspetti va fatta una volta sola, lì.
+
+![Vita di un bind](./architettura-bind.svg)
+
+**Cosa osserva un bind**, sempre sullo store dello scope:
+
+- gli `observe` espliciti; per `bindText` la prima prop di ogni chiave (`myProps.a.b` → `myProps`);
+- dove `observe` non c'è, le prop lette mentre disegna. `track` le rileva **a ogni disegno** e aggiunge quelle nuove:
+  una lettura dietro una condizione è osservata dal primo disegno in cui avviene. Le prop già osservate restano. In
+  `bindObject` la scelta vale per ogni `${}`, in `bindEffect` per ogni oggetto;
+- le prop dei repeat e invalidate dello scope che **contengono il nodo** (`getEnclosingObserved`), anche se il bind non
+  le legge. Le altre liste dello scope non lo riguardano.
+
+`track` usa la variabile globale di `MobDetectBindKey`: accetta solo codice sincrono e non va annidato.
+
+**I bind non hanno un registro.** Un nodo semplice non ha un ciclo di vita: i suoi watcher si scollegano in modo pigro,
+alla prima notifica con il nodo staccato o raccolto dal GC. Per questo osservano anche le liste che lo contengono: di
+norma è una di loro a toglierlo, e la stessa notifica che rimuove l'item fa scattare la pulizia (nodo tolto a mano: V8).
+Dopo lo scollegamento il bind è finito (`isActive`): un disegno già in attesa del suo frame non parte, altrimenti
+osserverebbe di nuovo per un nodo morto.
 
 ---
 
@@ -554,7 +578,8 @@ Prima di aggiungere una mappa o una ricerca nel DOM, verificare se una di queste
 | componenti di uno scope dentro un contenitore            | `destroyComponentInsideNodeById` (ricorsivo sull'albero `child`)                                                                              |
 | componenti, nodi nativi e dati di un repeat              | `getRepeaterComponentChildren`, `getRepeaterNativeDOMChildren`, `getRepeaterInstancesCurrentData`                                             |
 | componenti di un item per key                            | `getElementsGroupedByKey`, `getRepeaterInnerWrap`                                                                                             |
-| prop osservate dai moduli di uno scope                   | `getRepeaterObservedByComponentid`, `getInvalidateObservedByComponentid`                                                                      |
+| prop dei moduli di uno scope che contengono un nodo      | `getEnclosingObserved` (risale dal nodo alla radice dello scope con `moduleContainers`)                                                       |
+| ridisegnare un nodo al cambio dello stato, con pulizia   | `createBindWatcher`; `createContentBind` se il disegno è una stringa HTML                                                                     |
 | passare un contesto al DOM non ancora parsato            | attributi sul segnaposto (`setRepeatAttribute`) o campo sull'istanza del modulo (`setInvalidateRepeatContext`), prima dell'inserimento        |
 | passare dati utente dal render al parse                  | mappa di passaggio id → dati, delete on read (§2.2)                                                                                           |
 | sapere se un aggiornamento asincrono è finito            | le tre code (§7)                                                                                                                              |
@@ -607,7 +632,9 @@ Ogni invariante indica dove è garantita e, se c'è, il test che la controlla.
 - **I13 — Parse concorrenti.** Ogni parse si limita al proprio contenitore o consuma le voci che legge (§3.4). Una
   nuova collezione globale di passaggio deve rispettare la stessa regola.
 - **I14 — Bind senza registro.** I watcher dei bind vivono nello store dello scope e si scollegano in modo pigro con
-  `!ref.deref()?.isConnected`: staccato **o** raccolto. Osservano anche le prop dei moduli dello scope.
+  `!ref.deref()?.isConnected`: staccato **o** raccolto. Osservano anche le prop dei moduli dello scope che contengono il
+  nodo. Un bind scollegato non disegna e non osserva più (`bind-cleanup.test.js`, `bind-gc.test.js`,
+  `bind-watcher.test.js`).
 - **I15 — Esistenza dopo un `await`.** Dopo ogni `await` (`beforeUpdate`, parse, tick) si ricontrolla che il modulo o il
   nodo esista ancora prima di toccarlo (`check*Existence`, `isConnected`, `REPEAT_PROXI_FAIL`). Vale anche per la
   funzione-componente async (await A): dopo l'await `repeat()`/`invalidate()` di un componente distrutto non si
@@ -650,8 +677,8 @@ dal watcher deve avere lo stesso recupero.
 
 ### 11.3 Attesa delle code prima di leggere
 
-bindProps, bindText, bindObject, bindEffect, invalidate dentro un item (§7.2). Chi legge il proxi `current` o
-`currentData` mentre un repeat può essere in corso deve attendere `repeaterTick`.
+bindProps, bindText/bindObject/bindEffect (insieme, in `createBindWatcher`), invalidate dentro un item (§7.2). Chi legge
+il proxi `current` o `currentData` mentre un repeat può essere in corso deve attendere `repeaterTick`.
 
 ### 11.4 Contesto dell'item
 
@@ -717,3 +744,10 @@ Scelte confermate dall'utente e limiti noti: non vanno riproposti come difetti.
       eventi e il cambio rotta di tutta l'app.
     - Per non aspettare: funzione-componente sincrona, caricamento avviato in `onMount` senza `await`, risultato nello
       stato.
+- **V8 — Un nodo tolto a mano si scollega più tardi** (§6, I14). Se un nodo semplice con un bind esce dal DOM senza passare
+  da una lista dello scope (`element.remove()`, `removeDOM`, o una lista del figlio che lo ha ricevuto in uno slot), i
+  suoi watcher restano finché non cambia una sua dipendenza o non viene distrutto lo scope. L'alternativa, un registro dei
+  bind da pulire in ogni percorso di §11.1, costa più di quello che risolve (`bind-watcher.test.js`).
+- **V9 — `bindText` e `bindObject` scrivono solo se cambia l'output** (§6). A parità di risultato focus, testo digitato e
+  nodi interni restano (`bind-update.test.js`). Di conseguenza un contenuto modificato da codice esterno non viene
+  ripristinato finché l'output resta uguale.

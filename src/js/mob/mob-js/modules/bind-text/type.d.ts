@@ -13,11 +13,3 @@ export interface BindTextToInitialize {
      */
     initialRender: string;
 }
-
-export type BindTextWatcher = (arg0: {
-    id: string;
-    props: string[];
-    render: () => string;
-    element: HTMLElement;
-    initialRender: string;
-}) => void;
