@@ -1,4 +1,4 @@
-import { htmlObject } from '@mobJs';
+import { htmlObject, MobJs } from '@mobJs';
 
 const getInvalidateRender = ({
     staticProps,
@@ -28,7 +28,7 @@ const getInvalidateRender = ({
 };
 
 /**
- * @type {import('@mobJsType').MobComponent<'myStateArray' | 'counter'>}
+ * @type {import('@mobJsType').MobComponent<import('./type').MyComponent>}
  */
 export const MyComponent = ({
     invalidate,
@@ -45,7 +45,7 @@ export const MyComponent = ({
         watch('items', async () => {
             await MobJs.tick();
 
-            getRefs()?.card_refs.forEach((element) => {
+            getRefs()?.card_ref.forEach((element) => {
                 console.log(element);
             });
         });

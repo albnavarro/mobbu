@@ -97,7 +97,7 @@
             "component": "mob-snippet",
             "props": {
                 "source": "./snippets/mob-js/refs-invalidate.js",
-                "numLines": 84
+                "numLines": 82
             }
         }
     ]
