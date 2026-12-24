@@ -220,7 +220,8 @@ invalidate interno (INCOERENZA 83). `repeat-dom-moves.test.js`: con key si stacc
 nel numero minimo (contati con un MutationObserver); focus, scroll e callback dei custom element che restano al loro
 posto o si spostano. `custom-element-callbacks.test.js`: INCOERENZA 107 (componente con un custom element come radice
 spostato da un repeat, a mano o dal pin di MobMotion: resta attivo; `disconnectedCallback` una volta sola, alla
-distruzione). `refs-order.test.js`: `getRefs` e `getRef` in ordine di DOM al momento della lettura, anche dopo un riordino
+distruzione). `repeat-current-lookup.test.js`: il proxi
+`current` trova l'item senza scorrere la lista (letture della key contate, non tempi). `refs-order.test.js`: `getRefs` e `getRef` in ordine di DOM al momento della lettura, anche dopo un riordino
 senza ref nuovi (INCOERENZA 108); aggiungere ref non confronta i nodi. `repeat-async-update.test.js`:
 INCOERENZE 66 (invalidate nell'item e repeat lento sulla stessa prop) e 67 (modulo creato dal render di un repeat che
 perde un cambio prima di attaccare il watch). `repeat-bind-missed-update.test.js`: INCOERENZA 68 (la stessa finestra nei moduli

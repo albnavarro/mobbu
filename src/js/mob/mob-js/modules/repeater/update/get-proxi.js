@@ -10,7 +10,6 @@ import { REPEAT_PROXI_FAIL, REPEAT_PROXI_INDEX } from './constant';
  * @param {object} params
  * @param {string} params.observe
  * @param {boolean} params.hasKey
- * @param {string} [params.key]
  * @param {any} [params.keyValue]
  * @param {number} params.index
  * @param {string} params.repeatId
@@ -19,7 +18,6 @@ import { REPEAT_PROXI_FAIL, REPEAT_PROXI_INDEX } from './constant';
 export const getRepeatProxi = ({
     observe,
     hasKey,
-    key = '',
     keyValue = '',
     index,
     repeatId,
@@ -27,7 +25,11 @@ export const getRepeatProxi = ({
     /**
      * Initial value.
      */
-    const { alive, value: initialState } = getRepeaterInstancesCurrentData({
+    const {
+        alive,
+        value: initialState,
+        indexByKey: initialIndexByKey,
+    } = getRepeaterInstancesCurrentData({
         repeatId,
     });
 
@@ -52,12 +54,10 @@ export const getRepeatProxi = ({
     /**
      * Reference Repeat exist, go on
      */
-    const startValue = hasKey
-        ? initialState?.find(
-              (/** @type {{ [x: string]: any }} */ item) =>
-                  item[key] === keyValue
-          )
-        : initialState?.[index];
+    const startValue =
+        initialState?.[
+            hasKey ? (initialIndexByKey.get(keyValue) ?? -1) : index
+        ];
 
     let currentValue = startValue;
     let lastValue = startValue;
@@ -74,11 +74,13 @@ export const getRepeatProxi = ({
                 /**
                  * Use last updated state Proxi target should be not last value.
                  */
-                const { alive, value: state } = getRepeaterInstancesCurrentData(
-                    {
-                        repeatId,
-                    }
-                );
+                const {
+                    alive,
+                    value: state,
+                    indexByKey,
+                } = getRepeaterInstancesCurrentData({
+                    repeatId,
+                });
 
                 /**
                  * - Reference Repeat is destroyed before proxi invocation
@@ -89,45 +91,26 @@ export const getRepeatProxi = ({
                 const maxValue = Math.max(state?.length - 1, 0);
 
                 /**
+                 * With key: -1 if the item is no longer in the list.
+                 */
+                const currentIndex = hasKey
+                    ? (indexByKey.get(keyValue) ?? -1)
+                    : index;
+
+                /**
                  * Return current.index
                  */
-                if (prop === REPEAT_PROXI_INDEX) {
-                    /**
-                     * Return index by key.
-                     */
-                    if (hasKey) {
-                        const indexByKey = state?.findIndex(
-                            (/** @type {{ [x: string]: any }} */ item) =>
-                                item[key] === keyValue
-                        );
-
-                        return clamp(indexByKey, 0, maxValue);
-                    }
-
-                    /**
-                     * Return index without key.
-                     */
-                    return clamp(index, 0, maxValue);
-                }
+                if (prop === REPEAT_PROXI_INDEX)
+                    return clamp(currentIndex, 0, maxValue);
 
                 /**
-                 * Return current.value ( default ). Return value by key Prevent undefined, return last value fallback
-                 */
-                if (hasKey) {
-                    lastValue = currentValue ?? lastValue;
-                    currentValue = state?.find(
-                        (/** @type {{ [x: string]: any }} */ item) =>
-                            item[key] === keyValue
-                    );
-
-                    return currentValue ?? lastValue;
-                }
-
-                /**
-                 * Return value without key. Prevent undefined, return last value fallback
+                 * Return current.value ( default ). Prevent undefined, return last value fallback.
+                 *
+                 * - With key an item no longer in the list keeps its last value: no clamp, it would read another item.
                  */
                 lastValue = currentValue ?? lastValue;
-                currentValue = state?.[clamp(index, 0, maxValue)];
+                currentValue =
+                    state?.[hasKey ? currentIndex : clamp(index, 0, maxValue)];
                 return currentValue ?? lastValue;
             },
             set() {

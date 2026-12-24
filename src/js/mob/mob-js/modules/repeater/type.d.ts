@@ -144,6 +144,13 @@ export type RepeatInstancesMap = Map<
         currentData: any[];
 
         /**
+         * Position of every item in `currentData` by the value of its key, empty without key.
+         *
+         * - Written together with `currentData`. Read by the proxi `current` at every access.
+         */
+        indexByKey: Map<any, number>;
+
+        /**
          * Root node of every item, used for the items without components.
          *
          * - Saved at the initialization and at the end of every update.

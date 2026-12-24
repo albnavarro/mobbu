@@ -29,6 +29,7 @@ export const initializeRepeaterInstancesMap = ({
         nativeDOMChildren: [],
         componentChildren: [],
         currentData: [],
+        indexByKey: new Map(),
         initializeModule: () => {},
         unsubscribe: () => {},
     });

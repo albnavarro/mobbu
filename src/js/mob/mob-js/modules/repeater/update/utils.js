@@ -126,7 +126,6 @@ export const updateRepeaterWithKey = ({
     const proxiObject = getRepeatProxi({
         observe: state,
         hasKey: true,
-        key,
         keyValue,
         index,
         repeatId,
@@ -220,7 +219,6 @@ export const getRepeatInitialRender = ({
         const proxiObject = getRepeatProxi({
             observe,
             hasKey,
-            key,
             keyValue: hasKey ? item?.[key] : '',
             index,
             repeatId,

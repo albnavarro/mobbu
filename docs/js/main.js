@@ -9190,19 +9190,26 @@
   // src/js/mob/mob-js/modules/repeater/action/get/get-repeat-instances-map-current-data.js
   var getRepeaterInstancesCurrentData = ({ repeatId }) => {
     const item = repeatInstancesMap.get(repeatId);
-    return item ? { alive: true, value: item.currentData } : { alive: false, value: [] };
+    return item ? {
+      alive: true,
+      value: item.currentData,
+      indexByKey: item.indexByKey
+    } : { alive: false, value: [], indexByKey: /* @__PURE__ */ new Map() };
   };
 
   // src/js/mob/mob-js/modules/repeater/update/get-proxi.js
   var getRepeatProxi = ({
     observe,
     hasKey,
-    key = "",
     keyValue = "",
     index,
     repeatId
   }) => {
-    const { alive, value: initialState } = getRepeaterInstancesCurrentData({
+    const {
+      alive,
+      value: initialState,
+      indexByKey: initialIndexByKey
+    } = getRepeaterInstancesCurrentData({
       repeatId
     });
     if (!alive) {
@@ -9218,9 +9225,7 @@
         }
       );
     }
-    const startValue = hasKey ? initialState?.find(
-      (item) => item[key] === keyValue
-    ) : initialState?.[index];
+    const startValue = initialState?.[hasKey ? initialIndexByKey.get(keyValue) ?? -1 : index];
     let currentValue = startValue;
     let lastValue = startValue;
     return new Proxy(
@@ -9228,31 +9233,20 @@
       {
         get(_, prop) {
           current_key_exports.setCurrentDependencies(observe);
-          const { alive: alive2, value: state } = getRepeaterInstancesCurrentData(
-            {
-              repeatId
-            }
-          );
+          const {
+            alive: alive2,
+            value: state,
+            indexByKey
+          } = getRepeaterInstancesCurrentData({
+            repeatId
+          });
           if (!alive2) return REPEAT_PROXI_FAIL;
           const maxValue = Math.max(state?.length - 1, 0);
-          if (prop === REPEAT_PROXI_INDEX) {
-            if (hasKey) {
-              const indexByKey = state?.findIndex(
-                (item) => item[key] === keyValue
-              );
-              return clamp2(indexByKey, 0, maxValue);
-            }
-            return clamp2(index, 0, maxValue);
-          }
-          if (hasKey) {
-            lastValue = currentValue ?? lastValue;
-            currentValue = state?.find(
-              (item) => item[key] === keyValue
-            );
-            return currentValue ?? lastValue;
-          }
+          const currentIndex = hasKey ? indexByKey.get(keyValue) ?? -1 : index;
+          if (prop === REPEAT_PROXI_INDEX)
+            return clamp2(currentIndex, 0, maxValue);
           lastValue = currentValue ?? lastValue;
-          currentValue = state?.[clamp2(index, 0, maxValue)];
+          currentValue = state?.[hasKey ? currentIndex : clamp2(index, 0, maxValue)];
           return currentValue ?? lastValue;
         },
         set() {
@@ -9327,7 +9321,6 @@
     const proxiObject = getRepeatProxi({
       observe: state,
       hasKey: true,
-      key,
       keyValue,
       index,
       repeatId
@@ -9375,7 +9368,6 @@
       const proxiObject = getRepeatProxi({
         observe,
         hasKey,
-        key,
         keyValue: hasKey ? item?.[key] : "",
         index,
         repeatId
@@ -9597,12 +9589,21 @@
   };
 
   // src/js/mob/mob-js/modules/repeater/action/set/set-repeat-instances-map-current-data.js
-  var setRepeaterInstancesCurrentData = ({ repeatId, currentData }) => {
+  var getIndexByKey = ({ currentData, key }) => {
+    const positions = currentData.map((item, index) => [item?.[key], index]);
+    return new Map(positions.toReversed());
+  };
+  var setRepeaterInstancesCurrentData = ({
+    repeatId,
+    currentData,
+    key
+  }) => {
     const item = repeatInstancesMap.get(repeatId);
     if (!item) return;
     repeatInstancesMap.set(repeatId, {
       ...item,
-      currentData
+      currentData,
+      indexByKey: key ? getIndexByKey({ currentData, key }) : /* @__PURE__ */ new Map()
     });
   };
 
@@ -9656,7 +9657,7 @@
       const previousData = shouldRebuild ? [] : previous;
       const hasKey = listKeyExist({ current, previous: previousData, key });
       const currentData = hasKey ? getUniqueByKey({ data: current, key }) : current;
-      setRepeaterInstancesCurrentData({ repeatId, currentData });
+      setRepeaterInstancesCurrentData({ repeatId, currentData, key });
       if (hasKey) {
         const getComponentsByKey = getElementsGroupedByKey({ repeatId });
         for (const [index, currentValue] of currentData.entries()) {
@@ -9824,6 +9825,7 @@
       nativeDOMChildren: [],
       componentChildren: [],
       currentData: [],
+      indexByKey: /* @__PURE__ */ new Map(),
       initializeModule: () => {
       },
       unsubscribe: () => {
@@ -10115,7 +10117,8 @@
         const currentUnique = hasKey ? getUniqueByKey({ data: initialState, key: key2 }) : initialState;
         setRepeaterInstancesCurrentData({
           repeatId,
-          currentData: currentUnique
+          currentData: currentUnique,
+          key: key2
         });
         const initialDOMRender = getRepeatInitialRender({
           currentUnique,

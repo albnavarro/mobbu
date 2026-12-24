@@ -482,6 +482,7 @@ export const getParamsForComponentFunction = ({
             setRepeaterInstancesCurrentData({
                 repeatId,
                 currentData: currentUnique,
+                key,
             });
 
             /**

@@ -157,7 +157,7 @@ export const watchRepeat = ({
             ? getUniqueByKey({ data: current, key })
             : current;
 
-        setRepeaterInstancesCurrentData({ repeatId, currentData });
+        setRepeaterInstancesCurrentData({ repeatId, currentData, key });
 
         /**
          * Allineiamo `currentRepeaterState` ( current && index ) dei componenti giá presenti ai nuovi dati. Ogni

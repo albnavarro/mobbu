@@ -3,18 +3,19 @@
 import { repeatInstancesMap } from '../../repeat-id-instances-map';
 
 /**
- * Is the first call to populate placeholderMap. Initialize all the props.
- *
- * Here we have scopeId, content is just render from getParamsForComponent() element: we will wait the end of parse.
- * initialize: we will wait fire function.
+ * Get the list of the repeat and, with a key, the position of every item.
  *
  * @param {object} params
  * @param {string} params.repeatId
- * @returns {{ alive: boolean; value: any[] }}
+ * @returns {{ alive: boolean; value: any[]; indexByKey: Map<any, number> }}
  */
 export const getRepeaterInstancesCurrentData = ({ repeatId }) => {
     const item = repeatInstancesMap.get(repeatId);
     return item
-        ? { alive: true, value: item.currentData }
-        : { alive: false, value: [] };
+        ? {
+              alive: true,
+              value: item.currentData,
+              indexByKey: item.indexByKey,
+          }
+        : { alive: false, value: [], indexByKey: new Map() };
 };

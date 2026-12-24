@@ -4,8 +4,8 @@
  *
  * Due fonti di verità per lo stesso item:
  *
- * - il proxi `current` (closure del render, ricalcola da `currentData` a ogni lettura: con key cerca `item[key] ===
- *   keyValue`, senza key usa l'indice fissato alla creazione). Lo leggono `bindProps`/`bindObject`/`bindText` del
+ * - il proxi `current` (closure del render, ricalcola da `currentData` a ogni lettura: con key prende la posizione da
+ *   `indexByKey`, senza key usa l'indice fissato alla creazione). Lo leggono `bindProps`/`bindObject`/`bindText` del
  *   render. È l'unico stato dei nodi nativi;
  * - `currentRepeaterState` dei componenti (salvato in `componentMap`, aggiornato dal watch con l'ordine dei gruppi e una
  *   mappa `String(key) → indice`). Lo leggono `bindEvents`/`delegateEvents` e `bindProps`, che lo passa alla callback

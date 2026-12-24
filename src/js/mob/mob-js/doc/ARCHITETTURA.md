@@ -104,7 +104,9 @@ modulo distrutto può restare finché vive il contenitore: chi legge passa dall'
 
 **Istanza di repeat** (`modules/repeater/type.d.ts`): `element` (contenitore), `host` (`<mobjs-repeat>`, fino al primo
 accesso al contenitore, §5.2), `scopeId`, `observed` (una prop),
-`initialized`, `initializeModule`, `unsubscribe` (una funzione), `currentData` (lista del repeat, deduplicata per key: segue lo store appena lo stato cambia, §5.4),
+`initialized`, `initializeModule`, `unsubscribe` (una funzione), `currentData` (lista del repeat, deduplicata per key:
+segue lo store appena lo stato cambia, §5.4), `indexByKey` (key → posizione in `currentData`, vuota senza key; scritta
+insieme a `currentData` da `setRepeaterInstancesCurrentData`, unico punto),
 `componentChildren` (id dei componenti con quel `componentRepeatId`), `nativeDOMChildren` (radice di ogni item, usata per gli item
 senza componenti).
 
@@ -276,7 +278,7 @@ quindi ricevere il watcher prima della fine del suo parse. È innocuo: lo store 
 
 1. genera il `repeatId`;
 2. lo registra in `repeatIdsMap[scope]` e crea l'istanza con `initialized: false`;
-3. `currentData` = stato iniziale (deduplicato per key);
+3. `currentData` = stato iniziale (deduplicato per key), con `indexByKey`;
 4. `getRepeatInitialRender`, per ogni item:
     - crea il proxi `current`;
     - chiama `render`;
@@ -392,8 +394,9 @@ Per lo stesso item esistono due fonti, che devono coincidere sempre per gli item
 code ferme: entrambe seguono lo store dall'inizio dell'aggiornamento):
 
 - **proxi `current`** (`getRepeatProxi`): closure passata al `render` dell'item. Legge `currentData` del repeat a ogni
-  accesso (con key cerca `item[key] === keyValue`). Restituisce `REPEAT_PROXI_FAIL` se il repeat è distrutto. Lo
-  leggono `bindProps`, `bindText`, `bindObject`, `bindEffect` e i render;
+  accesso: con key la posizione viene da `indexByKey`, mai da una ricerca nella lista, perché ogni bind dell'item legge
+  il proxi a ogni aggiornamento (`repeat-current-lookup.test.js`). Restituisce `REPEAT_PROXI_FAIL` se il
+  repeat è distrutto. Lo leggono `bindProps`, `bindText`, `bindObject`, `bindEffect` e i render;
 - **`currentRepeaterState`** nel record del componente. Alla creazione si legge dal proxi dell'item: l'attributo del
   segnaposto porta a `currentRepeaterValueMap`, che conserva il proxi (`getComponentRepeaterState`). Un segnaposto può
   restare in attesa nel DOM mentre il repeat si aggiorna, e i valori scritti al render sarebbero vecchi. Poi lo aggiorna
@@ -581,6 +584,7 @@ Prima di aggiungere una mappa o una ricerca nel DOM, verificare se una di queste
 | moduli di uno scope dentro un contenitore                | `getRepeatOrInvalidateInsideElement` (`skipInitialized` per inizializzare, tutti per distruggere, `includeParentElement` per un item rimosso) |
 | componenti di uno scope dentro uno o più nodi            | `destroyComponentInsideNodeById` (ricorsivo sull'albero `child`, una sola scansione per tutti i nodi)                                         |
 | componenti, nodi nativi e dati di un repeat              | `getRepeaterComponentChildren`, `getRepeaterNativeDOMChildren`, `getRepeaterInstancesCurrentData`                                             |
+| posizione di un item nella lista del repeat, per key     | `indexByKey` (`getRepeaterInstancesCurrentData`)                                                                                              |
 | componenti di un item per key                            | `getElementsGroupedByKey`, `getRepeaterInnerWrap`                                                                                             |
 | prop dei moduli di uno scope che contengono un nodo      | `getEnclosingObserved` (risale dal nodo alla radice dello scope con `moduleContainers`)                                                       |
 | ridisegnare un nodo al cambio dello stato, con pulizia   | `createBindWatcher`; `createContentBind` se il disegno è una stringa HTML                                                                     |
