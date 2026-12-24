@@ -3,27 +3,11 @@
 Comportamenti del codice che sembrano bug o incoerenze, trovati scrivendo i test o usando le librerie. Qui stanno solo
 le voci **aperte**.
 
-**Voci aperte: 107, 108.** Prossimo numero: **109**.
+**Voci aperte: 108.** Prossimo numero: **109**.
 
-Le voci 1–106 sono chiuse: `archivio/INCOERENZE.md`. "INCOERENZA n" nel codice e nei test rimanda lì.
+Le voci 1–107 sono chiuse: `archivio/INCOERENZE.md`. "INCOERENZA n" nel codice e nei test rimanda lì.
 
 ## Voci aperte
-
-### 107. Custom element spostato da un repeat con key: id vuoto e callback spenti
-
-- **Dove**: `src/js/mob/mob-js/web-component/user-component.js`, `disconnectedCallback` → `resetParams()`.
-- **Cosa**: spostare un nodo nel DOM vuol dire staccarlo e riattaccarlo. Se la radice di un componente è un custom
-  element, `disconnectedCallback` lo tratta come distrutto: chiama il callback dell'utente, azzera id e parametri e mette
-  `active` a `false`. Il `connectedCallback` successivo non lo riattiva.
-- **Effetto**: dopo il riordino di una lista con key, per i soli item spostati: `getId()` restituisce `''`,
-  `attributeChangedCallback` non scatta più, `disconnectedCallback` è già scattato e non scatta alla distruzione vera. Il
-  componente MobJs (stato, bind, eventi) continua a funzionare. Gli item che non cambiano posizione non sono coinvolti.
-- **Test**: `test/browser/mob-js/repeat-dom-moves.test.js` → "custom element che cambia posizione: resta attivo"
-  (`todo`).
-- **Correzione candidata**: distinguere lo spostamento dalla distruzione. La distruzione passa sempre da
-  `removeAndDestroyById`, che toglie il componente da `componentMap`: al `connectedCallback`, se il componente esiste
-  ancora, si ripristinano id, parametri e `active`. Da decidere se durante lo spostamento i callback dell'utente devono
-  scattare, come fa un custom element nativo, oppure no.
 
 ### 108. `getRefs` conserva il vecchio ordine se un repeat riordina i nodi senza aggiungerne
 

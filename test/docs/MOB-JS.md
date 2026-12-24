@@ -218,7 +218,9 @@ atteso si legge dallo store dopo ogni scrittura, senza i controlli sui nodi cons
 `repeat-mixed-items.test.js`: item con componente e item nativi nella stessa lista, e item che cambiano tipo con un
 invalidate interno (INCOERENZA 83). `repeat-dom-moves.test.js`: con key si staccano solo i nodi rimossi o fuori ordine,
 nel numero minimo (contati con un MutationObserver); focus, scroll e callback dei custom element che restano al loro
-posto. `refs-order.test.js`: ordine dei ref con lo stesso nome dopo gli aggiornamenti di un repeat, senza un ordinamento
+posto o si spostano. `custom-element-callbacks.test.js`: INCOERENZA 107 (componente con un custom element come radice
+spostato da un repeat, a mano o dal pin di MobMotion: resta attivo; `disconnectedCallback` una volta sola, alla
+distruzione). `refs-order.test.js`: ordine dei ref con lo stesso nome dopo gli aggiornamenti di un repeat, senza un ordinamento
 per ref. `repeat-async-update.test.js`:
 INCOERENZE 66 (invalidate nell'item e repeat lento sulla stessa prop) e 67 (modulo creato dal render di un repeat che
 perde un cambio prima di attaccare il watch). `repeat-bind-missed-update.test.js`: INCOERENZA 68 (la stessa finestra nei moduli

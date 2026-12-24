@@ -1,9 +1,8 @@
 /**
  * Repeat con key: un aggiornamento tocca solo i nodi nuovi, rimossi o fuori ordine. Gira NEL BROWSER.
  *
- * Un nodo già al posto giusto non si stacca mai dal DOM: staccarlo perde focus e scroll, chiama il
- * `disconnectedCallback` di un custom element vivo e costa stile e layout dell'intero item. Le mosse si contano con un
- * MutationObserver sul contenitore, i tempi non si misurano.
+ * Un nodo già al posto giusto non si stacca mai dal DOM: staccarlo perde focus e scroll e costa stile e layout
+ * dell'intero item. Le mosse si contano con un MutationObserver sul contenitore, i tempi non si misurano.
  *
  * Spec: src/js/mob/mob-js/doc/ARCHITETTURA.md §5.4.
  */
@@ -18,7 +17,7 @@ const log = [];
 /** @type {Record<string, any>} */
 let host = {};
 
-/** Componente la cui radice è un custom element: i suoi callback dicono se il nodo è uscito dal DOM. */
+/** Componente la cui radice è un custom element: i suoi callback dicono se il componente è stato creato o distrutto. */
 const Item = MobJs.createComponent({
     tag: 'test-moves-item',
     component: ({ getState }) =>
@@ -272,25 +271,20 @@ await test('custom element che resta al suo posto: nessun callback in più, rest
     eq(log.join(' '), 'disconnected:a', 'distruzione');
 });
 
-await test(
-    'custom element che cambia posizione: resta attivo',
-    async () => {
-        await set('ab');
-        const element = /** @type {any} */ (item('elements', 'a'));
-        const id = element.getId();
+await test('custom element che cambia posizione: resta attivo (INCOERENZA 107)', async () => {
+    await set('ab');
+    const element = /** @type {any} */ (item('elements', 'a'));
+    const id = element.getId();
+    log.length = 0;
 
-        // Uno dei due deve muoversi: si controllano entrambi.
-        await set('ba');
-        log.length = 0;
-        item('elements', 'a').dataset.x = '1';
-        item('elements', 'b').dataset.x = '2';
-        eq(element.getId(), id, 'id');
-        eq(log.join(' '), 'attr:1 attr:2', 'attributeChangedCallback');
-    },
-    {
-        todo: 'INCOERENZA 107 (test/docs/INCOERENZE.md): custom element spostato da un repeat con key, id vuoto e callback spenti',
-    }
-);
+    // Uno dei due deve muoversi: si controllano entrambi.
+    await set('ba');
+    eq(log.join(' '), '', 'nessun callback durante lo spostamento');
+    item('elements', 'a').dataset.x = '1';
+    item('elements', 'b').dataset.x = '2';
+    eq(element.getId(), id, 'id');
+    eq(log.join(' '), 'attr:1 attr:2', 'attributeChangedCallback');
+});
 
 await test('nodi estranei nel contenitore: tolti al primo aggiornamento', async () => {
     await set('ab');

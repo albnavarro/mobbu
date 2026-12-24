@@ -416,6 +416,12 @@ export const defineUserComponent = (componentList) => {
                     }
                 }
 
+                /**
+                 * Native callback, fired also when the node is only moved ( keyed repeat, pin, manual move ): at this
+                 * point a move and a destroy look the same.
+                 *
+                 * - The component is not touched here, see `removeCustomComponent`.
+                 */
                 disconnectedCallback() {
                     if (!this.shadowRoot) return;
                     const host = this.shadowRoot?.host;
@@ -423,22 +429,35 @@ export const defineUserComponent = (componentList) => {
                     removeUserPlaceholder(
                         /** @type {import('./type').UserComponent} */ (host)
                     );
-
-                    if (!this.active) return;
-
-                    _disconnectedCallback?.({
-                        context: this,
-                        params: this.#params,
-                    });
-
-                    this.resetParams();
                 }
 
+                /**
+                 * The component is destroyed: every destroy goes through here ( `removeAndDestroyById` ).
+                 *
+                 * - Fire the user `disconnectedCallback` once, with the node already detached.
+                 * - Not active before the callback: a callback that removes its own component does not fire it again.
+                 * - An error in the callback does not stop the destroy.
+                 */
                 removeCustomComponent() {
                     if (!this.shadowRoot || !this.active) return;
 
                     // eslint-disable-next-line unicorn/prefer-dom-node-remove
                     this.parentElement?.removeChild(this);
+                    this.active = false;
+
+                    try {
+                        _disconnectedCallback?.({
+                            context: this,
+                            params: this.#params,
+                        });
+                    } catch (error) {
+                        console.error(
+                            `[MobJs] disconnectedCallback error for ${this.#componentname}:${this.#componentId}:`,
+                            error
+                        );
+                    }
+
+                    this.resetParams();
                 }
 
                 adoptedCallback() {

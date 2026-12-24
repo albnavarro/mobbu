@@ -171,10 +171,17 @@ export interface ComponentParsed<T> {
      * effect to child component. `default = false`.
      */
     scoped?: boolean;
+    /**
+     * Fired once, when the custom element of the component is ready. Not fired when the node is moved.
+     */
     connectedCallback?: (arg0: {
         context: object;
         params: ComponentPropsType<T, T>;
     }) => void;
+    /**
+     * Fired once, when the component is destroyed by MobJs. Unlike the native callback it is not fired when the node is
+     * only detached: moved by a keyed repeat, moved or removed by external code.
+     */
     disconnectedCallback?: (arg0: {
         context: object;
         params: ComponentPropsType<T, T>;

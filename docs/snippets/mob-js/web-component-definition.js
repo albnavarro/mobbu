@@ -26,10 +26,10 @@ export const myComponentDefinition = MobJs.createComponent(
          * Web component methods.
          */
         connectedCallback: ({ context, params }) => {
-            //
+            // Component created, fired once.
         },
         disconnectedCallback: ({ context, params }) => {
-            //
+            // Component destroyed, fired once. Not fired when the node is moved.
         },
         adoptedCallback: ({ context, params }) => {
             //

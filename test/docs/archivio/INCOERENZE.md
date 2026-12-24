@@ -1,6 +1,6 @@
-# Archivio — incoerenze 1–106
+# Archivio — incoerenze 1–107
 
-Storico chiuso (2026-12-09 – 2026-12-22): ogni voce è corretta oppure confermata come comportamento voluto. Non si
+Storico chiuso (2026-12-09 – 2026-12-24): ogni voce è corretta oppure confermata come comportamento voluto. Non si
 aggiorna. Le voci aperte e le nuove stanno in `test/docs/INCOERENZE.md`.
 
 - I numeri sono quelli citati come "INCOERENZA n" nel codice, nei test e nei documenti di `test/docs/`. Non sono in
@@ -2330,6 +2330,30 @@ this.style.visibility = 'hidden'` del costruttore, pensato per i segnaposto con 
   `chunkIdsByCurrentValue` (sostituito da `getElementsGroupedByIndex`), `repeaterhasComponentChildren` e il parametro
   `currentChildren`.
 - **Esito** (2026-12-15): **corretto**. Doc: ARCHITETTURA §5.4, §11.1.
+
+### 107. Custom element spostato da un repeat con key: id vuoto e callback spenti — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/web-component/user-component.js`, `disconnectedCallback` → `resetParams()`.
+- **Cosa**: spostare un nodo nel DOM vuol dire staccarlo e riattaccarlo. Se la radice di un componente è un custom
+  element, `disconnectedCallback` lo tratta come distrutto: chiama il callback dell'utente, azzera id e parametri e mette
+  `active` a `false`. Il `connectedCallback` successivo non lo riattiva.
+- **Effetto**: dopo il riordino di una lista con key, per i soli item spostati: `getId()` restituisce `''`,
+  `attributeChangedCallback` non scatta più, `disconnectedCallback` è già scattato e non scatta alla distruzione vera. Il
+  componente MobJs (stato, bind, eventi) continua a funzionare. Gli item che non cambiano posizione non sono coinvolti.
+- **Test**: `test/browser/mob-js/repeat-dom-moves.test.js` → "custom element che cambia posizione: resta attivo"
+  (`todo`).
+- **Correzione candidata**: distinguere lo spostamento dalla distruzione. La distruzione passa sempre da
+  `removeAndDestroyById`, che toglie il componente da `componentMap`: al `connectedCallback`, se il componente esiste
+  ancora, si ripristinano id, parametri e `active`. Da decidere se durante lo spostamento i callback dell'utente devono
+  scattare, come fa un custom element nativo, oppure no.
+- **Esito** (2026-12-24): **corretto** (decisione dell'utente). La correzione candidata non bastava: quando scatta il
+  `disconnectedCallback` nativo il componente è ancora in `componentMap` sia per uno spostamento sia per una
+  distruzione, e il callback dell'utente sarebbe già partito. Callback dell'utente e `resetParams()` sono ora in
+  `removeCustomComponent()`, da cui passa ogni distruzione; il callback nativo gestisce solo i segnaposto. Il problema
+  era più ampio della voce: riguardava anche un custom element dentro la radice dell'item, il pin di MobMotion e ogni
+  nodo spostato da codice esterno. Un errore nel callback è segnalato in console e non ferma la distruzione. Test senza
+  `todo` più `test/browser/mob-js/custom-element-callbacks.test.js`: rossi sul codice precedente, verdi ora.
+  ARCHITETTURA §13 V10.
 
 ## MobMotion — DOM
 

@@ -85,6 +85,13 @@
             }
         },
         {
+            "component": "mob-paragraph",
+            "props": {
+                "style": "medium"
+            },
+            "content": "<p><span class='quote'>connectedCallback</span> and <span class='quote'>disconnectedCallback</span> follow the life of the component, not the position of its node. Each one fires once: when the component is created and when MobJs destroys it. Unlike the native callbacks, they do not fire when the node is only moved, for example when a repeat with a key is reordered, or when external code detaches it.</p>"
+        },
+        {
             "component": "mob-spacer",
             "props": {
                 "style": "medium"

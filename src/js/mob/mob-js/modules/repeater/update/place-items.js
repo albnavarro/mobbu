@@ -50,8 +50,8 @@ const getStableNodes = ({ nodes, currentPosition }) => {
 /**
  * Put the items in the container in the given order, with the fewest DOM moves.
  *
- * - A node already in the right order is never detached: detaching it loses focus, scroll and running animations, fires
- *   the `disconnectedCallback` of a custom element and costs style and layout of the whole item.
+ * - A node already in the right order is never detached: detaching it loses focus, scroll and running animations, and
+ *   costs style and layout of the whole item.
  * - New nodes and nodes out of order are inserted in groups, one insertion for each group of consecutive nodes.
  * - The container belongs to the repeater: every other node is removed.
  *

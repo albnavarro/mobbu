@@ -11,7 +11,8 @@ Descrive solo il presente: come si è arrivati qui, e le alternative scartate, s
 
 Se documento e codice non coincidono vale il codice: si aggiorna il documento. I riferimenti sono a funzioni e file
 (percorsi relativi a `src/js/mob/mob-js/`), non a numeri di riga. Stato del codice: 2026-12-15 (`c0113c08d`); per i
-bind (§2.1, §6, §9, I14), le mosse nel DOM del repeat (§5.4), la rimozione degli item (§11.1) e i ref (§6) 2026-12-24.
+bind (§2.1, §6, §9, I14), le mosse nel DOM del repeat (§5.4), la rimozione degli item (§11.1), i ref (§6) e i
+callback dei custom element (V10) 2026-12-24.
 
 Documenti collegati:
 
@@ -211,7 +212,7 @@ return an element`;
 9. `transferAllAttributes`, `applyBindEffectFromComponent`, `setElementById` (elemento reale + `weakElementMap`).
 10. `applyBindEvents`.
 11. Con `scoped`: `await fireOnMountCallback` subito. **Punto di await B.**
-12. `initializeCustomComponent` (callback del custom element).
+12. `initializeCustomComponent` (`connectedCallback` dell'utente, V10).
 13. Nella lista `functionToFireAtTheEnd`: id del componente, onMount e watcher di `bindProps`. I moduli non si
     raccolgono qui: si leggono dalle istanze nella fase finale.
 
@@ -354,9 +355,8 @@ Nessuno conserva la funzione `initializeModule` per chiamarla dopo.
       `key`) la radice viene da loro, altrimenti è quella salvata in `nativeDOMChildren` (`getItemRoot`, `update/item.js`).
       Una lista può essere mista, e un invalidate dentro l'item può aggiungere o togliere i suoi componenti;
     - con `key` il DOM lo scrive solo `placeItems` (`update/place-items.js`): inserisce i nodi nuovi e sposta il minor
-      numero possibile di nodi fuori ordine. Un nodo già in ordine **non si stacca mai**: perderebbe focus e scroll, e un
-      custom element riceverebbe `disconnectedCallback` da vivo. Il contenitore è del repeat: ogni altro nodo viene
-      tolto;
+      numero possibile di nodi fuori ordine. Un nodo già in ordine **non si stacca mai**: perderebbe focus e scroll. Il
+      contenitore è del repeat: ogni altro nodo viene tolto;
     - poi `await` del parse del contenitore. I componenti nuovi leggono valore e indice dal proxi dell'item quando
       nascono (§5.6): non serve riallinearli dopo.
 6. In `useNextLoop`:
@@ -758,3 +758,10 @@ Scelte confermate dall'utente e limiti noti: non vanno riproposti come difetti.
 - **V9 — `bindText` e `bindObject` scrivono solo se cambia l'output** (§6). A parità di risultato focus, testo digitato e
   nodi interni restano (`bind-update.test.js`). Di conseguenza un contenuto modificato da codice esterno non viene
   ripristinato finché l'output resta uguale.
+- **V10 — I callback del custom element seguono il componente, non il nodo.** Se la radice di un componente è un custom
+  element, il `connectedCallback` dell'utente scatta una volta durante il parse del componente
+  (`initializeCustomComponent`, §3.2 punto 12) e il `disconnectedCallback` una volta alla distruzione
+  (`removeCustomComponent`, chiamato da `removeAndDestroyById`). Il callback nativo scatta anche quando il nodo viene
+  solo spostato (repeat con `key`, pin di MobMotion, codice esterno) e in quel momento non si distingue da una
+  distruzione: gestisce solo i segnaposto. Di conseguenza un nodo tolto a mano con `element.remove()` non chiama
+  `disconnectedCallback` finché MobJs non distrugge il componente (`custom-element-callbacks.test.js`).
