@@ -1,4 +1,4 @@
-# Archivio — incoerenze 1–107
+# Archivio — incoerenze 1–107 e 109
 
 Storico chiuso (2026-12-09 – 2026-12-24): ogni voce è corretta oppure confermata come comportamento voluto. Non si
 aggiorna. Le voci aperte e le nuove stanno in `test/docs/INCOERENZE.md`.
@@ -2501,6 +2501,20 @@ scrollerHeight * (100 - align) / 100 - offset) / range`: neutro con il top dell'
   `update: true`. Test in `test/node/mob-core/raf/raf-utils.test.js`: "unFreeze dopo che il frame della entry è passato
   durante il freeze: consegnata, il loop si ferma" (guardia: con l'opzione non più disponibile non c'è un rosso sul
   codice precedente con le stesse chiamate).
+
+### 109. `useVelocity`: speed sotto 1 e negativa mentre la spring si ferma — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/event/velocity-utils/handle-velocity.js`, valori passati ai callback da `subscribe` e
+  `onComplete` della spring.
+- **Cosa**: la documentazione dice che i valori partono da un minimo di 1, per usarli come moltiplicatore. Il limite era
+  solo su `rawSpeed`/`rawSpeedX`/`rawSpeedY`: a fine movimento la spring attraversa 1 e prosegue sotto. Misurato: minimo
+  0.4 con un movimento normale, −1.3 con uno molto veloce.
+- **Effetto nell'app**: `canvas/n1` usa `speed` come `scale`: elementi rimpiccioliti e, con un valore negativo, ribaltati.
+- **Test**: `test/browser/mob-motion/core-dom.test.js` → "useVelocity: speed, speedX e speedY mai sotto 1, anche mentre la
+  spring si ferma".
+- **Esito** (2026-12-24): **corretto** (decisione dell'utente). `limitSpeed` porta a 1 i valori più bassi; la spring non
+  cambia. Resta la risalita successiva della spring, sopra 1: 1.04–1.08 con movimenti normali, ~0.85s dopo il ritorno a 1.
+  Test rosso sul codice precedente, verde ora.
 
 ## MobMotion — plugin
 

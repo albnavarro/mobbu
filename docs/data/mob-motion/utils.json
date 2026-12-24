@@ -54,7 +54,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "The calculated values start from a minimum of 1, this to facilitate use as a <span class='quote'>multiplier</span>.<br/>The value is interpolated by a spring to handle the easing."
+            "content": "The calculated values start from a minimum of 1, this to facilitate use as a <span class='quote'>multiplier</span>.<br/>The value is interpolated by a spring to handle the easing, but it never goes below 1, even while the spring settles."
         },
         {
             "component": "mob-spacer",

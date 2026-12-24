@@ -3,9 +3,9 @@
 Comportamenti del codice che sembrano bug o incoerenze, trovati scrivendo i test o usando le librerie. Qui stanno solo
 le voci **aperte**.
 
-**Voci aperte: 108.** Prossimo numero: **109**.
+**Voci aperte: 108.** Prossimo numero: **110**.
 
-Le voci 1–107 sono chiuse: `archivio/INCOERENZE.md`. "INCOERENZA n" nel codice e nei test rimanda lì.
+Le voci 1–107 e 109 sono chiuse: `archivio/INCOERENZE.md`. "INCOERENZA n" nel codice e nei test rimanda lì.
 
 ## Voci aperte
 

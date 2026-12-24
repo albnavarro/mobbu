@@ -14815,6 +14815,7 @@
   };
   var tweenInstance;
   var callbacks12 = /* @__PURE__ */ new Map();
+  var limitSpeed = (value) => Math.max(1, value);
   var getDynamicThreshold = (currentSpeed) => {
     if (currentSpeed <= 1) return directionThresholdBase;
     const exponentialMultiplier = Math.exp(
@@ -14977,9 +14978,9 @@
         if (tweenInstance !== sessionInstance) return;
         for (const callback2 of callbacks12.values()) {
           callback2({
-            speed,
-            speedX,
-            speedY,
+            speed: limitSpeed(speed),
+            speedX: limitSpeed(speedX),
+            speedY: limitSpeed(speedY),
             clientX: currentClientX,
             clientY: currentClientY,
             directionX: currentDirectionX,
@@ -14999,9 +15000,9 @@
         if (tweenInstance !== sessionInstance) return;
         for (const callback2 of callbacks12.values()) {
           callback2({
-            speed,
-            speedX,
-            speedY,
+            speed: limitSpeed(speed),
+            speedX: limitSpeed(speedX),
+            speedY: limitSpeed(speedY),
             clientX: currentClientX,
             clientY: currentClientY,
             directionX: 0,

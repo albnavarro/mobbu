@@ -137,6 +137,9 @@ Le librerie tengono molto stato **a livello di modulo** (Map/Set/let top-level).
       si verifica pochi frame dopo l'evento, mai vicino alla scadenza. I debounce di MobCore si annullano quando
       l'ultimo callback fa unsubscribe (INCOERENZA 20, corretta): un test che distrugge le sue istanze non lascia
       timer al test dopo. `waitMs(ms)` solo nei test che misurano il tempo stesso (`debounced-events.test.js`).
+    - **Ritorno a riposo di una spring**: il valore finale viene attraversato più volte prima di fermarsi. Aspettare
+      che non arrivino più chiamate per qualche frame, non il primo valore uguale a quello finale (`core-dom.test.js`,
+      `useVelocity`).
     - **Durata a frame**: i test DOM durano un numero fisso di frame, non di CPU. Timeout con margine ampio
       (`waitFor` 3s di default: alzarlo se l'attesa normale supera ~1/3; runner 30s per file).
     - Dopo un test nuovo che dipende dal tempo: `MOB_TEST_CPU_THROTTLE=4 MOB_TEST_REPEAT=5` sul file (§2).

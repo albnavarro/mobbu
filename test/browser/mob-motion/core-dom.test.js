@@ -120,19 +120,47 @@ await test('useVelocity: velocità > 1 in movimento, direzione e distanza; ritor
     eq(moving.completed, false);
 
     // Fine movimento: debounce 200ms, poi la spring torna a 1; completed dopo altri 120ms.
+    // La spring attraversa 1 e prosegue sotto prima di fermarsi: un valore 1 da solo può essere un passaggio
+    // (fallimento raro, a caso). È ferma quando non arrivano più chiamate.
+    let received = 0;
+    let still = 0;
     const end = await waitFor(
         () => {
+            still = calls.length === received ? still + 1 : 0;
+            received = calls.length;
             const last = calls.at(-1);
-            return last.speed === 1 && last.completed ? last : undefined;
+            return still >= 5 && last.completed ? last : undefined;
         },
         // La spring impiega ~2.3s a tornare a 1: margine sul timeout di default (3s).
         { label: 'ritorno a 1', timeout: 5000 }
     );
+    eq(end.speed, 1);
     eq(end.speedX, 1);
     eq(end.speedY, 1);
     eq(end.directionX, 0);
     eq(end.directionY, 0);
     unsubscribe();
+});
+
+// Movimento molto veloce: senza limite la spring scendeva fino a valori negativi (INCOERENZA 109).
+await test('useVelocity: speed, speedX e speedY mai sotto 1, anche mentre la spring si ferma', async () => {
+    /** @type {any[]} */
+    const calls = [];
+    const unsubscribe = MobMotionCore.useVelocity((data) => calls.push(data));
+    try {
+        await move({ from: [100, 750], dx: 300, dy: -200, count: 10 });
+        const top = Math.max(...calls.map(({ speed }) => speed));
+        ok(top > 1, `in movimento: speed ${top}`);
+
+        // La spring attraversa 1 dopo ~0.9s: a 1.6s è passata dal punto più basso.
+        await waitMs(1600);
+        for (const name of ['speed', 'speedX', 'speedY']) {
+            const min = Math.min(...calls.map((data) => data[name]));
+            eq(min, 1, `${name}: minimo`);
+        }
+    } finally {
+        unsubscribe();
+    }
 });
 
 await test('useVelocity: valori minimi 1 da fermo; nessuna chiamata dopo unsubscribe', async () => {

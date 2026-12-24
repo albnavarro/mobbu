@@ -98,6 +98,16 @@ let tweenInstance;
 const callbacks = new Map();
 
 /**
+ * Valore neutro e minimo di speed, speedX e speedY: sono usati come moltiplicatori.
+ *
+ * - La spring attraversa il valore neutro prima di fermarsi: con un movimento veloce arriverebbe a valori negativi.
+ *
+ * @param {number} value
+ * @returns {number}
+ */
+const limitSpeed = (value) => Math.max(1, value);
+
+/**
  * Calcola il threshold dinamico con curva esponenziale
  *
  * - Minimo: 2px (movimento fermo/lento)
@@ -432,9 +442,9 @@ const init = () => {
 
             for (const callback of callbacks.values()) {
                 callback({
-                    speed,
-                    speedX,
-                    speedY,
+                    speed: limitSpeed(speed),
+                    speedX: limitSpeed(speedX),
+                    speedY: limitSpeed(speedY),
                     clientX: currentClientX,
                     clientY: currentClientY,
                     directionX: currentDirectionX,
@@ -465,9 +475,9 @@ const init = () => {
 
             for (const callback of callbacks.values()) {
                 callback({
-                    speed,
-                    speedX,
-                    speedY,
+                    speed: limitSpeed(speed),
+                    speedX: limitSpeed(speedX),
+                    speedY: limitSpeed(speedY),
                     clientX: currentClientX,
                     clientY: currentClientY,
                     directionX: 0,
