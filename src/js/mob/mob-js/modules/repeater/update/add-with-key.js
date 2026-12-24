@@ -1,8 +1,10 @@
 // @ts-check
 
-import { getElementsGroupedByKey } from '../../../component/action/element';
+import {
+    getElementsGroupedByKey,
+    getIdByElement,
+} from '../../../component/action/element';
 import { getComponentNameByElement } from '../../../component/action/component';
-import { getRepeaterInnerWrap } from '../../../component/action/repeater';
 import { getDefaultComponent } from '../../../component/create-component';
 import { getRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
 import {
@@ -10,21 +12,26 @@ import {
     getUniqueByKey,
     mixPreviousAndCurrentData,
 } from '../utils';
-import {
-    destroyItemWithComponents,
-    getItemWithComponentsRoot,
-} from './item-with-components';
-import { destroyNativeItem } from './native-item';
+import { destroyItems, getItemRoot } from './item';
+import { placeItems } from './place-items';
 import { updateRepeaterWithKey } from './utils';
 
 /**
- * @param {object} params
- * @param {HTMLElement} params.container
- * @param {HTMLElement} params.element
+ * Debug mode: `placeItems` removes the comments with the component name, add them again before the items, as the parse
+ * does.
+ *
+ * @param {(HTMLElement | undefined)[]} nodes
+ * @returns {void}
  */
-const addDebugToComponent = ({ element, container }) => {
-    const componentName = getComponentNameByElement(element);
-    container.insertAdjacentHTML('beforeend', `<!-- ${componentName} --> `);
+const addDebugComments = (nodes) => {
+    for (const node of nodes) {
+        if (!node || !getIdByElement({ element: node })) continue;
+
+        node.insertAdjacentHTML(
+            'beforebegin',
+            `<!-- ${getComponentNameByElement(node)} --> `
+        );
+    }
 };
 
 /**
@@ -80,75 +87,62 @@ export const addWithKey = ({
      */
     const getComponentsToRemove = getElementsGroupedByKey({ repeatId });
 
-    for (const item of getItemToRemoveByKey(previous, currentUnique, key)) {
-        const keyValue = item?.[key];
-        const components = getComponentsToRemove(keyValue);
+    destroyItems({
+        id,
+        items: getItemToRemoveByKey(previous, currentUnique, key).map(
+            (item) => {
+                const components = getComponentsToRemove(item?.[key]);
 
-        if (components.length > 0) {
-            destroyItemWithComponents({ id, components });
-            continue;
-        }
-
-        const element = rootByKey.get(keyValue);
-        if (element) destroyNativeItem({ id, element });
-    }
-
-    /**
-     * ## RESET
-     *
-     * Components grouped again, after the removals. One scan for the whole list, not one for each item.
-     */
-    const getPersistentComponents = getElementsGroupedByKey({ repeatId });
-    const { debug } = getDefaultComponent();
-
-    repeaterParentElement.replaceChildren();
-    const fragment = new DocumentFragment();
+                return {
+                    components,
+                    root: getItemRoot({
+                        components,
+                        nativeRoot: rootByKey.get(item?.[key]),
+                    }),
+                };
+            }
+        ),
+    });
 
     /**
-     * ## NEW DOM
+     * ## NEW LIST
      *
      * Follow the sequence of the new list, one node for each item: rendered if new, the same node if persistent.
+     *
+     * - Components grouped again, after the removals. One scan for the whole list, not one for each item.
      */
-    for (const { isNewElement, keyValue, index } of mixPreviousAndCurrentData(
-        currentUnique,
-        previous,
-        key
-    )) {
-        if (isNewElement) {
-            const newElement = updateRepeaterWithKey({
-                currentValue: currentUnique[index],
-                index,
-                state,
-                repeatId,
-                key,
-                keyValue,
-                render,
-            });
+    const getPersistentComponents = getElementsGroupedByKey({ repeatId });
 
-            if (newElement) fragment.append(newElement);
-            continue;
-        }
+    const nodes = mixPreviousAndCurrentData(currentUnique, previous, key).map(
+        ({ isNewElement, keyValue, index }) =>
+            isNewElement
+                ? updateRepeaterWithKey({
+                      currentValue: currentUnique[index],
+                      index,
+                      state,
+                      repeatId,
+                      key,
+                      keyValue,
+                      render,
+                  })
+                : getItemRoot({
+                      components: getPersistentComponents(keyValue),
+                      nativeRoot: rootByKey.get(keyValue),
+                  })
+    );
 
-        const components = getPersistentComponents(keyValue);
+    /**
+     * ## DOM
+     *
+     * Insert the new nodes and move the ones out of order, the others are not touched.
+     */
+    placeItems({
+        container: repeaterParentElement,
+        nodes: nodes.filter((node) => node !== null && node !== undefined),
+    });
 
-        if (components.length > 0) {
-            fragment.append(getItemWithComponentsRoot({ components }));
+    const { debug } = getDefaultComponent();
+    if (debug) addDebugComments(nodes);
 
-            const [{ id: componentId, element }] = components;
-            if (debug && !getRepeaterInnerWrap({ id: componentId })) {
-                addDebugToComponent({
-                    element,
-                    container: repeaterParentElement,
-                });
-            }
-
-            continue;
-        }
-
-        const element = rootByKey.get(keyValue);
-        if (element) fragment.append(element);
-    }
-
-    repeaterParentElement.append(fragment);
     return currentUnique;
 };

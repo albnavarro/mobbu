@@ -55,37 +55,50 @@ export const getRefsSorter = (refs) => {
 };
 
 /**
+ * Refs still inside the component: the others are cancelled by invalidate/repeater.
+ *
  * @param {object} params
- * @param {{ [key: string]: HTMLElement[] }} params.refs
- * @param {string} params.refName
- * @param {HTMLElement} params.element
+ * @param {HTMLElement[]} params.refs
+ * @param {HTMLElement} params.element - Component root.
+ * @returns {HTMLElement[]}
  */
-const mergeRefsAndOrder = ({ refs, refName, element }) => {
-    return {
-        ...refs,
-        [refName]: getRefsSorter([...refs[refName], element]),
-    };
-};
+const getActiveRefs = ({ refs, element }) =>
+    refs.filter((ref) => element.contains(ref));
 
 /**
+ * Add the refs found by `getBindRefs` to their components.
+ *
+ * - The new refs are already in document order ( `querySelectorAll` ): no sort if the component has no active refs with
+ *   that name.
+ * - Cancelled refs are removed before the sort: a detached node has no position, comparing it gives a wrong order.
+ * - Otherwise one sort for the whole group: comparing the position of two nodes is a DOM operation, a sort for each ref
+ *   is quadratic on a list.
+ *
  * @param {{ [key: string]: { element: HTMLElement; scopeId: string }[] }} refs
  */
 export const addBindRefsToComponent = (refs) => {
     for (const [refName, entries] of Object.entries(refs)) {
-        for (const { element, scopeId } of entries) {
+        const entriesByScope = Map.groupBy(entries, ({ scopeId }) => scopeId);
+
+        for (const [scopeId, scopeEntries] of entriesByScope) {
             const item = componentMap.get(scopeId);
-            if (!item) continue;
+            if (!item?.refs) continue;
 
-            const { refs: previousRef } = item;
-            if (!previousRef) continue;
-
-            const newRefs = Object.hasOwn(previousRef, refName)
-                ? mergeRefsAndOrder({ refs: previousRef, refName, element })
-                : { ...previousRef, [refName]: [element] };
+            const { refs: previousRef, element: root } = item;
+            const elements = scopeEntries.map(({ element }) => element);
+            const activeRefs = Object.hasOwn(previousRef, refName)
+                ? getActiveRefs({ refs: previousRef[refName], element: root })
+                : [];
 
             componentMap.set(scopeId, {
                 ...item,
-                refs: newRefs,
+                refs: {
+                    ...previousRef,
+                    [refName]:
+                        activeRefs.length > 0
+                            ? getRefsSorter([...activeRefs, ...elements])
+                            : elements,
+                },
             });
         }
     }
@@ -103,14 +116,11 @@ export const getBindRefsById = ({ id }) => {
     const { refs, element } = item;
     if (!refs) return {};
 
-    /**
-     * Remove ref cancelled by invalidate/repeater
-     */
     const refsUpdated = Object.entries(refs)
         .map(([name, collection]) => {
             return {
                 name,
-                collection: collection.filter((ref) => element.contains(ref)),
+                collection: getActiveRefs({ refs: collection, element }),
             };
         })
         .reduce((previous, current) => {

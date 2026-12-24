@@ -8370,22 +8370,29 @@
   };
 
   // src/js/mob/mob-js/component/action/remove-and-destroy/destroy-component-inside-node-by-id.js
-  var destroyComponentInsideNodeById = ({ id, container }) => {
-    const instanceValue = componentMap.get(id);
-    const child = instanceValue?.child;
+  var isInsideContainers = ({ element, containers }) => {
+    let node = element.parentNode;
+    while (node) {
+      if (containers.has(node)) return true;
+      node = node.parentNode;
+    }
+    return false;
+  };
+  var destroyChildrenInside = ({ id, containers }) => {
+    const child = componentMap.get(id)?.child;
     if (!child) return;
-    const allChild = Object.values(child ?? {}).flat();
-    for (const id2 of allChild) {
-      const state = componentMap.get(id2);
-      if (!state) continue;
-      const element = state?.element;
-      if (element && element !== container && container?.contains(element)) {
-        removeAndDestroyById({ id: id2 });
+    for (const childId of Object.values(child).flat()) {
+      const element = componentMap.get(childId)?.element;
+      if (element && isInsideContainers({ element, containers })) {
+        removeAndDestroyById({ id: childId });
         continue;
       }
-      const currentId = state?.id ?? "";
-      destroyComponentInsideNodeById({ id: currentId, container });
+      destroyChildrenInside({ id: childId, containers });
     }
+  };
+  var destroyComponentInsideNodeById = ({ id, containers }) => {
+    if (containers.length === 0) return;
+    destroyChildrenInside({ id, containers: new Set(containers) });
   };
 
   // src/js/mob/mob-js/component/action/remove-and-destroy/clear-node-by-id.js
@@ -8400,7 +8407,7 @@
       repeatParent: container,
       includeParentElement: includeContainer
     });
-    destroyComponentInsideNodeById({ id, container });
+    destroyComponentInsideNodeById({ id, containers: [container] });
     container.textContent = "";
   };
 
@@ -8535,23 +8542,22 @@
       )
     ];
   };
-  var mergeRefsAndOrder = ({ refs, refName, element }) => {
-    return {
-      ...refs,
-      [refName]: getRefsSorter([...refs[refName], element])
-    };
-  };
+  var getActiveRefs = ({ refs, element }) => refs.filter((ref) => element.contains(ref));
   var addBindRefsToComponent = (refs) => {
     for (const [refName, entries] of Object.entries(refs)) {
-      for (const { element, scopeId } of entries) {
+      const entriesByScope = Map.groupBy(entries, ({ scopeId }) => scopeId);
+      for (const [scopeId, scopeEntries] of entriesByScope) {
         const item = componentMap.get(scopeId);
-        if (!item) continue;
-        const { refs: previousRef } = item;
-        if (!previousRef) continue;
-        const newRefs = Object.hasOwn(previousRef, refName) ? mergeRefsAndOrder({ refs: previousRef, refName, element }) : { ...previousRef, [refName]: [element] };
+        if (!item?.refs) continue;
+        const { refs: previousRef, element: root2 } = item;
+        const elements = scopeEntries.map(({ element }) => element);
+        const activeRefs = Object.hasOwn(previousRef, refName) ? getActiveRefs({ refs: previousRef[refName], element: root2 }) : [];
         componentMap.set(scopeId, {
           ...item,
-          refs: newRefs
+          refs: {
+            ...previousRef,
+            [refName]: activeRefs.length > 0 ? getRefsSorter([...activeRefs, ...elements]) : elements
+          }
         });
       }
     }
@@ -8564,7 +8570,7 @@
     const refsUpdated = Object.entries(refs).map(([name, collection]) => {
       return {
         name,
-        collection: collection.filter((ref) => element.contains(ref))
+        collection: getActiveRefs({ refs: collection, element })
       };
     }).reduce((previous, current) => {
       return { ...previous, [current.name]: current.collection };
@@ -9055,47 +9061,82 @@
     });
   };
 
-  // src/js/mob/mob-js/modules/repeater/update/item-with-components.js
-  var getItemWithComponentsRoot = ({ components }) => {
+  // src/js/mob/mob-js/modules/repeater/update/item.js
+  var getItemRoot = ({ components, nativeRoot }) => {
+    if (components.length === 0) return nativeRoot;
     const [{ id, element }] = components;
     return (
       /** @type {HTMLElement} */
       getRepeaterInnerWrap({ id }) ?? element
     );
   };
-  var destroyItemWithComponents = ({ id, components }) => {
-    const root2 = getItemWithComponentsRoot({ components });
-    destroyNestedInvalidate({
-      id,
-      invalidateParent: root2,
-      includeParentElement: true
-    });
-    destroyNestedRepeat({
-      id,
-      repeatParent: root2,
-      includeParentElement: true
-    });
+  var destroyItems = ({ id, items }) => {
+    const roots = items.map(({ root: root2 }) => root2).filter((root2) => root2 !== void 0);
+    const components = items.flatMap((item) => item.components);
+    for (const root2 of roots) {
+      destroyNestedInvalidate({
+        id,
+        invalidateParent: root2,
+        includeParentElement: true
+      });
+      destroyNestedRepeat({
+        id,
+        repeatParent: root2,
+        includeParentElement: true
+      });
+    }
     for (const { id: componentId } of components) {
       removeAndDestroyById({ id: componentId });
     }
-    destroyComponentInsideNodeById({ id, container: root2 });
-    root2.remove();
+    destroyComponentInsideNodeById({ id, containers: roots });
+    for (const root2 of roots) root2.remove();
   };
 
-  // src/js/mob/mob-js/modules/repeater/update/native-item.js
-  var destroyNativeItem = ({ id, element }) => {
-    destroyNestedInvalidate({
-      id,
-      invalidateParent: element,
-      includeParentElement: true
+  // src/js/mob/mob-js/modules/repeater/update/place-items.js
+  var getStableNodes = ({ nodes, currentPosition }) => {
+    const tails = [];
+    for (const node of nodes) {
+      const position2 = currentPosition.get(node);
+      if (position2 === void 0) continue;
+      let start = 0;
+      let end = tails.length;
+      while (start < end) {
+        const middle = Math.floor((start + end) / 2);
+        if (tails[middle].position < position2) start = middle + 1;
+        else end = middle;
+      }
+      tails[start] = { node, position: position2, previous: tails[start - 1] };
+    }
+    const stableNodes = /* @__PURE__ */ new Set();
+    let current = tails.at(-1);
+    while (current) {
+      stableNodes.add(current.node);
+      current = current.previous;
+    }
+    return stableNodes;
+  };
+  var placeItems = ({ container, nodes }) => {
+    const items = new Set(nodes);
+    const currentNodes = [...container.childNodes];
+    for (const node of currentNodes) {
+      if (!items.has(node)) node.remove();
+    }
+    const stableNodes = getStableNodes({
+      nodes: [...items],
+      currentPosition: new Map(
+        currentNodes.map((node, index) => [node, index])
+      )
     });
-    destroyNestedRepeat({
-      id,
-      repeatParent: element,
-      includeParentElement: true
-    });
-    destroyComponentInsideNodeById({ id, container: element });
-    element.remove();
+    const fragment = new DocumentFragment();
+    for (const node of items) {
+      if (!stableNodes.has(node)) {
+        fragment.append(node);
+        continue;
+      }
+      if (fragment.hasChildNodes())
+        node.before(fragment);
+    }
+    if (fragment.hasChildNodes()) container.append(fragment);
   };
 
   // src/js/mob/mob-js/modules/static-props/index.js
@@ -9354,9 +9395,14 @@
   };
 
   // src/js/mob/mob-js/modules/repeater/update/add-with-key.js
-  var addDebugToComponent = ({ element, container }) => {
-    const componentName = getComponentNameByElement(element);
-    container.insertAdjacentHTML("beforeend", `<!-- ${componentName} --> `);
+  var addDebugComments = (nodes) => {
+    for (const node of nodes) {
+      if (!node || !getIdByElement({ element: node })) continue;
+      node.insertAdjacentHTML(
+        "beforebegin",
+        `<!-- ${getComponentNameByElement(node)} --> `
+      );
+    }
   };
   var addWithKey = ({
     state = "",
@@ -9376,54 +9422,42 @@
       ])
     );
     const getComponentsToRemove = getElementsGroupedByKey({ repeatId });
-    for (const item of getItemToRemoveByKey(previous, currentUnique, key)) {
-      const keyValue = item?.[key];
-      const components = getComponentsToRemove(keyValue);
-      if (components.length > 0) {
-        destroyItemWithComponents({ id, components });
-        continue;
-      }
-      const element = rootByKey.get(keyValue);
-      if (element) destroyNativeItem({ id, element });
-    }
-    const getPersistentComponents = getElementsGroupedByKey({ repeatId });
-    const { debug } = getDefaultComponent();
-    repeaterParentElement.replaceChildren();
-    const fragment = new DocumentFragment();
-    for (const { isNewElement, keyValue, index } of mixPreviousAndCurrentData(
-      currentUnique,
-      previous,
-      key
-    )) {
-      if (isNewElement) {
-        const newElement = updateRepeaterWithKey({
-          currentValue: currentUnique[index],
-          index,
-          state,
-          repeatId,
-          key,
-          keyValue,
-          render: render2
-        });
-        if (newElement) fragment.append(newElement);
-        continue;
-      }
-      const components = getPersistentComponents(keyValue);
-      if (components.length > 0) {
-        fragment.append(getItemWithComponentsRoot({ components }));
-        const [{ id: componentId, element: element2 }] = components;
-        if (debug && !getRepeaterInnerWrap({ id: componentId })) {
-          addDebugToComponent({
-            element: element2,
-            container: repeaterParentElement
-          });
+    destroyItems({
+      id,
+      items: getItemToRemoveByKey(previous, currentUnique, key).map(
+        (item) => {
+          const components = getComponentsToRemove(item?.[key]);
+          return {
+            components,
+            root: getItemRoot({
+              components,
+              nativeRoot: rootByKey.get(item?.[key])
+            })
+          };
         }
-        continue;
-      }
-      const element = rootByKey.get(keyValue);
-      if (element) fragment.append(element);
-    }
-    repeaterParentElement.append(fragment);
+      )
+    });
+    const getPersistentComponents = getElementsGroupedByKey({ repeatId });
+    const nodes = mixPreviousAndCurrentData(currentUnique, previous, key).map(
+      ({ isNewElement, keyValue, index }) => isNewElement ? updateRepeaterWithKey({
+        currentValue: currentUnique[index],
+        index,
+        state,
+        repeatId,
+        key,
+        keyValue,
+        render: render2
+      }) : getItemRoot({
+        components: getPersistentComponents(keyValue),
+        nativeRoot: rootByKey.get(keyValue)
+      })
+    );
+    placeItems({
+      container: repeaterParentElement,
+      nodes: nodes.filter((node) => node !== null && node !== void 0)
+    });
+    const { debug } = getDefaultComponent();
+    if (debug) addDebugComments(nodes);
     return currentUnique;
   };
 
@@ -9477,15 +9511,20 @@
           ({ index, element }) => [index, element]
         )
       );
-      for (let index = currentLength; index < previousLength; index++) {
-        const components = getComponents2(index);
-        if (components.length > 0) {
-          destroyItemWithComponents({ id, components });
-          continue;
-        }
-        const element = rootByIndex.get(index);
-        if (element) destroyNativeItem({ id, element });
-      }
+      destroyItems({
+        id,
+        items: Array.from({ length: -diff }, (_item, offset2) => {
+          const index = currentLength + offset2;
+          const components = getComponents2(index);
+          return {
+            components,
+            root: getItemRoot({
+              components,
+              nativeRoot: rootByIndex.get(index)
+            })
+          };
+        })
+      });
       const { debug } = getDefaultComponent();
       if (debug) removeMissedDebugComment(repeaterParentElement);
     }

@@ -11,7 +11,7 @@ Descrive solo il presente: come si è arrivati qui, e le alternative scartate, s
 
 Se documento e codice non coincidono vale il codice: si aggiorna il documento. I riferimenti sono a funzioni e file
 (percorsi relativi a `src/js/mob/mob-js/`), non a numeri di riga. Stato del codice: 2026-12-15 (`c0113c08d`); per i
-bind (§2.1, §6, §9, I14) 2026-12-24.
+bind (§2.1, §6, §9, I14), le mosse nel DOM del repeat (§5.4), la rimozione degli item (§11.1) e i ref (§6) 2026-12-24.
 
 Documenti collegati:
 
@@ -347,12 +347,16 @@ Nessuno conserva la funzione `initializeModule` per chiamarla dopo.
    `releaseUpdate` è l'unica uscita dall'aggiornamento: `removeActiveRepeat`, scongela la prop, esce dalle code.
 4. Con `clean`, o se è il recupero di un aggiornamento perso (§5.7): distrugge i componenti dell'item, i moduli annidati, i componenti rimasti nel contenitore, poi svuota.
 5. `updateRepeater`:
-    - `addWithKey`/`addWithoutKey`, in modo sincrono: distruggono gli item tolti (§11.1), riusano i nodi degli item
-      rimasti, renderizzano i nuovi (attributi e contesto come in §5.1). Con `key` i componenti si raggruppano per
-      chiave una volta per fase (`getElementsGroupedByKey`, prima e dopo le rimozioni), non una scansione per item. Il
-      percorso si sceglie **per item**, non per lista: se l'item ha componenti (trovati per chiave, o per indice senza
-      `key`) vale `item-with-components.js`, altrimenti `native-item.js` con la radice salvata in `nativeDOMChildren`.
+    - `addWithKey`/`addWithoutKey`, in modo sincrono: distruggono gli item tolti, tutti insieme (`destroyItems`,
+      §11.1), riusano i nodi degli item rimasti, renderizzano i nuovi (attributi e contesto come in §5.1). Con `key` i
+      componenti si raggruppano per chiave una volta per fase (`getElementsGroupedByKey`, prima e dopo le rimozioni), non
+      una scansione per item. Il percorso si sceglie **per item**, non per lista: se l'item ha componenti (trovati per chiave, o per indice senza
+      `key`) la radice viene da loro, altrimenti è quella salvata in `nativeDOMChildren` (`getItemRoot`, `update/item.js`).
       Una lista può essere mista, e un invalidate dentro l'item può aggiungere o togliere i suoi componenti;
+    - con `key` il DOM lo scrive solo `placeItems` (`update/place-items.js`): inserisce i nodi nuovi e sposta il minor
+      numero possibile di nodi fuori ordine. Un nodo già in ordine **non si stacca mai**: perderebbe focus e scroll, e un
+      custom element riceverebbe `disconnectedCallback` da vivo. Il contenitore è del repeat: ogni altro nodo viene
+      tolto;
     - poi `await` del parse del contenitore. I componenti nuovi leggono valore e indice dal proxi dell'item quando
       nascono (§5.6): non serve riallinearli dopo.
 6. In `useNextLoop`:
@@ -447,7 +451,7 @@ percorsi che fanno questi passi sono elencati in §11.1.
 | `bindEvents`            | attributo con l'id                                                                        | `applyBindEvents` sulla radice del componente              | handler: lock, `await tick()`, callback con `currentRepeaterState`                                                                                                                                 | `removeEventListener` alla distruzione                                               |
 | `delegateEvents`        | attributo con l'id                                                                        | `applyDelegationBindEvent` a fine parse                    | un listener per tipo sulla root; lock (`:FORCE` lo salta), `await tick()`                                                                                                                          | `cleanDelegateEvent`, pigra, a fine parse                                            |
 | `staticProps`           | id in `staticPropsMap`                                                                    | `getPropsFromParent`                                       | —                                                                                                                                                                                                  | delete on read                                                                       |
-| `setRef`                | attributi                                                                                 | `getBindRefs` a fine parse → `refs` dello scope            | —                                                                                                                                                                                                  | filtrati con `element.contains` a ogni lettura                                       |
+| `setRef`                | attributi                                                                                 | `getBindRefs` a fine parse → `refs` dello scope            | —                                                                                                                                                                                                  | filtrati con `element.contains` a ogni lettura e prima di ordinarli                  |
 | `onMount`               | `onMountCallbackMap`                                                                      | `fireOnMountCallback`                                      | il valore restituito diventa la callback `destroy`                                                                                                                                                 | delete dopo l'esecuzione                                                             |
 | slot                    | `<mobjs-slot>`                                                                            | `convertToRealElement`                                     | —                                                                                                                                                                                                  | `clearSlotPlaceholder` dopo ogni conversione                                         |
 
@@ -575,7 +579,7 @@ Prima di aggiungere una mappa o una ricerca nel DOM, verificare se una di queste
 | id dall'elemento / componente più vicino sopra un nodo   | `getIdFromWeakElementMap`, `getParentIdFromWeakElementMap`                                                                                    |
 | il modulo X è dentro lo scope Y (anche indirettamente)?  | `compareIdOrParentIdRecursive`                                                                                                                |
 | moduli di uno scope dentro un contenitore                | `getRepeatOrInvalidateInsideElement` (`skipInitialized` per inizializzare, tutti per distruggere, `includeParentElement` per un item rimosso) |
-| componenti di uno scope dentro un contenitore            | `destroyComponentInsideNodeById` (ricorsivo sull'albero `child`)                                                                              |
+| componenti di uno scope dentro uno o più nodi            | `destroyComponentInsideNodeById` (ricorsivo sull'albero `child`, una sola scansione per tutti i nodi)                                         |
 | componenti, nodi nativi e dati di un repeat              | `getRepeaterComponentChildren`, `getRepeaterNativeDOMChildren`, `getRepeaterInstancesCurrentData`                                             |
 | componenti di un item per key                            | `getElementsGroupedByKey`, `getRepeaterInnerWrap`                                                                                             |
 | prop dei moduli di uno scope che contengono un nodo      | `getEnclosingObserved` (risale dal nodo alla radice dello scope con `moduleContainers`)                                                       |
@@ -616,6 +620,7 @@ Ogni invariante indica dove è garantita e, se c'è, il test che la controlla.
   (`repeat-proxi.test.js`, `async-parse-missed-update.test.js`).
 - **I8 — Distruzione.** Moduli, poi componenti, poi DOM. I moduli si distruggono tutti, inizializzati o no. Per un item
   rimosso: moduli con `includeParentElement: true`, componenti tracciati, `destroyComponentInsideNodeById(scope, item)`.
+  Più item rimossi insieme fanno ogni passo per tutta la lista prima di passare al successivo.
   Per un contenitore che si ricostruisce (invalidate, `clean`): moduli senza `includeParentElement`, componenti del
   contenitore. Lo stesso insieme di passi in tutti i percorsi di §11.1.
 - **I9 — Code.** Ogni aggiornamento asincrono che cambia il DOM entra nella sua coda prima di qualunque `await` ed esce
@@ -653,16 +658,18 @@ La stessa operazione è implementata in più punti. Una correzione in uno di que
 
 ### 11.1 Rimozione di contenuto
 
-| Percorso                                          | Moduli annidati                                                 | Componenti tracciati                        | Altri componenti dello scope                         | DOM                     |
-| ------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------- | ----------------------- |
-| item con componenti (`destroyItemWithComponents`) | sì, `includeParentElement: true`                                | `removeAndDestroyById` per key o per indice | `destroyComponentInsideNodeById(scope, item)`        | `remove()` sulla radice |
-| item nativo (`destroyNativeItem`)                 | sì, `includeParentElement: true`                                | —                                           | `destroyComponentInsideNodeById(scope, item)`        | `remove()` sulla radice |
-| repeat con `clean`                                | sì, sul contenitore                                             | tutti i `componentChildren`                 | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`      |
-| rebuild dell'invalidate                           | sì, sul contenitore                                             | —                                           | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`      |
-| `renderComponent` con `clean`, `removeDOM`        | sì, `includeContainer: true` (`clearNodeById`)                  | —                                           | `destroyComponentInsideNodeById(componente, nodo)`   | `textContent = ''`      |
-| distruzione dello scope                           | via `removeRepeaterId`/`removeInvalidateId` + `state.destroy()` | figli da `child`                            | —                                                    | `element.remove()`      |
+| Percorso                                   | Moduli annidati                                                 | Componenti tracciati                        | Altri componenti dello scope                         | DOM                     |
+| ------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------- | ----------------------- |
+| item con componenti (`destroyItems`)       | sì, `includeParentElement: true`                                | `removeAndDestroyById` per key o per indice | `destroyComponentInsideNodeById(scope, item)`        | `remove()` sulla radice |
+| item nativo (`destroyItems`)               | sì, `includeParentElement: true`                                | —                                           | `destroyComponentInsideNodeById(scope, item)`        | `remove()` sulla radice |
+| repeat con `clean`                         | sì, sul contenitore                                             | tutti i `componentChildren`                 | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`      |
+| rebuild dell'invalidate                    | sì, sul contenitore                                             | —                                           | `destroyComponentInsideNodeById(scope, contenitore)` | `textContent = ''`      |
+| `renderComponent` con `clean`, `removeDOM` | sì, `includeContainer: true` (`clearNodeById`)                  | —                                           | `destroyComponentInsideNodeById(componente, nodo)`   | `textContent = ''`      |
+| distruzione dello scope                    | via `removeRepeaterId`/`removeInvalidateId` + `state.destroy()` | figli da `child`                            | —                                                    | `element.remove()`      |
 
-Le prime due righe valgono sia per `addWithKey` sia per `addWithoutKey` (`repeater/update/`).
+Le prime due righe valgono sia per `addWithKey` sia per `addWithoutKey` e sono un'unica funzione, `destroyItems`
+(`repeater/update/item.js`), che riceve tutti gli item rimossi: i componenti dello scope si cercano una volta per la
+lista, non una per item.
 
 Contenitore e nodo si svuotano sempre con `clearNodeById({ id, container, includeContainer })`
 (`component/action/remove-and-destroy/clear-node-by-id.js`): moduli annidati, componenti, DOM, nell'ordine di I8. La

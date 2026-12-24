@@ -85,6 +85,7 @@ Da notare che la vita della **weakRef()** viene gestita in maniera autonoma dal 
 Per i moduli che vivono all' **interno di un tag** e non **sul tag** ( **bindText**, **bindObject**, **invalidate**, **repeat** ) sono previsti **custom-element** specifici che una volta collegati al DOM rintracceranno il suo **elemento parente** e recupereranno gli **attributi** del caso prima di **auto-cancellarsi**.<br/><br/>
 
 In ottica di **semplificazione** tutte le operazioni dinamiche che avvengono all'interno di un **nodo** prevedono sempre il **rimpiazzo dell'intero contenuto del nodo**, questo limite é, a parere mio, del tutto **accettabile**, la semplificazione che porta e maggiore agli svantaggi che sono assolutamante minimi.<br/><br/>
+Fa eccezione il modulo **repeat** con **chiave**: i nodi degli **item** che restano al loro posto non vengono toccati, si inseriscono, spostano o rimuovono solo gli altri.<br/><br/>
 
 **bindText** e **bindObject** utilizzando massivamante le **String.raw** per aggiornare contenuti testuali, ogni occorrenza in una stringa verrá sempre converitita nel suo valore **corrente**. Il contenuto del nodo viene rimpiazzato solo se il risultato é **cambiato**.<br/>
 

@@ -4,8 +4,7 @@ import { getElementsGroupedByIndex } from '../../../component/action/element';
 import { getDefaultComponent } from '../../../component/create-component';
 import { addMultipleDOMElement } from '../../../parse/steps/utils';
 import { getRepeaterNativeDOMChildren } from '../action/set/set-repeat-native-dom-children';
-import { destroyItemWithComponents } from './item-with-components';
-import { destroyNativeItem } from './native-item';
+import { destroyItems, getItemRoot } from './item';
 import { updateRepeaterWithoutKey } from './utils';
 
 /**
@@ -99,17 +98,21 @@ export const addWithoutKey = ({
             )
         );
 
-        for (let index = currentLength; index < previousLength; index++) {
-            const components = getComponents(index);
+        destroyItems({
+            id,
+            items: Array.from({ length: -diff }, (_item, offset) => {
+                const index = currentLength + offset;
+                const components = getComponents(index);
 
-            if (components.length > 0) {
-                destroyItemWithComponents({ id, components });
-                continue;
-            }
-
-            const element = rootByIndex.get(index);
-            if (element) destroyNativeItem({ id, element });
-        }
+                return {
+                    components,
+                    root: getItemRoot({
+                        components,
+                        nativeRoot: rootByIndex.get(index),
+                    }),
+                };
+            }),
+        });
 
         const { debug } = getDefaultComponent();
         if (debug) removeMissedDebugComment(repeaterParentElement);

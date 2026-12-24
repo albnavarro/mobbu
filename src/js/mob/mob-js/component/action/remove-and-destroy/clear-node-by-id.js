@@ -35,7 +35,7 @@ export const clearNodeById = ({ id, container, includeContainer = true }) => {
         includeParentElement: includeContainer,
     });
 
-    destroyComponentInsideNodeById({ id, container });
+    destroyComponentInsideNodeById({ id, containers: [container] });
 
     /**
      * Web component trick. Sure to delete host element.
