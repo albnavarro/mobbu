@@ -36,6 +36,11 @@ export const getBindRefs = ({ element }) => {
 };
 
 /**
+ * Sort refs in document order.
+ *
+ * - Only active refs: a detached node has no position, comparing it gives a wrong order.
+ * - Refs already in order cost one comparison each.
+ *
  * @param {HTMLElement[]} refs
  * @returns {HTMLElement[]}
  */
@@ -68,11 +73,8 @@ const getActiveRefs = ({ refs, element }) =>
 /**
  * Add the refs found by `getBindRefs` to their components.
  *
- * - The new refs are already in document order ( `querySelectorAll` ): no sort if the component has no active refs with
- *   that name.
- * - Cancelled refs are removed before the sort: a detached node has no position, comparing it gives a wrong order.
- * - Otherwise one sort for the whole group: comparing the position of two nodes is a DOM operation, a sort for each ref
- *   is quadratic on a list.
+ * - No sort here: the order is resolved when the refs are read, see `getBindRefsById`.
+ * - Cancelled refs are removed, otherwise a component that never reads its refs would keep the detached nodes in memory.
  *
  * @param {{ [key: string]: { element: HTMLElement; scopeId: string }[] }} refs
  */
@@ -94,10 +96,7 @@ export const addBindRefsToComponent = (refs) => {
                 ...item,
                 refs: {
                     ...previousRef,
-                    [refName]:
-                        activeRefs.length > 0
-                            ? getRefsSorter([...activeRefs, ...elements])
-                            : elements,
+                    [refName]: [...activeRefs, ...elements],
                 },
             });
         }
@@ -105,6 +104,11 @@ export const addBindRefsToComponent = (refs) => {
 };
 
 /**
+ * Get the refs of the component, in document order.
+ *
+ * - Sorted at each read: a node can move without a new ref ( keyed repeat, external code ), so the order of the last parse
+ *   is not reliable.
+ *
  * @param {object} params
  * @param {string} params.id
  * @returns {{ [key: string]: HTMLElement[] }}
@@ -120,7 +124,9 @@ export const getBindRefsById = ({ id }) => {
         .map(([name, collection]) => {
             return {
                 name,
-                collection: getActiveRefs({ refs: collection, element }),
+                collection: getRefsSorter(
+                    getActiveRefs({ refs: collection, element })
+                ),
             };
         })
         .reduce((previous, current) => {

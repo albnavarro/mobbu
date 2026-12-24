@@ -3,22 +3,9 @@
 Comportamenti del codice che sembrano bug o incoerenze, trovati scrivendo i test o usando le librerie. Qui stanno solo
 le voci **aperte**.
 
-**Voci aperte: 108.** Prossimo numero: **110**.
+**Nessuna voce aperta.** Prossimo numero: **110**.
 
-Le voci 1–107 e 109 sono chiuse: `archivio/INCOERENZE.md`. "INCOERENZA n" nel codice e nei test rimanda lì.
-
-## Voci aperte
-
-### 108. `getRefs` conserva il vecchio ordine se un repeat riordina i nodi senza aggiungerne
-
-- **Dove**: `src/js/mob/mob-js/modules/bind-refs/index.js`: i ref si ordinano in `addBindRefsToComponent`, cioè solo
-  quando il parse trova ref nuovi con quel nome.
-- **Cosa**: un repeat con key che riordina i suoi item non crea ref nuovi, quindi l'elenco salvato non cambia ordine.
-- **Effetto**: con `setRef('item')` negli item, lista `1,2,3` → `3,1,2`: `getRefs().item` resta `1,2,3` e `getRef().item`
-  non è il primo nodo nel documento. Si riallinea alla prima aggiunta di un item.
-- **Test**: `test/browser/mob-js/refs-order.test.js` → "riordino senza ref nuovi: ordine di documento" (`todo`).
-- **Correzione candidata**: ordinare alla lettura (`getBindRefsById`) invece che all'aggiunta. L'ordine è sempre giusto,
-  ma ogni `getRef`/`getRefs` costa un ordinamento: con pochi ref non si nota, su liste lunghe lette spesso va misurato.
+Le voci 1–109 sono chiuse: `archivio/INCOERENZE.md`. "INCOERENZA n" nel codice e nei test rimanda lì.
 
 ## Come si usa
 

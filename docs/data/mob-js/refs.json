@@ -85,7 +85,7 @@
             "props": {
                 "style": "medium"
             },
-            "content": "<ul> <li>Usage Requirement: <ul> <li>Call getRef/getRefs on each access</li> <li>Ensures reference freshness</li> </ul> </li> <li>DOM Order Guarantee: <ul> <li>Elements sorted in traversal order</li> <li>Consistent across updates</li> </ul> </li> </ul>"
+            "content": "<ul> <li>Usage Requirement: <ul> <li>Call getRef/getRefs on each access</li> <li>Ensures reference freshness</li> </ul> </li> <li>DOM Order Guarantee: <ul> <li>Elements sorted in traversal order</li> <li>Consistent across updates, also when a repeat with a key is reordered</li> <li>The order is resolved on each access: in an animation loop on a long list, read the refs once outside the loop</li> </ul> </li> </ul>"
         },
         {
             "component": "mob-spacer",

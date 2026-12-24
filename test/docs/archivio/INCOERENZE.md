@@ -1,4 +1,4 @@
-# Archivio — incoerenze 1–107 e 109
+# Archivio — incoerenze 1–109
 
 Storico chiuso (2026-12-09 – 2026-12-24): ogni voce è corretta oppure confermata come comportamento voluto. Non si
 aggiorna. Le voci aperte e le nuove stanno in `test/docs/INCOERENZE.md`.
@@ -2354,6 +2354,22 @@ this.style.visibility = 'hidden'` del costruttore, pensato per i segnaposto con 
   nodo spostato da codice esterno. Un errore nel callback è segnalato in console e non ferma la distruzione. Test senza
   `todo` più `test/browser/mob-js/custom-element-callbacks.test.js`: rossi sul codice precedente, verdi ora.
   ARCHITETTURA §13 V10.
+
+### 108. `getRefs` conserva il vecchio ordine se un repeat riordina i nodi senza aggiungerne — **corretto**
+
+- **Dove**: `src/js/mob/mob-js/modules/bind-refs/index.js`: i ref si ordinano in `addBindRefsToComponent`, cioè solo
+  quando il parse trova ref nuovi con quel nome.
+- **Cosa**: un repeat con key che riordina i suoi item non crea ref nuovi, quindi l'elenco salvato non cambia ordine.
+- **Effetto**: con `setRef('item')` negli item, lista `1,2,3` → `3,1,2`: `getRefs().item` resta `1,2,3` e `getRef().item`
+  non è il primo nodo nel documento. Si riallinea alla prima aggiunta di un item.
+- **Test**: `test/browser/mob-js/refs-order.test.js` → "riordino senza ref nuovi: ordine di documento" (`todo`).
+- **Correzione candidata**: ordinare alla lettura (`getBindRefsById`) invece che all'aggiunta. L'ordine è sempre giusto,
+  ma ogni `getRef`/`getRefs` costa un ordinamento: con pochi ref non si nota, su liste lunghe lette spesso va misurato.
+- **Esito** (2026-12-24): **corretto** (decisione dell'utente: conta l'ordine del DOM, non quello di inserimento).
+  `getBindRefsById` ordina a ogni lettura; `addBindRefsToComponent` non ordina più, toglie solo i ref staccati.
+  `docs/data/mob-js/refs.json` prometteva già un ordine coerente tra gli aggiornamenti. Costo di una lettura con i ref già in
+  ordine: 2 µs con 10 ref, 25 µs con 100, 1.3 ms con 1000. Test senza `todo` più "nodo spostato da codice esterno":
+  rossi sul codice precedente, verdi ora.
 
 ## MobMotion — DOM
 

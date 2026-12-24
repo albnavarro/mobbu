@@ -8576,7 +8576,7 @@
           ...item,
           refs: {
             ...previousRef,
-            [refName]: activeRefs.length > 0 ? getRefsSorter([...activeRefs, ...elements]) : elements
+            [refName]: [...activeRefs, ...elements]
           }
         });
       }
@@ -8590,7 +8590,9 @@
     const refsUpdated = Object.entries(refs).map(([name, collection]) => {
       return {
         name,
-        collection: getActiveRefs({ refs: collection, element })
+        collection: getRefsSorter(
+          getActiveRefs({ refs: collection, element })
+        )
       };
     }).reduce((previous, current) => {
       return { ...previous, [current.name]: current.collection };

@@ -35,15 +35,15 @@ Stato: suite completa per le tre librerie, in Node e in Chrome headless.
 
 Per scrivere un test: `STRUTTURA.md`, poi il documento della libreria.
 
-| File            | Contenuto                                                                                                        |
-| --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `STRUTTURA.md`  | Layout delle cartelle, script npm, setup Node, isolamento, convenzioni, template.                                |
-| `STRATEGIA.md`  | Perché vanilla, stack scelto, alternative scartate, limiti accettati.                                            |
-| `MOB-CORE.md`   | Store: come caricarlo in Node, semantica temporale, stato globale, checklist.                                    |
-| `MOB-MOTION.md` | Clock finto (rAF + `performance.now`), file puri vs DOM, checklist.                                              |
-| `MOB-JS.md`     | Runner CDP, tempi di aggiornamento del DOM, trappole trovate, test di memoria, checklist.                        |
-| `INCOERENZE.md` | Incoerenze aperte (oggi 108) e come annotarne una.                                                               |
-| `archivio/`     | Storico chiuso: incoerenze 1–107 e 109, osservazioni dei tre `ARCHITETTURA.md`, piano a step, proposta sui bind. |
+| File            | Contenuto                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `STRUTTURA.md`  | Layout delle cartelle, script npm, setup Node, isolamento, convenzioni, template.                          |
+| `STRATEGIA.md`  | Perché vanilla, stack scelto, alternative scartate, limiti accettati.                                      |
+| `MOB-CORE.md`   | Store: come caricarlo in Node, semantica temporale, stato globale, checklist.                              |
+| `MOB-MOTION.md` | Clock finto (rAF + `performance.now`), file puri vs DOM, checklist.                                        |
+| `MOB-JS.md`     | Runner CDP, tempi di aggiornamento del DOM, trappole trovate, test di memoria, checklist.                  |
+| `INCOERENZE.md` | Incoerenze aperte (oggi nessuna) e come annotarne una.                                                     |
+| `archivio/`     | Storico chiuso: incoerenze 1–109, osservazioni dei tre `ARCHITETTURA.md`, piano a step, proposta sui bind. |
 
 ## 4. Infrastruttura
 
