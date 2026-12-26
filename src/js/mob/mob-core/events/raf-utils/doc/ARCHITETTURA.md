@@ -399,7 +399,8 @@ di `nextTickFn`, dopo `fire` e prima di qualunque funzione dell'utente (`frame-l
 | subscriber senza stagger                  | `useFrame`: il valore calcolato nel tick di `N` arriva al frame `N + 1`                  |
 | stagger con `subscribe`                   | `useFrameIndex`: `stop` e pausa non fermano i valori già prenotati                       |
 | stagger con `subscribeCache`              | `useCache.update`: `stop` li toglie (`clean`), la pausa li congela                       |
-| sync timeline, async timeline             | `useNextFrame` per ripetizioni e fine corsa                                              |
+| sync timeline                             | `useNextFrame` per ripetizioni e fine corsa                                              |
+| async timeline                            | `useFrame` → `useNextTick` per la fine corsa: l'ultimo passo può chiudersi a loop fermo  |
 | sequencer (`draw`), scroller, `MobSlide`  | `useNextTick`, dando per scontato un loop acceso (V2)                                    |
 | eventi di scroll                          | `useFrame` → next tick con priorità 0                                                    |
 | MobJs (`bindText`, `bindObject`, effetti) | `useFrame` per scrivere nel DOM                                                          |

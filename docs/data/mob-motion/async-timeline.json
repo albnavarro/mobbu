@@ -227,7 +227,7 @@
                             "boxed": true,
                             "note": true
                         },
-                        "content": "<strong>Define first, then animate.</strong> Adding a step (<span class='quote'>set</span>, <span class='quote'>goTo</span>, <span class='quote'>goFrom</span>, <span class='quote'>goFromTo</span>) computes the inherited values by moving the tween through the previous steps, then sets it back to its initial data. So defining a timeline sets its tweens to their initial data right away, even without <span class='quote'>play()</span>, and stops a tween that is running (its Promise is rejected; if another timeline is animating it, that animation is cut short). Create the timelines, with all their steps, before animating their tweens: do not add steps to a timeline that is playing. With <span class='quote'>freeMode</span> the current value used by <span class='quote'>play()</span> is the one set after the timeline is defined."
+                        "content": "<strong>Define first, then animate.</strong> Adding a step (<span class='quote'>set</span>, <span class='quote'>goTo</span>, <span class='quote'>goFrom</span>, <span class='quote'>goFromTo</span>) computes the inherited values by moving the tween through the previous steps, then sets it back to its initial data. So defining a timeline sets its tweens to their initial data right away, even without <span class='quote'>play()</span>, and stops a tween that is running (its Promise is rejected; if another timeline is animating it, that animation is cut short). Create the timelines, with all their steps, before animating their tweens: do not add steps to a timeline that is playing. With <span class='quote'>freeMode</span> the current value used by <span class='quote'>play()</span> is the one set after the timeline is defined. With <span class='quote'>inheritProps: false</span> there are no inherited values to compute: adding a step does not touch the tween."
                     },
                     {
                         "component": "mob-spacer",
@@ -580,7 +580,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Pauses timeline execution. Use <span class='quote'>resume()</span> to continue. Suspension occurs only after completing the current animation.<br/>Suspend requires a callback that returns a <span class='quote'>boolean value</span>. This allows you to control when the suspend function should be triggered."
+                        "content": "Pauses timeline execution. Use <span class='quote'>resume()</span> to continue. Suspension occurs only after completing the current animation.<br/>Suspend requires a callback that returns a <span class='quote'>boolean value</span>. This allows you to control when the suspend function should be triggered. It is called each time the timeline reaches the step: not before the start, nor when <span class='quote'>playFrom()</span> skips the step."
                     },
                     {
                         "component": "mob-snippet",
@@ -692,7 +692,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "Version of <span class='quote'>play()</span> that starts from specific labels."
+                        "content": "Version of <span class='quote'>play()</span> that starts from specific labels.<br/>If the label does not exist the timeline shows a warning and stops, and the Promise is rejected."
                     },
                     {
                         "component": "mob-snippet",
@@ -720,7 +720,7 @@
                         "props": {
                             "style": "medium"
                         },
-                        "content": "<span class='quote'>pause()</span> freezes execution. <span class='quote'>resume()</span> continues from paused/suspended states."
+                        "content": "<span class='quote'>pause()</span> freezes execution: no step starts until <span class='quote'>resume()</span>, callbacks and <span class='quote'>onComplete</span> included, even if <span class='quote'>pause()</span> is called right after <span class='quote'>play()</span>. An <span class='quote'>addAsync</span> step already started can be resolved in pause, the next step waits for <span class='quote'>resume()</span>.<br/><span class='quote'>resume()</span> continues from paused/suspended states."
                     },
                     {
                         "component": "mob-snippet",

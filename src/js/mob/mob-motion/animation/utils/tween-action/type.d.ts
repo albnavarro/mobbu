@@ -41,7 +41,6 @@ export interface TweenParam {
     toIsFn: () => number;
     toValProcessed: number;
     toValue: number;
-    toValueOnPause: number;
 }
 
 /**
@@ -111,3 +110,5 @@ export type SetReverseValues = <
     obj: O,
     arr: (SetReverseValueRequiredProps & T)[]
 ) => (SetReverseValueRequiredProps & T)[];
+
+export type CreateValues = (obj: Record<string, number>) => GoFromToType[];

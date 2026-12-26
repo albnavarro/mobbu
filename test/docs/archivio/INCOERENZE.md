@@ -1,6 +1,6 @@
-# Archivio — incoerenze 1–109
+# Archivio — incoerenze 1–124
 
-Storico chiuso (2026-12-09 – 2026-12-24): ogni voce è corretta oppure confermata come comportamento voluto. Non si
+Storico chiuso (2026-12-09 – 2026-12-27): ogni voce è corretta oppure confermata come comportamento voluto. Non si
 aggiorna. Le voci aperte e le nuove stanno in `test/docs/INCOERENZE.md`.
 
 - I numeri sono quelli citati come "INCOERENZA n" nel codice, nei test e nei documenti di `test/docs/`. Non sono in
@@ -1253,7 +1253,7 @@ return;`) e `#firstRun`.
       file. Non coperti dai test: `playFrom`/`playFromReverse` e `freeMode` interrotti nel primo frame (stesso controllo).
     - Doc invariata: non descriveva la fase iniziale.
 
-### 29. Async timeline: passo che parte con la timeline in pausa, spring e lerp fanno un passo prima di fermarsi — **accettato, possibile miglioramento**
+### 29. Async timeline: passo che parte con la timeline in pausa, spring e lerp fanno un passo prima di fermarsi — **corretto con la INCOERENZA 114**
 
 - **Dove**: `src/js/mob/mob-motion/animation/utils/init-raf.js` (ordine `defaultRafInit` → `result.callback()`), usato
   da `#startRaf` di spring e lerp; la validation è installata da `resolveTweenPromise`
@@ -1274,6 +1274,8 @@ return;`) e `#firstRun`.
 - **Esito** (2026-12-10): **accettato** (decisione dell'utente). Movimento già noto, caso limite: la correzione
   renderebbe il meccanismo più complesso senza una reale necessità. Tolti i `todo`; resta il test che fissa il
   comportamento attuale (al più un valore in pausa, poi fermo). Possibile miglioramento futuro, non segnalato nei test.
+- **Aggiornamento** (2026-12-26): superata dalla INCOERENZA 114, in pausa il passo non parte più. Il test ora chiede
+  nessun valore in pausa.
 
 ### 30. Spring e lerp, `relative`: anche le chiavi non passate ricevono il valore corrente — **corretto**
 
@@ -1646,6 +1648,262 @@ return;`) e `#firstRun`.
   (decisione dell'utente): "asyncTimeline: in reverse ( or yoyo mode ) only goTo, goFromTo and set are allowed, goFrom
   makes no sense in this context. Enable forceFromTo to use goFrom in reverse mode". I due test del warning
   controllano prefisso e testo (`/^asyncTimeline: .*reverse.*goFrom/`): rossi sul testo precedente, verdi ora.
+
+### 110. Spring: `config` e `configProps` di una chiamata in corsa ignorati fino alla corsa successiva — **corretto**
+
+- **Dove**: `src/js/mob/mob-motion/animation/spring/mob-spring.js`, `#onRequestAnim` e `#draw`.
+- **Cosa**: emerso confrontando time tween, spring e lerp. `#mergeProps` aggiornava `#configProps` a ogni chiamata, ma
+  `tension`, `friction`, `mass` e `precision` erano letti solo in `#onRequestAnim`, all'avvio, e passati da un frame
+  all'altro come parametri di `#draw`. Vale per `goTo`, `goFrom`, `goFromTo`, `updateConfig` e `updateConfigProp`. Da
+  ferma le opzioni funzionavano; il lerp legge `#velocity` e `#precision` a ogni frame e non aveva il problema.
+- **Effetto** (60Hz, seconda chiamata dopo il sesto frame, valore al dodicesimo): `goTo({ x: 100 })` 30.3; con
+  `tension: 1000` ancora 30.3 (ora 171.3), con `config: 'wobbly'` ancora 30.3 (ora 63.7). Nell'app nessuna chiamata
+  passa opzioni a una spring in corsa.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). `#draw` legge `#configProps` a ogni frame. La `velocity`
+  di `configProps` resta applicata solo all'avvio: è la velocità iniziale, in corsa ogni valore conserva la propria.
+  Una chiamata in corsa senza opzioni torna alla configurazione dell'istanza, come nel lerp.
+- **Test**: `spring-lerp.shared.js` (60 e 120Hz): "goTo / goFrom / goFromTo in corsa applica config e configProps della
+  chiamata", "updateConfig e updateConfigProp in corsa", "goTo in corsa senza opzioni torna alla configurazione del
+  costruttore": rossi sul codice precedente, verdi ora. "goTo in corsa non riparte dalla velocità iniziale": guardia,
+  verde anche prima. Doc: `tween-spring-lerp.json` (paragrafo Promise).
+
+### 111. Tra la chiamata e il primo frame `pause`, `stop` e `setImmediate` non annullano l'avvio — **corretto**
+
+- **Dove**: `mob-spring.js`, `mob-lerp.js` (`#startRaf`, `#onRequestAnim`, `resume`, `stop`, `clearCurrentPromise`,
+  `#doAction`, `setImmediate`); `mob-time-tween.js` (`#onRequestAnim`).
+- **Cosa**: emerso confrontando le tre classi. `goTo` programma il primo frame, ma fino a quel frame `#isRunning` è
+  falso: in spring e lerp nulla annullava l'avvio già programmato. Il time tween era protetto da `#runId`, ma non
+  azzerava `#timeElapsed` all'avvio.
+- **Effetto** (0 → 100, 60Hz; valore dopo 100ms):
+    - spring e lerp, `pause()` + `resume()` oppure `stop()` + `goTo()`: due catene di frame insieme, animazione
+      accelerata. Spring 27.0 invece di 10.0, lerp 57.9 invece di 35.2;
+    - spring e lerp, `stop({ updateValues: false })`: Promise rifiutata, ma il tween arriva comunque a 100;
+    - `pause()`: il tween arriva a destinazione in pausa. Time tween solo dalla seconda corsa: il tempo della corsa
+      precedente entrava in quella nuova;
+    - spring e lerp, `immediate: true` e `setImmediate()`: callback e `onComplete` in più; `setImmediate` risolveva la
+      Promise invece di rifiutarla;
+    - spring e lerp con stagger, `stop()` + `goTo()` tra l'ultimo frame e l'`onComplete` della corsa vecchia: quell'
+      `onComplete` chiudeva la corsa nuova (spring ferma a 202.1 invece di 200).
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). `#runId` anche in spring e lerp, come nel time tween:
+  ogni avvio e ogni interruzione lo aumentano, catene di frame e `onComplete` di una corsa superata si fermano da soli.
+  In pausa il primo frame non parte: lo avvia `resume()`, tranne durante l'attesa degli fps, dove parte l'avvio in
+  attesa (altrimenti lo stagger non è ancora calcolato). `setImmediate` chiude la corsa anche prima del primo frame.
+  Time tween: `#timeElapsed` a 0 in `#onRequestAnim`.
+- **`TODO` tolto** dalle tre classi ("fat pause/resume settled is resolve in pause"): senza stagger la causa era questa.
+  Resta la finestra dello stagger, in cui `onComplete` arriva alcuni frame dopo l'ultimo `draw` e una pausa non lo
+  trattiene: corsa finita, pausa conclusa. Il commento ora dice questo.
+- **Test**: `spring-lerp.shared.js` (5 per tween, 60 e 120Hz), `time-tween.shared.js` (1),
+  `spring-lerp-resume-before-fps.test.js` (1). Rossi sul codice precedente, verdi ora. Il confronto delle traiettorie
+  include il tempo: due catene del lerp danno gli stessi valori, ma due per frame.
+
+### 112. Spring e lerp con stagger: un `goTo` tra l'ultimo frame e l'`onComplete` va perso — **corretto**
+
+- **Dove**: `mob-spring.js`, `mob-lerp.js`, `#doAction`.
+- **Cosa**: con lo stagger l'`onComplete` arriva alcuni frame dopo l'ultimo `draw` (`waitComplete: true`: quelli
+  dell'elemento più lento). In quella finestra `#isRunning` è vero e la Promise è aperta, ma la catena di frame è finita:
+  `#doAction` aggiornava la destinazione e non riavviava nulla. Poi `onComplete` chiudeva la corsa.
+- **Effetto**: `goTo({ x: 100 })`, poi `goTo({ x: 200 })` nella finestra: il valore restava 100 e la Promise si
+  risolveva. Il time tween ripartiva e arrivava a 200.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). Se la corsa è aperta e tutti i valori sono `settled`,
+  `#doAction` riavvia i frame con `#startRaf` e la stessa Promise. Il nuovo `#runId` (INCOERENZA 111) scarta
+  l'`onComplete` in attesa, che apparteneva alla destinazione precedente. Il movimento riparte subito. Scartata la prima
+  ipotesi, riprendere i frame dentro `onComplete`: il movimento ripartiva solo quando sarebbe arrivato l'`onComplete`.
+- **Test**: `spring-lerp.shared.js` → "goTo tra l'ultimo frame e l'onComplete dello stagger: riparte subito, stessa
+  Promise" (spring e lerp, 60 e 120Hz). Rossi sul codice precedente, verdi ora.
+
+### 113. Async timeline: `pause()` subito dopo `play()` va persa — **corretto**
+
+- **Dove**: `async-timeline.js`, tutti i metodi `play*`.
+- **Cosa**: dalla chiamata al primo passo la timeline aspetta gli fps, percorre i passi in modo immediato e riporta i tween
+  alla partenza. In quella fase la pausa era ignorata (timeline ancora "ferma") oppure azzerata dal riavvio interno.
+- **Effetto**, più ampio della prima stesura:
+    - `timeline.play(); timeline.pause();` → pausa persa sempre, con tutti i metodi e anche con `freeMode`;
+    - `play()` senza `freeMode`, pausa entro i primi due frame → persa;
+    - negli altri casi la pausa restava, ma il primo passo partiva lo stesso: callback di `add` in pausa, un movimento di
+      spring e lerp (INCOERENZA 29);
+    - con `autoSet` e una spring o un lerp la timeline finiva senza animare (meccanismo della INCOERENZA 114).
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). `#startingPhase` esiste dalla chiamata al primo passo
+  visibile: `pause()` e `resume()` vi annotano solo la pausa, il lavoro iniziale va avanti e il primo passo aspetta
+  `resume()`. `isPaused()` ne tiene conto. `stop()` e un nuovo `play()` la chiudono. La fase vale solo per la sessione nuova:
+  con `play()` chiamato da un callback della timeline, gli ultimi passi della corsa vecchia non la toccano.
+- **Confronto**: vecchio e nuovo codice su sequenze casuali (play, pausa, resume, stop; time tween, spring, lerp; 60 e
+  120Hz), con le pause fuori dalla fase di partenza: valori, callback e tempi identici.
+- **Test**: `async-timeline.shared.js` → "pause() alla partenza…", "pause() e resume() prima del primo passo", "play() dentro
+  onLoopEnd… poi pause()"; `async-timeline-before-fps.test.js`.
+
+### 114. Async timeline: in pausa partivano i passi successivi, spring e lerp ne saltavano uno — **corretto**
+
+- **Dove**: `async-timeline.js`, `#run`, `resume`, `#loopOnDelay`.
+- **Cosa**: `#run` non controllava la pausa. Un passo può chiudersi in pausa (un `addAsync` risolto dall'utente, gli ultimi
+  frame di uno stagger) e la timeline andava avanti. Se la pausa aveva già fermato la spring o il lerp del passo
+  successivo, la chiamata era rifiutata e il passo contava come concluso.
+- **Effetto**:
+    - callback di `add`, `onLoopEnd` e `onComplete` in pausa;
+    - gruppo `waitComplete: false` con la spring ancora in corsa, poi `addAsync` risolto in pausa, poi `goTo` sulla stessa
+      spring: passo perso, `isPaused()` `false`, `resume()` senza effetto;
+    - `reverseNext()` in pausa durante il ritardo di un passo: ritardo interrotto, un movimento di spring e lerp.
+- **Esito** (2026-12-26): **corretto**, con una regola decisa dall'utente: **in pausa nessun passo parte fino a
+  `resume()`**, fine della timeline compresa. `#run` si ferma e lo segna in `#isStepOnHold`, `resume()` avvia il passo una
+  volta sola, `stop()` e un nuovo `play()` lo scartano. Il ritardo interrotto da `reverseNext()` aspetta `resume()`. La
+  pausa registrata nella fase di partenza (INCOERENZA 113) diventa una pausa normale al primo passo.
+- **`initRaf`**: la validation resta, come controllo di sicurezza e utility generale. Nella timeline un tween non parte più
+  in pausa.
+- **Cambia** l'uso in cui la timeline avanzava in pausa: con l'`addAsync` come ultimo passo, `onComplete` e Promise
+  (INCOERENZA 115) arrivano dopo `resume()`.
+- **Confronto**: regola controllata su sequenze casuali (play, pausa, resume, stop, `addAsync`; time tween, spring, lerp; 60
+  e 120Hz): nessun callback né valore in pausa, nessuna Promise aperta. Sul codice precedente lo stesso controllo trova
+  le violazioni.
+- **Test**: `async-timeline.shared.js` → "addAsync risolto in pausa…", "passo in attesa di resume…", "stagger, pausa tra
+  l'arrivo del tween e la fine del passo…", "reverseNext() in pausa durante il ritardo…", "fermato dalla pausa: il passo
+  successivo…", "passo raggiunto con la timeline in pausa…".
+
+### 115. Async timeline: Promise di `play()` sbagliata se l'ultimo passo si chiude a loop fermo — **corretto**
+
+- **Dove**: `async-timeline.js`, `#onTimelineEnd`.
+- **Cosa**: la Promise si risolveva con `useNextFrame` → `useNextTick`, che mettono in coda senza avviare il loop
+  (comportamento voluto, V2 di `raf-utils/doc/ARCHITETTURA.md`). La funzione in coda leggeva poi la Promise corrente in
+  quel momento, non quella della corsa finita.
+- **Effetto**, con un ultimo passo `addAsync` risolto quando nessuna animazione è in corso:
+    - l'`onComplete` partiva, ma la Promise restava aperta (anche con la timeline in pausa: allora un `addAsync`
+      risolto in pausa la faceva proseguire, vedi INCOERENZA 114);
+    - un nuovo `play()` avviava il loop: la Promise vecchia veniva rifiutata e la **nuova** si risolveva dopo 2 frame,
+      con la timeline ancora in corso.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). `useFrame` → `useNextTick`, con la Promise della corsa
+  finita. A loop acceso si risolve un frame dopo l'`onComplete`; prima, se l'ultimo passo era un tween senza stagger, i
+  frame erano due. I subscriber hanno già ricevuto il valore finale, come prima.
+- **Test**: `async-timeline.shared.js` → "ultimo passo addAsync risolto a loop fermo" (`play` e `playReverse`, con e
+  senza `freeMode`, 60 e 120Hz). Rossi sul codice precedente, verdi ora.
+
+### 116. Time tween, spring e lerp con stagger e nessun subscriber: la Promise resta aperta — **corretto**
+
+- **Dove**: `utils/callbacks/default-callback.js`, `defaultCallbackOnComplete`.
+- **Cosa**: con lo stagger la fine della corsa è comunicata dal subscriber più lento o più veloce. Senza subscriber
+  nessuno la comunicava.
+- **Effetto**: `goTo` arrivava a destinazione, ma la Promise non si risolveva e `isActive()` restava `true`.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). Senza subscriber la corsa si chiude come senza stagger.
+  Vale anche per un `goTo` su un tween già distrutto: la Promise si risolve.
+- **Test**: `stagger-clock.shared.js` → "stagger senza subscriber" (time tween e spring, 60 e 120Hz, con e senza
+  `waitComplete`). Rossi sul codice precedente, verdi ora.
+
+### 117. Stagger a griglia per righe con l'ultima riga incompleta: errore a ogni frame — **corretto**
+
+- **Dove**: `utils/stagger/get-default-stagger.js` (`grid`, `direction: 'row'`), usato da time tween, spring, lerp,
+  sequencer, scroller tween e `createStaggers`.
+- **Cosa**: se gli elementi non riempiono l'ultima riga (3 elementi, `col: 2`), l'elenco riordinato conteneva posti senza
+  callback. Con `row` più grande delle righe reali un posto vuoto poteva anche essere il più lento o il più veloce, e
+  decidere lui la fine della corsa.
+- **Effetto**: `TypeError: cb is not a function` a ogni frame, o Promise risolta nell'istante sbagliato. `createStaggers`
+  scartava già i posti vuoti. La documentazione invita a provare griglie "sbagliate": è un uso previsto.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). I posti vuoti tengono allineate le colonne mentre si
+  assegnano i frame, poi vengono tolti; più lento e più veloce sono calcolati sugli elementi rimasti. I frame degli
+  elementi non cambiano; con una griglia completa non cambia nulla.
+- **Test**: `pure/stagger.test.js` (2), `stagger-clock.shared.js` → "griglia per righe incompleta" (60 e 120Hz),
+  `sequencer.test.js` (1). Rossi sul codice precedente, verdi ora.
+
+### 118. Async timeline: `stop()` subito dopo `play()` è ignorato — **corretto**
+
+- **Dove**: `async-timeline.js`, `#waitFps` e tutti i metodi `play*`.
+- **Cosa**: dopo la chiamata la timeline aspetta gli fps: circa mezzo secondo al primo caricamento, poi pochi microtask. In
+  quell'attesa la corsa nuova non esiste ancora e nulla controllava se era stata fermata. `play`, `playFrom` e
+  `playFromReverse` aspettavano due volte: una propria e una dentro `playReverse`.
+- **Effetto**, con tutti i metodi `play*`, con e senza `freeMode`:
+    - `timeline.play(); timeline.stop();` → la timeline partiva e arrivava in fondo, come con `setTween()` al posto di
+      `stop()`;
+    - `play()`, `stop()` e di nuovo `play()` nella stessa istruzione: il secondo `play()` era rifiutato, girava il primo;
+    - un secondo `play()` due microtask dopo il primo, tra le due attese: la Promise del primo restava aperta (con
+      `playReverse` partivano due corse insieme).
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). Ogni `play*` apre la propria `#startingPhase` (INCOERENZA 113) e `stop()` la chiude: dopo l'attesa la corsa parte solo se la fase è ancora la sua, altrimenti la Promise è
+  rifiutata. `isWaitingFps`, nella fase, sostituisce `#fpsIsInLoading`: dopo uno `stop()` un nuovo `play()` è accettato.
+  Tolta la seconda attesa. Resta la regola: due `play()` senza `stop()` durante l'attesa, vince il primo.
+- **Test**: `async-timeline.shared.js` → "stop() in un istante qualsiasi della partenza", "stop() e di nuovo … durante la
+  partenza", "… due volte durante la partenza"; `async-timeline-before-fps.test.js`.
+
+### 119. Async timeline: `destroy()` dentro un passo, TypeError non gestito — **corretto**
+
+- **Dove**: `async-timeline.js`, `#run`.
+- **Cosa**: dopo aver avviato i passi della riga, `#run` rileggeva la riga da `#tweenList` per sapere se il gruppo ha
+  `waitComplete`. Se la callback di un passo aveva chiamato `destroy()`, la lista era vuota.
+- **Effetto**: `destroy()` dentro `add`, `addAsync` o `suspend` → TypeError non gestito
+  (`Cannot read properties of undefined (reading 'some')`).
+- **Esito** (2026-12-26): **corretto** con la semplificazione del modulo (stessa data, nessun cambio di logica): `#run`
+  legge la riga una volta sola, prima di avviare i passi.
+- **Test**: `async-timeline.shared.js` → "destroy() dentro add / addAsync / suspend" (60 e 120Hz). Rossi sul codice
+  precedente, verdi ora.
+
+### 120. Async timeline: callback di `suspend()` chiamata anche prima della partenza — **corretto**
+
+- **Dove**: `async-timeline.js`, `#fireAction` (prima `#run`).
+- **Cosa**: i metodi `play*` percorrono prima tutti i passi in modo immediato. Lì `add` e `addAsync` non vengono
+  eseguiti, la callback di `suspend` sì, e il suo risultato era ignorato. Con `playFrom` succedeva anche per i passi
+  prima della label.
+- **Effetto**: due chiamate per ogni `play()` invece di una. Una callback con uno stato, come `suspend(() => isFirstTime)`,
+  consumava la prima chiamata nel percorso immediato e la timeline non si sospendeva mai.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). Nel percorso immediato il passo non fa nulla, come `add` e
+  `addAsync`: la callback è chiamata una volta ogni volta che la timeline arriva al passo.
+- **Doc**: `async-timeline.json` (`suspend`).
+- **Test**: `async-timeline.shared.js` → "callback di suspend chiamata solo quando il passo è raggiunto" (tutti i metodi
+  `play*`, con e senza `freeMode`), "suspend con callback vera solo la prima volta" (60 e 120Hz). Rossi sul codice
+  precedente, verdi ora.
+
+### 121. Async timeline: senza `inheritProps`, `goTo` e `goFrom` riportano il tween ai dati iniziali — **corretto**
+
+- **Dove**: `async-timeline.js`, `goTo` e `goFrom`.
+- **Cosa**: calcolavano i valori ereditati anche con `inheritProps: false` e poi li scartavano. Il calcolo muove il tween
+  e lo riporta ai dati iniziali (INCOERENZA 46). `set` e `goFromTo` lo facevano solo con `inheritProps`.
+- **Effetto**: con `inheritProps: false`, aggiungere un `goTo` a un tween fermo a 70 lo riportava a 0 e fermava un tween
+  in corsa; un `set` o un `goFromTo` no.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). Senza `inheritProps` nessun passo tocca il tween
+  (`#getInheritedValues`). Con `inheritProps`, il default, resta la regola della INCOERENZA 46.
+- **Doc**: `async-timeline.json`, nota "Define first, then animate".
+- **Test**: `async-timeline.shared.js` → "inheritProps false: aggiungere un … non tocca il tween, né fermo né in corsa"
+  (60 e 120Hz). `goTo` e `goFrom` rossi sul codice precedente, verdi ora.
+
+### 122. Async timeline: `playReverse()` e poi `stop()`, un `onLoopEnd` a timeline ferma — **corretto**
+
+- **Dove**: `async-timeline.js`, `#setTweenToEndAndRepeat`.
+- **Cosa**: finito il percorso immediato, `playReverse` porta i tween alla fine con un `set` e poi chiama `#onRepeat`.
+  In mezzo passano 2 microtask: uno `stop()` in quel momento trovava i tween già fermi, e nessuno controllava che la
+  corsa fosse ancora in atto. `play` lo controllava già.
+- **Effetto**: un `onLoopEnd` dopo lo `stop()`, con direzione `none`.
+- **Esito** (2026-12-26): **corretto** (decisione dell'utente). Stesso controllo di `play` (`#isSessionActive`).
+- **Test**: `async-timeline.shared.js` → "stop() a ogni microtask dei primi frame, nessuna callback dopo" (tutti i metodi
+  `play*`, 60 e 120Hz). `playReverse` rosso sul codice precedente, verde ora.
+
+### 123. Async timeline: `playReverse()` o `stop()` dentro `onLoopEnd`, la corsa chiusa va avanti — **corretto**
+
+- **Dove**: `async-timeline.js`, `#onRepeat`.
+- **Cosa**: dopo le callback di `onLoopEnd`, `#onRepeat` proseguiva sempre: passava al giro successivo e con `yoyo`
+  invertiva la lista dei passi. Se una callback aveva chiamato `stop()`, o `playReverse()` che ferma subito la corsa in
+  atto, lo faceva su una timeline già ferma.
+- **Effetto** (`repeat: 3`):
+    - `playReverse()`: un `onLoopEnd` in più alla partenza e un giro visibile in meno. Con `yoyo` il primo giro andava in
+      avanti invece che all'indietro.
+    - `stop()` con `yoyo`: la lista restava invertita fino al `play()` successivo. Un passo aggiunto intanto finiva
+      all'inizio invece che alla fine.
+    - `play`, `playFrom` e `playFromReverse` non avevano il problema: fermano la corsa in atto solo dopo l'attesa degli
+      fps.
+- **Esito** (2026-12-27): **corretto** (decisione dell'utente). Dopo le callback `#onRepeat` esce se la corsa non è più in
+  atto (`#isSessionActive`).
+- **Confronto**: su 84 timeline casuali (gruppi, ritardi, time tween, spring e lerp, 60 e 120Hz) un `playReverse()`
+  chiamato da un `onLoopEnd` dà la stessa sequenza di uno chiamato a timeline ferma. Sul codice precedente le 8 provate
+  sono tutte diverse.
+- **Test**: `async-timeline.shared.js` → "playReverse() dentro onLoopEnd…" (con e senza `freeMode`), "stop() dentro
+  onLoopEnd con yoyo…" (60 e 120Hz). Rossi sul codice precedente, verdi ora.
+
+### 124. Async timeline: `playFrom` con una label inesistente, la timeline resta attiva — **corretto**
+
+- **Dove**: `async-timeline.js`, `#playFromLabel`.
+- **Cosa**: la label era cercata alla fine del percorso immediato, quando i tween erano già ai valori finali. Se mancava
+  c'era il warning e la Promise era rifiutata, ma la corsa non veniva chiusa.
+- **Effetto** (`playFrom` e `playFromReverse`): `isActive()` restava `true` fino a uno `stop()` o a un nuovo `play*()`, e
+  i tween restavano ai valori finali.
+- **Esito** (2026-12-27): **corretto** (decisione dell'utente). La label è cercata prima del percorso immediato: stesso
+  warning e stesso rifiuto, ma la timeline è ferma e i tween non si muovono. Una corsa in atto viene fermata, come con
+  ogni `play*()`. `playLabelIsValid` restituisce un booleano, come gli altri controlli dello stesso file.
+- **Doc**: `async-timeline.json` (`playFrom`).
+- **Test**: `async-timeline.shared.js` → "… con label inesistente: warning, Promise rifiutata, timeline ferma, tween non
+  mossi" (con e senza `freeMode`), "… con label inesistente durante una corsa…" (60 e 120Hz). Rossi sul codice
+  precedente, verdi ora.
 
 ## MobJs — base
 

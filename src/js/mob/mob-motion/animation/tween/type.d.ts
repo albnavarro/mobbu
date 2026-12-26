@@ -67,11 +67,6 @@ export interface TimeTweenDefault {
     immediate: boolean;
 }
 
-export interface TimeTweenStopProps {
-    clearCache?: boolean;
-    updateValues?: boolean;
-}
-
 export interface TimeTweenInitialData {
     prop: string;
     toValue: number;
@@ -86,26 +81,8 @@ export interface TimeTweenInitialData {
 }
 
 export interface TimeTweenStoreData extends TimeTweenInitialData {
-    toValueOnPause: number;
     toValProcessed: number;
 }
 
 export type TimeTweenMergeProps = (props: TimeTweenAction) => TimeTweenDefault;
-export type TimeTweenStop = (arg0?: TimeTweenStopProps) => void;
-export type TimeTweenPause = () => void;
-export type TimeTweenResume = () => void;
-export type TimeTweenResetData = () => void;
-export type TimeTweenGetValue = () => Record<string, number>;
-export type TimeTweenGetValueNative = () => Record<
-    string,
-    number | (() => number)
->;
-export type TimeTweenGetType = () => string;
-export type TimeTweenGetId = () => string;
-export type TimeTweenGetRelative = () => boolean;
 export type TimeTweenUpdateEase = (arg0: EaseTypes) => void;
-export type TimeTweenSubscribe = (cb: (arg0: any) => void) => () => void;
-export type TimeTweenSubscribeCache = (
-    cb: (arg0: Record<string, number>) => void
-) => () => void;
-export type TimeTweenOnComplete = (cb: (arg0: any) => void) => () => void;

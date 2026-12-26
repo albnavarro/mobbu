@@ -7,20 +7,8 @@ import {
     setToValProcessed,
 } from '../utils/tween-action/set-values.js';
 import { mergeDeep } from '../../utils/merge-deep.js';
-import { setStagger } from '../utils/stagger/set-stagger.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
-import {
-    getStaggerFromProps,
-    getStaggerArray,
-} from '../utils/stagger/stagger-utils.js';
-import {
-    defaultCallbackOnComplete,
-    defaultCallback,
-} from '../utils/callbacks/default-callback.js';
-import {
-    updateSubScribers,
-    updateSubscribersCache,
-} from '../utils/callbacks/set-callback.js';
+import { getStaggerFromProps } from '../utils/stagger/stagger-utils.js';
+import MobTweenSubscribers from '../utils/callbacks/tween-subscribers.js';
 import {
     parseGoToObject,
     parseGoFromObject,
@@ -28,11 +16,9 @@ import {
     parseSetObject,
 } from '../utils/tween-action/actions.js';
 import { initRaf } from '../utils/init-raf.js';
-import {
-    compareKeysWarning,
-    staggerIsOutOfRangeWarning,
-} from '../utils/warning.js';
-import { fpsLoadedLog } from '../utils/fps-log-initialization.js';
+import { nextFrameTick } from '../utils/next-frame-tick.js';
+import MobRunPromise from '../utils/run-promise.js';
+import { compareKeysWarning } from '../utils/warning.js';
 import {
     durationIsNumberOrFunctionIsValid,
     easeTweenIsValid,
@@ -41,8 +27,8 @@ import {
     valueIsBooleanAndTrue,
 } from '../utils/tween-action/tween-validation.js';
 import { MobCore } from '../../../mob-core/index.js';
-import { shouldInitializeStagger } from '../utils/stagger/should-initialize.js';
 import { mergeArrayTween } from '../utils/tween-action/merge-array.js';
+import { createValues } from '../utils/tween-action/create-values.js';
 import {
     getValueObj,
     getValueObjFromNative,
@@ -67,11 +53,6 @@ export default class MobTimeTween {
     #relative;
 
     /**
-     * @type {import('../utils/stagger/type.js').StaggerObject}
-     */
-    #stagger;
-
-    /**
      * @type {string}
      */
     #uniqueId;
@@ -82,19 +63,14 @@ export default class MobTimeTween {
     #isRunning;
 
     /**
-     * @type{(() => void)|undefined }
+     * @type {MobRunPromise}
      */
-    #currentResolve;
+    #runPromise;
 
     /**
-     * @type{((value:any) => void)|undefined }
+     * @type {MobTweenSubscribers}
      */
-    #currentReject;
-
-    /**
-     * @type {Promise<void> | undefined}
-     */
-    #currentPromise;
+    #subscribers;
 
     /**
      * @type {import('./type.js').TimeTweenStoreData[]}
@@ -107,29 +83,9 @@ export default class MobTimeTween {
     #initialData;
 
     /**
-     * @type {import('../utils/callbacks/type.js').CallbackDefault}
-     */
-    #callback;
-
-    /**
-     * @type {import('../utils/callbacks/type.js').CallbackCache}
-     */
-    #callbackCache;
-
-    /**
-     * @type {import('../utils/callbacks/type.js').CallbackDefault}
-     */
-    #callbackOnComplete;
-
-    /**
      * @type {{ validation: () => boolean; callback: () => void }[]}
      */
     #externalValidations;
-
-    /**
-     * @type {(() => void)[]}
-     */
-    #unsubscribeCache;
 
     /**
      * @type {boolean}
@@ -161,17 +117,7 @@ export default class MobTimeTween {
     /**
      * @type {boolean}
      */
-    #firstRun;
-
-    /**
-     * @type {boolean}
-     */
     #useStagger;
-
-    /**
-     * @type {boolean}
-     */
-    #staggerIsFreezed;
 
     /**
      * @type {boolean}
@@ -184,16 +130,6 @@ export default class MobTimeTween {
      * @type {import('./type.js').TimeTweenDefault}
      */
     #defaultProps;
-
-    /**
-     * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
-     */
-    #slowestStagger;
-
-    /**
-     * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
-     */
-    #fastestStagger;
 
     /**
      * Available methods:
@@ -243,27 +179,22 @@ export default class MobTimeTween {
         this.#ease = easeTweenIsValidGetFunction(data?.ease);
         this.#duration = durationIsNumberOrFunctionIsValid(data?.duration);
         this.#relative = relativeIsValid(data?.relative, 'tween');
-        this.#stagger = getStaggerFromProps(data ?? {});
         this.#uniqueId = MobCore.getUniqueId();
         this.#isRunning = false;
-        this.#currentResolve = undefined;
-        this.#currentReject = undefined;
-        this.#currentPromise = undefined;
+        this.#runPromise = new MobRunPromise();
+        this.#subscribers = new MobTweenSubscribers(
+            'tween',
+            getStaggerFromProps(data ?? {})
+        );
         this.#values = [];
         this.#initialData = [];
-        this.#callback = [];
-        this.#callbackCache = [];
-        this.#callbackOnComplete = [];
         this.#externalValidations = [];
-        this.#unsubscribeCache = [];
         this.#pauseStatus = false;
         this.#startTime = 0;
         this.#runId = 0;
         this.#timeElapsed = 0;
         this.#pauseTime = 0;
-        this.#firstRun = true;
         this.#useStagger = true;
-        this.#staggerIsFreezed = false;
         this.#fpsInLoading = false;
         this.#defaultProps = {
             duration: this.#duration,
@@ -272,8 +203,6 @@ export default class MobTimeTween {
             reverse: false,
             immediate: false,
         };
-        this.#slowestStagger = STAGGER_DEFAULT_INDEX_OBJ;
-        this.#fastestStagger = STAGGER_DEFAULT_INDEX_OBJ;
 
         const props = data?.data;
         if (props) this.setData(props);
@@ -309,73 +238,59 @@ export default class MobTimeTween {
         // Prepare an obj to pass to the callback
         const callbackObject = getValueObj(this.#values, 'currentValue');
 
-        if (!this.#pauseStatus) {
-            defaultCallback({
-                stagger: this.#stagger,
-                callback: this.#callback,
-                callbackCache: this.#callbackCache,
-                callbackObject: callbackObject,
-                useStagger: this.#useStagger,
-            });
-        }
+        if (!this.#pauseStatus)
+            this.#subscribers.fire(callbackObject, this.#useStagger);
 
         if (isSettled) {
-            const onComplete = () => {
-                /**
-                 * With stagger onComplete fires some frames later: if the tween was restarted or stopped meanwhile, the new run must not be touched.
-                 */
-                if (runId !== this.#runId) return;
-                /**
-                 * End of animation Set fromValue with ended value At the next call fromValue become the start value
-                 */
-                for (const item of this.#values) {
-                    if (!item.shouldUpdate) {
-                        continue;
-                    }
-
-                    item.toValue = item.currentValue;
-                    item.fromValue = item.currentValue;
-                }
-
-                /**
-                 * On complete
-                 */
-                const resolve = this.#currentResolve;
-                this.#clearPromise();
-                resolve?.();
-
-                /**
-                 * TODO: should be removed, problem should be fixed.
-                 *
-                 * - Can happen that with fat pause/resume settled is resolve in pause. In this case consider pause ended.
-                 */
-                this.#pauseTime = 0;
-                this.#pauseStatus = false;
-
-                this.#isRunning = false;
-            };
-
-            defaultCallbackOnComplete({
-                onComplete,
-                callback: this.#callback,
-                callbackCache: this.#callbackCache,
-                callbackOnComplete: this.#callbackOnComplete,
-                callbackObject: callbackObject,
-                stagger: this.#stagger,
-                slowestStagger: this.#slowestStagger,
-                fastestStagger: this.#fastestStagger,
-                useStagger: this.#useStagger,
-            });
+            this.#subscribers.fireComplete(
+                callbackObject,
+                this.#useStagger,
+                () => this.#onSettled(runId)
+            );
 
             return;
         }
 
-        MobCore.useFrame(() => {
-            MobCore.useNextTick(({ time }) => {
-                if (this.#isRunning && runId === this.#runId)
-                    this.#draw(time, runId);
-            });
+        nextFrameTick((time) => {
+            if (this.#isRunning && runId === this.#runId)
+                this.#draw(time, runId);
         });
+    }
+
+    /**
+     * End of the run.
+     *
+     * @param {number} runId
+     * @returns {void}
+     */
+    #onSettled(runId) {
+        /**
+         * With stagger onComplete fires some frames later: if the tween was restarted or stopped meanwhile, the new run must not be touched.
+         */
+        if (runId !== this.#runId) return;
+
+        /**
+         * End of animation Set fromValue with ended value At the next call fromValue become the start value
+         */
+        for (const item of this.#values) {
+            if (!item.shouldUpdate) {
+                continue;
+            }
+
+            item.toValue = item.currentValue;
+            item.fromValue = item.currentValue;
+        }
+
+        this.#runPromise.resolve();
+
+        /**
+         * With stagger onComplete fires some frames after the last draw: a pause in that window does not hold it. The run
+         * is over, consider the pause ended.
+         */
+        this.#pauseTime = 0;
+        this.#pauseStatus = false;
+
+        this.#isRunning = false;
     }
 
     /**
@@ -386,97 +301,30 @@ export default class MobTimeTween {
     #onRequestAnim(time, runId) {
         if (runId !== this.#runId) return;
         this.#startTime = time;
+        this.#timeElapsed = 0;
         this.#draw(time, runId);
     }
 
     /**
-     * Initialize stagger array
-     *
-     * @returns {Promise<any>}
+     * @returns {Promise<void>}
      */
-    async #initializeStagger() {
+    async #startRaf() {
         /**
-         * First time il there is a stagger load fps then go next step next time no need to calculate stagger and jump
-         * directly next step
+         * A start is already waiting for the fps ( e.g. stop and a new call in the same tick ): that start runs the
+         * animation with the updated values and resolves the open Promise.
          */
-        if (
-            shouldInitializeStagger(
-                this.#stagger.each,
-                this.#firstRun,
-                this.#callbackCache,
-                this.#callback
-            )
-        ) {
-            const { averageFPS } = await MobCore.useFps();
-
-            fpsLoadedLog('tween', averageFPS);
-            const cb = getStaggerArray(this.#callbackCache, this.#callback);
-
-            if (this.#stagger.grid.col > cb.length) {
-                staggerIsOutOfRangeWarning(cb.length);
-                this.#firstRun = false;
-                return;
-            }
-
-            const {
-                staggerArray,
-                staggerArrayOnComplete,
-                fastestStagger,
-                slowestStagger,
-            } = setStagger({
-                arrayDefault: cb,
-                arrayOnStop: this.#callbackOnComplete,
-                stagger: this.#stagger,
-                slowestStagger: this.#slowestStagger,
-                fastestStagger: this.#fastestStagger,
-            });
-
-            if (this.#callbackCache.length > this.#callback.length) {
-                this.#callbackCache =
-                    /** @type {import('../utils/callbacks/type.js').CallbackCache} */ (
-                        staggerArray
-                    );
-            } else {
-                this.#callback =
-                    /** @type {import('../utils/callbacks/type.js').CallbackDefault} */ (
-                        staggerArray
-                    );
-            }
-
-            this.#callbackOnComplete = staggerArrayOnComplete;
-            this.#slowestStagger = slowestStagger;
-            this.#fastestStagger = fastestStagger;
-            this.#firstRun = false;
-        }
-
-        return { ready: true };
-    }
-
-    /**
-     * @param {() => void} resolve
-     * @param {(value: any) => void} reject
-     * @returns {Promise<any>}
-     */
-    async #startRaf(resolve, reject) {
-        /**
-         * Save resolve/reject before the fps-loading check: a second call in the same tick (goTo, set, …) restarts
-         * the tween while the first #startRaf is still awaiting the fps. That pending start then runs the animation
-         * (with the merged values) and resolves the running promise.
-         */
-        this.#currentResolve = resolve;
-        this.#currentReject = reject;
         if (this.#fpsInLoading) return;
 
-        if (this.#firstRun) {
+        if (!this.#subscribers.isStaggerReady()) {
             this.#fpsInLoading = true;
-            await this.#initializeStagger();
+            await this.#subscribers.initializeStagger();
             this.#fpsInLoading = false;
 
             /**
              * While waiting for the fps the run was closed (stop, destroy, immediate) and no new call opened another
              * one: do not start.
              */
-            if (!this.#currentPromise) return;
+            if (!this.#runPromise.isOpen()) return;
         }
 
         /**
@@ -489,19 +337,6 @@ export default class MobTimeTween {
             validationFunction: this.#externalValidations,
             defaultRafInit: (time) => this.#onRequestAnim(time, runId),
         });
-    }
-
-    /**
-     * Update from value with current value
-     *
-     * @returns {void}
-     */
-    #updateDataWhileRunning() {
-        for (const item of this.#values) {
-            if (item.shouldUpdate) {
-                item.fromValue = item.currentValue;
-            }
-        }
     }
 
     /**
@@ -519,61 +354,53 @@ export default class MobTimeTween {
     }
 
     /**
-     * @type {import('../../utils/type.js').DoAction<import('./type.js').TimeTweenAction>} obj To Values
+     * New values of a call. Relative values become absolute before the merge (only the keys of the call).
+     *
+     * @param {import('../utils/tween-action/type.js').AllActionType[]} parsed
+     * @param {Record<string, number | (() => number)>} raw
+     * @param {boolean} isReverse
+     * @returns {void}
      */
-    #doAction(newObjectParsed, newObjectRaw, specialProps = {}) {
-        const { reverse, immediate } = this.#mergeProps(specialProps);
-
-        /**
-         * Relative values become absolute before the merge (only the keys of the call).
-         */
+    #updateValues(parsed, raw, isReverse) {
         this.#values = mergeArrayTween(
-            applyRelative(newObjectParsed, this.#values, this.#relative),
+            applyRelative(parsed, this.#values, this.#relative),
             this.#values
         );
 
-        /**
-         * Check reverse.
-         */
-        if (valueIsBooleanAndTrue(reverse, 'reverse'))
-            this.#values = setReverseValues(newObjectRaw, this.#values);
+        if (valueIsBooleanAndTrue(isReverse, 'reverse'))
+            this.#values = setReverseValues(raw, this.#values);
 
         /**
          * Distance to cover.
          */
         this.#values = setToValProcessed(this.#values);
+    }
+
+    /**
+     * @type {import('../../utils/type.js').DoAction<import('./type.js').TimeTweenAction>} obj To Values
+     */
+    #doAction(newObjectParsed, newObjectRaw, specialProps = {}) {
+        const { reverse, immediate } = this.#mergeProps(specialProps);
+
+        this.#updateValues(newObjectParsed, newObjectRaw, reverse);
 
         /**
-         * Execute immediate if settled and exit.
+         * Immediate arrival at the target: the active run ends and its Promise resolves (it is not an explicit stop).
          */
         if (valueIsBooleanAndTrue(immediate, 'immediate ')) {
-            /**
-             * Immediate arrival at the target: the active run ends and its Promise resolves (it is not an explicit stop).
-             */
-            const resolve = this.#currentResolve;
             this.#interrupt({ updateValues: false });
-            this.#updateDataWhileRunning();
-            this.#clearPromise();
             this.#values = setFromCurrentByTo(this.#values);
-            resolve?.();
+            this.#runPromise.resolve();
             return Promise.resolve();
         }
 
         /**
          * One Promise per run: the first call creates it. Calls made while the run is active (goTo, goFrom, goFromTo, set) restart the animation from the current value with the new options and return the same Promise, which resolves when the tween comes to rest and is rejected only by an explicit stop.
          */
-        const resolve = this.#currentResolve;
-        const reject = this.#currentReject;
-        if (resolve && reject && this.#currentPromise) {
-            this.#startRaf(resolve, reject);
-            return this.#currentPromise;
-        }
+        const promise = this.#runPromise.open();
+        this.#startRaf();
 
-        this.#currentPromise = new Promise((resolve, reject) => {
-            this.#startRaf(resolve, reject);
-        });
-
-        return this.#currentPromise;
+        return promise;
     }
 
     /**
@@ -592,15 +419,6 @@ export default class MobTimeTween {
     }
 
     /**
-     * @returns {void}
-     */
-    #clearPromise() {
-        this.#currentPromise = undefined;
-        this.#currentReject = undefined;
-        this.#currentResolve = undefined;
-    }
-
-    /**
      * AsyncTimeline utils.
      *
      * - We perform a Promise.reject() of the tween. We are sure that the tween can start with a new promise to resolve.
@@ -615,15 +433,13 @@ export default class MobTimeTween {
             return;
         }
 
-        const reject = this.#currentReject;
-        this.#clearPromise();
         this.#isRunning = false;
         this.#runId++;
-        reject?.(MobCore.ANIMATION_STOP_REJECT);
+        this.#runPromise.reject();
     }
 
     /**
-     * @type {import('./type.js').TimeTweenStop}
+     * @type {import('../../utils/type.js').TweenStop}
      */
     stop({ clearCache = true, updateValues = true } = {}) {
         this.#interrupt({ updateValues });
@@ -631,40 +447,28 @@ export default class MobTimeTween {
         /**
          * Clear stagger cache if needed.
          */
-        if (clearCache)
-            for (const { cb } of this.#callbackCache)
-                MobCore.useCache.clean(cb);
+        if (clearCache) this.#subscribers.clean();
 
         // Explicit stop: the Promise of the active run is rejected.
-        const reject = this.#currentReject;
-        this.#clearPromise();
-        reject?.(MobCore.ANIMATION_STOP_REJECT);
+        this.#runPromise.reject();
     }
 
     /**
      * @returns {void}
      */
     freezeStagger() {
-        if (this.#staggerIsFreezed) return;
-
-        for (const { cb } of this.#callbackCache) MobCore.useCache.freeze(cb);
-        this.#staggerIsFreezed = true;
+        this.#subscribers.freeze();
     }
 
     /**
      * @returns {void}
      */
     unFreezeStagger() {
-        if (!this.#staggerIsFreezed) return;
-
-        for (const { cb } of this.#callbackCache)
-            MobCore.useCache.unFreeze({ id: cb });
-
-        this.#staggerIsFreezed = false;
+        this.#subscribers.unFreeze();
     }
 
     /**
-     * @type {import('./type.js').TimeTweenPause}
+     * @type {import('../../utils/type.js').TweenPause}
      */
     pause() {
         if (this.#pauseStatus) return;
@@ -673,7 +477,7 @@ export default class MobTimeTween {
     }
 
     /**
-     * @type {import('./type.js').TimeTweenResume}
+     * @type {import('../../utils/type.js').TweenResume}
      */
     resume() {
         if (!this.#pauseStatus) return;
@@ -685,42 +489,18 @@ export default class MobTimeTween {
      * @type {import('../../utils/type.js').SetData}
      */
     setData(obj) {
-        this.#values = Object.entries(obj).map((item) => {
-            const [prop, value] = item;
-            return {
-                prop: prop,
-                toValue: value,
-                toValueOnPause: value,
-                toValProcessed: value,
-                fromValue: value,
-                currentValue: value,
-                shouldUpdate: false,
-                fromFn: () => 0,
-                fromIsFn: false,
-                toFn: () => 0,
-                toIsFn: false,
-                settled: false, // not used, only for uniformity with lerp and spring
-            };
-        });
-
-        this.#initialData = this.#values.map((item) => {
-            return {
-                prop: item.prop,
-                toValue: item.toValue,
-                fromValue: item.fromValue,
-                currentValue: item.currentValue,
-                shouldUpdate: false,
-                fromFn: () => 0,
-                fromIsFn: false,
-                toFn: () => 0,
-                toIsFn: false,
-                settled: false, // not used, only for uniformity with lerp and spring
-            };
-        });
+        this.#initialData = createValues(obj).map((item) => ({
+            ...item,
+            shouldUpdate: false,
+        }));
+        this.#values = this.#initialData.map((item) => ({
+            ...item,
+            toValProcessed: item.toValue,
+        }));
     }
 
     /**
-     * @type {import('./type.js').TimeTweenResetData}
+     * @type {import('../../utils/type.js').TweenResetData}
      */
     resetData() {
         this.#values = mergeDeep(this.#values, this.#initialData);
@@ -790,7 +570,7 @@ export default class MobTimeTween {
          */
         if (!compareKeys(htmlObject, toObject)) {
             compareKeysWarning('tween goFromTo:', htmlObject, toObject);
-            return this.#currentPromise ?? Promise.resolve();
+            return this.#runPromise.get() ?? Promise.resolve();
         }
 
         /**
@@ -851,11 +631,6 @@ export default class MobTimeTween {
         this.stop({ clearCache: false, updateValues: false });
 
         /**
-         * Skip if is in pause
-         */
-        if (this.#pauseStatus) return;
-
-        /**
          * Immediate does not need stagger.
          */
         this.#useStagger = false;
@@ -874,24 +649,7 @@ export default class MobTimeTween {
 
         const { reverse } = this.#mergeProps(propsParsed);
 
-        /**
-         * Update values, relative values become absolute before the merge (only the keys of the call).
-         */
-        this.#values = mergeArrayTween(
-            applyRelative(setObjectParsed, this.#values, this.#relative),
-            this.#values
-        );
-
-        /**
-         * Check and update reverse.
-         */
-        if (valueIsBooleanAndTrue(reverse, 'reverse'))
-            this.#values = setReverseValues(setObject, this.#values);
-
-        /**
-         * Distance to cover.
-         */
-        this.#values = setToValProcessed(this.#values);
+        this.#updateValues(setObjectParsed, setObject, reverse);
 
         /**
          * Finally update current value.
@@ -910,7 +668,7 @@ export default class MobTimeTween {
      *     const { prop } = myTween.get();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     get() {
         return getValueObj(this.#values, 'currentValue');
@@ -926,7 +684,7 @@ export default class MobTimeTween {
      *     const { prop } = myTween.getIntialData();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     getInitialData() {
         return getValueObj(this.#initialData, 'currentValue');
@@ -942,7 +700,7 @@ export default class MobTimeTween {
      *     const { prop } = myTween.getFrom();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     getFrom() {
         return getValueObj(this.#values, 'fromValue');
@@ -958,7 +716,7 @@ export default class MobTimeTween {
      *     const { prop } = myTween.getTo();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     getTo() {
         return getValueObj(this.#values, 'toValue');
@@ -974,7 +732,7 @@ export default class MobTimeTween {
      *     const { prop } = myTween.getFromNativeType();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetValueNative}
+     * @type {import('../../utils/type.js').TweenGetValueNative}
      */
     getFromNativeType() {
         return getValueObjFromNative(this.#values);
@@ -990,7 +748,7 @@ export default class MobTimeTween {
      *     const { prop } = myTween.getToNativeType();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetValueNative}
+     * @type {import('../../utils/type.js').TweenGetValueNative}
      */
     getToNativeType() {
         return getValueObjToNative(this.#values);
@@ -1006,7 +764,7 @@ export default class MobTimeTween {
      *     const type = myTween.getType();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetType} tween Type
+     * @type {import('../../utils/type.js').TweenGetType} tween Type
      */
     getType() {
         return 'TWEEN';
@@ -1022,7 +780,7 @@ export default class MobTimeTween {
      *     const type = myTween.getId();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetId}
+     * @type {import('../../utils/type.js').TweenGetId}
      */
     getId() {
         return this.#uniqueId;
@@ -1038,7 +796,7 @@ export default class MobTimeTween {
      *     const isRelative = myTween.getRelative();
      *     ```;
      *
-     * @type {import('./type.js').TimeTweenGetRelative}
+     * @type {import('../../utils/type.js').TweenGetRelative}
      */
     getRelative() {
         return this.#defaultProps.relative;
@@ -1070,34 +828,19 @@ export default class MobTimeTween {
      * it works well on a not too large number of elements (approximately 100-200 elements) for large staggers it is
      * advisable to use the subscribeCache method .
      *
-     * @type {import('./type.js').TimeTweenSubscribe}
+     * @type {import('../../utils/type.js').TweenSubscribe}
      */
     subscribe(cb) {
-        const { arrayOfCallbackUpdated, unsubscribeCb } = updateSubScribers(
-            cb,
-            this.#callback
-        );
-        this.#callback = arrayOfCallbackUpdated;
-
-        return () => (this.#callback = unsubscribeCb(this.#callback));
+        return this.#subscribers.subscribe(cb);
     }
 
     /**
      * Callback that returns updated values ready to be usable, specific to manage large staggers.
      *
-     * @type {import('./type.js').TimeTweenSubscribeCache}
+     * @type {import('../../utils/type.js').TweenSubscribeCache}
      */
-    subscribeCache(fn) {
-        const { arrayOfCallbackUpdated, unsubscribeCb, unsubscribeCache } =
-            updateSubscribersCache(
-                fn,
-                this.#callbackCache,
-                this.#unsubscribeCache
-            );
-
-        this.#callbackCache = arrayOfCallbackUpdated;
-        this.#unsubscribeCache = unsubscribeCache;
-        return () => (this.#callbackCache = unsubscribeCb(this.#callbackCache));
+    subscribeCache(cb) {
+        return this.#subscribers.subscribeCache(cb);
     }
 
     /**
@@ -1125,19 +868,10 @@ export default class MobTimeTween {
      * scroll trigger is inactive). Useful for applying a different style to an inactive element. A typical example is
      * to remove the teansform3D property:
      *
-     * @type {import('./type.js').TimeTweenOnComplete}
+     * @type {import('../../utils/type.js').TweenOnComplete}
      */
     onComplete(cb) {
-        const { arrayOfCallbackUpdated, unsubscribeCb } = updateSubScribers(
-            cb,
-            this.#callbackOnComplete
-        );
-        this.#callbackOnComplete = arrayOfCallbackUpdated;
-
-        return () =>
-            (this.#callbackOnComplete = unsubscribeCb(
-                this.#callbackOnComplete
-            ));
+        return this.#subscribers.onComplete(cb);
     }
 
     /**
@@ -1146,14 +880,9 @@ export default class MobTimeTween {
      * @returns {void}
      */
     destroy() {
-        if (this.#currentPromise) this.stop();
-        this.#callbackOnComplete = [];
+        if (this.#runPromise.isOpen()) this.stop();
+        this.#subscribers.destroy();
         this.#externalValidations = [];
-        this.#callback = [];
-        this.#callbackCache = [];
         this.#values = [];
-        this.#currentPromise = undefined;
-        for (const unsubscribe of this.#unsubscribeCache) unsubscribe();
-        this.#unsubscribeCache = [];
     }
 }

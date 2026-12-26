@@ -1,16 +1,12 @@
 import { getRoundedValue } from '../utils/animation-utils.js';
-import { setStagger } from '../utils/stagger/set-stagger.js';
-import {
-    getStaggerFromProps,
-    getStaggerArray,
-} from '../utils/stagger/stagger-utils.js';
+import { applyStagger } from '../utils/stagger/apply-stagger.js';
+import { getStaggerFromProps } from '../utils/stagger/stagger-utils.js';
 import {
     updateSubScribers,
     updateSubscribersCache,
 } from '../utils/callbacks/set-callback.js';
 import { syncCallback } from '../utils/callbacks/sync-callback.js';
 import { parseGoToObject } from '../utils/tween-action/actions.js';
-import { staggerIsOutOfRangeWarning } from '../utils/warning.js';
 import {
     durationIsValid,
     easeScrollerTweenIsValid,
@@ -18,7 +14,6 @@ import {
 import { MobCore } from '../../../mob-core/index.js';
 import { handleSetUp } from '../../setup.js';
 import { getValueObj } from '../utils/tween-action/get-values.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
 
 export default class MobScrollerTween {
     /**
@@ -155,34 +150,16 @@ export default class MobScrollerTween {
             return;
         }
 
-        const cb = getStaggerArray(this.#callbackCache, this.#callback);
-
-        if (this.#stagger.grid.col > cb.length) {
-            staggerIsOutOfRangeWarning(cb.length);
-            return;
-        }
-
-        const { staggerArray, staggerArrayOnComplete } = setStagger({
-            arrayDefault: cb,
-            arrayOnStop: this.#callbackOnStop,
+        const result = applyStagger({
             stagger: this.#stagger,
-            slowestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
-            fastestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
+            callback: this.#callback,
+            callbackCache: this.#callbackCache,
+            callbackOnComplete: this.#callbackOnStop,
         });
 
-        if (this.#callbackCache.length > this.#callback.length) {
-            this.#callbackCache =
-                /** @type {import('../utils/callbacks/type.js').CallbackCache} */ (
-                    staggerArray
-                );
-        } else {
-            this.#callback =
-                /** @type {import('../utils/callbacks/type.js').CallbackDefault} */ (
-                    staggerArray
-                );
-        }
-
-        this.#callbackOnStop = staggerArrayOnComplete;
+        this.#callback = result.callback;
+        this.#callbackCache = result.callbackCache;
+        this.#callbackOnStop = result.callbackOnComplete;
     }
 
     /**

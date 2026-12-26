@@ -244,6 +244,28 @@ const getItemsByRow = (arrayDefault, stagger, chunkSizeCol) => {
 };
 
 /**
+ * Slowest and fastest element: position in the array and frame.
+ *
+ * @param {import('./type.js').StaggerFrameIndexObject[]} items
+ * @returns {{
+ *     slowestStagger: import('./type.js').StaggerFrameIndexObject;
+ *     fastestStagger: import('./type.js').StaggerFrameIndexObject;
+ * }}
+ */
+const getSlowestAndFastest = (items) => {
+    const positions = items.map(({ frame }, index) => ({ index, frame }));
+
+    return {
+        slowestStagger: positions.reduce((previous, current) =>
+            current.frame > previous.frame ? current : previous
+        ),
+        fastestStagger: positions.reduce((previous, current) =>
+            current.frame < previous.frame ? current : previous
+        ),
+    };
+};
+
+/**
  * @type {import('./type.js').SetStagger}
  */
 export const getDefaultStagger = ({
@@ -262,7 +284,7 @@ export const getDefaultStagger = ({
     const chunkSizeRow =
         stagger?.grid?.row <= 1 ? arrayDefault.length : stagger.grid.row;
 
-    // main callback
+    // main callback, an incomplete grid has cells without item: they keep the columns aligned, removed at the end.
     const itemByRow = getItemsByRow(arrayDefault, stagger, chunkSizeCol);
     const staggerArray = itemByRow.map((item) => {
         return item && item !== undefined ? item : { index: 0, frame: 0 };
@@ -340,6 +362,21 @@ export const getDefaultStagger = ({
 
         staggerArrayOnComplete[i].index = item.index;
         staggerArrayOnComplete[i].frame = item.frame;
+    }
+
+    /**
+     * Incomplete grid: remove the cells without item. The slowest and the fastest must be real items.
+     */
+    if (itemByRow.length > arrayDefault.length) {
+        const staggerArrayFilled = staggerArray.filter((_, i) => itemByRow[i]);
+
+        return {
+            staggerArray: staggerArrayFilled,
+            staggerArrayOnComplete: staggerArrayOnComplete.filter(
+                (_, i) => itemCompleteByRow[i]
+            ),
+            ...getSlowestAndFastest(staggerArrayFilled),
+        };
     }
 
     return {

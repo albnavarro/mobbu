@@ -270,6 +270,30 @@ export const timeTween = (hz) => {
         tween.destroy();
     });
 
+    // INCOERENZA 111: il tempo trascorso della corsa precedente entrava in quella nuova, conclusa subito in pausa.
+    test(`@${hz}Hz pause prima del primo frame, dalla seconda corsa: fermo in pausa, resume con la durata piena`, async () => {
+        const tween = createTween();
+        track(tween.goTo({ x: 100 }));
+        await run(1500);
+        assert.equal(tween.get().x, 100);
+
+        const promise = track(tween.goTo({ x: 200 }));
+        await flush();
+        tween.pause();
+        await run(1000);
+        assert.equal(tween.get().x, 100);
+        assert.equal(promise.state, 'pending');
+
+        tween.resume();
+        await run(500);
+        const halfway = tween.get().x;
+        assert.ok(halfway > 130 && halfway < 170, `${halfway}`);
+        await run(1000);
+        assert.equal(promise.state, 'resolved');
+        assert.equal(tween.get().x, 200);
+        tween.destroy();
+    });
+
     test(`@${hz}Hz set: applica subito il valore (in un frame) e risolve`, async () => {
         const tween = createTween();
         const values = record(tween);

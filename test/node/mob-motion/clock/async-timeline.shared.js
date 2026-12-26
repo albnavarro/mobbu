@@ -4,14 +4,14 @@
  * Due time tween lineari: `a` (x, 200ms) e `b` (y, 300ms). Le durate in ms devono essere le stesse a 60 e 120Hz.
  * `addAsync` si risolve con `MobCore.useFrameIndex` (clock finto), non con `setTimeout` (tempo reale).
  *
- * `play()` passa la propria Promise al `playReverse` interno (INCOERENZA 12): nessuna rejection interna non gestita, e
- * uno `stop()` o un nuovo `play()` durante la fase iniziale rifiutano la Promise del `play()` in corso.
+ * La fase iniziale di `play()` non ha una Promise propria (INCOERENZA 12): nessuna rejection interna non gestita, e uno
+ * `stop()` o un nuovo `play()` durante la fase iniziale rifiutano la Promise del `play()` in corso.
  *
  * Spec: docs/data/mob-motion/async-timeline.json, docs/snippets/mob-motion/async-timeline*.
  */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, getNow } from '../../../infra/fake-browser.js';
+import { advance, getNow, pendingFrames } from '../../../infra/fake-browser.js';
 import { captureConsole } from '../../mob-core/store/helpers.js';
 import { guardLoopStop, setupClock, track, flush } from './helpers.js';
 
@@ -384,6 +384,57 @@ export const asyncTimeline = (hz) => {
         timeline.destroy();
     });
 
+    /**
+     * INCOERENZA 120 (test/docs/INCOERENZE.md), corretta. Prima della partenza la timeline percorre i passi in modo
+     * immediato: la callback di `suspend()` era chiamata anche lì, e una callback vera solo la prima volta non
+     * sospendeva mai.
+     */
+    for (const [method, expected] of /** @type {const} */ ([
+        ['play', 1],
+        ['playReverse', 1],
+        ['playFrom', 0], // il passo è prima della label
+        ['playFromReverse', 1],
+    ])) {
+        test(`@${hz}Hz ${method}: callback di suspend chiamata solo quando il passo è raggiunto`, async () => {
+            for (const freeMode of [false, true]) {
+                const { a, b } = create();
+                let calls = 0;
+                const timeline = createTimeline({ freeMode })
+                    .goTo(a, { x: 100 })
+                    .suspend(() => {
+                        calls++;
+                        return false;
+                    })
+                    .label({ name: 'middle' })
+                    .goTo(b, { y: 50 });
+                const promise = track(timeline[method]('middle'));
+                await run(1500);
+                timeline.destroy();
+                assert.equal(promise.state, 'resolved');
+                assert.equal(calls, expected, `freeMode ${freeMode}`);
+            }
+        });
+    }
+
+    test(`@${hz}Hz suspend con callback vera solo la prima volta: sospende il primo giro, non il secondo`, async () => {
+        const { a, b } = create();
+        let calls = 0;
+        const timeline = createTimeline({ repeat: 2 })
+            .goTo(a, { x: 100 })
+            .suspend(() => ++calls === 1)
+            .goTo(b, { y: 50 });
+        const promise = track(timeline.play());
+        await run(1000);
+        assert.equal(timeline.isSuspended(), true);
+        assert.deepEqual(a.get(), { x: 100 });
+        assert.deepEqual(b.get(), { y: 0 });
+        timeline.resume();
+        await run(2000);
+        assert.equal(promise.state, 'resolved');
+        assert.equal(calls, 2);
+        timeline.destroy();
+    });
+
     test(`@${hz}Hz playFrom(label): i passi prima sono applicati senza animazione`, async () => {
         const { a, b, moves } = create();
         const timeline = createTimeline()
@@ -404,6 +455,82 @@ export const asyncTimeline = (hz) => {
         assert.ok(Math.abs(bUp.end - bUp.start - 300) <= 2 * frameMs + 1);
         timeline.destroy();
     });
+
+    /**
+     * INCOERENZA 124 (test/docs/INCOERENZE.md), corretta. La label era cercata dopo il percorso immediato dei passi: la
+     * Promise era rifiutata, ma la timeline restava attiva e i tween ai valori finali.
+     */
+    for (const method of /** @type {const} */ ([
+        'playFrom',
+        'playFromReverse',
+    ])) {
+        test(`@${hz}Hz ${method} con label inesistente: warning, Promise rifiutata, timeline ferma, tween non mossi`, async (t) => {
+            const warnings = captureConsole(t);
+            for (const freeMode of [false, true]) {
+                warnings.length = 0;
+                const { a, moves } = create();
+                const timeline = createTimeline({ freeMode })
+                    .goTo(a, { x: 100 })
+                    .label({ name: 'L' });
+                const promise = track(timeline[method]('missing'));
+                await run(500);
+                const result = {
+                    warnings: warnings.length,
+                    state: promise.state,
+                    reason: promise.reason,
+                    isActive: timeline.isActive(),
+                    direction: timeline.getDirection(),
+                    x: a.get().x,
+                    moves: moves('a'),
+                };
+                timeline.destroy();
+                assert.deepEqual(
+                    result,
+                    {
+                        warnings: 1,
+                        state: 'rejected',
+                        reason: MobCore.ANIMATION_STOP_REJECT,
+                        isActive: false,
+                        direction: 'none',
+                        x: 0,
+                        moves: [],
+                    },
+                    `freeMode ${freeMode}`
+                );
+            }
+        });
+
+        test(`@${hz}Hz ${method} con label inesistente durante una corsa: la corsa si ferma, nessuna callback dopo`, async (t) => {
+            captureConsole(t);
+            const { a, b } = create();
+            /** @type {string[]} */
+            const events = [];
+            const timeline = createTimeline()
+                .goTo(a, { x: 100 })
+                .add(() => events.push('add'))
+                .goTo(b, { y: 50 });
+            timeline.onComplete(() => events.push('complete'));
+            const played = track(timeline.play());
+            await run(200);
+            const missing = track(timeline[method]('missing'));
+            await run(1500);
+            const result = {
+                played: played.state,
+                missing: missing.state,
+                isActive: timeline.isActive(),
+                events,
+                y: b.get().y,
+            };
+            timeline.destroy();
+            assert.deepEqual(result, {
+                played: 'rejected',
+                missing: 'rejected',
+                isActive: false,
+                events: [],
+                y: 0,
+            });
+        });
+    }
 
     test(`@${hz}Hz playReverse: dai valori finali a quelli iniziali, passi in ordine inverso`, async () => {
         const { a, b, moves } = create();
@@ -612,15 +739,11 @@ export const asyncTimeline = (hz) => {
     });
 
     /**
-     * Controllo di sicurezza di `resolveTweenPromise` (`loop-callback.js`): alla partenza il tween riceve
-     * `validateInitialization({ validation: isInPause, callback: tween.pause })`, valutata al primo frame (`initRaf`).
+     * In pausa nessun passo parte: lo avvia `resume()` (INCOERENZE 29 e 114, test/docs/INCOERENZE.md, corrette). Il passo
+     * precedente può chiudersi in pausa: qui è un `addAsync` risolto durante la pausa.
      *
-     * Caso in cui è decisiva: il passo parte con la timeline già in pausa. `#run` non controlla la pausa, il tween non è
-     * ancora tra quelli attivi quando `pause()` chiama `#pauseAllTween`, e `goTo` azzera la pausa del tween
-     * (`#interrupt`). Qui il passo precedente è un `addAsync` che si risolve durante la pausa.
-     *
-     * `initRaf` esegue il primo frame e solo dopo la `callback`: il time tween è a tempo 0 (nessun movimento), spring e
-     * lerp fanno un passo. Accettato (INCOERENZA 29, possibile miglioramento): il test fissa il comportamento attuale.
+     * Prima il passo partiva e il tween era fermato al primo frame (`initRaf`, che resta come controllo di sicurezza):
+     * spring e lerp facevano un movimento in pausa.
      */
     const tweenFactories = {
         'time tween': () =>
@@ -634,7 +757,7 @@ export const asyncTimeline = (hz) => {
     };
 
     /**
-     * `addAsync` di ~200ms, pausa a 100ms, 1000ms in pausa, resume, 5000ms.
+     * `addAsync` di ~200ms, pausa appena è partito, 1000ms in pausa, resume, 5000ms.
      *
      * @param {() => any} factory
      */
@@ -644,9 +767,11 @@ export const asyncTimeline = (hz) => {
         /** @type {[number, number][]} */
         const log = [];
         tween.subscribe(({ x }) => log.push([getNow() - start, x]));
+        let hasStarted = false;
         let resolvedAt = NaN;
         const timeline = createTimeline()
             .addAsync(({ resolve }) => {
+                hasStarted = true;
                 MobCore.useFrameIndex(
                     () => {
                         resolvedAt = getNow() - start;
@@ -657,7 +782,9 @@ export const asyncTimeline = (hz) => {
             })
             .goTo(tween, { x: 100 });
         const played = track(timeline.play());
-        await run(100);
+        // La partenza di play() dura alcuni frame, 100ms non bastano sempre.
+        for (let i = 0; i < 100 && !hasStarted; i++) await run(frameMs);
+        const pausedAt = getNow() - start;
         timeline.pause();
         await run(1000);
         const pause = {
@@ -677,28 +804,39 @@ export const asyncTimeline = (hz) => {
         );
         timeline.destroy();
         tween.destroy();
-        return { resolvedAt, resumedAt, pause, end, firstMoveAfterResume };
+        return {
+            pausedAt,
+            resolvedAt,
+            resumedAt,
+            pause,
+            end,
+            firstMoveAfterResume,
+        };
     };
 
     for (const [name, factory] of Object.entries(tweenFactories)) {
-        test(`@${hz}Hz ${name}: passo che parte con la timeline in pausa resta fermo, resume lo fa ripartire`, async () => {
-            const { resolvedAt, resumedAt, pause, end, firstMoveAfterResume } =
-                await stepStartedInPause(factory);
+        test(`@${hz}Hz ${name}: passo raggiunto con la timeline in pausa: parte solo dopo resume`, async () => {
+            const {
+                pausedAt,
+                resolvedAt,
+                resumedAt,
+                pause,
+                end,
+                firstMoveAfterResume,
+            } = await stepStartedInPause(factory);
 
-            // addAsync risolto in pausa: il goTo è partito con la timeline già in pausa.
+            // addAsync risolto in pausa: il goTo è raggiunto con la timeline già in pausa.
             assert.ok(
-                resolvedAt > 100 && resolvedAt < resumedAt,
+                resolvedAt > pausedAt && resolvedAt < resumedAt,
                 `addAsync risolto a ${resolvedAt}`
             );
             assert.equal(pause.isPaused, true);
             assert.equal(pause.state, 'pending');
-            // Al massimo un valore diverso da 0 (il primo frame), poi fermo per tutta la pausa.
-            const moved = [...new Set(pause.values.filter((x) => x !== 0))];
-            assert.ok(moved.length <= 1, `valori in pausa: ${moved}`);
-            assert.equal(pause.x, pause.values.at(-1));
-            assert.ok(pause.x < 10, `valore in pausa: ${pause.x}`);
-            // Il time tween parte a tempo 0: nessun movimento.
-            if (name === 'time tween') assert.equal(pause.x, 0);
+            assert.deepEqual(
+                pause.values.filter((x) => x !== 0),
+                []
+            );
+            assert.equal(pause.x, 0);
 
             assert.equal(end.state, 'resolved');
             assert.equal(end.x, 100);
@@ -707,9 +845,740 @@ export const asyncTimeline = (hz) => {
     }
 
     /**
-     * Tween con delay in un gruppo, pausa durante il delay: il delay non scorre in pausa (`#loopOnDelay`,
-     * `deltaTimeOnpause`) e il tween non parte. Si prova la pausa a più istanti attorno alla scadenza del delay
-     * (300ms), anche nei frame tra la partenza del tween e il suo primo frame (lì lo ferma `#pauseAllTween`).
+     * Pausa nei frame tra il passo precedente e il primo frame del tween: se il tween è già partito lo ferma `pause()`
+     * (INCOERENZA 111: prima spring e lerp andavano avanti in pausa), altrimenti il passo non parte.
+     */
+    for (const [name, factory] of Object.entries(tweenFactories)) {
+        test(`@${hz}Hz ${name}: timeline in pausa prima del primo frame del tween: fermo in pausa, resume lo fa partire`, async () => {
+            for (let frames = 0; frames <= 5; frames++) {
+                const tween = factory();
+                let started = false;
+                // Il passo `add` porta oltre la fase iniziale di play().
+                const timeline = createTimeline({ autoSet: false })
+                    .add(() => (started = true))
+                    .goTo(tween, { x: 100 });
+                const played = track(timeline.play());
+                for (let i = 0; i < 100 && !started; i++) await run(frameMs);
+                assert.equal(started, true);
+                await run(frames * frameMs);
+
+                const { x } = tween.get();
+                timeline.pause();
+                await run(1500);
+                assert.equal(timeline.isPaused(), true);
+                assert.equal(tween.get().x, x, `dopo ${frames} frame`);
+
+                timeline.resume();
+                await run(6000);
+                assert.equal(played.state, 'resolved');
+                assert.equal(tween.get().x, 100);
+                timeline.destroy();
+                tween.destroy();
+            }
+        });
+    }
+
+    /**
+     * INCOERENZA 113 (test/docs/INCOERENZE.md), corretta. Dalla chiamata di `play*()` al primo passo la timeline aspetta
+     * gli fps, percorre i passi in modo immediato e riporta i tween alla partenza: la pausa andava persa, oppure il primo
+     * passo partiva lo stesso. Ora il primo passo aspetta `resume()`.
+     */
+    const startMethods = /** @type {const} */ ([
+        ['play', 0, 200],
+        ['playReverse', 200, 0],
+        ['playFrom', 100, 200],
+        ['playFromReverse', 100, 0],
+    ]);
+
+    /**
+     * Pausa dopo `frames` frame dalla chiamata (`undefined`: nella stessa istruzione), 500ms in pausa, `resume`.
+     *
+     * @param {any} tween
+     * @param {(typeof startMethods)[number][0]} method
+     * @param {number | undefined} frames
+     * @param {Record<string, any>} options
+     */
+    const pauseOnStart = async (tween, method, frames, options) => {
+        const log = { adds: 0, completed: 0, values: 0 };
+        const timeline = createTimeline(options)
+            .add(() => log.adds++)
+            .goTo(tween, { x: 100 })
+            .label({ name: 'middle' })
+            .goTo(tween, { x: 200 });
+        timeline.onComplete(() => log.completed++);
+        const played = track(
+            method === 'playFrom' || method === 'playFromReverse'
+                ? timeline[method]('middle')
+                : timeline[method]()
+        );
+        if (frames !== undefined) {
+            await flush();
+            await run(frames * frameMs);
+        }
+        timeline.pause();
+        await run(200);
+        const unsubscribe = tween.subscribe(() => log.values++);
+        await run(300);
+        unsubscribe();
+        const paused = {
+            ...log,
+            isPaused: timeline.isPaused(),
+            state: played.state,
+            x: tween.get().x,
+        };
+        timeline.resume();
+        const isPausedAfterResume = timeline.isPaused();
+        for (let i = 0; i < 80 && played.state === 'pending'; i++)
+            await run(100);
+        const end = {
+            isPaused: isPausedAfterResume,
+            state: played.state,
+            completed: log.completed,
+            x: tween.get().x,
+        };
+        timeline.destroy();
+        return { paused, end };
+    };
+
+    for (const [method, from, to] of startMethods) {
+        for (const freeMode of [false, true]) {
+            test(`@${hz}Hz ${method}, freeMode ${freeMode}: pause() alla partenza, il primo passo aspetta resume()`, async () => {
+                for (const autoSet of [false, true]) {
+                    for (const frames of [undefined, 0, 1]) {
+                        const tween = tweenFactories['time tween']();
+                        const result = await pauseOnStart(
+                            tween,
+                            method,
+                            frames,
+                            { freeMode, autoSet }
+                        );
+                        tween.destroy();
+                        assert.deepEqual(
+                            result,
+                            {
+                                paused: {
+                                    adds: 0,
+                                    completed: 0,
+                                    values: 0,
+                                    isPaused: true,
+                                    state: 'pending',
+                                    x: from,
+                                },
+                                end: {
+                                    isPaused: false,
+                                    state: 'resolved',
+                                    completed: 1,
+                                    x: to,
+                                },
+                            },
+                            `autoSet ${autoSet}, pausa dopo ${frames} frame`
+                        );
+                    }
+                }
+            });
+        }
+    }
+
+    // Con `autoSet` il `goTo` dopo il `set` era rifiutato dal tween in pausa: la timeline finiva senza animare.
+    for (const name of /** @type {const} */ (['spring', 'lerp'])) {
+        test(`@${hz}Hz ${name}: pause() alla partenza, nessun movimento in pausa, resume anima tutto`, async () => {
+            for (const freeMode of [false, true]) {
+                const tween = tweenFactories[name]();
+                const { paused, end } = await pauseOnStart(tween, 'play', 1, {
+                    freeMode,
+                    autoSet: true,
+                });
+                tween.destroy();
+                assert.deepEqual(
+                    [paused.isPaused, paused.x, paused.values, paused.state],
+                    [true, 0, 0, 'pending']
+                );
+                assert.deepEqual(
+                    [end.x, end.completed, end.state],
+                    [200, 1, 'resolved']
+                );
+            }
+        });
+    }
+
+    test(`@${hz}Hz pause() e resume() prima del primo passo: stessa animazione, nessun ritardo`, async () => {
+        const durations = [];
+        for (const isPaused of [false, true]) {
+            const tween = tweenFactories['time tween']();
+            const timeline = createTimeline().goTo(tween, { x: 100 });
+            const start = getNow();
+            let end = NaN;
+            timeline.onComplete(() => (end = getNow() - start));
+            track(timeline.play());
+            if (isPaused) {
+                timeline.pause();
+                timeline.resume();
+            }
+            await run(1000);
+            durations.push(end);
+            timeline.destroy();
+            tween.destroy();
+        }
+        const [normal, paused] = durations;
+        assert.ok(normal > 0);
+        assert.equal(paused, normal);
+    });
+
+    test(`@${hz}Hz pause() alla partenza, poi stop() o un nuovo play(): la pausa non resta`, async () => {
+        for (const isReplay of [false, true]) {
+            const tween = tweenFactories['time tween']();
+            const timeline = createTimeline().goTo(tween, { x: 100 });
+            const first = track(timeline.play());
+            timeline.pause();
+            await run(300);
+            assert.equal(timeline.isPaused(), true);
+            if (!isReplay) timeline.stop();
+            const second = isReplay ? track(timeline.play()) : undefined;
+            await flush();
+            assert.equal(first.state, 'rejected');
+            assert.equal(timeline.isPaused(), false);
+            timeline.resume();
+            await run(1000);
+            assert.equal(second?.state, isReplay ? 'resolved' : undefined);
+            assert.equal(tween.get().x, isReplay ? 100 : 0);
+            timeline.destroy();
+            tween.destroy();
+        }
+    });
+
+    /**
+     * `play()` chiamato da un callback della corsa in atto: gli ultimi passi della corsa vecchia girano mentre la nuova
+     * aspetta gli fps, e non devono chiudere la sua fase di partenza.
+     */
+    for (const freeMode of [false, true]) {
+        test(`@${hz}Hz play() dentro onLoopEnd, freeMode ${freeMode}, poi pause(): la corsa nuova aspetta resume()`, async () => {
+            for (const frames of [0, 1]) {
+                const tween = tweenFactories['time tween']();
+                const timeline = createTimeline({
+                    repeat: 2,
+                    freeMode,
+                    autoSet: false,
+                }).goTo(tween, { x: 100 });
+                /** @type {ReturnType<typeof track> | undefined} */
+                let replayed;
+                timeline.onLoopEnd(() => {
+                    replayed ??= track(timeline.play());
+                });
+                track(timeline.play());
+                for (let i = 0; i < 100 && !replayed; i++) await run(frameMs);
+                await run(frames * frameMs);
+                timeline.pause();
+                await run(300);
+                const { x } = tween.get();
+                await run(300);
+                const isStill = tween.get().x === x;
+                const isPaused = timeline.isPaused();
+                timeline.resume();
+                await run(2000);
+                const state = replayed?.state;
+                timeline.destroy();
+                tween.destroy();
+                assert.deepEqual(
+                    { isPaused, isStill, state },
+                    { isPaused: true, isStill: true, state: 'resolved' },
+                    `pausa dopo ${frames} frame`
+                );
+            }
+        });
+    }
+
+    /**
+     * INCOERENZA 123 (test/docs/INCOERENZE.md), corretta. Una callback di `onLoopEnd` può fermare la corsa in atto, con
+     * `stop()` o con `playReverse()` che lo fa subito: la corsa chiusa passava lo stesso al giro successivo. La corsa
+     * nuova aveva un `onLoopEnd` in più alla partenza e un giro in meno, e con `yoyo` il primo giro andava in avanti.
+     */
+    for (const yoyo of [false, true]) {
+        test(`@${hz}Hz playReverse() dentro onLoopEnd, yoyo ${yoyo}: stessa corsa di un playReverse() a timeline ferma`, async () => {
+            for (const freeMode of [false, true]) {
+                /** @type {string[][]} */
+                const runs = [];
+                for (const isInside of [false, true]) {
+                    const tween = tweenFactories['time tween']();
+                    /** @type {string[]} */
+                    const events = [];
+                    const timeline = createTimeline({
+                        repeat: 3,
+                        yoyo,
+                        freeMode,
+                    })
+                        .add(() => events.push('start'))
+                        .goTo(tween, { x: 100 })
+                        .add(() => events.push('end'));
+                    /** @type {ReturnType<typeof track> | undefined} */
+                    let reversed;
+                    const playReverse = () => {
+                        events.length = 0;
+                        reversed = track(timeline.playReverse());
+                    };
+                    timeline.onLoopEnd(({ loop, direction }) => {
+                        if (reversed) events.push(`loop ${loop} ${direction}`);
+                        else playReverse();
+                    });
+                    if (isInside) track(timeline.play());
+                    else playReverse();
+                    await run(3000);
+                    runs.push([...events, `${reversed?.state}`]);
+                    timeline.destroy();
+                    tween.destroy();
+                }
+                const [fromStopped, fromInside] = runs;
+                assert.equal(fromStopped.at(-1), 'resolved');
+                assert.deepEqual(
+                    fromInside,
+                    fromStopped,
+                    `freeMode ${freeMode}`
+                );
+            }
+        });
+    }
+
+    test(`@${hz}Hz stop() dentro onLoopEnd con yoyo: un passo aggiunto dopo resta l'ultimo`, async () => {
+        const a = tweenFactories['time tween']();
+        /** @type {string[]} */
+        const events = [];
+        const timeline = createTimeline({ repeat: 2, yoyo: true })
+            .add(() => events.push('first'))
+            .goTo(a, { x: 100 });
+        const unsubscribe = timeline.onLoopEnd(() => timeline.stop());
+        track(timeline.play());
+        await run(500);
+        unsubscribe();
+
+        // Prima la lista restava invertita: il passo nuovo finiva all'inizio.
+        events.length = 0;
+        timeline.add(() => events.push('last'));
+        track(timeline.play());
+        await run(500);
+        timeline.destroy();
+        a.destroy();
+        assert.deepEqual(events.slice(0, 2), ['first', 'last']);
+    });
+
+    /**
+     * INCOERENZA 118 (test/docs/INCOERENZE.md), corretta. Mentre la timeline aspetta gli fps la corsa nuova non esiste
+     * ancora: `stop()` era ignorato, e un altro `play()` poteva lasciare aperta la Promise del primo. Con gli fps già
+     * misurati l'attesa dura pochi microtask: si prova ogni istante, da 0 a 6 microtask e a 1 frame.
+     */
+    const startInstants = [0, 1, 2, 3, 4, 5, 6, 'frame'];
+
+    /**
+     * @param {(typeof startMethods)[number][0]} method
+     * @param {number | string} instant
+     * @param {boolean} freeMode
+     * @param {{ isStopped: boolean; isReplayed: boolean }} actions
+     */
+    const interruptStart = async (
+        method,
+        instant,
+        freeMode,
+        { isStopped, isReplayed }
+    ) => {
+        const tween = tweenFactories['time tween']();
+        let completed = 0;
+        let adds = 0;
+        const timeline = createTimeline({ freeMode })
+            .add(() => adds++)
+            .goTo(tween, { x: 100 })
+            .label({ name: 'middle' })
+            .goTo(tween, { x: 200 });
+        timeline.onComplete(() => completed++);
+        const start = () =>
+            track(
+                method === 'playFrom' || method === 'playFromReverse'
+                    ? timeline[method]('middle')
+                    : timeline[method]()
+            );
+        const first = start();
+        if (instant === 'frame') {
+            await flush();
+            await run(frameMs);
+        }
+        for (let i = 0; i < Number(instant); i++) await Promise.resolve();
+        if (isStopped) timeline.stop();
+        const second = isReplayed ? start() : undefined;
+        await run(isReplayed ? 700 : 300);
+        const result = {
+            first: first.state,
+            second: second?.state,
+            completed,
+            adds,
+            isActive: timeline.isActive(),
+        };
+        const { x } = tween.get();
+        timeline.destroy();
+        tween.destroy();
+        return { result, x };
+    };
+
+    for (const [method, , to] of startMethods) {
+        // `add` è il primo passo: `playFrom` parte dopo, in avanti.
+        const addsByRun = method === 'playFrom' ? 0 : 1;
+
+        test(`@${hz}Hz ${method}: stop() in un istante qualsiasi della partenza, la timeline non parte`, async () => {
+            for (const freeMode of [false, true]) {
+                for (const instant of startInstants) {
+                    const { result } = await interruptStart(
+                        method,
+                        instant,
+                        freeMode,
+                        { isStopped: true, isReplayed: false }
+                    );
+                    assert.deepEqual(
+                        result,
+                        {
+                            first: 'rejected',
+                            second: undefined,
+                            completed: 0,
+                            adds: 0,
+                            isActive: false,
+                        },
+                        `freeMode ${freeMode}, istante ${instant}`
+                    );
+                }
+            }
+        });
+
+        test(`@${hz}Hz ${method}: stop() e di nuovo ${method} durante la partenza, gira solo la corsa nuova`, async () => {
+            for (const freeMode of [false, true]) {
+                for (const instant of startInstants) {
+                    const { result, x } = await interruptStart(
+                        method,
+                        instant,
+                        freeMode,
+                        { isStopped: true, isReplayed: true }
+                    );
+                    assert.deepEqual(
+                        { ...result, x },
+                        {
+                            first: 'rejected',
+                            second: 'resolved',
+                            completed: 1,
+                            adds: addsByRun,
+                            isActive: false,
+                            x: to,
+                        },
+                        `freeMode ${freeMode}, istante ${instant}`
+                    );
+                }
+            }
+        });
+
+        /**
+         * INCOERENZA 122 (test/docs/INCOERENZE.md), corretta. Prima del primo passo visibile i tween vanno ai valori di
+         * partenza con un `set`: uno `stop()` nei microtask tra la fine del `set` e il primo passo arrivava tardi, e
+         * con `playReverse` partiva un `onLoopEnd` a timeline ferma.
+         */
+        test(`@${hz}Hz ${method}: stop() a ogni microtask dei primi frame, nessuna callback dopo`, async () => {
+            for (let frames = 1; frames <= 8; frames++) {
+                for (let microtasks = 0; microtasks <= 4; microtasks++) {
+                    const tween = tweenFactories['time tween']();
+                    /** @type {string[]} */
+                    const events = [];
+                    const timeline = createTimeline()
+                        .add(() => events.push('add'))
+                        .goTo(tween, { x: 100 })
+                        .label({ name: 'middle' })
+                        .goTo(tween, { x: 200 });
+                    timeline.onLoopEnd(() => events.push('loopEnd'));
+                    timeline.onComplete(() => events.push('complete'));
+                    const played = track(
+                        method === 'playFrom' || method === 'playFromReverse'
+                            ? timeline[method]('middle')
+                            : timeline[method]()
+                    );
+                    MobCore.useFrameIndex(() => {
+                        MobCore.useNextTick(async () => {
+                            for (let i = 0; i < microtasks; i++)
+                                await Promise.resolve();
+                            events.length = 0;
+                            timeline.stop();
+                        });
+                    }, frames);
+                    await run(300);
+                    timeline.destroy();
+                    tween.destroy();
+                    assert.deepEqual(
+                        { state: played.state, events },
+                        { state: 'rejected', events: [] },
+                        `${frames} frame e ${microtasks} microtask`
+                    );
+                }
+            }
+        });
+
+        test(`@${hz}Hz ${method} due volte durante la partenza: una sola corsa, nessuna Promise resta aperta`, async () => {
+            for (const freeMode of [false, true]) {
+                for (const instant of startInstants) {
+                    const { result, x } = await interruptStart(
+                        method,
+                        instant,
+                        freeMode,
+                        { isStopped: false, isReplayed: true }
+                    );
+                    const label = `freeMode ${freeMode}, istante ${instant}`;
+                    // In attesa degli fps vince la prima chiamata, dopo la seconda.
+                    assert.deepEqual(
+                        [result.first, result.second].toSorted(),
+                        ['rejected', 'resolved'],
+                        label
+                    );
+                    assert.deepEqual(
+                        [result.completed, result.adds, x],
+                        [1, addsByRun, to],
+                        label
+                    );
+                }
+            }
+        });
+    }
+
+    /**
+     * INCOERENZA 114 (test/docs/INCOERENZE.md), corretta: in pausa la timeline proseguiva fino ai passi successivi. Con una
+     * spring o un lerp già fermati dalla pausa il passo era saltato.
+     */
+    test(`@${hz}Hz addAsync risolto in pausa: callback, nuovo giro e onComplete aspettano resume`, async () => {
+        /** @type {string[]} */
+        const log = [];
+        /** @type {(() => void) | undefined} */
+        let resolveStep;
+        const timeline = createTimeline({ repeat: 2 })
+            .add(() => log.push('add'))
+            .addAsync(({ resolve }) => (resolveStep = resolve));
+        timeline.onLoopEnd(() => log.push('loop'));
+        timeline.onComplete(() => log.push('complete'));
+        const played = track(timeline.play());
+
+        /** Risolve `addAsync` in pausa, poi `resume`: restituisce il log prima e dopo. */
+        const resolveInPause = async () => {
+            for (let i = 0; i < 100 && !resolveStep; i++) await run(frameMs);
+            timeline.pause();
+            resolveStep?.();
+            resolveStep = undefined;
+            await flush();
+            await run(300);
+            const paused = [...log, played.state, timeline.isPaused()];
+            timeline.resume();
+            // Un secondo resume non deve avviare il passo due volte.
+            timeline.resume();
+            await flush();
+            await run(300);
+            return [paused, [...log, played.state, timeline.isPaused()]];
+        };
+
+        const first = await resolveInPause();
+        const second = await resolveInPause();
+        timeline.destroy();
+        assert.deepEqual(first, [
+            ['add', 'pending', true],
+            ['add', 'loop', 'add', 'pending', false],
+        ]);
+        assert.deepEqual(second, [
+            ['add', 'loop', 'add', 'pending', true],
+            ['add', 'loop', 'add', 'complete', 'resolved', false],
+        ]);
+    });
+
+    test(`@${hz}Hz passo in attesa di resume, poi stop() o un nuovo play(): non parte più`, async () => {
+        for (const isReplay of [false, true]) {
+            let adds = 0;
+            /** @type {(() => void) | undefined} */
+            let resolveStep;
+            const timeline = createTimeline()
+                .addAsync(({ resolve }) => (resolveStep = resolve))
+                .add(() => adds++);
+            const played = track(timeline.play());
+            for (let i = 0; i < 100 && !resolveStep; i++) await run(frameMs);
+            timeline.pause();
+            resolveStep?.();
+            await run(100);
+            if (isReplay) track(timeline.play());
+            else timeline.stop();
+            await run(200);
+            timeline.resume();
+            await run(200);
+            // Il nuovo play() è fermo sul suo addAsync.
+            assert.equal(adds, 0);
+            assert.equal(played.state, 'rejected');
+            resolveStep?.();
+            await run(200);
+            assert.equal(adds, isReplay ? 1 : 0);
+            timeline.destroy();
+        }
+    });
+
+    test(`@${hz}Hz stagger, pausa tra l'arrivo del tween e la fine del passo: il passo successivo aspetta resume`, async () => {
+        const tween = MobTween.createTimeTween({
+            data: { x: 0 },
+            duration: 200,
+            stagger: { each: hz / 10, waitComplete: true },
+        });
+        /** @type {number[]} */
+        const last = [0, 0, 0, 0];
+        for (const i of last.keys()) tween.subscribe(({ x }) => (last[i] = x));
+        let adds = 0;
+        const timeline = createTimeline({ autoSet: false })
+            .goTo(tween, { x: 100 })
+            .add(() => adds++);
+        const played = track(timeline.play());
+        for (let i = 0; i < 400 && last[0] !== 100; i++) await run(frameMs);
+        timeline.pause();
+        assert.notEqual(last.at(-1), 100);
+        await run(1000);
+        const paused = { adds, state: played.state };
+        timeline.resume();
+        await run(1000);
+        const { state } = played;
+        timeline.destroy();
+        tween.destroy();
+        assert.deepEqual(paused, { adds: 0, state: 'pending' });
+        assert.deepEqual({ adds, state }, { adds: 1, state: 'resolved' });
+    });
+
+    for (const [name, factory] of Object.entries(tweenFactories)) {
+        test(`@${hz}Hz ${name}: reverseNext() in pausa durante il ritardo di un passo: nessun movimento fino a resume`, async () => {
+            const tween = factory();
+            const timeline = createTimeline({ autoSet: false })
+                .goTo(tween, { x: 50 })
+                .goTo(tween, { x: 100 }, { delay: 5000 });
+            track(timeline.play());
+            for (let i = 0; i < 800 && tween.get().x !== 50; i++)
+                await run(frameMs);
+            await run(100);
+            timeline.pause();
+            timeline.reverseNext();
+            let values = 0;
+            tween.subscribe(() => values++);
+            await run(500);
+            const paused = { values, x: tween.get().x };
+            timeline.resume();
+            await run(500);
+            const isMoving = values > 0;
+            timeline.destroy();
+            tween.destroy();
+            assert.deepEqual(paused, { values: 0, x: 50 });
+            assert.equal(isMoving, true);
+        });
+    }
+
+    for (const name of /** @type {const} */ (['spring', 'lerp'])) {
+        test(`@${hz}Hz ${name} fermato dalla pausa: il passo successivo, raggiunto in pausa, lo anima dopo resume`, async () => {
+            const tween = tweenFactories[name]();
+            const short = MobTween.createTimeTween({
+                data: { y: 0 },
+                duration: 100,
+            });
+            /** @type {(() => void) | undefined} */
+            let resolveStep;
+            // Gruppo chiuso dal più corto: il tween è ancora in corsa quando parte addAsync.
+            const timeline = createTimeline({ autoSet: false })
+                .createGroup({ waitComplete: false })
+                .goTo(tween, { x: 100 })
+                .goTo(short, { y: 1 })
+                .closeGroup()
+                .addAsync(({ resolve }) => (resolveStep = resolve))
+                .goTo(tween, { x: 500 });
+            const played = track(timeline.play());
+            for (let i = 0; i < 200 && !resolveStep; i++) await run(frameMs);
+            timeline.pause();
+            await run(100);
+            resolveStep?.();
+            await run(200);
+            const isPaused = timeline.isPaused();
+            timeline.resume();
+            await run(6000);
+            const { x } = tween.get();
+            timeline.destroy();
+            tween.destroy();
+            short.destroy();
+            assert.deepEqual(
+                { isPaused, x, state: played.state },
+                { isPaused: true, x: 500, state: 'resolved' }
+            );
+        });
+    }
+
+    /**
+     * INCOERENZA 115 (test/docs/INCOERENZE.md), corretta: la risoluzione restava in coda finché qualcosa non avviava un
+     * frame. Se era un nuovo `play()` ad avviarlo, si risolveva subito la Promise nuova.
+     */
+    for (const freeMode of [false, true]) {
+        for (const method of /** @type {const} */ (['play', 'playReverse'])) {
+            const label = `@${hz}Hz ${method}, freeMode ${freeMode}, ultimo passo addAsync risolto a loop fermo`;
+
+            /**
+             * Timeline ferma sull'ultimo passo, con il loop spento. `next` attende che il passo riparta.
+             */
+            const createIdle = async () => {
+                /** @type {(() => void) | undefined} */
+                let resolveStep;
+                const timeline = createTimeline({ freeMode }).addAsync(
+                    ({ resolve }) => (resolveStep = resolve)
+                );
+                const next = async () => {
+                    for (let i = 0; i < 200 && !resolveStep; i++)
+                        await run(frameMs);
+                    await run(1000);
+                    const release = resolveStep;
+                    resolveStep = undefined;
+                    return release;
+                };
+                const played = track(timeline[method]());
+                return { timeline, played, next, release: await next() };
+            };
+
+            test(`${label}: la Promise si risolve con l'onComplete, in pausa dopo resume`, async () => {
+                for (const isPaused of [false, true]) {
+                    const { timeline, played, release } = await createIdle();
+                    let completed = 0;
+                    timeline.onComplete(() => completed++);
+                    assert.equal(pendingFrames(), 0);
+                    if (isPaused) timeline.pause();
+                    release?.();
+                    await flush();
+                    await run(200);
+                    const paused = [played.state, completed];
+                    timeline.resume();
+                    await flush();
+                    await run(200);
+                    const end = [played.state, completed];
+                    timeline.destroy();
+                    assert.deepEqual(
+                        paused,
+                        isPaused ? ['pending', 0] : ['resolved', 1]
+                    );
+                    assert.deepEqual(end, ['resolved', 1]);
+                }
+            });
+
+            test(`${label}: un nuovo ${method} non si risolve prima della sua fine`, async () => {
+                const { timeline, played, next, release } = await createIdle();
+                release?.();
+                await run(1000);
+                const replayed = track(timeline[method]());
+                const releaseReplay = await next();
+                const states = [played.state, replayed.state];
+                releaseReplay?.();
+                await flush();
+                await run(200);
+                const { state } = replayed;
+                timeline.destroy();
+                assert.deepEqual(
+                    [...states, state],
+                    ['resolved', 'pending', 'resolved']
+                );
+            });
+        }
+    }
+
+    /**
+     * Tween con delay in un gruppo, pausa durante il delay: il delay non scorre in pausa (`#waitDelay`, `timeInPause`)
+     * e il tween non parte. Si prova la pausa a più istanti attorno alla scadenza del delay (300ms), anche nei frame tra
+     * la partenza del tween e il suo primo frame (lì lo ferma `pause()`).
      */
     for (const pauseAt of [150, 280, 300, 300 + frameMs, 300 + 2 * frameMs]) {
         test(`@${hz}Hz gruppo con delay, pausa a ${Math.round(pauseAt)}ms: il tween in ritardo non avanza in pausa`, async () => {
@@ -758,6 +1627,42 @@ export const asyncTimeline = (hz) => {
         assert.equal(log.length, count);
     });
 
+    /**
+     * INCOERENZA 119 (test/docs/INCOERENZE.md), corretta. `destroy()` svuota la lista dei passi mentre il passo che lo ha
+     * chiamato è ancora in corso: `#run` rileggeva la riga dalla lista e lanciava un TypeError non gestito.
+     */
+    for (const [step, addStep] of Object.entries({
+        add: (/** @type {any} */ timeline) =>
+            timeline.add(() => timeline.destroy()),
+        addAsync: (/** @type {any} */ timeline) =>
+            timeline.addAsync((/** @type {any} */ { resolve }) => {
+                timeline.destroy();
+                resolve();
+            }),
+        suspend: (/** @type {any} */ timeline) =>
+            timeline.suspend(() => {
+                timeline.destroy();
+                return true;
+            }),
+    })) {
+        test(`@${hz}Hz destroy() dentro ${step}: nessun errore, Promise rifiutata, il passo dopo non parte`, async () => {
+            const { a, b, moves } = create();
+            const timeline = createTimeline().goTo(a, { x: 100 });
+            addStep(timeline).goTo(b, { y: 50 });
+            /** @type {ReturnType<typeof track> | undefined} */
+            let promise;
+            const errors = await collectUnhandled(async () => {
+                promise = track(timeline.play());
+                await run(1000);
+            });
+            assert.deepEqual(errors, []);
+            assert.equal(promise?.state, 'rejected');
+            assert.equal(timeline.isActive(), false);
+            assert.equal(moves('a').at(-1)?.to, 100);
+            assert.deepEqual(moves('b'), []);
+        });
+    }
+
     test(`@${hz}Hz play(): nessuna rejection interna non gestita`, async () => {
         const { a } = create();
         const timeline = createTimeline().goTo(a, { x: 100 });
@@ -775,7 +1680,7 @@ export const asyncTimeline = (hz) => {
     });
 
     /**
-     * Fase iniziale di `play()`: giro immediato di `playReverse` e `set` dei valori iniziali, alcuni frame. Si prova a
+     * Fase iniziale di `play()`: percorso immediato dei passi e `set` dei valori iniziali, alcuni frame. Si prova a
      * più istanti, per cadere in punti diversi della fase.
      */
     for (const frames of [1, 2, 3, 4, 6]) {
@@ -1433,4 +2338,35 @@ export const asyncTimeline = (hz) => {
         assert.equal(a.get().x, 0);
         timeline.destroy();
     });
+
+    /**
+     * INCOERENZA 121 (test/docs/INCOERENZE.md), corretta. Senza `inheritProps` non c'è nulla da calcolare e nessun passo
+     * tocca il tween: prima `goTo` e `goFrom` lo riportavano ai dati iniziali, `set` e `goFromTo` no.
+     */
+    for (const [method, addStep] of Object.entries({
+        set: (/** @type {any} */ timeline, /** @type {any} */ tween) =>
+            timeline.set(tween, { x: 50 }),
+        goTo: (/** @type {any} */ timeline, /** @type {any} */ tween) =>
+            timeline.goTo(tween, { x: 50 }),
+        goFrom: (/** @type {any} */ timeline, /** @type {any} */ tween) =>
+            timeline.goFrom(tween, { x: 50 }),
+        goFromTo: (/** @type {any} */ timeline, /** @type {any} */ tween) =>
+            timeline.goFromTo(tween, { x: 0 }, { x: 50 }),
+    })) {
+        test(`@${hz}Hz inheritProps false: aggiungere un ${method} non tocca il tween, né fermo né in corsa`, async () => {
+            const a = createLinear({ x: 0 }, 1000);
+            a.setImmediate({ x: 70 });
+            const timeline = createTimeline({ inheritProps: false });
+            addStep(timeline, a);
+            assert.equal(a.get().x, 70);
+
+            const running = track(a.goTo({ x: 100 }));
+            await run(300);
+            addStep(timeline, a);
+            await run(2000);
+            assert.equal(running.state, 'resolved');
+            assert.equal(a.get().x, 100);
+            timeline.destroy();
+        });
+    }
 };

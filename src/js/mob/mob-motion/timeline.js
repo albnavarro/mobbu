@@ -59,9 +59,9 @@ function createSyncTimeline(data) {
  * myTimeline.createGroup();
  * myTimeline.closeGroup();
  * myTimeline.suspend();
- * myTimeline.label()`Methods to control timeline`;
+ * myTimeline.label();
+ * `Methods to control timeline`;
  * myTimeline.play();
- * myTimeline.playFromLabel();
  * myTimeline.playFrom();
  * myTimeline.playFromReverse();
  * myTimeline.playReverse();

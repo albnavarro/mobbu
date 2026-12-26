@@ -68,9 +68,14 @@ export const defaultCallbackOnComplete = ({
     useStagger,
 }) => {
     /**
+     * With stagger a subscriber tells the end of the animation: without subscribers there is nobody to wait for.
+     */
+    const hasSubscribers = callback.length > 0 || callbackCache.length > 0;
+
+    /**
      * Fire callback without stagger.
      */
-    if (!useStagger || stagger.each === 0) {
+    if (!hasSubscribers || !useStagger || stagger.each === 0) {
         onComplete();
 
         MobCore.useNextFrame(() => {

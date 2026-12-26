@@ -1,4 +1,8 @@
-import { CallbackObject } from '../callbacks/type.js';
+import {
+    CallbackCache,
+    CallbackDefault,
+    CallbackObject,
+} from '../callbacks/type.js';
 
 export interface StaggerObject {
     /**
@@ -87,3 +91,17 @@ export type GetStaggerArray = <C extends any[], D extends any[]>(
     callbackCache: C,
     callbackDefault: D
 ) => C | D;
+
+export type ApplyStagger = (arg0: {
+    stagger: StaggerObject;
+    callback: CallbackDefault;
+    callbackCache: CallbackCache;
+    callbackOnComplete: CallbackDefault;
+}) => {
+    callback: CallbackDefault;
+    callbackCache: CallbackCache;
+    callbackOnComplete: CallbackDefault;
+    isInRange: boolean;
+    slowestStagger: StaggerFrameIndexObject;
+    fastestStagger: StaggerFrameIndexObject;
+};

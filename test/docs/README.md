@@ -43,7 +43,7 @@ Per scrivere un test: `STRUTTURA.md`, poi il documento della libreria.
 | `MOB-MOTION.md` | Clock finto (rAF + `performance.now`), file puri vs DOM, checklist.                                        |
 | `MOB-JS.md`     | Runner CDP, tempi di aggiornamento del DOM, trappole trovate, test di memoria, checklist.                  |
 | `INCOERENZE.md` | Incoerenze aperte (oggi nessuna) e come annotarne una.                                                     |
-| `archivio/`     | Storico chiuso: incoerenze 1–109, osservazioni dei tre `ARCHITETTURA.md`, piano a step, proposta sui bind. |
+| `archivio/`     | Storico chiuso: incoerenze 1–124, osservazioni dei tre `ARCHITETTURA.md`, piano a step, proposta sui bind. |
 
 ## 4. Infrastruttura
 

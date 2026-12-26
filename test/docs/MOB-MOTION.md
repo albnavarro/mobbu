@@ -75,8 +75,7 @@ solo per `test/node/mob-motion/**`.
   fatta finire, fermata o distrutta. In pausa il loop resta acceso per il time tween e per lo stagger in cache; per
   spring e lerp senza stagger in cache si ferma (`loop-stop.shared.js`).
 - Ogni Promise che può essere rifiutata va passata a `track()`: in Node una rejection `animationStop` non gestita fa
-  fallire il test in corso. L'async timeline ne produce una interna a ogni `play()` (§12): vedi `createTimeline` in
-  `async-timeline.shared.js`.
+  fallire il test in corso.
 - I subscriber ricevono i valori con `useFrame`: un frame dopo il calcolo. `unsubscribe` e `stop` lasciano passare
   il valore del frame già in coda.
 - Stagger: `MobCore.store.set('instantFps', hz)` dopo `setupClock`, altrimenti `each` resta scalato a 60.
@@ -166,7 +165,22 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       cambio di destinazione in corsa, `destroy`; valori come funzioni letti alla chiamata (non in corsa),
       `getToNativeType`/`getFromNativeType`; `duration` negativa (costruttore o `goTo`) → warning e default,
       `duration: 0` → tween istantaneo (INCOERENZA 39, corretta).
-- [x] spring: arrivo a riposo, `updateConfig`, `updateConfigProp`, stop; valori come funzioni letti alla chiamata.
+- [x] spring: arrivo a riposo, `updateConfig`, `updateConfigProp`, stop; valori come funzioni letti alla chiamata;
+      `config`/`configProps` cambiati in corsa, con la velocità che continua (INCOERENZA 110, corretta).
+- [x] time tween, spring e lerp prima del primo frame (dopo `flush`, prima di `advance`): `pause`, `resume`, `stop`,
+      `immediate`, `setImmediate`, nuova corsa; con stagger in attesa degli fps
+      (`spring-lerp-resume-before-fps.test.js`) (INCOERENZA 111, corretta).
+- [x] spring e lerp con stagger, tra l'ultimo frame e l'`onComplete`: `stop` + `goTo` (INCOERENZA 111, corretta), `goTo`
+      (INCOERENZA 112, corretta).
+- [x] async timeline in pausa tra la partenza del passo e il primo frame del tween: time tween, spring, lerp
+      (INCOERENZA 111, corretta); in pausa tra `play*()` e il primo passo, anche in attesa degli fps
+      (`async-timeline-before-fps.test.js`) (INCOERENZA 113, corretta).
+- [x] async timeline, in pausa nessun passo parte fino a `resume()`: `addAsync` risolto in pausa, ultimi frame dello
+      stagger, `reverseNext` durante un ritardo (INCOERENZE 29 e 114, corrette).
+- [x] async timeline, `stop` e un nuovo `play*()` tra `play*()` e il primo passo, a ogni microtask e in attesa degli
+      fps (INCOERENZA 118, corretta); `stop` a ogni microtask dei primi 8 frame (INCOERENZA 122, corretta).
+- [x] async timeline, chiamate dentro una callback: `destroy` dentro `add`, `addAsync` e `suspend` (INCOERENZA 119,
+      corretta); `playReverse` e `stop` dentro `onLoopEnd` (INCOERENZA 123, corretta).
 - [x] lerp: convergenza, `stop`; valori come funzioni letti alla chiamata.
 - [x] getter di stato comuni a time tween, spring, lerp (`tween-getters.test.js`, solo 60Hz: non dipendono dagli fps):
       `get`, `getInitialData`, `getFrom`, `getTo`, `get*NativeType`, `getType`, `getId`, `getRelative` (valore del
@@ -175,14 +189,18 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       from/to assoluti) (INCOERENZE 30–33, corrette). Metodi pubblici solo per uso interno (`clearCurrentPromise`,
       `validateInitialization`, `setData`, `freezeStagger`/`unFreezeStagger`): coperti indirettamente da timeline e
       scroller, non testati come API.
-- [x] stagger su tween/spring: `subscribeCache`, ordine e ritardi.
+- [x] stagger su tween/spring: `subscribeCache`, ordine e ritardi; nessun subscriber (INCOERENZA 116, corretta); griglia
+      per righe incompleta, anche sul sequencer (INCOERENZA 117, corretta).
 - [x] sync timeline: `play`, `playReverse`, `reverse`, `pause`, `resume`, `getTime`, loop/yoyo, `onLoopEnd`;
       `playFrom` con label inesistente (INCOERENZA 38, corretta); senza `duration` o con `duration` non valida
       dura il default `syncTimeline.duration` (1000ms), non i 10 del sequencer.
 - [x] async timeline: `add`, `addAsync`, gruppi, `label`, `reverseNext`, `suspend`, `stop`, loop; valori come
       funzioni rivalutati a ogni `play()` e a ogni giro; passo con `duration: 0` (salto alla destinazione senza
       valori intermedi, INCOERENZA 39); `relative` ignorato nella timeline (costruttore, passo singolo con warning,
-      `inheritProps`, `forceFromTo`, yoyo, `playReverse`, valori funzione; INCOERENZE 42 e 44).
+      `inheritProps`, `forceFromTo`, yoyo, `playReverse`, valori funzione; INCOERENZE 42 e 44); ultimo passo
+      `addAsync` risolto a loop fermo, anche con un nuovo `play()` dopo (INCOERENZA 115, corretta); callback di
+      `suspend` chiamata solo quando il passo è raggiunto (INCOERENZA 120, corretta); `playFrom` e `playFromReverse` con
+      label inesistente, da ferma e a corsa in atto (INCOERENZA 124, corretta).
 - [x] async timeline, opzioni del costruttore (time tween lineare, 60 e 120Hz): un test per opzione che la distingue
       dal suo opposto (`repeat` di default e `-1` con `stop`, `autoSet`, `freeMode` × `autoSet` su secondo `play()` e
       su tween spostato prima di `play()`, `inheritProps`, `forceFromTo` dopo uno spostamento esterno) e le interazioni
@@ -190,7 +208,7 @@ Stato a livello di modulo: `plugin/slide/slide.js` (`slideItems`), `handle-veloc
       `forceFromTo` con gruppo `waitComplete: false`, yoyo con `autoSet` / `freeMode` / `forceFromTo`, `goFrom`
       all'indietro (warning e stop; con `forceFromTo` si inverte, INCOERENZA 47). Definire la timeline (o
       aggiungere passi) riporta il tween ai dati iniziali e ferma un tween in corsa: voluto, prima si definisce poi si
-      anima (INCOERENZA 46).
+      anima (INCOERENZA 46). Con `inheritProps: false` nessun passo tocca il tween (INCOERENZA 121, corretta).
 - [x] master sequencer pilotato a mano (`draw`) e in sync timeline. Scroller tween: coperto nel browser
       (`scroll-trigger.test.js`, `parallax.test.js`); in Node pilotato a mano solo in `stagger-double-draw.test.js`.
 - [x] MobCore raf-utils: `useFrame`, `useNextTick`, `useNextFrame`, `useFrameIndex`, `useCache`, stop del loop

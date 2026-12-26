@@ -690,3 +690,69 @@ test('destroy: nessun valore consegnato dopo', async () => {
     await frame();
     assert.equal(calls, 0);
 });
+
+/**
+ * Frame in cui ogni subscriber riceve il primo valore dopo un `draw`.
+ *
+ * @param {any} sequencer
+ * @param {number[][]} received
+ */
+const firstFrames = async (sequencer, received) => {
+    for (const list of received) list.length = 0;
+    sequencer.draw({ partial: 5, useFrame: true });
+    for (let i = 0; i < 12; i++) {
+        await frame();
+        for (const list of received)
+            if (list.length > 0 && list.length < 2) list.push(i);
+    }
+    return received.map(([, at]) => at);
+};
+
+// INCOERENZA 117 (test/docs/INCOERENZE.md), corretta: "cb is not a function" a ogni draw.
+test("stagger a griglia per righe incompleta: nessun errore, una riga dopo l'altra", async () => {
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        stagger: { each: 2, grid: { col: 3, row: 2, direction: 'row' } },
+    });
+    sequencer.goTo({ x: 100 });
+    const received = Array.from(
+        { length: 5 },
+        () => /** @type {number[]} */ ([])
+    );
+    for (const list of received) sequencer.subscribe(({ x }) => list.push(x));
+    sequencer.initializeStagger();
+    const [first, , , second] = await firstFrames(sequencer, received);
+    assert.deepEqual(await firstFrames(sequencer, received), [
+        first,
+        first,
+        first,
+        second,
+        second,
+    ]);
+    assert.equal(second - first, 2);
+    sequencer.destroy();
+});
+
+test('stagger con più colonne che subscriber: warning, applicato quando i subscriber bastano', async (t) => {
+    const warnings = captureConsole(t);
+    const sequencer = MobTween.createSequencer({
+        data: { x: 0 },
+        stagger: { each: 2, grid: { col: 3, row: 1, direction: 'col' } },
+    });
+    sequencer.goTo({ x: 100 });
+    const received = Array.from(
+        { length: 3 },
+        () => /** @type {number[]} */ ([])
+    );
+    sequencer.subscribe(({ x }) => received[0].push(x));
+    sequencer.subscribe(({ x }) => received[1].push(x));
+    sequencer.initializeStagger();
+    assert.equal(warnings.length, 1);
+
+    sequencer.subscribe(({ x }) => received[2].push(x));
+    sequencer.initializeStagger();
+    assert.equal(warnings.length, 1);
+    const [a, b, c] = await firstFrames(sequencer, received);
+    assert.deepEqual([b - a, c - b], [2, 2]);
+    sequencer.destroy();
+});

@@ -78,7 +78,11 @@ export const syncTimeline = (hz) => {
         const promise = track(play);
         const done = settledAt(play, elapsed);
         await run(500);
-        assert.ok(Math.abs((last() ?? NaN) - 50) <= 4, `a 500ms: ${last()}`);
+        // 3 frame di avvio, più uno di margine.
+        assert.ok(
+            Math.abs((last() ?? NaN) - elapsed() / 10) <= (4 * frameMs) / 10,
+            `a ${elapsed()}ms: ${last()}`
+        );
         assert.equal(timeline.isActive(), true);
         await run(1000);
         assert.equal(promise.state, 'resolved');

@@ -188,6 +188,84 @@ export const springLerp = (hz) => {
         spring.destroy();
     });
 
+    /**
+     * INCOERENZA 110: `tension`, `friction`, `mass` e `precision` erano letti solo all'avvio della corsa. La spring di
+     * default oltrepassa la destinazione, `damped` no: il picco dice quale configurazione ha usato il movimento.
+     */
+    const damped = /** @type {const} */ ({
+        config: 'wobbly',
+        configProps: { friction: 40 },
+    });
+
+    /**
+     * Corsa 0 → 100, `change` dopo 100ms. Restituisce i valori emessi dopo il cambio.
+     *
+     * @param {(spring: any) => void} change
+     * @param {Record<string, any>} [startOptions]
+     */
+    const changeInRun = async (change, startOptions = {}) => {
+        const spring = MobTween.createSpring({ data: { x: 0 } });
+        const values = record(spring);
+        track(spring.goTo({ x: 100 }, startOptions));
+        await run(100);
+        const count = values.length;
+        change(spring);
+        await run(5000);
+        assert.equal(spring.get().x, 100);
+        spring.destroy();
+        return values.slice(count).map(([, x]) => x);
+    };
+
+    for (const [name, call] of /** @type {const} */ ([
+        ['goTo', (s, options) => s.goTo({ x: 100 }, options)],
+        ['goFrom', (s, options) => s.goFrom({ x: 20 }, options)],
+        [
+            'goFromTo',
+            (s, options) => s.goFromTo({ x: 20 }, { x: 100 }, options),
+        ],
+    ])) {
+        test(`@${hz}Hz spring: ${name} in corsa applica config e configProps della chiamata`, async () => {
+            const plain = await changeInRun((s) => track(call(s)));
+            assert.ok(Math.max(...plain) > 105, `${Math.max(...plain)}`);
+            const changed = await changeInRun((s) => track(call(s, damped)));
+            assert.equal(Math.max(...changed), 100);
+        });
+    }
+
+    test(`@${hz}Hz spring: updateConfig e updateConfigProp in corsa`, async () => {
+        const values = await changeInRun((spring) => {
+            spring.updateConfig('wobbly');
+            spring.updateConfigProp({ friction: 40 });
+        });
+        assert.equal(Math.max(...values), 100);
+    });
+
+    test(`@${hz}Hz spring: goTo in corsa senza opzioni torna alla configurazione del costruttore`, async () => {
+        const kept = await changeInRun(() => {}, damped);
+        assert.equal(Math.max(...kept), 100);
+        const restored = await changeInRun(
+            (spring) => track(spring.goTo({ x: 100 })),
+            damped
+        );
+        assert.ok(Math.max(...restored) > 105, `${Math.max(...restored)}`);
+    });
+
+    // `velocity` è la velocità iniziale: in corsa ogni valore conserva la propria.
+    test(`@${hz}Hz spring: goTo in corsa non riparte dalla velocità iniziale`, async () => {
+        const springs = Array.from({ length: 3 }, () =>
+            MobTween.createSpring({ data: { x: 0 } })
+        );
+        const [reference, same, withVelocity] = springs.map(record);
+        for (const spring of springs) track(spring.goTo({ x: 100 }));
+        await run(200);
+        track(springs[1].goTo({ x: 100 }));
+        track(springs[2].goTo({ x: 100 }, { configProps: { velocity: 900 } }));
+        await run(5000);
+        assert.deepEqual(same, reference);
+        assert.deepEqual(withVelocity, reference);
+        for (const spring of springs) spring.destroy();
+    });
+
     test(`@${hz}Hz spring: preset inesistente → warning, preset di default`, async (t) => {
         const warnings = captureConsole(t);
         const spring = MobTween.createSpring({
@@ -413,6 +491,134 @@ export const springLerp = (hz) => {
             await run(5000);
             assert.equal(promise.state, 'resolved');
             assert.equal(tween.get().x, 100);
+            tween.destroy();
+        });
+
+        /**
+         * INCOERENZA 111: tra la chiamata e il primo frame `stop`, `pause` e una nuova corsa non annullavano l'avvio
+         * già programmato: due catene di frame insieme, oppure un tween fermo che si muoveva. `flush` supera l'attesa
+         * degli fps: l'avvio è programmato, il primo frame non è ancora arrivato.
+         */
+        for (const [name, action] of /** @type {const} */ ([
+            [
+                'pause e resume',
+                (t) => {
+                    t.pause();
+                    t.resume();
+                },
+            ],
+            [
+                'stop e goTo',
+                (t) => {
+                    t.stop();
+                    track(t.goTo({ x: 100 }));
+                },
+            ],
+        ])) {
+            test(`@${hz}Hz ${kind}: ${name} prima del primo frame: stessa traiettoria, una sola catena di frame`, async () => {
+                const reference = create();
+                const tween = create();
+                const expected = record(reference);
+                const values = record(tween);
+                track(reference.goTo({ x: 100 }));
+                track(tween.goTo({ x: 100 }));
+                await flush();
+                action(tween);
+                await flush();
+                await run(5000);
+                // Con il tempo: due catene del lerp danno gli stessi valori, ma due per frame.
+                assert.deepEqual(values, expected);
+                reference.destroy();
+                tween.destroy();
+            });
+        }
+
+        test(`@${hz}Hz ${kind}: pause prima del primo frame: fermo in pausa, resume lo fa partire`, async () => {
+            const tween = create();
+            const values = record(tween);
+            const promise = track(tween.goTo({ x: 100 }));
+            await flush();
+            tween.pause();
+            await run(1000);
+            assert.equal(tween.get().x, 0);
+            assert.equal(values.length, 0);
+            assert.equal(promise.state, 'pending');
+            assert.equal(tween.isActive(), true);
+
+            tween.resume();
+            await run(5000);
+            assert.equal(promise.state, 'resolved');
+            assert.equal(tween.get().x, 100);
+            tween.destroy();
+        });
+
+        test(`@${hz}Hz ${kind}: stop, immediate e setImmediate prima del primo frame: nessun frame, nessun onComplete`, async () => {
+            for (const [action, state, expected] of /** @type {const} */ ([
+                [(t) => t.stop({ updateValues: false }), 'rejected', 0],
+                [(t) => t.goTo({ x: 70 }, { immediate: true }), 'resolved', 70],
+                [(t) => t.setImmediate({ x: 70 }), 'rejected', 70],
+            ])) {
+                const tween = create();
+                const values = record(tween);
+                let completed = 0;
+                tween.onComplete(() => completed++);
+                const promise = track(tween.goTo({ x: 100 }));
+                await flush();
+                action(tween);
+                await run(1000);
+                assert.equal(promise.state, state);
+                assert.equal(tween.get().x, expected);
+                assert.equal(values.length, 0);
+                assert.equal(completed, 0);
+                tween.destroy();
+            }
+        });
+
+        test(`@${hz}Hz ${kind}: stop e goTo tra l'ultimo frame e l'onComplete dello stagger: la nuova corsa arriva in fondo`, async () => {
+            const tween = MobTween[
+                kind === 'spring' ? 'createSpring' : 'createLerp'
+            ]({ data: { x: 0 }, stagger: { each: 10, waitComplete: true } });
+            for (let i = 0; i < 4; i++) tween.subscribe(() => {});
+            const first = track(tween.goTo({ x: 100 }));
+            for (let i = 0; i < 2000 && tween.get().x !== 100; i++)
+                await run(frameMs);
+            assert.equal(first.state, 'pending');
+            tween.stop();
+            const second = track(tween.goTo({ x: 200 }));
+            await run(400);
+            assert.equal(second.state, 'pending');
+            assert.equal(tween.isActive(), true);
+            await run(8000);
+            assert.equal(second.state, 'resolved');
+            assert.equal(tween.get().x, 200);
+            tween.destroy();
+        });
+
+        // INCOERENZA 112: la chiamata andava persa, il valore restava sulla destinazione precedente.
+        test(`@${hz}Hz ${kind}: goTo tra l'ultimo frame e l'onComplete dello stagger: riparte subito, stessa Promise`, async () => {
+            const tween = MobTween[
+                kind === 'spring' ? 'createSpring' : 'createLerp'
+            ]({ data: { x: 0 }, stagger: { each: 10, waitComplete: true } });
+            /** @type {number[][]} */
+            const values = [[], [], [], []];
+            for (const list of values) tween.subscribe(({ x }) => list.push(x));
+            const first = tween.goTo({ x: 100 });
+            const state = track(first);
+            for (let i = 0; i < 2000 && tween.get().x !== 100; i++)
+                await run(frameMs);
+            assert.equal(state.state, 'pending');
+
+            assert.equal(tween.goTo({ x: 200 }), first);
+            // Prima dell'onComplete della destinazione precedente (30 frame).
+            await run(5 * frameMs);
+            assert.ok(tween.get().x > 100, `${tween.get().x}`);
+            await run(40 * frameMs);
+            assert.equal(state.state, 'pending');
+
+            await run(8000);
+            assert.equal(state.state, 'resolved');
+            assert.equal(tween.get().x, 200);
+            for (const list of values) assert.equal(list.at(-1), 200);
             tween.destroy();
         });
 

@@ -33,7 +33,7 @@ export const reduceTweenUntilIndex = ({ timeline, tween, index }) => {
          * the current and the previous merged
          */
         /*
-         * `relative` is not allowed inside the timeline: every step holds absolute values ( see `#run` ). Without
+         * `relative` is not allowed inside the timeline: every step holds absolute values ( see `#moveTween` ). Without
          * `relative: false` a tween created with `relative: true` would add them to the current value, and
          * `getToNativeType()` would return a function that gives the offset.
          */

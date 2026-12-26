@@ -57,12 +57,16 @@ export type AsyncTimelineTween = (MobSpring | MobLerp | MobTimeTween) & {
     goFromTo: GoFromTo<LerpActions | SpringActions | TimeTweenAction>;
 };
 
+/**
+ * Options of the constructor with their default values.
+ */
+export type AsyncTimelineOptions = Required<AsyncTimeline>;
+
 export interface AsyncTimelineRowData {
     action: string;
     groupProps: {
         waitComplete?: boolean;
     };
-    id: number;
     labelProps: { name?: string };
     prevValueSettled: boolean;
     prevValueTo: Record<string, number | (() => number)>;
@@ -73,9 +77,28 @@ export interface AsyncTimelineRowData {
     valuesTo: Record<string, number | (() => number)>;
 }
 
+/**
+ * Group open during the definition of the steps: its steps share the same row.
+ */
+export interface AsyncTimelineGroup {
+    waitComplete: boolean;
+}
+
 export interface AsyncTimelineTweenItem {
     data: AsyncTimelineRowData;
-    group: number | undefined;
+    group: AsyncTimelineGroup | undefined;
+}
+
+/**
+ * A step in progress: its data, how the timeline was when it started, and the promise that its row waits for.
+ */
+export interface AsyncTimelineRunningStep extends AsyncTimelineRowData {
+    index: number;
+    isImmediate: boolean;
+    isReverse: boolean;
+    sessionId: number;
+    resolve: (value?: any) => void;
+    reject: (value?: any) => void;
 }
 
 export interface AsyncTimelineCurrentTween {
@@ -91,25 +114,36 @@ export interface AsyncTimelineTweenStore {
 
 export interface AsyncTimelineLabelState {
     active: boolean;
-    index: string | number | null;
+    index: number;
     isReverse: boolean;
     callback: (() => void) | undefined;
 }
 
-export interface AsyncTimelineAfterReject {
-    fn: () => any;
-    active: boolean;
+/**
+ * Pause and suspension can be active together, so this is not a single value.
+ */
+export interface AsyncTimelineStatus {
+    isStopped: boolean;
+    isInPause: boolean;
+    isInSuspension: boolean;
+
+    /**
+     * A step was reached in pause: resume() runs it.
+     */
+    isStepOnHold: boolean;
 }
 
-export interface AsyncTimelineCurrentAction {
-    action: string;
-    id: number;
+/**
+ * Functions that settle the promise of a play.
+ */
+export interface AsyncTimelinePromise {
+    resolve: (value: any) => void;
+    reject: (value: any) => void;
 }
 
 export type AsyncTimelineAddToActiveTween = (
-    tween: AsyncTimelineTween
+    tween: AsyncTimelineTween | undefined
 ) => () => void;
-export type AsyncTimelineAddAction = (obj: AsyncTimelineRowData) => void;
 export type AsyncTimelineAddTweenToStore = (tween: AsyncTimelineTween) => void;
 
 export type AsyncTimelineSet = (
@@ -157,25 +191,30 @@ export type AsyncTimelineSetTween = (
     items: any[]
 ) => Promise<any>;
 
-export type AsyncTimelinePlayFromLabel = (arg0: {
-    isReverse?: boolean;
-    label?: string;
-}) => void;
-
-export type AsyncTimelinePlayFrom = (
-    label: string
-) => ReturnType<AsyncTimelinePlayUpeDown>;
-export type AsyncTimelinePlayUpeDown = (
+export type AsyncTimelinePlayFrom = (label: string) => Promise<any>;
+export type AsyncTimelinePlayFromLabel = (
     label: string,
     isReverse: boolean
 ) => Promise<any>;
 
-export type AsyncTimelinePlayReverse = (arg0?: {
-    forceYoYo?: boolean;
-    callback?: () => void;
-    resolve?: (value: any) => void | null;
-    reject?: (value: any) => void | null;
-}) => Promise<any>;
+export type AsyncTimelinePlayReverse = () => Promise<any>;
+
+export interface AsyncTimelineStartingPhase {
+    /**
+     * The play is waiting for the fps, another play is rejected.
+     */
+    isWaitingFps: boolean;
+
+    /**
+     * pause() was called.
+     */
+    isPaused: boolean;
+
+    /**
+     * Session to be replaced: its last steps can still run while the new play waits for the fps.
+     */
+    previousSessionId: number;
+}
 
 export type AsyncTimelineStop = (arg0?: { clearCache?: boolean }) => void;
 export type AsyncTimelinePause = () => void;

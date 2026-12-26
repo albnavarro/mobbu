@@ -205,8 +205,7 @@ export const MobCreateStaggers = (data) => {
     });
 
     /**
-     * Remove element with no dom item ,is possible with row and item fantasiose In tween there is no problem because
-     * use NOOP callback Accept only dom element and object
+     * Accept only dom element and object
      */
     const staggerArrayFiltered = staggerArray.filter(
         ({ item }) =>

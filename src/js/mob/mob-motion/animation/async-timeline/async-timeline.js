@@ -1,5 +1,3 @@
-import { handleNextFrame } from '../../../mob-core/events/raf-utils/handle-next-frame.js';
-import { handleNextTick } from '../../../mob-core/events/raf-utils/handle-next-tick.js';
 import { MobCore } from '../../../mob-core/index.js';
 import { NOOP } from '../../utils/functions-utils.js';
 import { directionConstant } from '../utils/timeline/timeline-constant.js';
@@ -25,191 +23,211 @@ import {
     timelineSuspendWarning,
 } from '../utils/warning.js';
 import { reduceTweenUntilIndex } from './reduce-tween-until-index.js';
+import { revertTweenList } from './revert-tween-list.js';
 import { settlePrevValueTo } from './settle-prev-value-to.js';
-import { resolveTweenPromise } from './loop-callback.js';
 
+/**
+ * Default data of a step.
+ *
+ * @type {import('./type.js').AsyncTimelineRowData}
+ */
+const DEFAULT_STEP = {
+    tween: undefined,
+    callback: NOOP,
+    action: '',
+    valuesFrom: {},
+    valuesTo: {},
+    prevValueTo: {},
+    prevValueSettled: false,
+    tweenProps: {},
+    groupProps: {},
+    labelProps: {},
+};
+
+/**
+ * @type {import('./type.js').AsyncTimelineStatus}
+ */
+const STOPPED = {
+    isStopped: true,
+    isInPause: false,
+    isInSuspension: false,
+    isStepOnHold: false,
+};
+
+/**
+ * @type {import('./type.js').AsyncTimelineStatus}
+ */
+const PLAYING = { ...STOPPED, isStopped: false };
+
+/**
+ * No label to reach: every row is visible.
+ *
+ * @type {import('./type.js').AsyncTimelineLabelState}
+ */
+const NO_LABEL = {
+    active: false,
+    index: -1,
+    isReverse: false,
+    callback: undefined,
+};
+
+/**
+ * How a play works:
+ *
+ * 1. Start: play*() waits for the fps, stops the current play and opens a new session ( #startSession ).
+ * 2. Walk ( #walkTimeline ): all the steps run once in immediate mode, to know the value of each tween before each step.
+ *    It is needed to go backward. Only play() in freeMode skips it.
+ * 3. Run: #run starts the steps of a row and waits for them, #goToNextStep chooses what comes next.
+ *
+ * Backward the list of the steps is reversed ( #revertTween ), so the current index always goes up.
+ */
 export default class MobAsyncTimeline {
     /**
-     * @type {number}
+     * Options of the constructor, they never change.
+     *
+     * @type {import('./type.js').AsyncTimelineOptions}
      */
-    #repeat;
+    #options;
 
     /**
-     * @type {boolean}
-     */
-    #yoyo;
-
-    /**
-     * @type {boolean}
-     */
-    #freeMode;
-
-    /**
-     * @type {boolean}
-     */
-    #autoSet;
-
-    /**
-     * @type {boolean}
-     */
-    #inheritProps;
-
-    /**
-     * @type {boolean}
-     */
-    #forceFromTo;
-
-    /**
+     * Steps of the timeline. The steps of a group share the same row and start together, any other step has its own row.
+     *
      * @type {import('./type.js').AsyncTimelineTweenItem[][]}
      */
     #tweenList;
 
     /**
-     * @type {import('./type.js').AsyncTimelineCurrentTween[]}
+     * True if #tweenList is reversed.
+     *
+     * @type {boolean}
      */
-    #currentTween;
+    #isReverse;
 
     /**
+     * True if the steps added by the timeline itself are already in #tweenList ( see #prepareTweenList ).
+     *
+     * @type {boolean}
+     */
+    #isTweenListCompleted;
+
+    /**
+     * Group open during the definition of the steps, from createGroup() to closeGroup().
+     *
+     * @type {import('./type.js').AsyncTimelineGroup | undefined}
+     */
+    #openGroup;
+
+    /**
+     * All the tweens used by the steps.
+     *
      * @type {import('./type.js').AsyncTimelineTweenStore[]}
      */
     #tweenStore;
 
     /**
+     * Tweens moved by the steps in progress.
+     *
+     * @type {import('./type.js').AsyncTimelineCurrentTween[]}
+     */
+    #currentTween;
+
+    /**
+     * Id of the next item of #currentTween: the same tween can be there more than once.
+     *
+     * @type {number}
+     */
+    #activeTweenCounter;
+
+    /**
+     * Last step that used each tween ( see #isOverrun ).
+     *
+     * @type {WeakMap<object, import('./type.js').AsyncTimelineRunningStep>}
+     */
+    #lastStepOfTween;
+
+    /**
+     * A copy of STOPPED or PLAYING. pause() and suspend() turn on their own flag.
+     *
+     * @type {import('./type.js').AsyncTimelineStatus}
+     */
+    #status;
+
+    /**
+     * Starting phase: from the call of play() / playReverse() / etc... to the first visible step.
+     *
+     * In this phase the timeline waits for the fps, walks the steps in immediate mode and sets the tweens to the start
+     * position. A pause() does not interrupt this work: it is stored here and the first step waits for resume().
+     *
+     * Undefined when the timeline is not starting. Each play opens its own, stop() closes it.
+     *
+     * @type {import('./type.js').AsyncTimelineStartingPhase | undefined}
+     */
+    #startingPhase;
+
+    /**
+     * Each play has its own session: what is left of a previous play ( steps, delays ) stops when it finds a different
+     * one ( see #isSessionActive ).
+     *
+     * @type {number}
+     */
+    #sessionId;
+
+    /**
+     * Promise of the current play.
+     *
+     * @type {import('./type.js').AsyncTimelinePromise | undefined}
+     */
+    #currentPromise;
+
+    /**
+     * Row in progress.
+     *
+     * @type {number}
+     */
+    #currentIndex;
+
+    /**
+     * Loop in progress, from 1. The walk is loop 0.
+     *
+     * @type {number}
+     */
+    #loopCounter;
+
+    /**
+     * Change direction when the current row ends ( reverseNext() ).
+     *
      * @type {boolean}
      */
-    #waitComplete;
+    #isReverseNext;
 
     /**
-     * @type {import('./type.js').AsyncTimelineRowData}
+     * Change direction when the current loop ends, like yoyo but only once ( playReverse() ).
+     *
+     * @type {boolean}
      */
-    #defaultObj;
+    #forceYoyo;
 
     /**
-     * Timeline state
+     * When active, the rows before `index` run in immediate mode. At the end `callback` is fired, or the timeline goes
+     * on from there ( backward with `isReverse` ).
      *
      * @type {import('./type.js').AsyncTimelineLabelState}
      */
     #useLabel;
 
     /**
-     * Group "name" star from 1 to avoid 0 = false
+     * Callbacks of onLoopEnd().
      *
-     * @type {number}
-     */
-    #groupCounter;
-
-    /**
-     * @type {number | undefined}
-     */
-    #groupId;
-
-    /**
-     * @type {number}
-     */
-    #currentTweenCounter;
-
-    /**
-     * @type {number}
-     */
-    #currentIndex;
-
-    /**
-     * @type {number}
-     */
-    #loopCounter;
-
-    /**
-     * @type {boolean}
-     */
-    #isReverseNext;
-
-    /**
-     * @type {boolean}
-     */
-    #forceYoyo;
-
-    /**
-     * @type {boolean}
-     */
-    #isReverse;
-
-    /**
-     * @type {boolean}
-     */
-    #isInPause;
-
-    /**
-     * @type {boolean}
-     */
-    #isInSuspension;
-
-    /**
-     * @type {boolean}
-     */
-    #isStopped;
-
-    /**
-     * @type {number}
-     */
-    #sessionId;
-
-    /**
-     * @type {number}
-     */
-    #activetweenCounter;
-
-    /**
-     * Last step that used each tween ( id from #claimCounter ). A tween whose delay outlasts its group ( Promise.race )
-     * starts late only if no later step used the same tween in the meantime.
-     *
-     * @type {WeakMap<object, number>}
-     */
-    #tweenClaims;
-
-    /**
-     * @type {number}
-     */
-    #claimCounter;
-
-    /**
-     * @type {boolean}
-     */
-    #autoSetIsJustCreated;
-
-    /**
-     * @type {boolean}
-     */
-    #noopSentinelsAdded;
-
-    /**
-     * @type {boolean}
-     */
-    #fpsIsInLoading;
-
-    /**
-     * @type {number}
-     */
-    #callbackId;
-
-    /**
-     * @type {{ cb: (arg0: import('../utils/timeline/type.js').DirectionTypeObjectLoop) => void; id: number }[]}
+     * @type {{ cb: (arg0: import('../utils/timeline/type.js').DirectionTypeObjectLoop) => void }[]}
      */
     #callbackLoop;
 
     /**
-     * @type {{ cb: () => void; id: number }[]}
+     * Callbacks of onComplete().
+     *
+     * @type {{ cb: () => void }[]}
      */
     #callbackComplete;
-
-    /**
-     * @type{((value:any) => void)|undefined}
-     */
-    #currentResolve;
-
-    /**
-     * @type{((value:any) => void)|undefined}
-     */
-    #currentReject;
 
     /**
      * Available methods:
@@ -225,9 +243,9 @@ export default class MobAsyncTimeline {
      * myTimeline.createGroup();
      * myTimeline.closeGroup();
      * myTimeline.suspend();
-     * myTimeline.label()`Methods to control timeline`;
+     * myTimeline.label();
+     * `Methods to control timeline`;
      * myTimeline.play();
-     * myTimeline.playFromLabel();
      * myTimeline.playFrom();
      * myTimeline.playFromReverse();
      * myTimeline.playReverse();
@@ -253,7 +271,8 @@ export default class MobAsyncTimeline {
      *       repeat: [ number ],
      *       freeMode: [ boolean ],
      *       autoSet: [ boolean ],
-     *       inheritProps: [ number ],
+     *       inheritProps: [ boolean ],
+     *       forceFromTo: [ boolean ],
      *     })
      *
      *
@@ -262,1037 +281,90 @@ export default class MobAsyncTimeline {
      * @param {import('./type.js').AsyncTimeline} data
      */
     constructor(data) {
-        this.#repeat = repeatIsValid(data?.repeat);
-        this.#yoyo = valueIsBooleanAndReturnDefault(
+        const repeat = repeatIsValid(data?.repeat);
+        const yoyo = valueIsBooleanAndReturnDefault(
             data?.yoyo,
             'asyncTimeline: yoyo',
             false
         );
-        this.#freeMode = valueIsBooleanAndReturnDefault(
+        const freeMode = valueIsBooleanAndReturnDefault(
             data?.freeMode,
             'asyncTimeline: freeMode',
             false
         );
-        this.#autoSet = valueIsBooleanAndReturnDefault(
+        const autoSet = valueIsBooleanAndReturnDefault(
             data?.autoSet,
             'asyncTimeline: autoSet',
             true
         );
-        this.#forceFromTo = valueIsBooleanAndReturnDefault(
+        const forceFromTo = valueIsBooleanAndReturnDefault(
             data?.forceFromTo,
             'asyncTimeline: forceFromTo',
             false
         );
 
         /**
-         * As documented forceFromTo is an evolution of inheritProps and use the inherited value to transform an action
-         * ( goTo ) in a goFromTo. The activation was replicated inline in goTo() and goFrom() ( `#inheritProps ||
-         * #forceFromTo` ) but not in set() and goFromTo(): with `{ inheritProps: false, forceFromTo: true }` half of
-         * the methods inherited the previous values and half didn't. Enable it here, once.
+         * `forceFromTo` uses the inherited values, so it enables `inheritProps` too.
          */
-        this.#inheritProps = this.#forceFromTo
-            ? true
-            : valueIsBooleanAndReturnDefault(
-                  data?.inheritProps,
-                  'asyncTimeline: inheritProps',
-                  true
-              );
+        const inheritProps =
+            forceFromTo ||
+            valueIsBooleanAndReturnDefault(
+                data?.inheritProps,
+                'asyncTimeline: inheritProps',
+                true
+            );
+
+        this.#options = {
+            repeat,
+            yoyo,
+            freeMode,
+            autoSet,
+            forceFromTo,
+            inheritProps,
+        };
         this.#tweenList = [];
-        this.#currentTween = [];
+        this.#isReverse = false;
+        this.#isTweenListCompleted = false;
+        this.#openGroup = undefined;
         this.#tweenStore = [];
-        this.#waitComplete = false;
-        this.#defaultObj = {
-            id: -1,
-            tween: undefined,
-            callback: () => {},
-            action: '',
-            valuesFrom: {},
-            valuesTo: {},
-            prevValueTo: {},
-            prevValueSettled: false,
-            tweenProps: {},
-            groupProps: {},
-            labelProps: {},
-        };
-        this.#useLabel = {
-            active: false,
-            index: -1,
-            isReverse: false,
-            callback: undefined,
-        };
-        this.#groupCounter = 1;
-        this.#groupId = undefined;
-        this.#currentTweenCounter = 0;
+        this.#currentTween = [];
+        this.#activeTweenCounter = 0;
+        this.#lastStepOfTween = new WeakMap();
+        this.#status = { ...STOPPED };
+        this.#startingPhase = undefined;
+        this.#sessionId = 0;
+        this.#currentPromise = undefined;
         this.#currentIndex = 0;
         this.#loopCounter = 1;
         this.#isReverseNext = false;
         this.#forceYoyo = false;
-        this.#isReverse = false;
-        this.#isInPause = false;
-        this.#isInSuspension = false;
-        this.#isStopped = true;
-        this.#sessionId = 0;
-        this.#activetweenCounter = 0;
-        this.#tweenClaims = new WeakMap();
-        this.#claimCounter = 0;
-        this.#autoSetIsJustCreated = false;
-        this.#noopSentinelsAdded = false;
-        this.#fpsIsInLoading = false;
-        this.#callbackId = 0;
+        this.#useLabel = NO_LABEL;
         this.#callbackLoop = [];
         this.#callbackComplete = [];
-        this.#currentResolve = undefined;
-        this.#currentReject = undefined;
     }
 
     /**
-     * Transition to STOPPED state.
-     *
-     * Resets timeline to initial idle state:
-     *
-     * - Clears position (currentIndex, loopCounter)
-     * - Clears direction flags (isReverseNext, forceYoyo)
-     * - Clears label state
-     * - Clears pause/suspend flags
+     * Back to the initial state. The direction of the list is up to #resetTweens.
      *
      * @type {() => void}
      */
     #transitionToStopped() {
-        this.#isStopped = true;
-        this.#isInPause = false;
-        this.#isInSuspension = false;
+        this.#status = { ...STOPPED };
         this.#currentIndex = 0;
         this.#loopCounter = 1;
         this.#isReverseNext = false;
-        this.#resetUseLabel();
         this.#forceYoyo = false;
+        this.#useLabel = NO_LABEL;
     }
 
     /**
-     * Transition to PLAYING state.
-     *
-     * Starts a new execution session:
-     *
-     * - Clears stopped flag
-     * - Clears pause/suspend flags
-     * - Increments sessionId (invalidates previous session's async operations)
+     * New session: what is left of the previous one stops.
      *
      * @type {() => void}
      */
     #transitionToPlaying() {
-        this.#isStopped = false;
-        this.#isInPause = false;
-        this.#isInSuspension = false;
+        this.#status = { ...PLAYING };
         this.#sessionId++;
-    }
-
-    /**
-     * Transition to PAUSED state.
-     *
-     * Pauses current execution but maintains position and state. Timeline can be resumed with resume().
-     *
-     * @type {() => void}
-     */
-    #transitionToPaused() {
-        this.#isInPause = true;
-    }
-
-    /**
-     * Transition to SUSPENDED state.
-     *
-     * Enters suspend state, waiting for resume(). Similar to pause but triggered by suspend() step in timeline.
-     *
-     * @type {() => void}
-     */
-    #transitionToSuspended() {
-        this.#isInSuspension = true;
-    }
-
-    /**
-     * Transition to RESUMED state (from PAUSED or SUSPENDED).
-     *
-     * Clears pause and suspend flags, allowing execution to continue. Does NOT start a new session (sessionId
-     * unchanged).
-     *
-     * @type {() => void}
-     */
-    #transitionToResumed() {
-        this.#isInPause = false;
-        this.#isInSuspension = false;
-    }
-
-    /**
-     * @type {() => Promise<void>}
-     */
-    async #run() {
-        /**
-         * Session of this step.
-         *
-         * A play() while this step is in flight stop the timeline and bump the sessionId. When the step is released (
-         * the tween settle its promise ) this chain must not walk the timeline beside the chain of the new session.
-         *
-         * `#isStopped` alone is not enough: play() set it back to false, so the check would depend on the order in
-         * which the stopped tween settle their promise. The sessionId does not.
-         */
-        const sessionId = this.#sessionId;
-
-        /**
-         * Store previous action to prevent two add/addAsync consecutive
-         */
-        const currentTweenList = this.#tweenList[this.#currentIndex];
-
-        /**
-         * Prevent possible error when destroy instance.
-         */
-        if (!currentTweenList) return;
-
-        /**
-         * Each is item is a group, so we need to loop over each tween in group. Update prevValueSettled value for
-         * current loop index.
-         *
-         * First immediate loop is necessary. Once every index is visited the map inside is always skipped.
-         */
-        this.#tweenList[this.#currentIndex] =
-            settlePrevValueTo(currentTweenList);
-
-        /**
-         * Each is item is a group, so we need to loop over each tween in group.
-         */
-        const tweenPromises = currentTweenList.map((item) => {
-            const { data } = item;
-
-            const {
-                tween,
-                callback,
-                action,
-                valuesFrom,
-                valuesTo,
-                tweenProps,
-            } = data;
-
-            /**
-             * Clone tween prop and remove from timeline props We need to manipulate props.
-             *
-             * Immediate = true if we walk timeline only for set prevValueTo.
-             *
-             * `relative` is not allowed inside the timeline: every value the timeline sends to a tween is absolute.
-             * Besides the steps, the timeline writes values computed from the tween itself ( inherited props,
-             * `prevValueTo` of the reverse, initial data, autoSet blocks ): with `relative` they would become offsets.
-             * `relative: false` of the call wins over the one of the constructor ( `#mergeProps` of the tween ), so a
-             * tween created with `relative: true` is absolute here and stays relative outside the timeline ( warning
-             * when the tween enters the timeline, `#addTweenToStore` ). A `relative` passed to a single step is
-             * discarded with a warning when the step is added.
-             */
-            const newTweenProps = { ...tweenProps, relative: false };
-            delete newTweenProps.delay;
-
-            /*
-             * activate immediate prop if we walk thru tweens in test mode
-             */
-            const { active: labelIsActive, index: labelIndex } = this.#useLabel;
-
-            /*
-             * Loop immediate ( test mode ) if:
-             *
-             * labelIsActive is true;
-             * labelIndex is minus currentIndex
-             */
-            const isImmediate = Boolean(
-                labelIsActive &&
-                labelIndex &&
-                this.#currentIndex < /** @type{number} */ (labelIndex)
-            );
-
-            /*
-             * set new immediate prop to true.
-             */
-            if (isImmediate) newTweenProps.immediate = true;
-
-            /**
-             * Current action data. Than we match key in object.
-             *
-             * NORMALI TWEEN
-             *
-             * - Create a fresh promise from tween: Tweens, when called with a new action while still running, do not
-             *   create a new promise but instead reuse the first promise created. The promise is resolved once the
-             *   tween completes. Here, we have a special case: with Promise.race (waitComplete: false), the
-             *   longest-running tween will not create a new promise in the next step because it is still active. This
-             *   leads to entering a step without a new promise to resolve. In this scenario, we need to ensure that
-             *   whenever a tween executes an action in the current step, there is always a promise related to that
-             *   step. Therefore, we force the tween to reject any active promises and create a new one.
-             * - Normalize pause status, if timeline is not in pause tween should not be in pause.
-             *   tween.validateInitialization() if used set tween in pause. in next loop remove pause if timeline is
-             *   not.
-             */
-            const stepFunction = {
-                set: () => {
-                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
-
-                    return tween?.[/** @type {'set'} */ (action)](
-                        valuesFrom,
-                        newTweenProps
-                    );
-                },
-                goTo: () => {
-                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
-
-                    return tween?.[/** @type {'goTo'} */ (action)](
-                        valuesTo,
-                        newTweenProps
-                    );
-                },
-                goFrom: () => {
-                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
-
-                    return tween?.[/** @type {'goFrom'} */ (action)](
-                        valuesFrom,
-                        newTweenProps
-                    );
-                },
-                goFromTo: () => {
-                    if (!this.#isInPause) tween?.clearCurrentPromise?.();
-
-                    return tween?.[/** @type {'goFromTo'} */ (action)](
-                        valuesFrom,
-                        valuesTo,
-                        newTweenProps
-                    );
-                },
-                add: () => {
-                    return new Promise((res) => {
-                        if (isImmediate) {
-                            res({ resolve: true });
-                            return;
-                        }
-
-                        // Custom function
-                        const direction = this.getDirection();
-                        callback({
-                            direction,
-                            loop: this.#loopCounter,
-                        });
-                        res({ resolve: true });
-                    });
-                },
-                addAsync: () => {
-                    /**
-                     * SessionId change each play/playReverse and so on. Make sure that this step run only in current
-                     * session.
-                     */
-                    const sessionId = this.#sessionId;
-
-                    return new Promise((res, reject) => {
-                        if (isImmediate) {
-                            res({ resolve: true });
-                            return;
-                        }
-
-                        let isSettled = false;
-                        const direction = this.getDirection();
-
-                        callback({
-                            direction,
-                            loop: this.#loopCounter,
-                            resolve: () => {
-                                /**
-                                 * User may fire resolve() more than once.
-                                 */
-                                if (isSettled) return;
-                                isSettled = true;
-
-                                /**
-                                 * A play() while this step is waiting for the user resolve() bump the sessionId: the
-                                 * resolve() of the abandoned step must not release the step of the new session.
-                                 */
-                                if (sessionId !== this.#sessionId) {
-                                    reject();
-                                    return;
-                                }
-
-                                res({ resolve: true });
-                            },
-                        });
-                    });
-                },
-                createGroup: () => {
-                    return new Promise((res) => res({ resolve: true }));
-                },
-                closeGroup: () => {
-                    return new Promise((res) => res({ resolve: true }));
-                },
-                label: () => {
-                    return new Promise((res) => res({ resolve: true }));
-                },
-                suspend: () => {
-                    /*
-                     * Check callback that return a boolean to fire suspend
-                     *
-                     * The callback was fired twice ( checkType + sholudSuspend ), plus a third time inside
-                     * timelineSuspendWarning, that interpolates `${val()}`. Fire it once and pass the resolved value
-                     * to the warning.
-                     */
-                    const suspendValue = callback();
-                    const valueIsValid = MobCore.checkType(
-                        Boolean,
-                        suspendValue
-                    );
-                    if (!valueIsValid)
-                        timelineSuspendWarning(() => suspendValue);
-
-                    const shouldSuspend = valueIsValid ? suspendValue : true;
-
-                    return new Promise((res) => {
-                        if (!isImmediate && shouldSuspend) {
-                            this.#transitionToSuspended();
-                        }
-                        res({ resolve: true });
-                    });
-                },
-            };
-
-            /**
-             * This step uses the tween: a late tween of a previous group must not override it.
-             */
-            const claimId = ++this.#claimCounter;
-            if (tween) this.#tweenClaims.set(tween, claimId);
-
-            return new Promise((mainResolve, mainReject) => {
-                const delay = isImmediate ? false : tweenProps?.delay;
-                const previousSessionId = this.#sessionId;
-
-                /**
-                 * Start specific delay item group
-                 */
-                if (delay) {
-                    const start = MobCore.getTime();
-                    const groupIndex = this.#currentIndex;
-                    const isReverse = this.#isReverse;
-
-                    requestAnimationFrame(() => {
-                        this.#loopOnDelay({
-                            start,
-                            deltaTimeOnpause: 0,
-                            lastFrameTime: start,
-                            delay,
-                            groupIndex,
-                            claimId,
-                            isReverse,
-                            mainReject,
-                            mainResolve,
-                            previousSessionId,
-                            tween,
-                            stepFunction,
-                            action,
-                        });
-                    });
-
-                    return;
-                }
-
-                /**
-                 * Here we resolve single tween promise
-                 */
-                resolveTweenPromise({
-                    mainReject,
-                    mainResolve,
-                    isStopped: () => this.#isStopped,
-                    isInPause: () => this.#isInPause,
-                    addToActiveTween: (tween) => this.#addToActiveTween(tween),
-                    currentSessionId: () => this.#sessionId,
-                    previousSessionId,
-                    tween,
-                    stepFunction,
-                    action,
-                });
-            });
-        });
-
-        /**
-         * When group have waitComplete === true, all the tween in group have the same props so, check if the group item
-         * is seted to waitComplete or not
-         */
-        const waitComplete = this.#tweenList[this.#currentIndex].some(
-            (item) => {
-                return item.data.groupProps?.waitComplete;
-            }
-        );
-
-        const promiseType = waitComplete ? 'all' : 'race';
-
-        try {
-            // @ts-ignore
-            await Promise[promiseType](tweenPromises);
-
-            if (
-                this.#isInSuspension ||
-                this.#isStopped ||
-                sessionId !== this.#sessionId
-            )
-                return;
-
-            /**
-             * Current label state
-             */
-            const {
-                active: labelIsActive,
-                index: labelIndex,
-                isReverse: labelIsReverse,
-                callback: callbackLabel,
-            } = this.#useLabel;
-
-            /*
-             * this.#play() / this.#playFromLabel() / this.#playFromReverse() use this condition.
-             *
-             * Walk immediate from 0 to end of Timeline ( this.playReverse() ),
-             * Here we have reach the end, and callback will be fired to reach the right label ( this.#play() use 0 ).
-             *
-             * Is skipped by this.playReverse(): does not set callback
-             * simply reach the end of timeline in immediate mode then go on naturally ( use this.#forceYoYo = false ).
-             *
-             */
-            if (
-                callbackLabel &&
-                labelIsActive &&
-                // @ts-ignore
-                this.#currentIndex === labelIndex - 1
-            ) {
-                this.#resetUseLabel();
-                this.#loopCounter++;
-
-                /**
-                 * ResetUseLabel() reset reference to function not function itSelf.
-                 */
-                callbackLabel();
-                return;
-            }
-
-            /*
-             * this.#playFromReverse() only
-             *
-             * 1) Test loop ( previous condition ) o to end of timeline.
-             *
-             * 2) Walk until label ( index - 1 ) is reached
-             *
-             * 3) Reverse next step because is playFromReverse.
-             *
-             * The timeline is reversed next step without increment currentIndex ( the condition end with a return statement )
-             **/
-            if (
-                labelIsActive &&
-                labelIsReverse &&
-                // @ts-ignore
-                this.#currentIndex === labelIndex - 1
-            ) {
-                this.reverseNext();
-            }
-
-            /**
-             * Reverse on next step default
-             */
-            if (this.#isReverseNext) {
-                this.#isReverseNext = false;
-                this.#currentIndex =
-                    this.#tweenList.length - this.#currentIndex - 1;
-                this.#resetUseLabel();
-                this.#revertTween();
-                this.#run();
-                return;
-            }
-
-            /**
-             * Run next step default Update currentIndex
-             */
-            if (this.#currentIndex < this.#tweenList.length - 1) {
-                this.#currentIndex++;
-                this.#run();
-                return;
-            }
-
-            /**
-             * End of timeline, check repeat
-             */
-            if (this.#loopCounter < this.#repeat || this.#repeat === -1) {
-                /*
-                 * Start timeline in reverse mode here set all tween to end position and go,
-                 * This step is used if we come form playReverse() ( we have labelIsActive = true )
-                 */
-                if (
-                    labelIsActive &&
-                    labelIndex === this.#tweenList.length &&
-                    !this.#freeMode
-                ) {
-                    /**
-                     * The promise is deliberately not awaited: the current step should be released now, the next loop
-                     * starts once every tween is settled to the end position.
-                     */
-                    this.#setTweenToEndAndRepeat();
-                    return;
-                }
-
-                /*
-                 * Go default
-                 */
-                this.#onRepeat();
-                return;
-            }
-
-            /**
-             * All ended Fire and of timeline
-             */
-            this.#onTimelineEnd();
-        } catch (error) {
-            if (error) console.log(error);
-        }
-    }
-
-    /**
-     * End of timeline: fire the onComplete callback, stop the timeline and resolve the promise of play().
-     *
-     * @type {() => void}
-     */
-    #onTimelineEnd() {
-        for (const { cb } of this.#callbackComplete) cb();
-        this.#transitionToStopped();
-
-        if (!this.#currentResolve) return;
-
-        handleNextFrame.add(() => {
-            handleNextTick.add(() => {
-                this.#currentResolve?.({ resolve: true });
-            });
-        });
-    }
-
-    /**
-     * Set every tween to the end position, then start a new loop.
-     *
-     * Used when timeline run in reverse mode ( playReverse ): every tween should be settled at the end of timeline
-     * before repeat.
-     *
-     * @type {() => Promise<void>}
-     */
-    async #setTweenToEndAndRepeat() {
-        const tweenPromises = this.#tweenStore.map(({ tween }) => {
-            const data = reduceTweenUntilIndex({
-                timeline: this.#tweenList,
-                tween,
-                index: this.#tweenList.length,
-            });
-
-            return tween.set(data, { relative: false });
-        });
-
-        try {
-            await Promise.all(tweenPromises);
-            this.#onRepeat();
-        } catch {
-            /**
-             * Tween was stopped, timeline should not repeat.
-             */
-        }
-    }
-
-    /**
-     * The method run only if tween has delay. Resolve tween delay.
-     *
-     * @param {Object} param0
-     * @param {number} param0.start
-     * @param {number} param0.deltaTimeOnpause
-     * @param {number} param0.lastFrameTime
-     * @param {number} param0.delay
-     * @param {number} param0.groupIndex
-     * @param {number} param0.claimId
-     * @param {boolean} param0.isReverse
-     * @param {(value: any) => void} param0.mainReject
-     * @param {(value: any) => void} param0.mainResolve
-     * @param {number} param0.previousSessionId
-     * @param {any} param0.tween
-     * @param {Record<string, () => void>} param0.stepFunction
-     * @param {string} param0.action
-     */
-    #loopOnDelay({
-        start,
-        deltaTimeOnpause,
-        lastFrameTime,
-        delay,
-        groupIndex,
-        claimId,
-        isReverse,
-        mainReject,
-        mainResolve,
-        previousSessionId,
-        tween,
-        stepFunction,
-        action,
-    }) {
-        const current = MobCore.getTime();
-
-        /**
-         * Time elapsed from the start of current timeline step.
-         */
-        const delta = current - start;
-
-        /*
-         * Time elapsed in pause.
-         *
-         * Was `deltaTimeOnpause = current - this.#timeOnPause`, so every new pause overwrote the value and the
-         * time of the previous pauses was lost ( delay fired in advance ). Now every frame spent in pause is added to
-         * the total.
-         */
-        if (this.#isInPause) deltaTimeOnpause += current - lastFrameTime;
-
-        /**
-         * RESOLVE DELAY:
-         *
-         * - Delta - deltaTimeOnpause: reconciliate time: total duration of current timeline step less time elapsed in
-         *   pause.
-         * - When reconciliate time is over delay value the tween should go ( delay is ended ). NOTE: dealy is timeline
-         *   internal property not tween property. th if is the real delay check.
-         * - If the time elapsed in current timeline step is over delay value need to resolve or reject timeline item
-         *   group promise.
-         * - If there is no problem run tween, if there is problem reject promise of current timeline group item, so
-         *   timeline con go in next step.
-         */
-        if (
-            delta - deltaTimeOnpause >= delay ||
-            this.#isStopped ||
-            this.#isReverseNext
-        ) {
-            /**
-             * Delay longer than the group ( Promise.race, waitComplete: false ): the group is resolved and the timeline
-             * already moved on. The tween still starts ( it outlasts the group, like the other tweens of a race group
-             * ), unless starting it would conflict with the timeline:
-             *
-             * - A later step used the same tween: the late action would override it.
-             * - The direction changed ( yoyo, reverseNext ): the late action belongs to the other direction.
-             *
-             * Stop / new play are rejected by resolveTweenPromise ( sessionId ). Same rule with or without freeMode.
-             */
-            const isLate = this.#currentIndex !== groupIndex;
-            const isOverridden =
-                Boolean(tween) && this.#tweenClaims.get(tween) !== claimId;
-            const directionChanged =
-                this.#isReverse !== isReverse || this.#isReverseNext;
-
-            if (isLate && (isOverridden || directionChanged)) {
-                mainReject?.({ reason: 'delay overrun' });
-                return;
-            }
-
-            /**
-             * Here we resolve single tween promise
-             */
-            resolveTweenPromise({
-                mainReject,
-                mainResolve,
-                isStopped: () => this.#isStopped,
-                isInPause: () => this.#isInPause,
-                addToActiveTween: (tween) => {
-                    return this.#addToActiveTween(tween);
-                },
-                currentSessionId: () => this.#sessionId,
-                previousSessionId,
-                tween,
-                stepFunction,
-                action,
-            });
-
-            return;
-        }
-
-        /**
-         * Continue delay loop.
-         */
-        requestAnimationFrame(() => {
-            this.#loopOnDelay({
-                start,
-                deltaTimeOnpause,
-                lastFrameTime: current,
-                delay,
-                groupIndex,
-                claimId,
-                isReverse,
-                mainReject,
-                mainResolve,
-                previousSessionId,
-                tween,
-                stepFunction,
-                action,
-            });
-        });
-    }
-
-    /**
-     * Execute repeat.
-     *
-     * @type {() => void}
-     */
-    #onRepeat() {
-        /*
-         * Fire callbackLoop
-         */
-        if (this.#loopCounter > 0) {
-            const direction = this.getDirection();
-            for (const { cb } of this.#callbackLoop)
-                cb({
-                    direction,
-                    loop: this.#loopCounter,
-                });
-        }
-
-        this.#loopCounter++;
-        this.#currentIndex = 0;
-        this.#resetUseLabel();
-        if (this.#yoyo || this.#forceYoyo) this.#revertTween();
-        this.#forceYoyo = false;
-        this.#run();
-    }
-
-    /**
-     * @type {import('./type.js').AsyncTimelineAddToActiveTween}
-     */
-    #addToActiveTween(tween) {
-        const tweenId = tween?.getId && tween.getId();
-        if (!tweenId) return NOOP;
-
-        const prevActiveTweenCounter = this.#activetweenCounter;
-        this.#activetweenCounter++;
-
-        this.#currentTween.push({
-            tween,
-            uniqueId: tweenId,
-            id: prevActiveTweenCounter,
-        });
-
-        return () => {
-            this.#currentTween = this.#currentTween.filter(
-                ({ id }) => id !== prevActiveTweenCounter
-            );
-        };
-    }
-
-    /**
-     * Revert main tweenList array. When timeline run inverse, run from currentIndex equal 0 but with an array reverted
-     * and tween props reverted.
-     *
-     * @type {() => void}
-     */
-    #revertTween() {
-        /**
-         * A 'goFrom' can't be reverted ( without forceFromTo ).
-         *
-         * Was detected inside the map, firing this.stop() in the middle of the transformation: stop() calls
-         * #revertTween() again ( #isReverse is already toggled ) and the timeline ended with #tweenList reverted but
-         * #isReverse === false. Every normalization is guarded by `if (this.#isReverse)`, so nothing restored it and
-         * the next play() run the timeline backward.
-         *
-         * Now the check run before the map: warn, stop, and leave the state untouched.
-         *
-         * NOTE: action 'goFrom' is stored only when #forceFromTo is false ( otherwise a 'goFromTo' is stored ), so a
-         * timeline with a 'goFrom' can never reach the reverse state: no recursion from stop().
-         */
-        const hasGoFrom = this.#tweenList.some((group) => {
-            return group.some(({ data }) => data.action === 'goFrom');
-        });
-
-        if (hasGoFrom) {
-            timelineReverseGoFromWarning();
-            this.stop();
-            return;
-        }
-
-        this.#isReverse = !this.#isReverse;
-        this.#tweenList = this.#tweenList.toReversed().map((group) => {
-            return group.toReversed().map((item) => {
-                const { data } = item;
-                const { action, valuesFrom, prevValueTo, valuesTo } = data;
-
-                const currentValueTo = valuesTo;
-
-                switch (action) {
-                    case 'goTo': {
-                        return {
-                            ...item,
-                            data: {
-                                ...data,
-                                valuesTo: prevValueTo,
-                                prevValueTo: currentValueTo,
-                            },
-                        };
-                    }
-
-                    case 'goFromTo': {
-                        return {
-                            ...item,
-                            data: {
-                                ...data,
-                                valuesFrom: valuesTo,
-                                valuesTo: valuesFrom,
-                            },
-                        };
-                    }
-                }
-
-                return item;
-            });
-        });
-    }
-
-    /**
-     * Common method, add all action to main array
-     *
-     * @type {import('./type.js').AsyncTimelineAddAction}
-     */
-    #addAction(obj) {
-        /**
-         * Check if the is an active group and the group is just created
-         */
-        const rowIndex = this.#tweenList.findIndex((item) => {
-            return item[0]?.group && item[0].group === this.#groupId;
-        });
-
-        /**
-         * If there is an active group append interpolation to current group
-         */
-        if (rowIndex !== -1) {
-            this.#tweenList[rowIndex].push({ group: this.#groupId, data: obj });
-            return;
-        }
-
-        this.#tweenList.push([{ group: this.#groupId, data: obj }]);
-    }
-
-    /**
-     * Register all tween used in timeline.
-     *
-     * @type {import('./type.js').AsyncTimelineAddTweenToStore} tween
-     */
-    #addTweenToStore(tween) {
-        const uniqueId = tween?.getId?.();
-        const tweenIsStored = this.#tweenStore.find(
-            ({ id }) => id === uniqueId
-        );
-        if (tweenIsStored) return;
-
-        /**
-         * `relative` is not allowed inside the timeline ( see `#run` ): warn once, when the tween enters the timeline.
-         */
-        if (tween?.getRelative?.()) relativeTweenInsideTimelineWarning();
-
-        const obj = { id: uniqueId, tween };
-        this.#tweenStore.push(obj);
-    }
-
-    /**
-     * Reset all tween used in timeline.
-     *
-     * @type {() => void}
-     */
-    #resetAllTween() {
-        for (const { tween } of this.#tweenStore) tween.resetData();
-    }
-
-    /**
-     * AutoSet: Add a set 'tween' at start and end of timeline.
-     *
-     * @type {() => void}
-     */
-    #addSetBlocks() {
-        // Create set only one time
-        if (this.#autoSetIsJustCreated) return;
-        this.#autoSetIsJustCreated = true;
-
-        /*
-         * END Blocks
-         * Add set block at the end of timeline for every tween with last toValue
-         */
-        for (const { tween } of this.#tweenStore) {
-            const setValueTo = tween.getInitialData();
-
-            this.#currentTweenCounter++;
-
-            this.#tweenList = [
-                [
-                    {
-                        group: undefined,
-                        data: {
-                            ...this.#defaultObj,
-                            id: this.#currentTweenCounter,
-                            tween,
-                            action: 'set',
-                            valuesFrom: setValueTo,
-                            valuesTo: setValueTo,
-                            tweenProps: {},
-                            groupProps: { waitComplete: this.#waitComplete },
-                        },
-                    },
-                ],
-                ...this.#tweenList,
-            ];
-        }
-
-        /*
-         * END Blocks
-         * Add set block at the end of timeline for every tween with last toValue
-         */
-        for (const { tween } of this.#tweenStore) {
-            const setValueTo = reduceTweenUntilIndex({
-                timeline: this.#tweenList,
-                tween,
-                index: this.#tweenList.length,
-            });
-
-            this.#currentTweenCounter++;
-
-            this.#tweenList.push([
-                {
-                    group: undefined,
-                    data: {
-                        ...this.#defaultObj,
-                        id: this.#currentTweenCounter,
-                        tween,
-                        action: 'set',
-                        valuesFrom: setValueTo,
-                        valuesTo: setValueTo,
-                        tweenProps: {},
-                        groupProps: { waitComplete: this.#waitComplete },
-                    },
-                },
-            ]);
-        }
-    }
-
-    /**
-     * Aggiunge sentinelle NOOP all'inizio e alla fine della timeline.
-     *
-     * - Chiamato dopo #addSetBlocks() e prima di #run().
-     * - Semplifica il resume della timeline quando abbiamo un suspend/add alla fine
-     * - Wrappiamo la timeline in una NOOP per non doverci preoccupare del primo/ultimo frame
-     * - Se saltiamo il primo/ultimo frame non ci saranno effetti collaterali.
-     *
-     * @type {() => void}
-     */
-    #addNoopSentinels() {
-        if (this.#noopSentinelsAdded) return;
-        this.#noopSentinelsAdded = true;
-
-        const createNoop = () => ({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter++,
-            callback: () => {},
-            action: 'add',
-            groupProps: { waitComplete: this.#waitComplete },
-        });
-
-        /**
-         * Sentinella iniziale (indice 0)
-         */
-        this.#tweenList.unshift([{ group: undefined, data: createNoop() }]);
-
-        /**
-         * Sentinella finale (indice length - 1)
-         */
-        this.#tweenList.push([{ group: undefined, data: createNoop() }]);
     }
 
     /**
@@ -1302,197 +374,843 @@ export default class MobAsyncTimeline {
      * @returns {boolean}
      */
     #isSessionActive(sessionId) {
-        return !this.#isStopped && sessionId === this.#sessionId;
+        return !this.#status.isStopped && sessionId === this.#sessionId;
     }
 
     /**
-     * Reject promise without error in console ( Firefox do not ).
+     * True if the current row runs in immediate mode ( see #useLabel ).
+     *
+     * @returns {boolean}
      */
-    #rejectPromise() {
-        if (!this.#currentReject) {
+    #isImmediateStep() {
+        const { active, index } = this.#useLabel;
+        return active && this.#currentIndex < index;
+    }
+
+    /**
+     * First visible step: the starting phase is over, a pause() called meanwhile becomes a normal pause.
+     *
+     * @type {() => void}
+     */
+    #closeStartingPhase() {
+        if (!this.#startingPhase) return;
+
+        const { isPaused, previousSessionId } = this.#startingPhase;
+        const isPreviousPlay = previousSessionId === this.#sessionId;
+        if (isPreviousPlay || this.#isImmediateStep()) return;
+
+        if (isPaused) this.#status.isInPause = true;
+        this.#startingPhase = undefined;
+    }
+
+    /**
+     * Run the current row: start its steps, wait for them, then go on.
+     *
+     * @type {() => Promise<void>}
+     */
+    async #run() {
+        this.#closeStartingPhase();
+
+        /**
+         * No step starts in pause, resume() runs it. The previous step can end in pause: an addAsync resolved by the
+         * user, the last frames of a stagger.
+         */
+        if (this.#status.isInPause) {
+            this.#status.isStepOnHold = true;
             return;
         }
 
-        this.#currentReject(MobCore.ANIMATION_STOP_REJECT);
-        this.#currentReject = undefined;
+        /**
+         * The row is missing if the timeline was destroyed.
+         */
+        const row = this.#tweenList[this.#currentIndex];
+        if (!row) return;
+
+        const sessionId = this.#sessionId;
+        this.#tweenList[this.#currentIndex] = settlePrevValueTo(row);
+
+        const steps = row.map(({ data }) => this.#startStep(data));
+        const shouldWaitAll = row.some(({ data }) => {
+            return data.groupProps?.waitComplete;
+        });
+
+        try {
+            await (shouldWaitAll ? Promise.all(steps) : Promise.race(steps));
+
+            if (
+                this.#status.isInSuspension ||
+                !this.#isSessionActive(sessionId)
+            )
+                return;
+
+            this.#goToNextStep();
+        } catch (error) {
+            if (error) console.log(error);
+        }
     }
 
     /**
-     * Utils for play() / playReverse() / etc...
+     * The current row is over, choose what comes next.
+     *
+     * @type {() => void}
      */
-    async #waitFps() {
-        /**
-         * Always play after FPS is ready. Reject every tentative to run timeline while fps is loading after first call.
-         * Ensure timeline return only first resolve created.
-         */
-        if (this.#fpsIsInLoading)
-            // eslint-disable-next-line unicorn/no-useless-promise-resolve-reject
-            return Promise.reject(MobCore.ANIMATION_STOP_REJECT);
-
-        this.#fpsIsInLoading = true;
+    #goToNextStep() {
+        const { active, index, isReverse, callback } = this.#useLabel;
+        const isLabelReached = active && this.#currentIndex === index - 1;
 
         /**
-         * Await fps check.
+         * End of the walk of play() / playFrom() / playFromReverse(): the callback starts the visible run.
          */
-        await MobCore.useFps();
-        this.#fpsIsInLoading = false;
+        if (isLabelReached && callback) {
+            this.#useLabel = NO_LABEL;
+            this.#loopCounter++;
+            callback();
+            return;
+        }
+
+        /**
+         * Label of playFromReverse(): go backward from here.
+         */
+        if (isLabelReached && isReverse) this.reverseNext();
+
+        /**
+         * Same row, seen from the reversed list: it runs again, backward.
+         */
+        if (this.#isReverseNext) {
+            this.#isReverseNext = false;
+            this.#currentIndex =
+                this.#tweenList.length - this.#currentIndex - 1;
+            this.#useLabel = NO_LABEL;
+            this.#revertTween();
+            this.#run();
+            return;
+        }
+
+        if (this.#currentIndex < this.#tweenList.length - 1) {
+            this.#currentIndex++;
+            this.#run();
+            return;
+        }
+
+        const { repeat, freeMode } = this.#options;
+
+        if (repeat !== -1 && this.#loopCounter >= repeat) {
+            this.#onTimelineEnd();
+            return;
+        }
+
+        /**
+         * End of the walk of playReverse().
+         */
+        if (active && !freeMode && index === this.#tweenList.length) {
+            this.#setTweenToEndAndRepeat();
+            return;
+        }
+
+        this.#onRepeat();
     }
 
     /**
-     * FLow:
+     * Start a new loop.
      *
-     * 2. Execute test loop via this.playReverse() to set `prevValueSettled`.
-     * 3. Then when timeline reach the end useLabel is reassigned, so walk thru right label.
-     *
-     * @type {import('./type.js').AsyncTimelinePlayUpeDown}
+     * @type {() => void}
      */
-    #playFromUpDown(label, isReverse) {
+    #onRepeat() {
+        const sessionId = this.#sessionId;
+
+        if (this.#loopCounter > 0) {
+            const direction = this.getDirection();
+
+            for (const { cb } of this.#callbackLoop)
+                cb({ direction, loop: this.#loopCounter });
+        }
+
+        /**
+         * A callback stopped the timeline, or started a new play: there is nothing to repeat.
+         */
+        if (!this.#isSessionActive(sessionId)) return;
+
+        this.#loopCounter++;
+        this.#currentIndex = 0;
+        this.#useLabel = NO_LABEL;
+        if (this.#options.yoyo || this.#forceYoyo) this.#revertTween();
+        this.#forceYoyo = false;
+        this.#run();
+    }
+
+    /**
+     * End of timeline: fire the onComplete callback, stop the timeline and resolve the promise of play().
+     *
+     * @type {() => void}
+     */
+    #onTimelineEnd() {
+        /**
+         * Promise of the play that is ending now, a callback can start a new one.
+         */
+        const promise = this.#currentPromise;
+
+        for (const { cb } of this.#callbackComplete) cb();
+        this.#transitionToStopped();
+
+        /**
+         * The last step can end when the loop is idle ( addAsync ): useFrame starts it, useNextFrame alone does not.
+         */
+        MobCore.useFrame(() => {
+            MobCore.useNextTick(() => promise?.resolve({ resolve: true }));
+        });
+    }
+
+    /**
+     * Start a step of the current row. The promise is settled when the step ends.
+     *
+     * @param {import('./type.js').AsyncTimelineRowData} data
+     * @returns {Promise<any>}
+     */
+    #startStep(data) {
         return new Promise((resolve, reject) => {
-            /**
-             * RUN
-             *
-             * Always do a test loop to get right prevValueSettled value Than redefine useLabel inside callback to reach
-             * right label index In this case no other callback after label is needed.
-             */
-            this.playReverse({
-                forceYoYo: false,
+            const step = {
+                ...data,
+                index: this.#currentIndex,
+                isImmediate: this.#isImmediateStep(),
+                isReverse: this.#isReverse,
+                sessionId: this.#sessionId,
                 resolve,
                 reject,
-                callback: () => {
+            };
+
+            if (step.tween) this.#lastStepOfTween.set(step.tween, step);
+
+            if (step.tweenProps.delay && !step.isImmediate) {
+                this.#waitDelay(step);
+                return;
+            }
+
+            this.#runStep(step);
+        });
+    }
+
+    /**
+     * Wait for the delay of a step. The time spent in pause does not count.
+     *
+     * @param {import('./type.js').AsyncTimelineRunningStep} step
+     */
+    #waitDelay(step) {
+        const delay = step.tweenProps.delay ?? 0;
+        const start = MobCore.getTime();
+        let lastFrameTime = start;
+        let timeInPause = 0;
+
+        const checkDelay = () => {
+            const { isStopped, isInPause } = this.#status;
+            const current = MobCore.getTime();
+            if (isInPause) timeInPause += current - lastFrameTime;
+            lastFrameTime = current;
+
+            /**
+             * A stop or a change of direction ends the delay in advance.
+             */
+            const isOver =
+                current - start - timeInPause >= delay ||
+                isStopped ||
+                (this.#isReverseNext && !isInPause);
+
+            if (!isOver) {
+                requestAnimationFrame(checkDelay);
+                return;
+            }
+
+            if (this.#isOverrun(step)) {
+                step.reject({ reason: 'delay overrun' });
+                return;
+            }
+
+            this.#runStep(step);
+        };
+
+        requestAnimationFrame(checkDelay);
+    }
+
+    /**
+     * A delay can outlast its group ( waitComplete: false ): the timeline is already on another row. The tween starts
+     * anyway, like the other tweens that outlast the group, unless it is in conflict with the timeline:
+     *
+     * - A later step used the same tween.
+     * - The direction changed ( yoyo, reverseNext ).
+     *
+     * @param {import('./type.js').AsyncTimelineRunningStep} step
+     * @returns {boolean}
+     */
+    #isOverrun(step) {
+        const { tween, index, isReverse } = step;
+        if (index === this.#currentIndex) return false;
+
+        const isOverridden = tween && this.#lastStepOfTween.get(tween) !== step;
+        const hasChangedDirection =
+            this.#isReverseNext || isReverse !== this.#isReverse;
+
+        return isOverridden || hasChangedDirection;
+    }
+
+    /**
+     * Fire the action of a step and release its row when the action ends.
+     *
+     * @param {import('./type.js').AsyncTimelineRunningStep} step
+     * @returns {Promise<void>}
+     */
+    async #runStep(step) {
+        const { tween, sessionId, resolve, reject } = step;
+
+        /**
+         * Stopped, or replaced by a new play, during the delay.
+         */
+        if (!this.#isSessionActive(sessionId)) {
+            reject();
+            return;
+        }
+
+        const unsubscribeActiveTween = this.#addToActiveTween(tween);
+
+        /**
+         * A tween that starts its first frame when the timeline is in pause goes in pause too.
+         */
+        const unsubscribeValidation =
+            tween?.validateInitialization?.({
+                validation: () => this.#status.isInPause,
+                callback: () => tween.pause?.(),
+            }) ?? NOOP;
+
+        try {
+            await this.#fireAction(step);
+            resolve({ resolve: true });
+        } catch (error) {
+            console.log(error);
+
+            /**
+             * Resolve, not reject: a stopped tween must not end the whole row ( Promise.race ), the other tweens of the
+             * group can still do it. If the timeline itself was stopped, #run stops on its own.
+             */
+            resolve({ resolve: false });
+        } finally {
+            unsubscribeActiveTween();
+            unsubscribeValidation();
+        }
+    }
+
+    /**
+     * Action of a step. The steps without a case ( createGroup, closeGroup, label ) have nothing to do.
+     *
+     * @param {import('./type.js').AsyncTimelineRunningStep} step
+     * @returns {Promise<any> | undefined}
+     */
+    #fireAction(step) {
+        const { action, callback, valuesFrom, valuesTo, isImmediate } = step;
+
+        switch (action) {
+            case 'set':
+            case 'goFrom': {
+                return this.#moveTween(step, valuesFrom);
+            }
+
+            case 'goTo': {
+                return this.#moveTween(step, valuesTo);
+            }
+
+            case 'goFromTo': {
+                return this.#moveTween(step, valuesFrom, valuesTo);
+            }
+
+            case 'add': {
+                if (isImmediate) return;
+
+                callback({
+                    direction: this.getDirection(),
+                    loop: this.#loopCounter,
+                });
+                return;
+            }
+
+            case 'addAsync': {
+                if (isImmediate) return;
+                return this.#fireAddAsync(step);
+            }
+
+            case 'suspend': {
+                if (isImmediate) return;
+
+                const shouldSuspend = callback();
+                const isValid = MobCore.checkType(Boolean, shouldSuspend);
+                if (!isValid) timelineSuspendWarning(() => shouldSuspend);
+
+                if (shouldSuspend || !isValid)
+                    this.#status.isInSuspension = true;
+            }
+        }
+    }
+
+    /**
+     * @param {import('./type.js').AsyncTimelineRunningStep} step
+     * @param {Record<string, number | (() => number)>[]} values
+     * @returns {Promise<any>}
+     */
+    #moveTween({ tween, action, tweenProps, isImmediate }, ...values) {
+        /**
+         * The timeline works only with absolute values. `relative: false` wins over the one of the tween.
+         */
+        const props = { ...tweenProps, relative: false };
+        delete props.delay;
+        if (isImmediate) props.immediate = true;
+
+        /**
+         * Each step waits for its own promise. A tween still running ( waitComplete: false ) returns the promise of its
+         * current run, the one of a previous step: close it, so the action opens a new one.
+         */
+        const currentTween = /** @type {any} */ (tween);
+        currentTween.clearCurrentPromise?.();
+        return currentTween[action](...values, props);
+    }
+
+    /**
+     * The step ends when the user calls `resolve`.
+     *
+     * @param {import('./type.js').AsyncTimelineRunningStep} step
+     * @returns {Promise<any>}
+     */
+    #fireAddAsync({ callback, sessionId }) {
+        return new Promise((resolve, reject) => {
+            callback({
+                direction: this.getDirection(),
+                loop: this.#loopCounter,
+                resolve: () => {
                     /**
-                     * Skip of there is nothing to run.
-                     *
-                     * Reject instead of leaving the promise pending forever.
+                     * The step belongs to a play already replaced: it must not release the row of the new one.
                      */
-                    if (this.#tweenList.length === 0) {
-                        reject(MobCore.ANIMATION_STOP_REJECT);
+                    if (sessionId !== this.#sessionId) {
+                        reject();
                         return;
                     }
 
-                    /**
-                     * Normalize reverse status.
-                     */
-                    if (this.#isReverse) this.#revertTween();
-
-                    /*
-                     * Reset currentIndex.
-                     */
-                    this.#currentIndex = 0;
-
-                    /**
-                     * Get the index of the label.
-                     */
-                    const labelIndex = MobCore.checkType(String, label)
-                        ? this.#tweenList.findIndex((item) => {
-                              const [firstItem] = item;
-                              const labelCheck =
-                                  firstItem.data.labelProps?.name;
-                              return labelCheck === label;
-                          })
-                        : label;
-
-                    /**
-                     * Check if label index is valid.
-                     *
-                     * PlayLabelIsValid() only warn, then the timeline used to run from the start ( and
-                     * playFromReverse() run forward, the opposite of the request ). Now the promise is rejected.
-                     */
-                    if (MobCore.checkType(String, label)) {
-                        playLabelIsValid(labelIndex, label);
-
-                        if (labelIndex === -1) {
-                            reject(MobCore.ANIMATION_STOP_REJECT);
-                            return;
-                        }
-                    }
-
-                    /**
-                     * Define condition to go to right timeline index after first test loop. When playReverse loop is
-                     * ended, this.#useLabel is reassigned here, this time no callback is needed.
-                     */
-                    this.#useLabel = {
-                        isReverse,
-                        active: true,
-                        index: labelIndex,
-                        callback: undefined,
-                    };
-
-                    this.#run();
+                    resolve({ resolve: true });
                 },
             });
         });
     }
 
     /**
-     * @returns {void}
+     * @type {import('./type.js').AsyncTimelineAddToActiveTween}
      */
-    #pauseAllTween() {
-        for (const { tween } of this.#currentTween) {
-            tween?.pause?.();
-        }
-    }
+    #addToActiveTween(tween) {
+        if (!tween) return NOOP;
 
-    /**
-     * @returns {void}
-     */
-    #resumeAllTween() {
-        for (const { tween } of this.#currentTween) {
-            tween?.resume?.();
-        }
-    }
+        const currentId = this.#activeTweenCounter++;
+        this.#currentTween.push({
+            tween,
+            uniqueId: tween.getId(),
+            id: currentId,
+        });
 
-    /**
-     * Unfreeze stagger used with subscribeCache. Use es: play after pause need restore stagger cache
-     *
-     * @returns {void}
-     */
-    // #unFreezeAllTweenStagger() {
-    //     this.#currentTween.forEach(({ tween }) => {
-    //         tween?.unFreezeStagger?.();
-    //     });
-    // }
-
-    /**
-     * @type {() => void}
-     */
-    #resetUseLabel() {
-        this.#useLabel = {
-            active: false,
-            index: -1,
-            isReverse: false,
-            callback: undefined,
+        return () => {
+            this.#currentTween = this.#currentTween.filter(
+                ({ id }) => id !== currentId
+            );
         };
     }
 
     /**
-     * Stop every tween and bring the timeline back to its initial state ( index, direction, initial data ). It does
-     * not touch the promise of the timeline: stop() rejects it, play() keeps it while it resets the tweens before
-     * running.
+     * Change direction.
+     *
+     * @type {() => void}
+     */
+    #revertTween() {
+        /**
+         * A 'goFrom' does not know where it ends, so it can not be reverted. With forceFromTo it is stored as 'goFromTo'.
+         *
+         * The check comes first: stop() must find the list and #isReverse untouched.
+         */
+        const hasGoFrom = this.#tweenList.some((row) => {
+            return row.some(({ data }) => data.action === 'goFrom');
+        });
+
+        if (hasGoFrom) {
+            timelineReverseGoFromWarning();
+            this.stop();
+            return;
+        }
+
+        this.#isReverse = !this.#isReverse;
+        this.#tweenList = revertTweenList(this.#tweenList);
+    }
+
+    /**
+     * Values of a tween after the first `index` rows.
+     *
+     * @param {import('./type.js').AsyncTimelineTween} tween
+     * @param {number} index
+     * @returns {Record<string, number | (() => number)>}
+     */
+    #getValuesAt(tween, index) {
+        return reduceTweenUntilIndex({
+            timeline: this.#tweenList,
+            tween,
+            index,
+        });
+    }
+
+    /**
+     * Values that a new step inherits from the previous ones. Without `inheritProps` there is nothing to compute, the
+     * tween stays where it is.
+     *
+     * @param {import('./type.js').AsyncTimelineTween} tween
+     * @returns {Record<string, number | (() => number)>}
+     */
+    #getInheritedValues(tween) {
+        return this.#options.inheritProps
+            ? this.#getValuesAt(tween, this.#tweenList.length)
+            : {};
+    }
+
+    /**
+     * @param {string} label
+     * @returns {number} -1 if not found.
+     */
+    #getLabelIndex(label) {
+        return this.#tweenList.findIndex(([{ data }]) => {
+            return data.labelProps?.name === label;
+        });
+    }
+
+    /**
+     * @param {Partial<import('./type.js').AsyncTimelineRowData>} data
+     * @returns {import('./type.js').AsyncTimelineRowData}
+     */
+    #createStep(data) {
+        const waitComplete = this.#openGroup?.waitComplete ?? false;
+        return { ...DEFAULT_STEP, groupProps: { waitComplete }, ...data };
+    }
+
+    /**
+     * Add a step to the row of the open group, or to a new row.
+     *
+     * @param {Partial<import('./type.js').AsyncTimelineRowData>} data
+     * @returns {void}
+     */
+    #addStep(data) {
+        const item = { group: this.#openGroup, data: this.#createStep(data) };
+        const groupRow = this.#tweenList.find(([{ group }]) => {
+            return group && group === this.#openGroup;
+        });
+
+        if (groupRow) groupRow.push(item);
+        else this.#tweenList.push([item]);
+    }
+
+    /**
+     * Common part of set / goTo / goFrom / goFromTo.
+     *
+     * @param {{
+     *     action: string;
+     *     tween: import('./type.js').AsyncTimelineTween;
+     *     valuesFrom?: Record<string, number | (() => number)>;
+     *     valuesTo?: Record<string, number | (() => number)>;
+     *     tweenProps: import('./type.js').AsyncTimelineTypeSpecialProps;
+     * }} data
+     * @returns {void}
+     */
+    #addTweenStep(data) {
+        const { tween, tweenProps } = data;
+        tweenProps.delay = asyncTimelineDelayIsValid(tweenProps.delay);
+        if (tweenProps.relative) relativePropInsideTimelineWarning();
+
+        this.#addStep(data);
+        this.#addTweenToStore(tween);
+    }
+
+    /**
+     * Register all tween used in timeline.
+     *
+     * @type {import('./type.js').AsyncTimelineAddTweenToStore} tween
+     */
+    #addTweenToStore(tween) {
+        const uniqueId = tween?.getId?.();
+        if (this.#tweenStore.some(({ id }) => id === uniqueId)) return;
+
+        /**
+         * The timeline works only with absolute values: warn once, when the tween enters the timeline.
+         */
+        if (tween?.getRelative?.()) relativeTweenInsideTimelineWarning();
+        this.#tweenStore.push({ id: uniqueId, tween });
+    }
+
+    /**
+     * Some steps can not be added inside a group.
+     *
+     * @param {string} method
+     * @returns {boolean}
+     */
+    #isInsideGroup(method) {
+        if (!this.#openGroup) return false;
+
+        asyncTimelineMethodsInsideGroupWarning(method);
+        return true;
+    }
+
+    /**
+     * @param {Partial<import('./type.js').AsyncTimelineRowData>} data
+     * @returns {import('./type.js').AsyncTimelineTweenItem[]}
+     */
+    #createRow(data) {
+        return [{ group: undefined, data: this.#createStep(data) }];
+    }
+
+    /**
+     * @param {import('./type.js').AsyncTimelineTween} tween
+     * @param {Record<string, number | (() => number)>} values
+     * @returns {import('./type.js').AsyncTimelineTweenItem[]}
+     */
+    #createSetRow(tween, values) {
+        return this.#createRow({
+            action: 'set',
+            tween,
+            valuesFrom: values,
+            valuesTo: values,
+        });
+    }
+
+    /**
+     * Before a play: check that there is something to run, then, only once, add the steps of the timeline itself:
+     *
+     * - `autoSet`: each tween is set to its initial data at the start and to its last values at the end.
+     * - An empty step at both ends: resume() after a suspend() can skip the first or the last row without side effects.
+     *
+     * @type {() => void}
+     */
+    #prepareTweenList() {
+        /**
+         * Nothing to run: the play is rejected, its promise must not stay open forever.
+         */
+        if (this.#tweenList.length === 0) {
+            this.#startingPhase = undefined;
+            throw MobCore.ANIMATION_STOP_REJECT;
+        }
+
+        if (this.#isTweenListCompleted) return;
+        this.#isTweenListCompleted = true;
+
+        if (this.#options.autoSet) {
+            const startRows = this.#tweenStore.map(({ tween }) => {
+                return this.#createSetRow(tween, tween.getInitialData());
+            });
+            this.#tweenList.unshift(...startRows.toReversed());
+
+            const endRows = this.#tweenStore.map(({ tween }) => {
+                const values = this.#getValuesAt(tween, this.#tweenList.length);
+                return this.#createSetRow(tween, values);
+            });
+            this.#tweenList.push(...endRows);
+        }
+
+        this.#tweenList.unshift(this.#createRow({ action: 'add' }));
+        this.#tweenList.push(this.#createRow({ action: 'add' }));
+    }
+
+    /**
+     * Set the tweens to the given values, without a step. The promise is rejected if one of them is stopped meanwhile.
+     *
+     * @param {import('./type.js').AsyncTimelineTweenStore[]} tweens
+     * @param {(tween: import('./type.js').AsyncTimelineTween) => Record<string, number | (() => number)>} getValues
+     * @returns {Promise<any[]>}
+     */
+    #setTweens(tweens, getValues) {
+        return Promise.all(
+            tweens.map(({ tween }) => {
+                return tween.set(getValues(tween), { relative: false });
+            })
+        );
+    }
+
+    /**
+     * After the walk of play(): the tweens go back to the start, then the timeline runs. The promise of play() stays
+     * open.
+     *
+     * @type {() => Promise<void>}
+     */
+    async #setTweenToStartAndRun() {
+        this.#transitionToStopped();
+        this.#resetTweens();
+        this.#transitionToPlaying();
+        const sessionId = this.#sessionId;
+
+        try {
+            await this.#setTweens(this.#tweenStore, (tween) => {
+                return tween.getInitialData();
+            });
+
+            if (this.#isSessionActive(sessionId)) this.#run();
+        } catch {
+            /**
+             * Tween was stopped, timeline should not start.
+             */
+        }
+    }
+
+    /**
+     * After the walk of playReverse(): the tweens go to the end, then the timeline runs backward.
+     *
+     * @type {() => Promise<void>}
+     */
+    async #setTweenToEndAndRepeat() {
+        const sessionId = this.#sessionId;
+
+        try {
+            await this.#setTweens(this.#tweenStore, (tween) => {
+                return this.#getValuesAt(tween, this.#tweenList.length);
+            });
+
+            if (this.#isSessionActive(sessionId)) this.#onRepeat();
+        } catch {
+            /**
+             * Tween was stopped, timeline should not repeat.
+             */
+        }
+    }
+
+    /**
+     * Stop used by the play methods too: they close the previous play, the starting phase of the new one stays open.
+     *
+     * @type {import('./type.js').AsyncTimelineStop}
+     */
+    #stopCurrentPlay({ clearCache = true } = {}) {
+        this.#transitionToStopped();
+        this.#currentPromise?.reject(MobCore.ANIMATION_STOP_REJECT);
+        this.#currentPromise = undefined;
+        this.#resetTweens({ clearCache });
+    }
+
+    /**
+     * Stop every tween and bring the list back to its original direction. Without freeMode the next play starts from the
+     * initial data.
      *
      * @param {{ clearCache?: boolean }} [options]
      * @returns {void}
      */
     #resetTweens({ clearCache = true } = {}) {
-        // Stop all Tween
-        for (const { tween } of this.#tweenStore) {
-            tween?.stop?.({ clearCache });
-        }
+        for (const { tween } of this.#tweenStore) tween?.stop?.({ clearCache });
+        this.#currentTween = [];
+        if (this.#isReverse) this.#revertTween();
+
+        if (this.#options.freeMode) return;
+        for (const { tween } of this.#tweenStore) tween.resetData();
+    }
+
+    /**
+     * Open the starting phase of a new play and wait for the fps. Another play during the wait is rejected.
+     *
+     * The caller must pass the result to #rejectIfStopped.
+     *
+     * @returns {Promise<import('./type.js').AsyncTimelineStartingPhase>}
+     */
+    async #waitFps() {
+        if (this.#startingPhase?.isWaitingFps)
+            throw MobCore.ANIMATION_STOP_REJECT;
+
+        const startingPhase = {
+            isWaitingFps: true,
+            isPaused: false,
+            previousSessionId: this.#sessionId,
+        };
+        this.#startingPhase = startingPhase;
+
+        await MobCore.useFps();
+        startingPhase.isWaitingFps = false;
+        return startingPhase;
+    }
+
+    /**
+     * A stop() during the wait of the fps closes the starting phase ( a new play() can open another one ): the play that
+     * was waiting should not start, its promise is rejected.
+     *
+     * @param {import('./type.js').AsyncTimelineStartingPhase} startingPhase
+     */
+    #rejectIfStopped(startingPhase) {
+        if (startingPhase !== this.#startingPhase)
+            throw MobCore.ANIMATION_STOP_REJECT;
+    }
+
+    /**
+     * Start a new session. The first step runs on the next frame, so it does not overlap with the promises settled by
+     * the stop of the previous play.
+     *
+     * @param {import('./type.js').AsyncTimelinePromise} promise
+     */
+    #startSession(promise) {
+        this.#transitionToPlaying();
+        const sessionId = this.#sessionId;
+
+        MobCore.useFrameIndex(() => {
+            /**
+             * Stopped or replaced during this frame: this was not the current promise yet, stop() could not reject it.
+             */
+            if (!this.#isSessionActive(sessionId)) {
+                promise.reject(MobCore.ANIMATION_STOP_REJECT);
+                return;
+            }
+
+            this.#currentPromise = promise;
+            this.#run();
+        }, 1);
+    }
+
+    /**
+     * Walk all the steps in immediate mode.
+     *
+     * - With `callback` ( play, playFrom, playFromReverse ): it starts the visible run at the end of the walk.
+     * - Without `callback` ( playReverse ): the walk is a loop, the next one goes backward ( #forceYoyo ).
+     *
+     * @param {import('./type.js').AsyncTimelinePromise} promise
+     * @param {() => void} [callback]
+     */
+    #walkTimeline(promise, callback) {
+        this.#loopCounter--;
+        this.#forceYoyo = !callback;
+        this.#useLabel = {
+            active: true,
+            index: this.#tweenList.length,
+            isReverse: false,
+            callback,
+        };
+
+        this.#startSession(promise);
+    }
+
+    /**
+     * @type {import('./type.js').AsyncTimelinePlayFromLabel}
+     */
+    #playFromLabel(label, isReverse) {
+        this.#stopCurrentPlay();
+        this.#prepareTweenList();
+
+        const isName = MobCore.checkType(String, label);
+        const index = isName ? this.#getLabelIndex(label) : Number(label);
 
         /**
-         * Force reset current tween.
+         * Checked before the walk: with a missing label the timeline stays stopped and the tweens do not move.
          */
-        this.#currentTween = [];
+        if (isName && !playLabelIsValid(index, label)) {
+            this.#startingPhase = undefined;
+            throw MobCore.ANIMATION_STOP_REJECT;
+        }
 
-        // If reverse back to default direction
-        if (this.#isReverse) this.#revertTween();
-        this.#isReverse = false;
-
-        /*
-         * If freeMode is false we
-         * set tween 'store' with original data.
-         * So we are sure that next loop start from initial data
-         */
-        if (!this.#freeMode) this.#resetAllTween();
+        return new Promise((resolve, reject) => {
+            this.#walkTimeline({ resolve, reject }, () => {
+                this.#currentIndex = 0;
+                this.#useLabel = {
+                    active: true,
+                    index,
+                    isReverse,
+                    callback: undefined,
+                };
+                this.#run();
+            });
+        });
     }
 
     /**
@@ -1500,34 +1218,17 @@ export default class MobAsyncTimeline {
      */
     set(tween, valuesSet = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
-        tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
-        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
-        /**
-         * Get previousValues until this step and merge with user data
-         */
-        const previousValues = this.#inheritProps
-            ? reduceTweenUntilIndex({
-                  timeline: this.#tweenList,
-                  tween,
-                  index: this.#tweenList.length,
-              })
-            : {};
+        const inheritedValues = this.#getInheritedValues(tween);
+        const values = { ...inheritedValues, ...valuesSet };
 
-        this.#currentTweenCounter++;
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            tween,
+        this.#addTweenStep({
             action: 'set',
-            valuesTo: { ...previousValues, ...valuesSet },
-            valuesFrom: { ...previousValues, ...valuesSet },
+            tween,
+            valuesFrom: values,
+            valuesTo: values,
             tweenProps,
-            groupProps: { waitComplete: this.#waitComplete },
         });
-
-        this.#addTweenToStore(tween);
         return this;
     }
 
@@ -1536,47 +1237,17 @@ export default class MobAsyncTimeline {
      */
     goTo(tween, valuesTo = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
-        tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
-        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
-        const inheritProps = reduceTweenUntilIndex({
-            timeline: this.#tweenList,
+        const { forceFromTo } = this.#options;
+        const inheritedValues = this.#getInheritedValues(tween);
+
+        this.#addTweenStep({
+            action: forceFromTo ? 'goFromTo' : 'goTo',
             tween,
-            index: this.#tweenList.length,
+            valuesFrom: forceFromTo ? inheritedValues : {},
+            valuesTo: { ...inheritedValues, ...valuesTo },
+            tweenProps,
         });
-
-        /**
-         * Get previousValues until this step and merge with user data
-         */
-        const previousValues = this.#inheritProps ? inheritProps : {};
-
-        this.#currentTweenCounter++;
-
-        if (this.#forceFromTo) {
-            this.#addAction({
-                ...this.#defaultObj,
-                id: this.#currentTweenCounter,
-                tween,
-                action: 'goFromTo',
-                valuesFrom: { ...previousValues },
-                valuesTo: { ...previousValues, ...valuesTo },
-
-                tweenProps: tweenProps ?? {},
-                groupProps: { waitComplete: this.#waitComplete },
-            });
-        } else {
-            this.#addAction({
-                ...this.#defaultObj,
-                id: this.#currentTweenCounter,
-                tween,
-                action: 'goTo',
-                valuesTo: { ...previousValues, ...valuesTo },
-                tweenProps: tweenProps ?? {},
-                groupProps: { waitComplete: this.#waitComplete },
-            });
-        }
-
-        this.#addTweenToStore(tween);
         return this;
     }
 
@@ -1585,46 +1256,17 @@ export default class MobAsyncTimeline {
      */
     goFrom(tween, valuesFrom = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
-        tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
-        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
-        const inheritProps = reduceTweenUntilIndex({
-            timeline: this.#tweenList,
+        const { forceFromTo } = this.#options;
+        const inheritedValues = this.#getInheritedValues(tween);
+
+        this.#addTweenStep({
+            action: forceFromTo ? 'goFromTo' : 'goFrom',
             tween,
-            index: this.#tweenList.length,
+            valuesFrom: { ...inheritedValues, ...valuesFrom },
+            valuesTo: forceFromTo ? inheritedValues : {},
+            tweenProps,
         });
-
-        /**
-         * Get previousValues until this step and merge with user data
-         */
-        const previousValues = this.#inheritProps ? inheritProps : {};
-
-        this.#currentTweenCounter++;
-
-        if (this.#forceFromTo) {
-            this.#addAction({
-                ...this.#defaultObj,
-                id: this.#currentTweenCounter,
-                tween,
-                action: 'goFromTo',
-                valuesFrom: { ...previousValues, ...valuesFrom },
-                valuesTo: { ...previousValues },
-                tweenProps: tweenProps ?? {},
-                groupProps: { waitComplete: this.#waitComplete },
-            });
-        } else {
-            this.#addAction({
-                ...this.#defaultObj,
-                id: this.#currentTweenCounter,
-                tween,
-                action: 'goFrom',
-                valuesFrom: { ...previousValues, ...valuesFrom },
-                tweenProps,
-                groupProps: { waitComplete: this.#waitComplete },
-            });
-        }
-
-        this.#addTweenToStore(tween);
         return this;
     }
 
@@ -1633,34 +1275,16 @@ export default class MobAsyncTimeline {
      */
     goFromTo(tween, valuesFrom = {}, valuesTo = {}, tweenProps = {}) {
         if (!asyncTimelineTweenIsValid(tween)) return this;
-        tweenProps.delay = asyncTimelineDelayIsValid(tweenProps?.delay);
-        if (tweenProps?.relative) relativePropInsideTimelineWarning();
 
-        /**
-         * Get previousValues until this step and merge with user data
-         */
-        const previousValues = this.#inheritProps
-            ? reduceTweenUntilIndex({
-                  timeline: this.#tweenList,
-                  tween,
-                  index: this.#tweenList.length,
-              })
-            : {};
+        const inheritedValues = this.#getInheritedValues(tween);
 
-        this.#currentTweenCounter++;
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            tween,
+        this.#addTweenStep({
             action: 'goFromTo',
-            valuesFrom: { ...previousValues, ...valuesFrom },
-            valuesTo: { ...previousValues, ...valuesTo },
+            tween,
+            valuesFrom: { ...inheritedValues, ...valuesFrom },
+            valuesTo: { ...inheritedValues, ...valuesTo },
             tweenProps,
-            groupProps: { waitComplete: this.#waitComplete },
         });
-
-        this.#addTweenToStore(tween);
         return this;
     }
 
@@ -1668,29 +1292,16 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineAdd}
      */
     add(fn = NOOP) {
-        /**
-         * Can't add this interpolation inside a group. groupId props is not null when active.
-         */
-        if (this.#groupId) {
-            asyncTimelineMethodsInsideGroupWarning('add');
-            return this;
-        }
+        if (this.#isInsideGroup('add')) return this;
 
-        this.#currentTweenCounter++;
-        const callback = functionIsValidAndReturnDefault(
-            fn,
-            () => {},
-            'timeline add function'
-        );
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            callback,
+        this.#addStep({
             action: 'add',
-            groupProps: { waitComplete: this.#waitComplete },
+            callback: functionIsValidAndReturnDefault(
+                fn,
+                NOOP,
+                'timeline add function'
+            ),
         });
-
         return this;
     }
 
@@ -1698,25 +1309,12 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineAddAsync}
      */
     addAsync(fn) {
-        /**
-         * Can't add this interpolation inside a group. groupId props is not null when active.
-         */
-        if (this.#groupId) {
-            asyncTimelineMethodsInsideGroupWarning('addAsync');
-            return this;
-        }
+        if (this.#isInsideGroup('addAsync')) return this;
 
-        const callback = addAsyncFunctionIsValid(fn);
-        this.#currentTweenCounter++;
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            callback,
+        this.#addStep({
             action: 'addAsync',
-            groupProps: { waitComplete: this.#waitComplete },
+            callback: addAsyncFunctionIsValid(fn),
         });
-
         return this;
     }
 
@@ -1724,25 +1322,10 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineCreateGroup}
      */
     createGroup(groupProps = {}) {
-        /**
-         * Can't add this interpolation inside a group. groupId props is not null when active.
-         */
-        if (this.#groupId) {
-            asyncTimelineMethodsInsideGroupWarning('createGroup');
-            return this;
-        }
+        if (this.#isInsideGroup('createGroup')) return this;
 
-        this.#currentTweenCounter++;
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            action: 'createGroup',
-            groupProps,
-        });
-
-        this.#waitComplete = groupProps?.waitComplete ?? false;
-        this.#groupId = this.#groupCounter++;
+        this.#addStep({ action: 'createGroup', groupProps });
+        this.#openGroup = { waitComplete: groupProps?.waitComplete ?? false };
         return this;
     }
 
@@ -1750,17 +1333,8 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineCloseGroup}
      */
     closeGroup() {
-        this.#groupId = undefined;
-
-        this.#currentTweenCounter++;
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            action: 'closeGroup',
-        });
-
-        this.#waitComplete = false;
+        this.#openGroup = undefined;
+        this.#addStep({ action: 'closeGroup' });
         return this;
     }
 
@@ -1768,24 +1342,9 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineSuspend}
      */
     suspend(fn = () => true) {
-        /**
-         * Can't add this interpolation inside a group. groupId props is not null when active.
-         */
-        if (this.#groupId) {
-            asyncTimelineMethodsInsideGroupWarning('suspend');
-            return this;
-        }
+        if (this.#isInsideGroup('suspend')) return this;
 
-        this.#currentTweenCounter++;
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            callback: fn,
-            action: 'suspend',
-            groupProps: { waitComplete: this.#waitComplete },
-        });
-
+        this.#addStep({ action: 'suspend', callback: fn });
         return this;
     }
 
@@ -1793,27 +1352,11 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineLabel}
      */
     label(labelProps = {}) {
-        /**
-         * Can't add this interpolation inside a group. groupId props is not null when active.
-         */
-        if (this.#groupId) {
-            asyncTimelineMethodsInsideGroupWarning('label');
-            return this;
-        }
-
+        if (this.#isInsideGroup('label')) return this;
         if (!valueStringIsValid(labelProps?.name, 'asyncTimeline label:'))
             return this;
 
-        this.#currentTweenCounter++;
-
-        this.#addAction({
-            ...this.#defaultObj,
-            id: this.#currentTweenCounter,
-            action: 'label',
-            labelProps,
-            groupProps: { waitComplete: this.#waitComplete },
-        });
-
+        this.#addStep({ action: 'label', labelProps });
         return this;
     }
 
@@ -1831,22 +1374,9 @@ export default class MobAsyncTimeline {
         if (!itemsIsArray || !labelIsString)
             throw new Error('timeline setTween: props is wrong');
 
-        /*
-         * Filter user tween from frameStore
-         */
         const itemsId = new Set(items.map((item) => item?.getId?.()));
-        const tweens = this.#tweenStore.filter(({ id }) => {
-            return itemsId.has(id);
-        });
-
-        /*
-         * Get index from label
-         */
-        const index = this.#tweenList.findIndex((item) => {
-            const [firstItem] = item;
-            const labelCheck = firstItem.data.labelProps?.name;
-            return labelCheck === label;
-        });
+        const tweens = this.#tweenStore.filter(({ id }) => itemsId.has(id));
+        const index = this.#getLabelIndex(label);
 
         if (index === -1) {
             timelineSetTweenLabelNotFoundWarning(label);
@@ -1855,21 +1385,10 @@ export default class MobAsyncTimeline {
             );
         }
 
-        /*
-         * Fire set method of selected tween and resolve promise
-         */
-        const tweenPromises = tweens.map(({ tween }) => {
-            const data = reduceTweenUntilIndex({
-                timeline: this.#tweenList,
-                tween,
-                index,
-            });
-
-            return tween.set(data, { relative: false });
-        });
-
         try {
-            await Promise.all(tweenPromises);
+            await this.#setTweens(tweens, (tween) => {
+                return this.#getValuesAt(tween, index);
+            });
             return { resolve: true };
         } catch {
             timelineSetTweenFailWarning();
@@ -1880,252 +1399,55 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelinePlayFrom}
      */
     async playFrom(label) {
-        await this.#waitFps();
-        return this.#playFromUpDown(label, false);
+        this.#rejectIfStopped(await this.#waitFps());
+        return this.#playFromLabel(label, false);
     }
 
     /**
      * @type {import('./type.js').AsyncTimelinePlayFrom}
      */
     async playFromReverse(label) {
-        await this.#waitFps();
-        return this.#playFromUpDown(label, true);
+        this.#rejectIfStopped(await this.#waitFps());
+        return this.#playFromLabel(label, true);
     }
 
     /**
-     * 1. Execute test loop via this.playReverse() to set `prevValueSettled`.
-     * 2. Then when timeline reach the end run from currentIndex 0, ( stop() reset currentIndex )
+     * A play() on a running timeline replaces it, but only when the fps are ready: until then the current one goes on.
      *
      * @type {() => Promise<any>}
      */
     async play() {
-        /**
-         * Wait for the fps first, then stop.
-         *
-         * - A play() while the fps are loading is rejected by #waitFps and does not touch the timeline.
-         * - The #run() chain of a previous play() ( suspended on the Promise.race/all of its step ) stops by itself: the
-         *   new session bumps the sessionId, checked by #run(). `#isStopped` alone was not enough, because play() sets
-         *   it back to false in the same synchronous block.
-         *
-         * So a play() on a running timeline does not need an explicit stop() from outside.
-         */
-        await this.#waitFps();
-        this.stop();
+        this.#rejectIfStopped(await this.#waitFps());
+        this.#stopCurrentPlay();
+        this.#prepareTweenList();
 
         return new Promise((resolve, reject) => {
-            /*
-             * In freeMode every tween start form current value in use at the moment
-             *
-             * Reject instead of leaving the promise pending forever.
+            /**
+             * In freeMode the tweens start from their current value.
              */
-            if (this.#tweenList.length === 0) {
-                reject(MobCore.ANIMATION_STOP_REJECT);
+            if (this.#options.freeMode) {
+                this.#startSession({ resolve, reject });
                 return;
             }
 
-            /**
-             * Add Tween at start/end if needed
-             */
-            if (this.#autoSet) this.#addSetBlocks();
-            this.#addNoopSentinels();
-
-            /**
-             * RUN free mode and exit method. In free mode stop current loop. than play normally without set tween to
-             * start value ( autoSet ).
-             */
-            if (this.#freeMode) {
-                /**
-                 * Timeline is already stopped at the top of the method. Start new playing session.
-                 */
-                this.#transitionToPlaying();
-                const sessionId = this.#sessionId;
-
-                /**
-                 * Normalize this.#isReverse status.
-                 */
-                if (this.#isReverse) this.#revertTween();
-
-                /*
-                 * Run one frame after stop to avoid overlap with promise resolve/reject
-                 */
-                MobCore.useFrameIndex(() => {
-                    /**
-                     * Stopped or replaced by a new play during this frame: the promise was not yet the current one, so
-                     * stop() could not reject it.
-                     */
-                    if (!this.#isSessionActive(sessionId)) {
-                        reject(MobCore.ANIMATION_STOP_REJECT);
-                        return;
-                    }
-
-                    // Set current promise action after stop so is not fired in stop method
-                    this.#currentReject = reject;
-                    this.#currentResolve = resolve;
-
-                    /**
-                     * Clean run
-                     */
-                    this.#run();
-                }, 1);
-
-                return;
-            }
-
-            /**
-             * RUN No free mode
-             *
-             * Resolve/reject of play() are passed to playReverse ( same as playFrom ): during the initial phase they are
-             * the current promise, so a stop() or a new play() rejects this promise. playReverse's own promise is never
-             * used ( it used to be the current one, rejected by the stop() below: unhandled rejection on every play ).
-             */
-            this.playReverse({
-                forceYoYo: false,
-                resolve,
-                reject,
-                callback: async () => {
-                    /**
-                     * Reset current data after reverse() of tween ( this.#currentIndex is updated in #resetTweens ).
-                     * Same as stop() but the promise of play() stays the current one: a stop() or a new play() while
-                     * the tweens are set rejects it.
-                     */
-                    this.#transitionToStopped();
-                    this.#resetTweens();
-                    this.#currentReject = reject;
-                    this.#currentResolve = resolve;
-                    this.#transitionToPlaying();
-
-                    /*
-                     * When start form play in default mode ( no freeMode )
-                     * an automatic set method is Executed with initial data
-                     */
-                    const tweenPromises = this.#tweenStore.map(({ tween }) => {
-                        const data = tween.getInitialData();
-
-                        return tween.set(data, { relative: false });
-                    });
-
-                    try {
-                        await Promise.all(tweenPromises);
-
-                        /**
-                         * Stopped ( or replaced by a new play ) while the tweens were set: promise already rejected.
-                         */
-                        if (this.#currentReject !== reject) return;
-
-                        this.#run();
-                    } catch {
-                        /**
-                         * Tween was stopped, timeline should not start.
-                         */
-                    }
-                },
+            this.#walkTimeline({ resolve, reject }, () => {
+                this.#setTweenToStartAndRun();
             });
         });
     }
 
     /**
-     * 1. Run a test loop to update prevValueSettled
-     *
-     * 2a) callback is defined: When timeline reach the end fire this callback.
-     *
-     * 2b) no callback is defined && forceYoYo = true ( this.playReverse() clean ): this.#forceYoYo = true force
-     * timeline to fire this.#revertTween() that revert main timeline array and then go on naturally after test loop.
-     *
-     * 2c) no callback is defined && forceYoYo = false ( this.play ) start from 0 after test loop
+     * Unlike play() the current play is stopped at once, before waiting for the fps.
      *
      * @type {import('./type.js').AsyncTimelinePlayReverse}
      */
-    async playReverse({
-        forceYoYo = true,
-        callback,
-        resolve = null,
-        reject = null,
-    } = {}) {
-        /**
-         * Stop before waiting for the fps ( play() waits first ). The #run() chain of a previous play stops by itself
-         * on the new sessionId, as in play().
-         *
-         * PlayFrom() / playFromReverse() delegate here, so they inherit the same behavior.
-         */
-        this.stop();
+    async playReverse() {
+        this.#stopCurrentPlay();
+        this.#rejectIfStopped(await this.#waitFps());
+        this.#prepareTweenList();
 
-        await this.#waitFps();
-
-        return new Promise((thisResolve, thisReject) => {
-            const currentResolve = resolve ?? thisResolve;
-            const currentReject = reject ?? thisReject;
-
-            /**
-             * Skip of there is nothing to run.
-             *
-             * Reject instead of leaving the promise pending forever. currentReject is the reject of the caller (
-             * playFrom / playFromReverse ) when they delegate to playReverse.
-             */
-            if (this.#tweenList.length === 0) {
-                currentReject(MobCore.ANIMATION_STOP_REJECT);
-                return;
-            }
-
-            const forceYoYoNow = forceYoYo;
-
-            if (this.#autoSet) this.#addSetBlocks();
-            this.#addNoopSentinels();
-
-            /**
-             * Timeline is already stopped at the top of the method. Start new playing session.
-             */
-            this.#transitionToPlaying();
-
-            /*
-             * Default playReverse()
-             *
-             * Walk thru timeline until the end,
-             * so we can run reverse next step with forceyoyo
-             * forceyoyo is used only if we play directly from end
-             * PlayFrom which use reverse() need to go in forward direction
-             */
-            if (forceYoYoNow) this.#forceYoyo = true;
-
-            /*
-             * Label state, this run is for get prevValueSettled.
-             *
-             * Set callback to fire when timeline reach end in immediate mode ( useLabel ). In case
-             * this.playReverse() is called by play/playFromLabel/playFrom, need to reach right index after
-             * immediate loop.
-             *
-             * If no callback is used run from currentIndex 0.
-             */
-            this.#useLabel = {
-                active: true,
-                index: this.#tweenList.length,
-                isReverse: false,
-                callback,
-            };
-
-            /**
-             * When play reverse first loop is virtual So decrement the loop number by 1
-             */
-            this.#loopCounter--;
-            const sessionId = this.#sessionId;
-
-            /*
-             * Run one frame after stop to avoid overlap with promise resolve/reject
-             */
-            MobCore.useFrameIndex(() => {
-                /**
-                 * Stopped or replaced by a new play during this frame: the promise was not yet the current one, so
-                 * stop() could not reject it ( it used to stay pending forever ).
-                 */
-                if (!this.#isSessionActive(sessionId)) {
-                    currentReject(MobCore.ANIMATION_STOP_REJECT);
-                    return;
-                }
-
-                // Set current promise action after stop so is not fired in stop method
-                this.#currentResolve = currentResolve;
-                this.#currentReject = currentReject;
-                this.#run();
-            }, 1);
+        return new Promise((resolve, reject) => {
+            this.#walkTimeline({ resolve, reject });
         });
     }
 
@@ -2140,47 +1462,62 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineStop}
      */
     stop({ clearCache = true } = {}) {
-        this.#transitionToStopped();
-        this.#rejectPromise();
-        this.#resetTweens({ clearCache });
+        this.#startingPhase = undefined;
+        this.#stopCurrentPlay({ clearCache });
     }
 
     /**
      * @type {import('./type.js').AsyncTimelinePause}
      */
     pause() {
-        if (this.#isInPause || this.#isStopped) return;
+        /**
+         * Nothing to freeze yet, the first step will wait for resume().
+         */
+        if (this.#startingPhase) {
+            this.#startingPhase.isPaused = true;
+            return;
+        }
 
-        this.#transitionToPaused();
-        this.#pauseAllTween();
+        const { isInPause, isStopped } = this.#status;
+        if (isInPause || isStopped) return;
+
+        this.#status.isInPause = true;
+        for (const { tween } of this.#currentTween) tween?.pause?.();
     }
 
     /**
      * @type {import('./type.js').AsyncTimelineResume}
      */
     resume() {
-        if ((!this.#isInPause && !this.#isInSuspension) || this.#isStopped)
-            return;
-
-        const wasPaused = this.#isInPause;
-        const wasSuspended = this.#isInSuspension;
-
-        if (wasPaused || wasSuspended) {
-            this.#transitionToResumed();
-        }
-
-        if (wasPaused) {
-            this.#resumeAllTween();
-        }
-
-        if (!wasSuspended) {
+        if (this.#startingPhase) {
+            this.#startingPhase.isPaused = false;
             return;
         }
 
-        if (this.#currentIndex < this.#tweenList.length - 1) {
+        const { isStopped, isInPause, isInSuspension, isStepOnHold } =
+            this.#status;
+        if (isStopped || (!isInPause && !isInSuspension)) return;
+
+        this.#status = { ...PLAYING };
+
+        if (isInPause) {
+            for (const { tween } of this.#currentTween) tween?.resume?.();
+        }
+
+        /**
+         * A step was reached in pause: run it.
+         */
+        if (isStepOnHold) {
+            this.#run();
+            return;
+        }
+
+        /**
+         * End of a suspend(): go to the next step.
+         */
+        if (!isInSuspension) return;
+        if (this.#currentIndex < this.#tweenList.length - 1)
             this.#currentIndex++;
-        }
-
         this.#run();
     }
 
@@ -2214,7 +1551,7 @@ export default class MobAsyncTimeline {
      * @returns {boolean} Returns a boolean value indicating whether the timeline is active
      */
     isActive() {
-        return !this.#isStopped;
+        return !this.#status.isStopped;
     }
 
     /**
@@ -2230,7 +1567,7 @@ export default class MobAsyncTimeline {
      * @returns {boolean} Returns a boolean value indicating whether the timeline is in pause
      */
     isPaused() {
-        return this.#isInPause;
+        return this.#status.isInPause || Boolean(this.#startingPhase?.isPaused);
     }
 
     /**
@@ -2246,7 +1583,7 @@ export default class MobAsyncTimeline {
      * @returns {boolean} Returns a boolean value indicating whether the timeline is suspended
      */
     isSuspended() {
-        return this.#isInSuspension;
+        return this.#status.isInSuspension;
     }
 
     /**
@@ -2259,15 +1596,11 @@ export default class MobAsyncTimeline {
      *
      *     ```;
      *
-     * @returns {import('../utils/timeline/type.js').DirectionType} Returns a boolean value indicating whether the
-     *   timeline is suspended
+     * @returns {import('../utils/timeline/type.js').DirectionType} Direction of the timeline, `none` if it is stopped.
      */
     getDirection() {
-        if (this.#isStopped) return directionConstant.NONE;
+        if (this.#status.isStopped) return directionConstant.NONE;
 
-        /**
-         * Default
-         */
         return this.#isReverse
             ? directionConstant.BACKWARD
             : directionConstant.FORWARD;
@@ -2277,18 +1610,13 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineOnLoopEnd}
      */
     onLoopEnd(cb) {
-        /**
-         * #callbackId was never incremented here, so every callback was stored with the same id and the unsubscribe of
-         * one removed all of them. Same pattern of MobSyncTimeline.
-         */
-        this.#callbackLoop.push({ cb, id: this.#callbackId });
-        const cbId = this.#callbackId;
-        this.#callbackId++;
+        const item = { cb };
+        this.#callbackLoop.push(item);
 
         return () => {
-            this.#callbackLoop = this.#callbackLoop.filter(
-                (item) => item.id !== cbId
-            );
+            this.#callbackLoop = this.#callbackLoop.filter((current) => {
+                return current !== item;
+            });
         };
     }
 
@@ -2296,50 +1624,33 @@ export default class MobAsyncTimeline {
      * @type {import('./type.js').AsyncTimelineOnComplete}
      */
     onComplete(cb) {
-        this.#callbackComplete.push({ cb, id: this.#callbackId });
-        const cbId = this.#callbackId;
-        this.#callbackId++;
+        const item = { cb };
+        this.#callbackComplete.push(item);
 
         return () => {
             this.#callbackComplete = this.#callbackComplete.filter(
-                (item) => item.id !== cbId
+                (current) => {
+                    return current !== item;
+                }
             );
         };
     }
 
     /**
-     * Destroy timeline and all the sequencer
+     * Destroy the timeline and all its tweens.
      */
     destroy() {
-        /**
-         * Stop the timeline first.
-         *
-         * Without stop() the timeline stayed 'active' ( #isStopped false ): the promise of play() was never settled, a
-         * running #loopOnDelay kept looping in rAF and, at the end of the delay, fired the tween action on a destroyed
-         * tween ( zombie rAF ). Every other class of the library ( MobSyncTimeline, MobTween, MobSpring, MobLerp ) call
-         * stop() in destroy().
-         */
         this.stop();
+        for (const { tween } of this.#tweenStore) tween?.destroy?.();
 
-        for (const { tween } of this.#tweenStore) {
-            tween?.destroy?.();
-        }
         this.#tweenList = [];
-        this.#currentTween = [];
-        this.#callbackComplete = [];
-        this.#callbackLoop = [];
         this.#tweenStore = [];
-        this.#currentIndex = 0;
+        this.#callbackLoop = [];
+        this.#callbackComplete = [];
 
         /**
-         * Invalidano la sessione corrente.
+         * Close the session: an addAsync still waiting for its `resolve` is rejected.
          */
         this.#sessionId++;
-        this.#useLabel = {
-            active: false,
-            callback: undefined,
-            index: -1,
-            isReverse: false,
-        };
     }
 }

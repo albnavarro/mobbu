@@ -660,9 +660,13 @@ export const asyncTimelineTweenIsValid = (instance) => {
  *
  * @param {string | Number | null} index
  * @param {string | null} label
+ * @returns {boolean}
  */
 export const playLabelIsValid = (index, label) => {
-    if (index === -1) playLabelWarning(label);
+    const isValid = index !== -1;
+    if (!isValid) playLabelWarning(label);
+
+    return isValid;
 };
 
 /**

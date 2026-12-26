@@ -1,10 +1,7 @@
 import { getTweenFn } from '../tween/tween-config.js';
 import { compareKeys, getRoundedValue } from '../utils/animation-utils.js';
-import { setStagger } from '../utils/stagger/set-stagger.js';
-import {
-    getStaggerFromProps,
-    getStaggerArray,
-} from '../utils/stagger/stagger-utils.js';
+import { applyStagger } from '../utils/stagger/apply-stagger.js';
+import { getStaggerFromProps } from '../utils/stagger/stagger-utils.js';
 import {
     updateSubScribers,
     updateSubscribersCache,
@@ -12,7 +9,6 @@ import {
 import { syncCallback } from '../utils/callbacks/sync-callback.js';
 import {
     compareKeysWarning,
-    staggerIsOutOfRangeWarning,
     syncTimelineAddFnWarning,
     syncTimelineAddTimeWarning,
     sequencerLabelNameWarning,
@@ -35,7 +31,6 @@ import { handleSetUp } from '../../setup.js';
 import { MobCore } from '../../../mob-core/index.js';
 import { directionConstant } from '../utils/timeline/timeline-constant.js';
 import { getValueObj } from '../utils/tween-action/get-values.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
 import { sequencerGetValuesOnDraw } from './get-values-on-draw.js';
 import { setPropFromAncestor } from './set-prop-from-ancestor.js';
 import { insertNewRow } from './insert-new-row.js';
@@ -437,41 +432,30 @@ export default class MobSequencer {
     initializeStagger() {
         if (this.#staggerIsReady) return;
 
-        if (
+        const hasStagger =
             this.#stagger.each > 0 &&
-            (this.#callbackCache.length > 0 || this.#callback.length > 0)
-        ) {
-            const cb = getStaggerArray(this.#callbackCache, this.#callback);
+            (this.#callbackCache.length > 0 || this.#callback.length > 0);
 
-            if (this.#stagger.grid.col > cb.length) {
-                staggerIsOutOfRangeWarning(cb.length);
-                return;
-            }
-
-            const { staggerArray, staggerArrayOnComplete } = setStagger({
-                arrayDefault: cb,
-                arrayOnStop: this.#callbackOnStop,
-                stagger: this.#stagger,
-                slowestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
-                fastestStagger: STAGGER_DEFAULT_INDEX_OBJ, //sequencer doesn't support fastestStagger
-            });
-
-            if (this.#callbackCache.length > this.#callback.length) {
-                this.#callbackCache =
-                    /** @type {import('../utils/callbacks/type.js').CallbackCache} */ (
-                        staggerArray
-                    );
-            } else {
-                this.#callback =
-                    /** @type {import('../utils/callbacks/type.js').CallbackDefault} */ (
-                        staggerArray
-                    );
-            }
-
-            this.#callbackOnStop = staggerArrayOnComplete;
+        if (!hasStagger) {
+            this.#staggerIsReady = true;
+            return;
         }
 
-        this.#staggerIsReady = true;
+        const result = applyStagger({
+            stagger: this.#stagger,
+            callback: this.#callback,
+            callbackCache: this.#callbackCache,
+            callbackOnComplete: this.#callbackOnStop,
+        });
+
+        this.#callback = result.callback;
+        this.#callbackCache = result.callbackCache;
+        this.#callbackOnStop = result.callbackOnComplete;
+
+        /**
+         * Grid out of range: try again at the next call, other subscribers can be added meanwhile.
+         */
+        this.#staggerIsReady = result.isInRange;
     }
 
     /**

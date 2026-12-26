@@ -240,6 +240,45 @@ test('griglia direction "row": lo stagger scorre lungo le righe, ogni colonna ug
     assert.deepEqual(order, [0, 3, 1, 4, 2, 5]);
 });
 
+// INCOERENZA 117 (test/docs/INCOERENZE.md), corretta: i posti vuoti finivano nell'array, senza callback.
+test('griglia direction "row" con l\'ultima riga incompleta: solo gli elementi reali, stessi frame', () => {
+    // 3 colonne: [0 1 2] / [3 4]
+    const { frames, order, onStopFrames } = run(5, {
+        each: 1,
+        grid: { col: 3, row: 2, direction: 'row' },
+    });
+    assert.deepEqual(frames, [0, 0, 0, 1, 1]);
+    assert.deepEqual(order, [0, 3, 1, 4, 2]);
+    assert.deepEqual(onStopFrames, [0, 1, 0, 1, 0]);
+});
+
+test('griglia "row" incompleta: slowest e fastest sono elementi reali', () => {
+    /** @type {[number, number, number, string][]} */
+    const cases = [
+        [5, 3, 2, 'start'],
+        [4, 3, 4, 'start'],
+        [4, 3, 4, 'end'],
+        [7, 5, 6, 'center'],
+        [7, 5, 6, 'edges'],
+        [13, 12, 5, 'start'],
+        [3, 2, 1, 'end'],
+    ];
+    for (const [length, col, row, from] of cases) {
+        const label = `${length} elementi, col ${col}, row ${row}, ${from}`;
+        const { frames, order, slowest, fastest } = run(length, {
+            each: 1,
+            from,
+            grid: { col, row, direction: 'row' },
+        });
+        const values = frames.map((frame) => frame ?? NaN);
+        assert.equal(order.length, length, label);
+        assert.equal(slowest.frame, Math.max(...values), label);
+        assert.equal(fastest.frame, Math.min(...values), label);
+        assert.equal(values[order[slowest.index]], slowest.frame, label);
+        assert.equal(values[order[fastest.index]], fastest.frame, label);
+    }
+});
+
 test('griglia con from "end" in direction "col"', () => {
     const { frames } = run(6, {
         each: 2,

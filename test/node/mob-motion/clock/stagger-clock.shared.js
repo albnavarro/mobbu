@@ -304,4 +304,79 @@ export const staggerClock = (hz) => {
             });
         }
     }
+
+    // INCOERENZA 116: la Promise restava aperta e isActive restava true.
+    for (const kind of /** @type {const} */ (['tween', 'spring'])) {
+        for (const waitComplete of [true, false]) {
+            test(`@${hz}Hz ${kind}: stagger senza subscriber, waitComplete ${waitComplete}: la Promise si risolve all'arrivo, onComplete una volta`, async () => {
+                const tween = create(kind, { each: 3, waitComplete });
+                let completed = 0;
+                tween.onComplete(() => completed++);
+                const promise = track(tween.goTo({ x: 100 }));
+                await run(4000);
+                const { x } = tween.get();
+                const isActive = tween.isActive();
+                tween.destroy();
+                assert.deepEqual(
+                    { x, state: promise.state, isActive, completed },
+                    { x: 100, state: 'resolved', isActive: false, completed: 1 }
+                );
+            });
+        }
+    }
+
+    /**
+     * INCOERENZA 117: "cb is not a function" a ogni frame. 4 elementi, 3 colonne: la seconda riga ha un solo elemento.
+     * Con `row: 4` un posto vuoto cade tra i primi 4: non deve decidere lui la fine della corsa.
+     */
+    for (const method of /** @type {const} */ ([
+        'subscribe',
+        'subscribeCache',
+    ])) {
+        for (const [row, from, waitComplete] of /** @type {const} */ ([
+            [2, 'start', true],
+            [4, 'start', true],
+            [4, 'end', false],
+        ])) {
+            test(`@${hz}Hz griglia per righe incompleta (${method}, row ${row}, from ${from}, waitComplete ${waitComplete}): nessun errore, la Promise segue un elemento reale`, async () => {
+                const tween = create('tween', {
+                    each: 3,
+                    from,
+                    waitComplete,
+                    grid: { col: 3, row, direction: 'row' },
+                });
+                const { items, start } = subscribers(tween, 4, method);
+                let doneAt = NaN;
+                const promise = track(
+                    tween
+                        .goTo({ x: 100 })
+                        .then(() => (doneAt = getNow() - start))
+                );
+                /** @type {Set<string>} */
+                const errors = new Set();
+                for (let i = 0; i < 2000 / frameMs; i++) {
+                    try {
+                        await run(frameMs);
+                    } catch (error) {
+                        errors.add(String(error));
+                    }
+                }
+                tween.destroy();
+                assert.deepEqual([...errors], []);
+                assert.equal(promise.state, 'resolved');
+                assert.deepEqual(
+                    items.map(({ last }) => last),
+                    [100, 100, 100, 100]
+                );
+                const ends = items.map(({ lastAt }) => lastAt ?? NaN);
+                const reference = waitComplete
+                    ? Math.max(...ends)
+                    : Math.min(...ends);
+                assert.ok(
+                    Math.abs(doneAt - reference) <= frameMs + 1,
+                    `Promise a ${doneAt}ms, elemento a ${reference}ms`
+                );
+            });
+        }
+    }
 };

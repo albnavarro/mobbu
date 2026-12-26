@@ -7,20 +7,8 @@ import {
     applyRelative,
 } from '../utils/tween-action/set-values.js';
 import { mergeDeep } from '../../utils/merge-deep.js';
-import { setStagger } from '../utils/stagger/set-stagger.js';
-import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-constant.js';
-import {
-    getStaggerFromProps,
-    getStaggerArray,
-} from '../utils/stagger/stagger-utils.js';
-import {
-    defaultCallbackOnComplete,
-    defaultCallback,
-} from '../utils/callbacks/default-callback.js';
-import {
-    updateSubScribers,
-    updateSubscribersCache,
-} from '../utils/callbacks/set-callback.js';
+import { getStaggerFromProps } from '../utils/stagger/stagger-utils.js';
+import MobTweenSubscribers from '../utils/callbacks/tween-subscribers.js';
 import {
     parseGoToObject,
     parseGoFromObject,
@@ -28,11 +16,9 @@ import {
     parseSetObject,
 } from '../utils/tween-action/actions.js';
 import { initRaf } from '../utils/init-raf.js';
-import {
-    compareKeysWarning,
-    staggerIsOutOfRangeWarning,
-} from '../utils/warning.js';
-import { fpsLoadedLog } from '../utils/fps-log-initialization.js';
+import { nextFrameTick } from '../utils/next-frame-tick.js';
+import MobRunPromise from '../utils/run-promise.js';
+import { compareKeysWarning } from '../utils/warning.js';
 import {
     lerpPrecisionIsValid,
     lerpVelocityIsValid,
@@ -40,8 +26,7 @@ import {
     valueIsBooleanAndTrue,
 } from '../utils/tween-action/tween-validation.js';
 import { MobCore } from '../../../mob-core/index.js';
-import { shouldInitializeStagger } from '../utils/stagger/should-initialize.js';
-import { resume } from '../utils/resume-tween.js';
+import { createValues } from '../utils/tween-action/create-values.js';
 import {
     getValueObj,
     getValueObjFromNative,
@@ -51,11 +36,6 @@ import { mergeArray } from '../utils/tween-action/merge-array.js';
 import { lerpGetValuesOnDraw } from './get-values-on-draw.js';
 
 export default class MobLerp {
-    /**
-     * @type {import('../utils/stagger/type.js').StaggerObject}
-     */
-    #stagger;
-
     /**
      * @type {boolean}
      */
@@ -82,19 +62,14 @@ export default class MobLerp {
     #isRunning;
 
     /**
-     * @type{(() => void)|undefined }
+     * @type {MobRunPromise}
      */
-    #currentResolve;
+    #runPromise;
 
     /**
-     * @type{((value:any) => void)|undefined}
+     * @type {MobTweenSubscribers}
      */
-    #currentReject;
-
-    /**
-     * @type {Promise<void> | undefined}
-     */
-    #currentPromise;
+    #subscribers;
 
     /**
      * @type {import('./type.js').LerpValues[] | []}
@@ -107,29 +82,9 @@ export default class MobLerp {
     #initialData;
 
     /**
-     * @type {import('../utils/callbacks/type.js').CallbackDefault}
-     */
-    #callback;
-
-    /**
-     * @type {import('../utils/callbacks/type.js').CallbackCache}
-     */
-    #callbackCache;
-
-    /**
-     * @type {import('../utils/callbacks/type.js').CallbackDefault}
-     */
-    #callbackOnComplete;
-
-    /**
      * @type {{ validation: () => boolean; callback: () => void }[]}
      */
     #externalValidations;
-
-    /**
-     * @type {(() => void)[]}
-     */
-    #unsubscribeCache;
 
     /**
      * @type {boolean}
@@ -139,17 +94,7 @@ export default class MobLerp {
     /**
      * @type {boolean}
      */
-    #firstRun;
-
-    /**
-     * @type {boolean}
-     */
     #useStagger;
-
-    /**
-     * @type {boolean}
-     */
-    #staggerIsFreezed;
 
     /**
      * @type {boolean}
@@ -157,21 +102,19 @@ export default class MobLerp {
     #fpsInLoading;
 
     /**
+     * Id of the current run. Every start (#startRaf, resume) and every interruption increments it: frame chains and
+     * onComplete of a previous run stop by themselves, also when they are still waiting for the first frame.
+     *
+     * @type {number}
+     */
+    #runId;
+
+    /**
      * This value is the base value merged with new value in custom prop passed form user in goTo etc..
      *
      * @type {import('./type.js').LerpDefault}
      */
     #defaultProps;
-
-    /**
-     * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
-     */
-    #slowestStagger;
-
-    /**
-     * @type {import('../utils/stagger/type.js').StaggerFrameIndexObject}
-     */
-    #fastestStagger;
 
     /**
      * Available methods:
@@ -219,27 +162,23 @@ export default class MobLerp {
      * @param {import('./type.js').LerpTweenProps} [data]
      */
     constructor(data) {
-        this.#stagger = getStaggerFromProps(data ?? {});
         this.#relative = relativeIsValid(data?.relative, 'lerp');
         this.#velocity = lerpVelocityIsValid(data?.velocity);
         this.#precision = lerpPrecisionIsValid(data?.precision);
         this.#uniqueId = MobCore.getUniqueId();
         this.#isRunning = false;
-        this.#currentResolve = undefined;
-        this.#currentReject = undefined;
-        this.#currentPromise = undefined;
+        this.#runPromise = new MobRunPromise();
+        this.#subscribers = new MobTweenSubscribers(
+            'lerp',
+            getStaggerFromProps(data ?? {})
+        );
         this.#values = [];
         this.#initialData = [];
-        this.#callback = [];
-        this.#callbackCache = [];
-        this.#callbackOnComplete = [];
         this.#externalValidations = [];
-        this.#unsubscribeCache = [];
         this.#pauseStatus = false;
-        this.#firstRun = true;
         this.#useStagger = true;
-        this.#staggerIsFreezed = false;
         this.#fpsInLoading = false;
+        this.#runId = 0;
         this.#defaultProps = {
             reverse: false,
             velocity: this.#velocity,
@@ -247,8 +186,6 @@ export default class MobLerp {
             relative: this.#relative,
             immediate: false,
         };
-        this.#slowestStagger = STAGGER_DEFAULT_INDEX_OBJ;
-        this.#fastestStagger = STAGGER_DEFAULT_INDEX_OBJ;
 
         /**
          * Set initial store data if defined in constructor props If not use setData methods
@@ -260,9 +197,10 @@ export default class MobLerp {
     /**
      * @param {number} _time
      * @param {number} delta Duration of the current frame in ms
+     * @param {number} runId
      * @returns {void}
      */
-    #draw(_time, delta) {
+    #draw(_time, delta, runId) {
         this.#isRunning = true;
 
         // Update values.
@@ -276,168 +214,97 @@ export default class MobLerp {
         // Prepare an obj to pass to the callback.
         const callbackObject = getValueObj(this.#values, 'currentValue');
 
-        if (!this.#pauseStatus) {
-            defaultCallback({
-                stagger: this.#stagger,
-                callback: this.#callback,
-                callbackCache: this.#callbackCache,
-                callbackObject: callbackObject,
-                useStagger: this.#useStagger,
-            });
-        }
+        if (!this.#pauseStatus)
+            this.#subscribers.fire(callbackObject, this.#useStagger);
 
         // Check if all values is completed.
         const allSettled = this.#values.every((item) => item.settled === true);
 
         if (allSettled) {
-            const onComplete = () => {
-                this.#isRunning = false;
-
-                /**
-                 * End of animation Set fromValue with ended value At the next call fromValue become the start value
-                 */
-                for (const item of this.#values) {
-                    item.fromValue = item.toValue;
-                }
-
-                /**
-                 * On complete
-                 */
-                const resolve = this.#currentResolve;
-                this.#clearPromise();
-                resolve?.();
-
-                /**
-                 * TODO: should be removed, problem should be fixed.
-                 *
-                 * - Can happen that with fat pause/resume settled is resolve in pause. In this case consider pause ended.
-                 */
-                this.#pauseStatus = false;
-
-                this.#isRunning = false;
-            };
-
             // Prepare an obj to pass to the callback with rounded value ( end user value)
             const cbObjectSettled = getValueObj(this.#values, 'toValue');
 
-            defaultCallbackOnComplete({
-                onComplete,
-                callback: this.#callback,
-                callbackCache: this.#callbackCache,
-                callbackOnComplete: this.#callbackOnComplete,
-                callbackObject: cbObjectSettled,
-                stagger: this.#stagger,
-                slowestStagger: this.#slowestStagger,
-                fastestStagger: this.#fastestStagger,
-                useStagger: this.#useStagger,
-            });
+            this.#subscribers.fireComplete(
+                cbObjectSettled,
+                this.#useStagger,
+                () => this.#onSettled(runId)
+            );
 
             return;
         }
 
-        MobCore.useFrame(() => {
-            MobCore.useNextTick(({ time, delta }) => {
-                if (this.#isRunning) this.#draw(time, delta);
-            });
+        nextFrameTick((time, delta) => {
+            if (this.#isRunning && runId === this.#runId)
+                this.#draw(time, delta, runId);
         });
+    }
+
+    /**
+     * End of the run.
+     *
+     * @param {number} runId
+     * @returns {void}
+     */
+    #onSettled(runId) {
+        /**
+         * With stagger onComplete fires some frames later: if the run was stopped or resumed meanwhile, the new run must
+         * not be touched.
+         */
+        if (runId !== this.#runId) return;
+
+        /**
+         * End of animation Set fromValue with ended value At the next call fromValue become the start value
+         */
+        for (const item of this.#values) {
+            item.fromValue = item.toValue;
+        }
+
+        this.#runPromise.resolve();
+
+        /**
+         * With stagger onComplete fires some frames after the last draw: a pause in that window does not hold it. The run
+         * is over, consider the pause ended.
+         */
+        this.#pauseStatus = false;
+
+        this.#isRunning = false;
     }
 
     /**
      * @param {number} time Current global time
      * @param {number} delta Duration of the current frame in ms
+     * @param {number} runId
+     * @returns {void}
      */
-    #onRequestAnim(time, delta) {
-        this.#draw(time, delta);
+    #onRequestAnim(time, delta, runId) {
+        /**
+         * Paused before the first frame: resume() starts the run.
+         */
+        if (runId !== this.#runId || this.#pauseStatus) return;
+
+        this.#draw(time, delta, runId);
     }
 
     /**
-     * Initialize stagger array
-     *
-     * @returns {Promise<any>}
+     * @returns {Promise<void>}
      */
-    async #initializeStagger() {
+    async #startRaf() {
         /**
-         * First time il there is a stagger load fps then go next step next time no need to calculate stagger and jump
-         * directly next step
+         * A start is already waiting for the fps ( e.g. stop and a new call in the same tick ): that start runs the
+         * animation with the updated values and resolves the open Promise.
          */
-        if (
-            shouldInitializeStagger(
-                this.#stagger.each,
-                this.#firstRun,
-                this.#callbackCache,
-                this.#callback
-            )
-        ) {
-            const { averageFPS } = await MobCore.useFps();
-
-            fpsLoadedLog('lerp', averageFPS);
-            const cb = getStaggerArray(this.#callbackCache, this.#callback);
-
-            if (this.#stagger.grid.col > cb.length) {
-                staggerIsOutOfRangeWarning(cb.length);
-                this.#firstRun = false;
-                return;
-            }
-
-            const {
-                staggerArray,
-                staggerArrayOnComplete,
-                fastestStagger,
-                slowestStagger,
-            } = setStagger({
-                arrayDefault: cb,
-                arrayOnStop: this.#callbackOnComplete,
-                stagger: this.#stagger,
-                slowestStagger: this.#slowestStagger,
-                fastestStagger: this.#fastestStagger,
-            });
-
-            if (this.#callbackCache.length > this.#callback.length) {
-                this.#callbackCache =
-                    /** @type {import('../utils/callbacks/type.js').CallbackCache} */ (
-                        staggerArray
-                    );
-            } else {
-                this.#callback =
-                    /** @type {import('../utils/callbacks/type.js').CallbackDefault} */ (
-                        staggerArray
-                    );
-            }
-
-            this.#callbackOnComplete = staggerArrayOnComplete;
-            this.#slowestStagger = slowestStagger;
-            this.#fastestStagger = fastestStagger;
-            this.#firstRun = false;
-        }
-
-        return { ready: true };
-    }
-
-    /**
-     * @param {() => void} resolve
-     * @param {() => void} reject
-     * @returns {Promise<any>}
-     */
-    async #startRaf(resolve, reject) {
-        /**
-         * Save resolve/reject before the fps-loading check: after a stop in the same tick a new call opens a new run
-         * while the first #startRaf is still awaiting the fps. That pending start then runs the animation and
-         * resolves the new promise.
-         */
-        this.#currentResolve = resolve;
-        this.#currentReject = reject;
         if (this.#fpsInLoading) return;
 
-        if (this.#firstRun) {
+        if (!this.#subscribers.isStaggerReady()) {
             this.#fpsInLoading = true;
-            await this.#initializeStagger();
+            await this.#subscribers.initializeStagger();
             this.#fpsInLoading = false;
 
             /**
              * While waiting for the fps the run was closed (stop, destroy, immediate) and no new call opened another
              * one: do not start.
              */
-            if (!this.#currentPromise) return;
+            if (!this.#runPromise.isOpen()) return;
         }
 
         /**
@@ -445,9 +312,11 @@ export default class MobLerp {
          * - External toll like async-timeline should use this method for avoid a tween that should be in pause run
          *   accidentally.
          */
+        const runId = ++this.#runId;
         initRaf({
             validationFunction: this.#externalValidations,
-            defaultRafInit: (time, delta) => this.#onRequestAnim(time, delta),
+            defaultRafInit: (time, delta) =>
+                this.#onRequestAnim(time, delta, runId),
         });
     }
 
@@ -465,64 +334,61 @@ export default class MobLerp {
     }
 
     /**
-     * @type {import('../../utils/type.js').DoAction<import('./type.js').LerpActions>} obj To Values
+     * New values of a call. Relative values become absolute before the merge (only the keys of the call).
+     *
+     * @param {import('../utils/tween-action/type.js').AllActionType[]} parsed
+     * @param {Record<string, number | (() => number)>} raw
+     * @param {boolean} isReverse
+     * @returns {void}
      */
-    #doAction(newObjectparsed, newObjectRaw, specialProps = {}) {
-        const { reverse, immediate } = this.#mergeProps(specialProps ?? {});
-
-        /**
-         * Relative values become absolute before the merge (only the keys of the call).
-         */
+    #updateValues(parsed, raw, isReverse) {
         this.#values = mergeArray(
-            applyRelative(newObjectparsed, this.#values, this.#relative),
+            applyRelative(parsed, this.#values, this.#relative),
             this.#values
         );
 
+        if (valueIsBooleanAndTrue(isReverse, 'reverse'))
+            this.#values = setReverseValues(raw, this.#values);
+    }
+
+    /**
+     * @type {import('../../utils/type.js').DoAction<import('./type.js').LerpActions>} obj To Values
+     */
+    #doAction(newObjectparsed, newObjectRaw, specialProps = {}) {
         /**
-         * Check reverse.
+         * With stagger onComplete fires some frames after the last draw: the run is still open but its frames are over.
          */
-        if (valueIsBooleanAndTrue(reverse, 'reverse'))
-            this.#values = setReverseValues(newObjectRaw, this.#values);
+        const isWaitingComplete =
+            this.#isRunning && this.#values.every((item) => item.settled);
+
+        const { reverse, immediate } = this.#mergeProps(specialProps ?? {});
+
+        this.#updateValues(newObjectparsed, newObjectRaw, reverse);
 
         /**
-         * Execute immediate if settled and exit.
+         * Immediate arrival at the target: the active run ends and its Promise resolves (it is not an explicit stop).
          */
         if (valueIsBooleanAndTrue(immediate, 'immediate ')) {
-            /**
-             * Immediate arrival at the target: the active run ends and its Promise resolves (it is not an explicit stop).
-             */
-            const resolve = this.#currentResolve;
-            this.#clearPromise();
+            this.#runPromise.resolve();
             if (this.#isRunning) this.stop({ updateValues: false });
+            this.#runId++;
             this.#values = setFromCurrentByTo(this.#values);
-            resolve?.();
             return Promise.resolve();
         }
 
         /**
-         * The Promise is created by the first call of a run. this.#currentPromise is necessary to avoid wrong fps calculation ( async stagger function ).
+         * Start the frames on the first call of a run, or when they are over but the run is still open: the pending
+         * onComplete belongs to the previous runId.
          */
-        const shouldInitializeRAF = !this.#isRunning && !this.#currentPromise;
-
-        if (shouldInitializeRAF) {
-            this.#currentPromise = new Promise((resolve, reject) => {
-                this.#startRaf(resolve, reject);
-            });
-        }
+        const shouldStart = !this.#runPromise.isOpen() || isWaitingComplete;
 
         /**
          * One Promise per run: calls made while the run is active update the target and return the same Promise, which resolves on arrival and is rejected only by an explicit stop.
          */
-        return this.#currentPromise ?? Promise.resolve();
-    }
+        const promise = this.#runPromise.open();
+        if (shouldStart) this.#startRaf();
 
-    /**
-     * @returns {void}
-     */
-    #clearPromise() {
-        this.#currentPromise = undefined;
-        this.#currentReject = undefined;
-        this.#currentResolve = undefined;
+        return promise;
     }
 
     /**
@@ -540,14 +406,13 @@ export default class MobLerp {
             return;
         }
 
-        const reject = this.#currentReject;
-        this.#clearPromise();
         this.#isRunning = false;
-        reject?.(MobCore.ANIMATION_STOP_REJECT);
+        this.#runId++;
+        this.#runPromise.reject();
     }
 
     /**
-     * @type {import('./type.js').LerpStop}
+     * @type {import('../../utils/type.js').TweenStop}
      */
     stop({ clearCache = true, updateValues = true } = {}) {
         if (this.#pauseStatus) this.#pauseStatus = false;
@@ -558,42 +423,31 @@ export default class MobLerp {
         /**
          * Clear stagger cache if needed.
          */
-        if (clearCache)
-            for (const { cb } of this.#callbackCache)
-                MobCore.useCache.clean(cb);
+        if (clearCache) this.#subscribers.clean();
 
         // Explicit stop: the Promise of the active run is rejected.
-        const reject = this.#currentReject;
-        this.#clearPromise();
-        reject?.(MobCore.ANIMATION_STOP_REJECT);
+        this.#runPromise.reject();
 
         this.#isRunning = false;
+        this.#runId++;
     }
 
     /**
      * @returns {void}
      */
     freezeStagger() {
-        if (this.#staggerIsFreezed) return;
-
-        for (const { cb } of this.#callbackCache) MobCore.useCache.freeze(cb);
-        this.#staggerIsFreezed = true;
+        this.#subscribers.freeze();
     }
 
     /**
      * @returns {void}
      */
     unFreezeStagger() {
-        if (!this.#staggerIsFreezed) return;
-
-        for (const { cb } of this.#callbackCache)
-            MobCore.useCache.unFreeze({ id: cb });
-
-        this.#staggerIsFreezed = false;
+        this.#subscribers.unFreeze();
     }
 
     /**
-     * @type {import('./type.js').LerpPause}
+     * @type {import('../../utils/type.js').TweenPause}
      */
     pause() {
         if (this.#pauseStatus) return;
@@ -604,16 +458,21 @@ export default class MobLerp {
     }
 
     /**
-     * @type {import('./type.js').LerpResume}
+     * @type {import('../../utils/type.js').TweenResume}
      */
     resume() {
         if (!this.#pauseStatus) return;
         this.#pauseStatus = false;
         this.unFreezeStagger();
 
-        if (!this.#isRunning && this.#currentResolve) {
-            resume((time, delta) => this.#onRequestAnim(time, delta));
-        }
+        /**
+         * Nothing to restart. If the start is still waiting for the fps, it will run the animation by itself.
+         */
+        if (this.#isRunning || !this.#runPromise.isOpen() || this.#fpsInLoading)
+            return;
+
+        const runId = ++this.#runId;
+        nextFrameTick((time, delta) => this.#onRequestAnim(time, delta, runId));
     }
 
     /**
@@ -623,38 +482,12 @@ export default class MobLerp {
      * @type {import('../../utils/type.js').SetData}
      */
     setData(obj) {
-        this.#values = Object.entries(obj).map((item) => {
-            const [prop, value] = item;
-            return {
-                prop: prop,
-                toValue: value,
-                fromValue: value,
-                currentValue: value,
-                fromFn: () => 0,
-                fromIsFn: false,
-                toFn: () => 0,
-                toIsFn: false,
-                settled: false,
-            };
-        });
-
-        this.#initialData = this.#values.map((item) => {
-            return {
-                prop: item.prop,
-                toValue: item.toValue,
-                fromValue: item.fromValue,
-                currentValue: item.currentValue,
-                fromFn: () => 0,
-                fromIsFn: false,
-                toFn: () => 0,
-                toIsFn: false,
-                settled: false,
-            };
-        });
+        this.#values = createValues(obj);
+        this.#initialData = createValues(obj);
     }
 
     /**
-     * @type {import('./type.js').LerpResetData}
+     * @type {import('../../utils/type.js').TweenResetData}
      */
     resetData() {
         this.#values = mergeDeep(this.#values, this.#initialData);
@@ -777,15 +610,15 @@ export default class MobLerp {
      */
     setImmediate(setObject, specialProps = {}) {
         /**
-         * Secure check, stop tween if is running, TODO:should remove ?
-         */
-        if (this.#isRunning)
-            this.stop({ clearCache: false, updateValues: false });
-
-        /**
          * Skip if is in pause
          */
         if (this.#pauseStatus) return;
+
+        /**
+         * Close the active run, also when it is still waiting for the first frame.
+         */
+        if (this.#runPromise.isOpen())
+            this.stop({ clearCache: false, updateValues: false });
 
         /**
          * Immediate does not need stagger.
@@ -799,19 +632,7 @@ export default class MobLerp {
 
         const { reverse } = this.#mergeProps(specialProps ?? {});
 
-        /**
-         * Update values, relative values become absolute before the merge (only the keys of the call).
-         */
-        this.#values = mergeArray(
-            applyRelative(setObjectParsed, this.#values, this.#relative),
-            this.#values
-        );
-
-        /**
-         * Check and update reverse.
-         */
-        if (valueIsBooleanAndTrue(reverse, 'reverse'))
-            this.#values = setReverseValues(setObject, this.#values);
+        this.#updateValues(setObjectParsed, setObject, reverse);
 
         /**
          * Finally update current value.
@@ -830,7 +651,7 @@ export default class MobLerp {
      *     const { prop } = myLerp.get();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     get() {
         return getValueObj(this.#values, 'currentValue');
@@ -846,7 +667,7 @@ export default class MobLerp {
      *     const { prop } = myLerp.getIntialData();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     getInitialData() {
         return getValueObj(this.#initialData, 'currentValue');
@@ -862,7 +683,7 @@ export default class MobLerp {
      *     const { prop } = myLerp.getFrom();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     getFrom() {
         return getValueObj(this.#values, 'fromValue');
@@ -878,7 +699,7 @@ export default class MobLerp {
      *     const { prop } = myLerp.getTo();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetValue}
+     * @type {import('../../utils/type.js').TweenGetValue}
      */
     getTo() {
         return getValueObj(this.#values, 'toValue');
@@ -894,7 +715,7 @@ export default class MobLerp {
      *     const { prop } = myLerp.getFromNativeType();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetValueNative}
+     * @type {import('../../utils/type.js').TweenGetValueNative}
      */
     getFromNativeType() {
         return getValueObjFromNative(this.#values);
@@ -910,7 +731,7 @@ export default class MobLerp {
      *     const { prop } = myLerp.getToNativeType();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetValueNative}
+     * @type {import('../../utils/type.js').TweenGetValueNative}
      */
     getToNativeType() {
         return getValueObjToNative(this.#values);
@@ -926,7 +747,7 @@ export default class MobLerp {
      *     const type = myLerp.getType();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetType} tween Type
+     * @type {import('../../utils/type.js').TweenGetType} tween Type
      */
     getType() {
         return 'LERP';
@@ -942,7 +763,7 @@ export default class MobLerp {
      *     const type = myLerp.getId();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetId}
+     * @type {import('../../utils/type.js').TweenGetId}
      */
     getId() {
         return this.#uniqueId;
@@ -958,7 +779,7 @@ export default class MobLerp {
      *     const isRelative = myLerp.getRelative();
      *     ```;
      *
-     * @type {import('./type.js').LerpGetRelative}
+     * @type {import('../../utils/type.js').TweenGetRelative}
      */
     getRelative() {
         return this.#defaultProps.relative;
@@ -971,7 +792,9 @@ export default class MobLerp {
      * @returns {boolean}
      */
     isActive() {
-        return this.#isRunning || (this.#pauseStatus && !!this.#currentResolve);
+        return (
+            this.#isRunning || (this.#pauseStatus && this.#runPromise.isOpen())
+        );
     }
 
     /**
@@ -1020,33 +843,19 @@ export default class MobLerp {
      * it works well on a not too large number of elements (approximately 100-200 elements) for large staggers it is
      * advisable to use the subscribeCache method .
      *
-     * @type {import('./type.js').LerpSubscribe}
+     * @type {import('../../utils/type.js').TweenSubscribe}
      */
     subscribe(cb) {
-        const { arrayOfCallbackUpdated, unsubscribeCb } = updateSubScribers(
-            cb,
-            this.#callback
-        );
-        this.#callback = arrayOfCallbackUpdated;
-        return () => (this.#callback = unsubscribeCb(this.#callback));
+        return this.#subscribers.subscribe(cb);
     }
 
     /**
      * Callback that returns updated values ready to be usable, specific to manage large staggers.
      *
-     * @type {import('./type.js').LerpSubscribeCache}
+     * @type {import('../../utils/type.js').TweenSubscribeCache}
      */
-    subscribeCache(fn) {
-        const { arrayOfCallbackUpdated, unsubscribeCb, unsubscribeCache } =
-            updateSubscribersCache(
-                fn,
-                this.#callbackCache,
-                this.#unsubscribeCache
-            );
-
-        this.#callbackCache = arrayOfCallbackUpdated;
-        this.#unsubscribeCache = unsubscribeCache;
-        return () => (this.#callbackCache = unsubscribeCb(this.#callbackCache));
+    subscribeCache(cb) {
+        return this.#subscribers.subscribeCache(cb);
     }
 
     /**
@@ -1074,33 +883,19 @@ export default class MobLerp {
      * scroll trigger is inactive). Useful for applying a different style to an inactive element. A typical example is
      * to remove the teansform3D property:
      *
-     * @type {import('./type.js').LerpOnComplete}
+     * @type {import('../../utils/type.js').TweenOnComplete}
      */
     onComplete(cb) {
-        const { arrayOfCallbackUpdated, unsubscribeCb } = updateSubScribers(
-            cb,
-            this.#callbackOnComplete
-        );
-        this.#callbackOnComplete = arrayOfCallbackUpdated;
-
-        return () =>
-            (this.#callbackOnComplete = unsubscribeCb(
-                this.#callbackOnComplete
-            ));
+        return this.#subscribers.onComplete(cb);
     }
 
     /**
      * Destroy tween
      */
     destroy() {
-        if (this.#currentPromise) this.stop();
-        this.#callbackOnComplete = [];
+        if (this.#runPromise.isOpen()) this.stop();
+        this.#subscribers.destroy();
         this.#externalValidations = [];
-        this.#callback = [];
-        this.#callbackCache = [];
         this.#values = [];
-        this.#currentPromise = undefined;
-        for (const unsubscribe of this.#unsubscribeCache) unsubscribe();
-        this.#unsubscribeCache = [];
     }
 }

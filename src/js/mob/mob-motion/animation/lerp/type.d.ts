@@ -1,4 +1,3 @@
-import { TimeTweenStopProps } from '../tween/type';
 import { StaggerObject } from '../utils/stagger/type';
 
 export interface LerpTweenProps {
@@ -41,19 +40,5 @@ export interface LerpValues extends LerpInitialData {
 }
 
 export type LerpMergeProps = (props: LerpActions) => LerpDefault;
-export type LerpStop = (arg0?: TimeTweenStopProps) => void;
-export type LerpPause = () => void;
-export type LerpResume = () => void;
-export type LerpResetData = () => void;
-export type LerpGetValue = () => Record<string, number>;
-export type LerpGetValueNative = () => Record<string, number | (() => number)>;
-export type LerpGetType = () => string;
-export type LerpGetId = () => string;
-export type LerpGetRelative = () => boolean;
 export type LerpUpdateVelocity = (number) => void;
 export type LerpUpdatePrecision = (number) => void;
-export type LerpSubscribe = (cb: (arg0: any) => void) => () => void;
-export type LerpSubscribeCache = (
-    cb: (arg0: Record<string, number>) => void
-) => () => void;
-export type LerpOnComplete = (cb: (arg0: any) => void) => () => void;

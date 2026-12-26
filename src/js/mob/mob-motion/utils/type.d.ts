@@ -51,4 +51,26 @@ export type DoAction<K> = (
     props?: K
 ) => Promise<void>;
 
+// Tween/Spring/Lerp common methods type
+
+export interface TweenStopProps {
+    clearCache?: boolean;
+    updateValues?: boolean;
+}
+
+export type TweenStop = (arg0?: TweenStopProps) => void;
+export type TweenPause = () => void;
+export type TweenResume = () => void;
+export type TweenResetData = () => void;
+export type TweenGetValue = () => Record<string, number>;
+export type TweenGetValueNative = () => Record<string, number | (() => number)>;
+export type TweenGetType = () => string;
+export type TweenGetId = () => string;
+export type TweenGetRelative = () => boolean;
+export type TweenSubscribe = (cb: (arg0: any) => void) => () => void;
+export type TweenSubscribeCache = (
+    cb: (arg0: Record<string, number>) => void
+) => () => void;
+export type TweenOnComplete = (cb: (arg0: any) => void) => () => void;
+
 export type tweenMergeProps = (props: tweenAction) => tweenDefault;

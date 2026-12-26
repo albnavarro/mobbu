@@ -8,7 +8,7 @@
  * Spec: docs/data/mob-motion/sequencer.json ("masterSequencer"), docs/snippets/mob-motion/master-sequencer.js;
  * JSDoc di src/js/mob/mob-motion/animation/sequencer/mob-master-sequencer.js.
  */
-import { advance } from '../../../infra/fake-browser.js';
+import { advance, getNow } from '../../../infra/fake-browser.js';
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { guardLoopStop, setupClock, track } from './helpers.js';
@@ -167,11 +167,16 @@ test('dentro una sync timeline: la timeline pilota tutti i figli fino ai valori 
     const timeline = MobTimeline.createSyncTimeline({ duration: 1000 }).add(
         master
     );
+    const start = getNow();
     const play = track(timeline.play());
     await advance(500, HZ);
-    // Metà timeline: a circa a metà, b appena partito.
-    assert.ok(Math.abs((a.last() ?? NaN) - 50) <= 4, `a a 500ms: ${a.last()}`);
-    assert.ok((b.last() ?? NaN) <= 8, `b a 500ms: ${b.last()}`);
+    // Metà timeline: a circa a metà (3 frame di avvio, più uno di margine), b appena partito.
+    const elapsed = getNow() - start;
+    assert.ok(
+        Math.abs((a.last() ?? NaN) - elapsed / 10) <= 4000 / HZ / 10,
+        `a a ${elapsed}ms: ${a.last()}`
+    );
+    assert.ok((b.last() ?? NaN) <= 8, `b a ${elapsed}ms: ${b.last()}`);
     await advance(1000, HZ);
     assert.equal(play.state, 'resolved');
     assert.deepEqual([a.last(), b.last()], [100, 100]);
