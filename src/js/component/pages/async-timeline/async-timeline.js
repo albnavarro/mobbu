@@ -124,7 +124,7 @@ export const AsyncTimelineFunction = ({
                     component: H1Standalone,
                     modules: MobJs.staticProps(
                         /** @type {import('@commonComponent/typography/h1-standalone/type').H1Standalone['props']} */ ({
-                            text: 'Sync timeline',
+                            text: 'Async timeline',
                         })
                     ),
                 },
